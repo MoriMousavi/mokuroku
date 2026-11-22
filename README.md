@@ -1,36 +1,96 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Soroush / سروش — v0.1.0 (Login slice)
 
-## Getting Started
+Independent personal project. **Never** connect this app to other databases or work systems.
 
-First, run the development server:
+## Stack (this slice)
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
+- Next.js (App Router) + TypeScript + Tailwind + shadcn-style UI
+- Auth.js (NextAuth) — credentials email + password
+- Drizzle ORM + **SQLite** (`data/soroush.dev.sqlite`) via `better-sqlite3`
+- Zod + React Hook Form
+- Persian RTL default UI; i18n-ready (`src/lib/i18n`)
+
+## Demo credentials
+
+| Field | Value |
+|-------|-------|
+| Email | `demo@soroush.local` |
+| Password | `Demo1234!` |
+
+## Run on Windows (local)
+
+```powershell
+cd F:\Soroush\app
+pnpm install
+pnpm db:setup
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open: [http://localhost:3000](http://localhost:3000)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+You should land on `/login`. After signing in, a protected placeholder home appears. Use **خروج** to log out.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Scripts
 
-## Learn More
+| Script | Purpose |
+|--------|---------|
+| `pnpm dev` | Next.js dev server |
+| `pnpm lint` | ESLint |
+| `pnpm db:push` | Apply Drizzle schema to SQLite |
+| `pnpm db:seed` | Seed demo user |
+| `pnpm db:setup` | push + seed |
+| `pnpm build` / `pnpm start` | Production build |
 
-To learn more about Next.js, take a look at the following resources:
+## Environment
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Copy `.env.example` → `.env.local` (already provided for local use):
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- `AUTH_SECRET` — required for Auth.js
+- `AUTH_URL=http://localhost:3000`
+- `SQLITE_PATH=./data/soroush.dev.sqlite`
 
-## Deploy on Vercel
+## Switching to Postgres / Neon (later)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+This slice intentionally uses SQLite so you can develop **without** Neon.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+When ready:
+
+1. Create a **dedicated** Neon (or Supabase) project — do **not** reuse any other DB.
+2. Put the connection string in `.env.local` as `DATABASE_URL` (never commit it).
+3. Change Drizzle driver from `better-sqlite3` to Postgres (`drizzle-orm/neon-http` or `node-postgres`).
+4. Update `drizzle.config.ts` `dialect` to `postgresql`.
+5. Re-run migrations / seed against the new DB.
+
+Keep PascalCase columns (`UserID`, `CreatedBy`, `CreatedDateTime`, `ModifiedBy`, `ModifiedDateTime`).
+
+## Scope of this slice
+
+**In:** scaffold, brand tokens, login, logout, protected home, demo seed.
+
+**Out:** register, libraries, books, lending UI.
+
+---
+
+<div dir="rtl">
+
+## راهنمای فارسی
+
+```powershell
+cd F:\Soroush\app
+pnpm install
+pnpm db:setup
+pnpm dev
+```
+
+سپس در مرورگر بروید به: `http://localhost:3000`
+
+| فیلد | مقدار |
+|------|--------|
+| ایمیل | `demo@soroush.local` |
+| رمز عبور | `Demo1234!` |
+
+این تکه فقط اسکلت معماری و ورود است. ثبت‌نام، کتابخانه و امانت در تکه‌های بعدی می‌آید.
+
+دیتابیس فعلی فایل SQLite محلی است و به هیچ دیتابیس دیگری وصل نمی‌شود. بعداً می‌توان به Neon/Postgres اختصاصی همین پروژه مهاجرت کرد (جزئیات انگلیسی بالا).
+
+</div>
