@@ -1,11 +1,11 @@
 export const en = {
   loginTitle: "Sign in",
-  loginSubtitle: "Sign in to continue",
+  loginSubtitle: "Sign in with email, or request a temporary password for first access",
   email: "Email",
   password: "Password",
   submit: "Sign in",
   loggingIn: "Signing in…",
-  invalidCredentials: "Invalid email or password.",
+  invalidCredentials: "Invalid email or password — or the temporary password expired.",
   homeWelcome: "Welcome",
   homePlaceholder:
     "This is the architecture skeleton. Library and lending features arrive in later slices.",
@@ -14,4 +14,22 @@ export const en = {
   emailInvalid: "Enter a valid email",
   passwordRequired: "Password is required",
   passwordMin: "Password must be at least 8 characters",
+  requestTemp: "First access — get a temporary password",
+  requestingTemp: "Issuing temporary password…",
+  tempIssued:
+    "Temporary password issued. Locally, check the server console (and here when dev reveal is on).",
+  tempIssuedDevLabel: "Temporary password (dev only)",
+  hasPasswordHint: "This email already has a password — sign in with it.",
+  rateLimited: "Too many requests. Try again shortly.",
+  inviteError: "Could not issue a temporary password. Try again.",
+  setPasswordTitle: "Choose your password",
+  setPasswordSubtitle:
+    "Set a personal password for account security. Next sign-ins use this password.",
+  newPassword: "New password",
+  confirmPassword: "Confirm new password",
+  savePassword: "Save and continue",
+  savingPassword: "Saving…",
+  passwordMismatch: "Passwords do not match",
+  setPasswordError: "Could not save password. Try again.",
+  brandMotionHint: "Personal libraries, modern and calm",
 } as const;

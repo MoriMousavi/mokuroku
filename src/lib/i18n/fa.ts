@@ -1,11 +1,11 @@
 export const fa = {
   loginTitle: "ورود",
-  loginSubtitle: "برای ادامه وارد حساب خود شوید",
+  loginSubtitle: "با ایمیل وارد شوید یا برای اولین بار رمز موقت بگیرید",
   email: "ایمیل",
   password: "رمز عبور",
   submit: "ورود",
   loggingIn: "در حال ورود…",
-  invalidCredentials: "ایمیل یا رمز عبور نادرست است.",
+  invalidCredentials: "ایمیل یا رمز عبور نادرست است — یا رمز موقت منقضی شده.",
   homeWelcome: "خوش آمدید",
   homePlaceholder:
     "این نسخهٔ اسکلت است. امکانات کتابخانه و امانت در تکه‌های بعدی اضافه می‌شوند.",
@@ -14,4 +14,22 @@ export const fa = {
   emailInvalid: "ایمیل معتبر نیست",
   passwordRequired: "رمز عبور الزامی است",
   passwordMin: "رمز عبور حداقل ۸ کاراکتر باشد",
+  requestTemp: "اولین ورود — دریافت رمز موقت",
+  requestingTemp: "در حال صدور رمز موقت…",
+  tempIssued:
+    "رمز موقت صادر شد. در حالت محلی، آن را در کنسول سرور (و در صورت فعال بودن، همین‌جا) ببینید.",
+  tempIssuedDevLabel: "رمز موقت (فقط محیط توسعه)",
+  hasPasswordHint: "برای این ایمیل قبلاً رمز تنظیم شده — با همان رمز وارد شوید.",
+  rateLimited: "درخواست‌های زیاد. کمی بعد دوباره تلاش کنید.",
+  inviteError: "صدور رمز موقت ممکن نشد. دوباره تلاش کنید.",
+  setPasswordTitle: "انتخاب رمز عبور",
+  setPasswordSubtitle:
+    "برای امنیت حساب، یک رمز شخصی تنظیم کنید. ورود بعدی با همین رمز خواهد بود.",
+  newPassword: "رمز جدید",
+  confirmPassword: "تکرار رمز جدید",
+  savePassword: "ذخیره و ادامه",
+  savingPassword: "در حال ذخیره…",
+  passwordMismatch: "رمز و تکرار آن یکسان نیستند",
+  setPasswordError: "ذخیره رمز ممکن نشد. دوباره تلاش کنید.",
+  brandMotionHint: "کتابخانهٔ شخصی، به سبک امروز",
 } as const;

@@ -31,19 +31,27 @@ type FormValues = z.infer<ReturnType<typeof buildSchema>>;
 export function LoginForm({ messages }: { messages: Messages }) {
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [devTemp, setDevTemp] = useState<string | null>(null);
+  const [inviting, setInviting] = useState(false);
   const schema = buildSchema(messages);
 
   const {
     register,
     handleSubmit,
+    getValues,
+    setValue,
+    trigger,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { email: "", password: "" },
+    defaultValues: { email: "demo@soroush.local", password: "" },
   });
 
   async function onSubmit(values: FormValues) {
     setFormError(null);
+    setInfo(null);
+
     const result = await signIn("credentials", {
       email: values.email.trim().toLowerCase(),
       password: values.password,
@@ -59,10 +67,58 @@ export function LoginForm({ messages }: { messages: Messages }) {
     router.refresh();
   }
 
+  async function onRequestTemp() {
+    setFormError(null);
+    setInfo(null);
+    setDevTemp(null);
+
+    const emailOk = await trigger("email");
+    if (!emailOk) return;
+
+    const email = getValues("email").trim().toLowerCase();
+    setInviting(true);
+    try {
+      const res = await fetch("/api/auth/invite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const data = (await res.json()) as {
+        status?: string;
+        error?: string;
+        devTempPassword?: string;
+      };
+
+      if (res.status === 429) {
+        setFormError(messages.rateLimited);
+        return;
+      }
+      if (!res.ok) {
+        setFormError(messages.inviteError);
+        return;
+      }
+
+      if (data.status === "has_password") {
+        setInfo(messages.hasPasswordHint);
+        return;
+      }
+
+      setInfo(messages.tempIssued);
+      if (data.devTempPassword) {
+        setDevTemp(data.devTempPassword);
+        setValue("password", data.devTempPassword);
+      }
+    } catch {
+      setFormError(messages.inviteError);
+    } finally {
+      setInviting(false);
+    }
+  }
+
   return (
     <form
       onSubmit={handleSubmit(onSubmit)}
-      className="flex w-full flex-col gap-5"
+      className="mt-6 flex w-full flex-col gap-5"
       noValidate
     >
       <div className="flex flex-col gap-2">
@@ -99,14 +155,48 @@ export function LoginForm({ messages }: { messages: Messages }) {
         ) : null}
       </div>
 
+      {info ? (
+        <p
+          className="rounded-md bg-[var(--color-accent-soft)] px-3 py-2 text-sm leading-6 text-[var(--color-primary)]"
+          role="status"
+        >
+          {info}
+        </p>
+      ) : null}
+
+      {devTemp ? (
+        <p
+          className="rounded-md border border-dashed border-[var(--color-sand-deep)] bg-[var(--color-muted)] px-3 py-2 text-sm"
+          dir="ltr"
+          role="status"
+        >
+          <span className="block text-[var(--color-muted-foreground)]">
+            {messages.tempIssuedDevLabel}
+          </span>
+          <strong className="mt-1 block font-mono text-base tracking-wide text-[var(--color-primary)]">
+            {devTemp}
+          </strong>
+        </p>
+      ) : null}
+
       {formError ? (
         <p className="text-sm text-[var(--color-danger)]" role="alert">
           {formError}
         </p>
       ) : null}
 
-      <Button type="submit" disabled={isSubmitting} className="w-full">
+      <Button type="submit" disabled={isSubmitting || inviting} className="w-full">
         {isSubmitting ? messages.loggingIn : messages.submit}
+      </Button>
+
+      <Button
+        type="button"
+        variant="outline"
+        disabled={isSubmitting || inviting}
+        className="w-full"
+        onClick={onRequestTemp}
+      >
+        {inviting ? messages.requestingTemp : messages.requestTemp}
       </Button>
     </form>
   );

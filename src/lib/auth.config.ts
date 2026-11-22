@@ -16,23 +16,47 @@ export const authConfig = {
     authorized({ auth, request }) {
       const { pathname } = request.nextUrl;
       const isLoggedIn = !!auth?.user;
+      const mustChange = !!auth?.user?.mustChangePassword;
       const isLogin = pathname.startsWith("/login");
+      const isSetPassword = pathname.startsWith("/set-password");
       const isAuthApi = pathname.startsWith("/api/auth");
 
       if (isAuthApi) return true;
+
+      if (isLoggedIn && mustChange && !isSetPassword) {
+        return Response.redirect(new URL("/set-password", request.nextUrl));
+      }
+
+      if (isLoggedIn && !mustChange && isSetPassword) {
+        return Response.redirect(new URL("/", request.nextUrl));
+      }
+
       if (isLogin) {
         if (isLoggedIn) {
-          return Response.redirect(new URL("/", request.nextUrl));
+          const dest = mustChange ? "/set-password" : "/";
+          return Response.redirect(new URL(dest, request.nextUrl));
         }
         return true;
       }
+
+      if (isSetPassword) {
+        return isLoggedIn;
+      }
+
       return isLoggedIn;
     },
-    jwt({ token, user }) {
+    jwt({ token, user, trigger, session }) {
       if (user) {
         token.sub = user.id;
         token.name = user.name;
         token.email = user.email;
+        token.mustChangePassword = !!user.mustChangePassword;
+      }
+      if (trigger === "update" && session && typeof session === "object") {
+        const patch = session as { mustChangePassword?: boolean };
+        if (typeof patch.mustChangePassword === "boolean") {
+          token.mustChangePassword = patch.mustChangePassword;
+        }
       }
       return token;
     },
@@ -41,6 +65,7 @@ export const authConfig = {
         session.user.id = token.sub ?? "";
         session.user.name = token.name ?? null;
         session.user.email = token.email ?? null;
+        session.user.mustChangePassword = !!token.mustChangePassword;
       }
       return session;
     },

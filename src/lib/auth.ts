@@ -38,6 +38,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         if (!row || !row.IsActive) return null;
 
+        if (row.MustChangePassword && row.TempPasswordExpiresAt) {
+          const expires = Date.parse(row.TempPasswordExpiresAt);
+          if (!Number.isNaN(expires) && expires < Date.now()) {
+            return null;
+          }
+        }
+
         const ok = await compare(parsed.data.password, row.PasswordHash);
         if (!ok) return null;
 
@@ -45,6 +52,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           id: row.UserID,
           email: row.Email,
           name: row.DisplayName,
+          mustChangePassword: !!row.MustChangePassword,
         };
       },
     }),

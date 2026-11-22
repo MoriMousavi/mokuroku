@@ -1,23 +1,26 @@
-# Soroush / سروش — v0.1.0 (Login slice)
+# Soroush / سروش — v0.1.1 (Login polish)
 
 Independent personal project. **Never** connect this app to other databases or work systems.
 
 ## Stack (this slice)
 
 - Next.js (App Router) + TypeScript + Tailwind + shadcn-style UI
-- Auth.js (NextAuth) — credentials email + password
+- Auth.js (NextAuth) — credentials + **invite / temporary password** first access
 - Drizzle ORM + **SQLite** (`data/soroush.dev.sqlite`) via `better-sqlite3`
 - Zod + React Hook Form
 - Persian RTL default UI; i18n-ready (`src/lib/i18n`)
 
-## Demo credentials
+## Auth flow (no paid SMS/OTP)
 
-| Field | Value |
-|-------|-------|
-| Email | `demo@soroush.local` |
-| Password | `Demo1234!` |
+1. Open `/login` → enter email → **اولین ورود — دریافت رمز موقت**
+2. Server issues a temporary password (bcrypt-hashed), rate-limited
+3. Local/free path: temp password is printed in the **server console**; in dev it can also appear on the page (`AUTH_DEV_REVEAL_TEMP`)
+4. Sign in with email + temp password → forced `/set-password`
+5. After setting a personal password, home is unlocked
 
-## Run on Windows (local)
+Paid OTP is **not** required. Later free options (documented, not wired): email magic link (Auth.js), Resend free tier, Nodemailer + SMTP.
+
+## Demo
 
 ```powershell
 cd F:\Soroush\app
@@ -28,7 +31,9 @@ pnpm dev
 
 Open: [http://localhost:3000](http://localhost:3000)
 
-You should land on `/login`. After signing in, a protected placeholder home appears. Use **خروج** to log out.
+`pnpm db:seed` resets `demo@soroush.local` to **must-change-password** and prints a fresh temp password in the terminal.
+
+Or use the UI button **دریافت رمز موقت** with `demo@soroush.local` and read the Next.js terminal.
 
 ### Scripts
 
@@ -37,37 +42,26 @@ You should land on `/login`. After signing in, a protected placeholder home appe
 | `pnpm dev` | Next.js dev server |
 | `pnpm lint` | ESLint |
 | `pnpm db:push` | Apply Drizzle schema to SQLite |
-| `pnpm db:seed` | Seed demo user |
+| `pnpm db:seed` | Seed/reset demo invite user |
 | `pnpm db:setup` | push + seed |
 | `pnpm build` / `pnpm start` | Production build |
 
 ## Environment
 
-Copy `.env.example` → `.env.local` (already provided for local use):
+See `.env.example`. Local uses `.env.local`:
 
-- `AUTH_SECRET` — required for Auth.js
-- `AUTH_URL=http://localhost:3000`
-- `SQLITE_PATH=./data/soroush.dev.sqlite`
+- `AUTH_SECRET`, `AUTH_URL`, `SQLITE_PATH`
+- `AUTH_DEV_REVEAL_TEMP=true` — show temp password in invite API/UI (default on outside production)
 
 ## Switching to Postgres / Neon (later)
 
-This slice intentionally uses SQLite so you can develop **without** Neon.
+Same as v0.1.0: dedicated Neon project only; switch Drizzle dialect; never other DBs.
 
-When ready:
+## Scope
 
-1. Create a **dedicated** Neon (or Supabase) project — do **not** reuse any other DB.
-2. Put the connection string in `.env.local` as `DATABASE_URL` (never commit it).
-3. Change Drizzle driver from `better-sqlite3` to Postgres (`drizzle-orm/neon-http` or `node-postgres`).
-4. Update `drizzle.config.ts` `dialect` to `postgresql`.
-5. Re-run migrations / seed against the new DB.
+**In:** scaffold, brand UI polish, invite temp-password, set-password, logout, protected home.
 
-Keep PascalCase columns (`UserID`, `CreatedBy`, `CreatedDateTime`, `ModifiedBy`, `ModifiedDateTime`).
-
-## Scope of this slice
-
-**In:** scaffold, brand tokens, login, logout, protected home, demo seed.
-
-**Out:** register, libraries, books, lending UI.
+**Out:** register UI, libraries, books, lending, paid OTP/SMS.
 
 ---
 
@@ -82,15 +76,13 @@ pnpm db:setup
 pnpm dev
 ```
 
-سپس در مرورگر بروید به: `http://localhost:3000`
+آدرس: `http://localhost:3000`
 
-| فیلد | مقدار |
-|------|--------|
-| ایمیل | `demo@soroush.local` |
-| رمز عبور | `Demo1234!` |
+1. ایمیل `demo@soroush.local` را وارد کنید.
+2. روی «اولین ورود — دریافت رمز موقت» بزنید.
+3. رمز موقت را از کنسول سرور (یا باکس توسعه روی صفحه) بردارید و وارد شوید.
+4. رمز شخصی خود را در `/set-password` تنظیم کنید.
 
-این تکه فقط اسکلت معماری و ورود است. ثبت‌نام، کتابخانه و امانت در تکه‌های بعدی می‌آید.
-
-دیتابیس فعلی فایل SQLite محلی است و به هیچ دیتابیس دیگری وصل نمی‌شود. بعداً می‌توان به Neon/Postgres اختصاصی همین پروژه مهاجرت کرد (جزئیات انگلیسی بالا).
+بدون SMS پولی؛ فقط ایمیل + مسیر محلی رایگان.
 
 </div>

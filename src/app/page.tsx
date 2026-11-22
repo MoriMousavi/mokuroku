@@ -9,30 +9,41 @@ export default async function HomePage() {
   if (!session?.user) {
     redirect("/login");
   }
+  if (session.user.mustChangePassword) {
+    redirect("/set-password");
+  }
 
   const messages = t("fa");
   const displayName = session.user.name ?? session.user.email ?? "";
 
   return (
-    <main className="mx-auto flex min-h-full w-full max-w-2xl flex-col gap-8 px-6 py-16">
-      <header className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-sm text-[var(--color-muted-foreground)]">
-            {brand.APP_NAME}
-          </p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[var(--color-primary)]">
-            {messages.homeWelcome}
-            {displayName ? `، ${displayName}` : ""}
-          </h1>
-        </div>
-        <LogoutButton label={messages.logout} />
-      </header>
+    <main className="auth-shell">
+      <div className="auth-orb auth-orb--navy" aria-hidden />
+      <div className="auth-orb auth-orb--teal" aria-hidden />
+      <div className="auth-orb auth-orb--sand" aria-hidden />
 
-      <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-6 shadow-sm">
-        <p className="leading-8 text-[var(--color-muted-foreground)]">
-          {messages.homePlaceholder}
-        </p>
-      </section>
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-8">
+        <header className="auth-brand" style={{ marginBottom: 0, textAlign: "right" }}>
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-sm text-[var(--color-muted-foreground)]">
+                {brand.APP_NAME}
+              </p>
+              <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[var(--color-primary)]">
+                {messages.homeWelcome}
+                {displayName ? `، ${displayName}` : ""}
+              </h1>
+            </div>
+            <LogoutButton label={messages.logout} />
+          </div>
+        </header>
+
+        <section className="auth-panel" style={{ width: "100%" }}>
+          <p className="leading-8 text-[var(--color-muted-foreground)]">
+            {messages.homePlaceholder}
+          </p>
+        </section>
+      </div>
     </main>
   );
 }

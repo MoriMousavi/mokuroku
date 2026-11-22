@@ -1,8 +1,8 @@
 import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core";
 
 /**
- * Slice 1: Users only.
- * Column names are PascalCase per project convention (UserID, CreatedBy, …).
+ * Slice 1 (+ polish): Users with invite / must-change-password support.
+ * Column names are PascalCase per project convention.
  */
 export const users = sqliteTable("Users", {
   UserID: text("UserID").primaryKey(),
@@ -10,6 +10,10 @@ export const users = sqliteTable("Users", {
   PasswordHash: text("PasswordHash").notNull(),
   DisplayName: text("DisplayName").notNull(),
   IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
+  MustChangePassword: integer("MustChangePassword", { mode: "boolean" })
+    .notNull()
+    .default(true),
+  TempPasswordExpiresAt: text("TempPasswordExpiresAt"),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
   ModifiedBy: text("ModifiedBy").notNull(),
