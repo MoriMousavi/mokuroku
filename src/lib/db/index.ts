@@ -219,5 +219,35 @@ function migrateShelvesToSchemes() {
 
 migrateShelvesToSchemes();
 
+/** Legacy default scheme label was «عمومی» (ambiguous with privacy/public). */
+sqlite
+  .prepare(`UPDATE ShelfSchemes SET Name = ? WHERE Name = ?`)
+  .run("چیدمان اصلی", "عمومی");
+
+/** Heal duplicate IsDefault flags per owner (keep oldest). */
+{
+  const dups = sqlite
+    .prepare(
+      `SELECT OwnerUserID FROM Libraries
+       WHERE IsActive = 1 AND IsDefault = 1
+       GROUP BY OwnerUserID HAVING COUNT(*) > 1`,
+    )
+    .all() as Array<{ OwnerUserID: string }>;
+  for (const { OwnerUserID } of dups) {
+    const rows = sqlite
+      .prepare(
+        `SELECT LibraryID FROM Libraries
+         WHERE OwnerUserID = ? AND IsActive = 1 AND IsDefault = 1
+         ORDER BY CreatedDateTime ASC`,
+      )
+      .all(OwnerUserID) as Array<{ LibraryID: string }>;
+    for (const extra of rows.slice(1)) {
+      sqlite
+        .prepare(`UPDATE Libraries SET IsDefault = 0 WHERE LibraryID = ?`)
+        .run(extra.LibraryID);
+    }
+  }
+}
+
 export const db = drizzle(sqlite, { schema });
 export { sqlitePath };

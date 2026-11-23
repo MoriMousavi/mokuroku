@@ -10,6 +10,7 @@ import {
   type ShelfScheme,
 } from "@/lib/db/schema";
 import { moderateLibraryName } from "@/lib/moderation";
+import { DEFAULT_SCHEME_NAME } from "@/lib/library-defaults";
 import {
   createShelfScheme,
   ensureDefaultScheme,
@@ -18,7 +19,7 @@ import {
 
 /** Ensure the owner has a default library + default shelf scheme. */
 export async function ensureDefaultLibrary(ownerUserID: string): Promise<Library> {
-  const existingDefault = await db
+  const defaults = await db
     .select()
     .from(libraries)
     .where(
@@ -28,8 +29,22 @@ export async function ensureDefaultLibrary(ownerUserID: string): Promise<Library
         eq(libraries.IsActive, true),
       ),
     )
-    .limit(1)
-    .then((rows) => rows[0]);
+    .orderBy(asc(libraries.CreatedDateTime));
+
+  const existingDefault = defaults[0];
+  if (defaults.length > 1) {
+    const now = new Date().toISOString();
+    for (const extra of defaults.slice(1)) {
+      await db
+        .update(libraries)
+        .set({
+          IsDefault: false,
+          ModifiedBy: ownerUserID,
+          ModifiedDateTime: now,
+        })
+        .where(eq(libraries.LibraryID, extra.LibraryID));
+    }
+  }
 
   if (existingDefault) {
     await ensureDefaultScheme(existingDefault.LibraryID, ownerUserID);
@@ -133,11 +148,77 @@ export async function createLibrary(params: {
   const { scheme, shelf } = await createShelfScheme({
     libraryID,
     actorUserID: params.ownerUserID,
-    name: "عمومی",
+    name: DEFAULT_SCHEME_NAME,
     schemeKind: "custom",
     isDefault: true,
   });
   return { library, scheme, shelf };
+}
+
+export async function renameLibrary(params: {
+  libraryID: string;
+  ownerUserID: string;
+  name: string;
+}): Promise<Library> {
+  const name = params.name.trim();
+  if (!name) throw new Error("name_required");
+  const moderation = moderateLibraryName(name);
+  if (moderation.status === "rejected") throw new Error("name_rejected");
+
+  const library = await getOwnedLibrary(params.ownerUserID, params.libraryID);
+  if (!library) throw new Error("not_found");
+
+  const now = new Date().toISOString();
+  await db
+    .update(libraries)
+    .set({
+      Name: name,
+      NameModerationStatus: moderation.status,
+      ModifiedBy: params.ownerUserID,
+      ModifiedDateTime: now,
+    })
+    .where(eq(libraries.LibraryID, params.libraryID));
+
+  return {
+    ...library,
+    Name: name,
+    NameModerationStatus: moderation.status,
+  };
+}
+
+export async function setDefaultLibrary(params: {
+  libraryID: string;
+  ownerUserID: string;
+}): Promise<Library> {
+  const library = await getOwnedLibrary(params.ownerUserID, params.libraryID);
+  if (!library) throw new Error("not_found");
+
+  const now = new Date().toISOString();
+  await db
+    .update(libraries)
+    .set({
+      IsDefault: false,
+      ModifiedBy: params.ownerUserID,
+      ModifiedDateTime: now,
+    })
+    .where(
+      and(
+        eq(libraries.OwnerUserID, params.ownerUserID),
+        eq(libraries.IsActive, true),
+        eq(libraries.IsDefault, true),
+      ),
+    );
+
+  await db
+    .update(libraries)
+    .set({
+      IsDefault: true,
+      ModifiedBy: params.ownerUserID,
+      ModifiedDateTime: now,
+    })
+    .where(eq(libraries.LibraryID, params.libraryID));
+
+  return { ...library, IsDefault: true };
 }
 
 export async function getLibraryHomeSurface(
@@ -155,13 +236,4 @@ export async function getLibraryHomeSurface(
   return { library, scheme, shelves: shelfRows };
 }
 
-export function accessLevelLabelFa(level: string): string {
-  switch (level) {
-    case "public":
-      return "عمومی";
-    case "restricted":
-      return "محدود";
-    default:
-      return "خصوصی";
-  }
-}
+export { accessLevelLabelFa } from "@/lib/access-labels";

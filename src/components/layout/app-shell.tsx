@@ -12,6 +12,7 @@ export type NavLibrary = {
   LibraryID: string;
   Name: string;
   IsDefault: boolean;
+  AccessLevel?: string;
 };
 
 export function AppShell({
@@ -116,6 +117,12 @@ export function AppShell({
             {libraries.map((lib) => {
               const active = lib.LibraryID === activeLibraryID;
               const href = lib.IsDefault ? "/" : `/libraries/${lib.LibraryID}`;
+              const privacy =
+                lib.AccessLevel === "public"
+                  ? "عمومی"
+                  : lib.AccessLevel === "restricted"
+                    ? "محدود"
+                    : "خصوصی";
               return (
                 <li key={lib.LibraryID}>
                   <Link
@@ -123,7 +130,12 @@ export function AppShell({
                     className={cn("app-drawer__link", active && "is-active")}
                     onClick={() => setOpen(false)}
                   >
-                    <span>{lib.Name}</span>
+                    <span className="app-drawer__lib">
+                      <span className="app-drawer__lib-name">{lib.Name}</span>
+                      {lib.AccessLevel ? (
+                        <span className="app-drawer__privacy">{privacy}</span>
+                      ) : null}
+                    </span>
                     {lib.IsDefault ? (
                       <span className="app-drawer__badge">پیش‌فرض</span>
                     ) : null}

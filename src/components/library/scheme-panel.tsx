@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SHELF_SCHEME_KINDS } from "@/lib/db/schema";
 import type { Messages } from "@/lib/i18n";
+import { DEFAULT_SHELF_NAME } from "@/lib/library-defaults";
 import { schemeKindLabel } from "@/lib/scheme-labels";
 import { cn } from "@/lib/utils";
 
@@ -107,7 +108,8 @@ export function SchemePanel({
 
   async function createScheme() {
     setError(null);
-    if (!newName.trim()) {
+    const schemeName = newName.trim();
+    if (!schemeName) {
       setError(messages.schemeNameRequired);
       return;
     }
@@ -117,9 +119,11 @@ export function SchemePanel({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: newName.trim(),
+          name: schemeName,
           schemeKind: newKind,
           makeDefault,
+          // Always a real shelf seed — never reuse the scheme/layout name.
+          initialShelfName: DEFAULT_SHELF_NAME,
         }),
       });
       const data = (await res.json()) as {
@@ -140,20 +144,31 @@ export function SchemePanel({
         ...data.scheme,
         IsDefault: !!data.scheme.IsDefault,
       };
+      // Schemes live only in the tab list — never append to shelves.
       setSchemeList((prev) => {
-        const next = makeDefault
+        const cleared = makeDefault
           ? prev.map((s) => ({ ...s, IsDefault: false }))
-          : [...prev];
-        return [...next, scheme];
+          : prev;
+        return [...cleared, scheme];
       });
-      setSchemeShelves(
-        scheme.ShelfSchemeID,
-        data.shelf ? [data.shelf] : [],
-      );
+
+      const seedShelf =
+        data.shelf && data.shelf.Name !== schemeName
+          ? { ShelfID: data.shelf.ShelfID, Name: data.shelf.Name }
+          : data.shelf
+            ? { ShelfID: data.shelf.ShelfID, Name: DEFAULT_SHELF_NAME }
+            : { ShelfID: `seed-${scheme.ShelfSchemeID}`, Name: DEFAULT_SHELF_NAME };
+
+      setShelvesByScheme((prev) => ({
+        ...prev,
+        [scheme.ShelfSchemeID]: [seedShelf],
+      }));
       setActiveID(scheme.ShelfSchemeID);
       setShowCreate(false);
       setNewName("");
       setMakeDefault(false);
+      setEditingShelfID(null);
+      setNewShelfName("");
     } finally {
       setMutating(false);
     }
@@ -316,6 +331,7 @@ export function SchemePanel({
 
   return (
     <section className="scheme-stage" aria-label={messages.schemesLabel}>
+      <p className="scheme-section-label">{messages.schemesLabel}</p>
       <div className="scheme-toolbar">
         <div
           className="scheme-segment"
@@ -328,6 +344,7 @@ export function SchemePanel({
               type="button"
               role="tab"
               aria-selected={scheme.ShelfSchemeID === active.ShelfSchemeID}
+              title={scheme.Name}
               className={cn(
                 "scheme-segment__item",
                 scheme.ShelfSchemeID === active.ShelfSchemeID && "is-active",
@@ -354,6 +371,7 @@ export function SchemePanel({
               type="button"
               className="scheme-icon-btn"
               aria-label={messages.schemeRename}
+              title={messages.schemeRename}
               aria-expanded={menuOpen}
               disabled={mutating}
               onClick={() => {
@@ -393,6 +411,7 @@ export function SchemePanel({
             type="button"
             className="scheme-icon-btn scheme-icon-btn--primary"
             aria-label={messages.schemeCreate}
+            title={messages.schemeCreate}
             disabled={mutating}
             onClick={() => {
               setShowCreate((v) => !v);
@@ -497,6 +516,7 @@ export function SchemePanel({
       ) : null}
 
       <div className="shelf-rail" aria-label={messages.shelvesLabel}>
+        <p className="scheme-section-label">{messages.shelvesLabel}</p>
         {shelves.map((shelf) => (
           <article
             key={shelf.ShelfID}
@@ -569,8 +589,15 @@ export function SchemePanel({
             placeholder={messages.shelfName}
             disabled={mutating}
             autoComplete="off"
+            aria-label={messages.shelfAdd}
           />
-          <Button type="submit" size="sm" disabled={mutating}>
+          <Button
+            type="submit"
+            size="sm"
+            disabled={mutating}
+            title={messages.shelfAdd}
+            aria-label={messages.shelfAdd}
+          >
             {mutating && newShelfName === ""
               ? messages.shelfAdding
               : messages.shelfAdd}

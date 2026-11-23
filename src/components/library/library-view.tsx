@@ -1,5 +1,5 @@
-import { accessLevelLabelFa } from "@/lib/libraries";
 import type { Messages } from "@/lib/i18n";
+import { LibraryHeader } from "@/components/library/library-header";
 import {
   SchemePanel,
   type SchemePanelScheme,
@@ -10,6 +10,7 @@ export function LibraryView({
   libraryID,
   name,
   accessLevel,
+  isDefault = false,
   schemes,
   activeSchemeID,
   shelves,
@@ -23,16 +24,16 @@ export function LibraryView({
   activeSchemeID: string;
   shelves: SchemePanelShelf[];
   messages: Messages;
-  ownerLabel?: string;
 }) {
   return (
     <div className="library-stage">
-      <header className="library-hero">
-        <div className="library-hero__row">
-          <h1 className="library-hero__title">{name}</h1>
-          <span className="privacy-chip">{accessLevelLabelFa(accessLevel)}</span>
-        </div>
-      </header>
+      <LibraryHeader
+        libraryID={libraryID}
+        name={name}
+        accessLevel={accessLevel}
+        isDefault={isDefault}
+        messages={messages}
+      />
 
       <SchemePanel
         libraryID={libraryID}

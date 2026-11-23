@@ -477,12 +477,15 @@ button {
 .library-hero__row {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: 0.65rem 0.85rem;
 }
 
 .library-hero__title {
   margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
   font-size: clamp(1.9rem, 6.5vw, 2.55rem);
   font-weight: var(--font-weight-bold);
   letter-spacing: -0.03em;
@@ -490,15 +493,63 @@ button {
   color: var(--color-primary);
 }
 
-.privacy-chip {
-  display: inline-flex;
+.library-hero__edit {
+  flex: 1 1 auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  padding: 0.2rem 0.65rem;
-  border-radius: 999px;
-  background: rgba(47, 127, 120, 0.12);
-  color: var(--color-accent);
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.library-hero__menu {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.library-hero__pop {
+  inset-inline-end: 0;
+}
+
+.library-privacy-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0.25rem 0 0;
+  padding: 0.45rem 0.7rem 0.2rem;
+  border-top: 1px solid var(--color-border);
   font-size: 0.75rem;
-  font-weight: var(--font-weight-medium);
+  color: var(--color-muted-foreground);
+}
+
+.scheme-section-label {
+  margin: 0 0 0.45rem;
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.02em;
+  color: var(--color-muted-foreground);
+}
+
+.app-drawer__lib {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.app-drawer__lib-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 12rem;
+}
+
+.app-drawer__privacy {
+  font-size: 0.68rem;
+  font-weight: var(--font-weight-normal);
+  color: var(--color-muted-foreground);
 }
 
 .library-surface--form {

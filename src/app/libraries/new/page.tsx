@@ -25,6 +25,7 @@ export default async function NewLibraryPage() {
         LibraryID: lib.LibraryID,
         Name: lib.Name,
         IsDefault: !!lib.IsDefault,
+        AccessLevel: lib.AccessLevel,
       }))}
       labels={appShellLabels(messages)}
     >

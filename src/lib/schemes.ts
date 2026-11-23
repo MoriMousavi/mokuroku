@@ -11,10 +11,14 @@ import {
   type ShelfScheme,
   type ShelfSchemeKind,
 } from "@/lib/db/schema";
+import {
+  DEFAULT_SCHEME_NAME,
+  DEFAULT_SHELF_NAME,
+} from "@/lib/library-defaults";
 import { moderateLibraryName } from "@/lib/moderation";
 
-const DEFAULT_SCHEME_NAME = "عمومی";
-const DEFAULT_SHELF_NAME = "قفسه اصلی";
+export { DEFAULT_SCHEME_NAME, DEFAULT_SHELF_NAME };
+
 const READ_TTL_MS = 8_000;
 
 export function isShelfSchemeKind(value: string): value is ShelfSchemeKind {

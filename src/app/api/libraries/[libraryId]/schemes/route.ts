@@ -3,6 +3,7 @@ import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { getOwnedLibrary } from "@/lib/libraries";
 import { SHELF_SCHEME_KINDS } from "@/lib/db/schema";
+import { DEFAULT_SHELF_NAME } from "@/lib/library-defaults";
 import { createShelfScheme, listLibrarySchemes } from "@/lib/schemes";
 import { takeToken } from "@/lib/rate-limit";
 
@@ -76,13 +77,20 @@ export async function POST(request: Request, context: RouteContext) {
   }
 
   try {
+    // Seed shelf must stay a shelf label — never the layout/scheme name.
+    const seedShelfName =
+      parsed.data.initialShelfName?.trim() &&
+      parsed.data.initialShelfName.trim() !== parsed.data.name.trim()
+        ? parsed.data.initialShelfName.trim()
+        : DEFAULT_SHELF_NAME;
+
     const { scheme, shelf } = await createShelfScheme({
       libraryID: libraryId,
       actorUserID: session.user.id,
       name: parsed.data.name,
       schemeKind: parsed.data.schemeKind,
       isDefault: !!parsed.data.makeDefault,
-      initialShelfName: parsed.data.initialShelfName,
+      initialShelfName: seedShelfName,
     });
 
     return NextResponse.json({
@@ -91,7 +99,7 @@ export async function POST(request: Request, context: RouteContext) {
         ShelfSchemeID: scheme.ShelfSchemeID,
         Name: scheme.Name,
         SchemeKind: scheme.SchemeKind,
-        IsDefault: scheme.IsDefault,
+        IsDefault: !!scheme.IsDefault,
       },
       shelf: { ShelfID: shelf.ShelfID, Name: shelf.Name },
     });

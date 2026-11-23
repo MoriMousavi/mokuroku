@@ -58,6 +58,7 @@ export default async function LibraryPage({ params }: PageProps) {
         LibraryID: lib.LibraryID,
         Name: lib.Name,
         IsDefault: !!lib.IsDefault,
+        AccessLevel: lib.AccessLevel,
       }))}
       activeLibraryID={library.LibraryID}
       labels={appShellLabels(messages)}
@@ -66,6 +67,7 @@ export default async function LibraryPage({ params }: PageProps) {
         libraryID={library.LibraryID}
         name={library.Name}
         accessLevel={library.AccessLevel}
+        isDefault={!!library.IsDefault}
         schemes={(schemes.length ? schemes : [defaultScheme]).map((s) => ({
           ShelfSchemeID: s.ShelfSchemeID,
           Name: s.Name,
