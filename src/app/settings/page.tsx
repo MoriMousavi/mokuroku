@@ -1,0 +1,60 @@
+import { auth } from "@/lib/auth";
+import { t } from "@/lib/i18n";
+import { ensureDefaultLibrary, listOwnerLibraries } from "@/lib/libraries";
+import { appShellLabels } from "@/lib/nav";
+import {
+  ensureDefaultScheme,
+  listLibrarySchemes,
+} from "@/lib/schemes";
+import { AppShell } from "@/components/layout/app-shell";
+import { ShelfGridSettings } from "@/components/settings/shelf-grid-settings";
+import { redirect } from "next/navigation";
+
+export default async function SettingsPage() {
+  const session = await auth();
+  if (!session?.user?.id) {
+    redirect("/login");
+  }
+  if (session.user.mustChangePassword) {
+    redirect("/set-password");
+  }
+
+  const messages = t("fa");
+  const defaultLibrary = await ensureDefaultLibrary(session.user.id);
+  const libraries = await listOwnerLibraries(session.user.id);
+  const schemes = await listLibrarySchemes(defaultLibrary.LibraryID);
+  let defaultScheme =
+    schemes.find((s) => s.IsDefault) ?? schemes[0] ?? null;
+  if (!defaultScheme) {
+    defaultScheme = await ensureDefaultScheme(
+      defaultLibrary.LibraryID,
+      session.user.id,
+    );
+  }
+
+  return (
+    <AppShell
+      libraries={libraries.map((lib) => ({
+        LibraryID: lib.LibraryID,
+        Name: lib.Name,
+        IsDefault: !!lib.IsDefault,
+        AccessLevel: lib.AccessLevel,
+      }))}
+      activeLibraryID={defaultLibrary.LibraryID}
+      labels={appShellLabels(messages)}
+    >
+      <section className="library-hero">
+        <h1 className="library-hero__title">{messages.settingsTitle}</h1>
+        <p className="library-hero__meta">{messages.settingsSubtitle}</p>
+      </section>
+
+      <ShelfGridSettings
+        schemeID={defaultScheme.ShelfSchemeID}
+        schemeName={defaultScheme.Name}
+        gridColumns={defaultScheme.GridColumns ?? 1}
+        gridRows={defaultScheme.GridRows ?? 0}
+        messages={messages}
+      />
+    </AppShell>
+  );
+}

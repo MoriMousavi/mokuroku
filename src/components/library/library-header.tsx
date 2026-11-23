@@ -1,24 +1,39 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { MoreHorizontal } from "lucide-react";
+import { MoreHorizontal, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { accessLevelLabelFa } from "@/lib/access-labels";
+import { SHELF_SCHEME_KINDS } from "@/lib/db/schema";
 import type { Messages } from "@/lib/i18n";
+import { DEFAULT_SHELF_NAME } from "@/lib/library-defaults";
+import { schemeKindLabel } from "@/lib/scheme-labels";
+import { cn } from "@/lib/utils";
+import type { SchemePanelScheme } from "@/components/library/scheme-panel";
 
 export function LibraryHeader({
   libraryID,
   name: initialName,
   accessLevel,
   isDefault,
+  schemes,
+  activeSchemeID,
+  onSelectScheme,
+  onSchemeCreated,
   messages,
 }: {
   libraryID: string;
   name: string;
   accessLevel: string;
   isDefault: boolean;
+  schemes: SchemePanelScheme[];
+  activeSchemeID: string;
+  onSelectScheme: (schemeID: string) => void;
+  onSchemeCreated: (scheme: SchemePanelScheme) => void;
   messages: Messages;
 }) {
   const router = useRouter();
@@ -26,8 +41,16 @@ export function LibraryHeader({
   const [draft, setDraft] = useState(initialName);
   const [editing, setEditing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [showCreateScheme, setShowCreateScheme] = useState(false);
+  const [newSchemeName, setNewSchemeName] = useState("");
+  const [newSchemeKind, setNewSchemeKind] =
+    useState<(typeof SHELF_SCHEME_KINDS)[number]>("custom");
+  const [makeSchemeDefault, setMakeSchemeDefault] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const activeScheme =
+    schemes.find((s) => s.ShelfSchemeID === activeSchemeID) ?? schemes[0];
 
   async function saveRename() {
     setError(null);
@@ -89,6 +112,53 @@ export function LibraryHeader({
     }
   }
 
+  async function createScheme() {
+    setError(null);
+    const schemeName = newSchemeName.trim();
+    if (!schemeName) {
+      setError(messages.schemeNameRequired);
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/libraries/${libraryID}/schemes`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: schemeName,
+          schemeKind: newSchemeKind,
+          makeDefault: makeSchemeDefault,
+          initialShelfName: DEFAULT_SHELF_NAME,
+        }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        scheme?: SchemePanelScheme;
+      };
+      if (!res.ok || !data.scheme) {
+        setError(
+          data.error === "name_rejected"
+            ? messages.libraryNameRejected
+            : messages.schemeCreateError,
+        );
+        return;
+      }
+      const scheme: SchemePanelScheme = {
+        ...data.scheme,
+        IsDefault: !!data.scheme.IsDefault,
+        GridColumns: data.scheme.GridColumns ?? 1,
+        GridRows: data.scheme.GridRows ?? 0,
+      };
+      onSchemeCreated(scheme);
+      setShowCreateScheme(false);
+      setNewSchemeName("");
+      setMakeSchemeDefault(false);
+      setMenuOpen(false);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <header className="library-hero">
       <div className="library-hero__row">
@@ -133,17 +203,25 @@ export function LibraryHeader({
             </Button>
           </div>
         ) : (
-          <h1 className="library-hero__title">{name}</h1>
+          <div className="library-hero__title-wrap">
+            <h1 className="library-hero__title">{name}</h1>
+            {activeScheme ? (
+              <p className="library-hero__scheme">{activeScheme.Name}</p>
+            ) : null}
+          </div>
         )}
 
         <div className="library-hero__menu">
           <button
             type="button"
             className="scheme-icon-btn"
-            aria-label={messages.libraryRename}
+            aria-label={messages.libraryMenu}
             aria-expanded={menuOpen}
             disabled={busy}
-            onClick={() => setMenuOpen((v) => !v)}
+            onClick={() => {
+              setMenuOpen((v) => !v);
+              setShowCreateScheme(false);
+            }}
           >
             <MoreHorizontal size={18} strokeWidth={2} />
           </button>
@@ -169,6 +247,48 @@ export function LibraryHeader({
                   {messages.librarySetDefault}
                 </button>
               ) : null}
+
+              <p className="library-menu__section">{messages.schemesLabel}</p>
+              {schemes.map((scheme) => (
+                <button
+                  key={scheme.ShelfSchemeID}
+                  type="button"
+                  role="menuitem"
+                  className={cn(
+                    scheme.ShelfSchemeID === activeSchemeID && "is-active",
+                  )}
+                  onClick={() => {
+                    onSelectScheme(scheme.ShelfSchemeID);
+                    setMenuOpen(false);
+                  }}
+                >
+                  {scheme.Name}
+                  {scheme.IsDefault ? (
+                    <span className="app-drawer__badge">{messages.defaultBadge}</span>
+                  ) : null}
+                </button>
+              ))}
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setShowCreateScheme(true);
+                  setMenuOpen(false);
+                }}
+              >
+                {messages.schemeCreate}
+              </button>
+
+              <Link
+                href="/settings"
+                role="menuitem"
+                className="library-menu__settings"
+                onClick={() => setMenuOpen(false)}
+              >
+                <Settings size={14} strokeWidth={2} aria-hidden />
+                <span>{messages.navSettings}</span>
+              </Link>
+
               <p className="library-privacy-note">
                 <span>{messages.libraryPrivacy}</span>
                 <span>{accessLevelLabelFa(accessLevel)}</span>
@@ -177,6 +297,68 @@ export function LibraryHeader({
           ) : null}
         </div>
       </div>
+
+      {showCreateScheme ? (
+        <div className="scheme-sheet">
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="scheme-name-quick">{messages.schemeName}</Label>
+              <Input
+                id="scheme-name-quick"
+                value={newSchemeName}
+                onChange={(e) => setNewSchemeName(e.target.value)}
+                maxLength={120}
+                autoFocus
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="scheme-kind-quick">{messages.schemeKind}</Label>
+              <select
+                id="scheme-kind-quick"
+                className="scheme-select"
+                value={newSchemeKind}
+                onChange={(e) =>
+                  setNewSchemeKind(
+                    e.target.value as (typeof SHELF_SCHEME_KINDS)[number],
+                  )
+                }
+              >
+                {SHELF_SCHEME_KINDS.map((kind) => (
+                  <option key={kind} value={kind}>
+                    {schemeKindLabel(kind, messages)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={makeSchemeDefault}
+                onChange={(e) => setMakeSchemeDefault(e.target.checked)}
+              />
+              {messages.schemeSetDefault}
+            </label>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                disabled={busy}
+                onClick={() => void createScheme()}
+              >
+                {busy ? messages.schemeCreating : messages.schemeCreateSubmit}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => setShowCreateScheme(false)}
+              >
+                {messages.cancel}
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {error ? (
         <p className="scheme-error" role="alert">
           {error}

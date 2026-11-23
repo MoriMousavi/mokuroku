@@ -10,6 +10,7 @@ import {
   Menu,
   Plus,
   Search,
+  Settings,
   X,
 } from "lucide-react";
 import { signOut } from "next-auth/react";
@@ -79,6 +80,12 @@ export function AppShell({
       label: labels.borrowed,
       icon: BookMarked,
       active: pathname === "/lending/in",
+    },
+    {
+      href: "/settings",
+      label: labels.settings,
+      icon: Settings,
+      active: pathname === "/settings",
     },
   ];
 

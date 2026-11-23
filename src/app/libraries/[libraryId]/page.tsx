@@ -3,6 +3,7 @@ import { t } from "@/lib/i18n";
 import {
   countBooksByShelfIDs,
   ensureLibraryCatalog,
+  listLibraryBooks,
 } from "@/lib/books";
 import { getOwnedLibrary, listOwnerLibraries } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
@@ -62,6 +63,7 @@ export default async function LibraryPage({ params }: PageProps) {
 
   const shelfRows = await listSchemeShelves(defaultScheme.ShelfSchemeID);
   const counts = await countBooksByShelfIDs(shelfRows.map((s) => s.ShelfID));
+  const books = await listLibraryBooks(library.LibraryID);
 
   return (
     <AppShell
@@ -93,6 +95,7 @@ export default async function LibraryPage({ params }: PageProps) {
           Name: s.Name,
           BookCount: counts[s.ShelfID] ?? 0,
         }))}
+        books={books}
         messages={messages}
       />
     </AppShell>

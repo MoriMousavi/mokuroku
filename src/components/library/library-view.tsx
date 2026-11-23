@@ -1,19 +1,24 @@
-import type { Messages } from "@/lib/i18n";
+"use client";
+
+import { useMemo, useState } from "react";
 import { LibraryHeader } from "@/components/library/library-header";
 import {
   SchemePanel,
   type SchemePanelScheme,
   type SchemePanelShelf,
 } from "@/components/library/scheme-panel";
+import type { ShelfBookVisual } from "@/components/library/shelf-books";
+import type { Messages } from "@/lib/i18n";
 
 export function LibraryView({
   libraryID,
   name,
   accessLevel,
   isDefault = false,
-  schemes,
-  activeSchemeID,
-  shelves,
+  schemes: initialSchemes,
+  activeSchemeID: initialSchemeID,
+  shelves: initialShelves,
+  books,
   messages,
 }: {
   libraryID: string;
@@ -23,8 +28,65 @@ export function LibraryView({
   schemes: SchemePanelScheme[];
   activeSchemeID: string;
   shelves: SchemePanelShelf[];
+  books: ShelfBookVisual[];
   messages: Messages;
 }) {
+  const [schemes, setSchemes] = useState(initialSchemes);
+  const [activeSchemeID, setActiveSchemeID] = useState(initialSchemeID);
+  const [shelves, setShelves] = useState(initialShelves);
+  const [shelvesCache, setShelvesCache] = useState<
+    Record<string, SchemePanelShelf[]>
+  >(() => ({ [initialSchemeID]: initialShelves }));
+
+  const booksByShelf = useMemo(() => {
+    const map: Record<string, ShelfBookVisual[]> = {};
+    for (const book of books) {
+      if (!book.ShelfID) continue;
+      if (!map[book.ShelfID]) map[book.ShelfID] = [];
+      map[book.ShelfID]!.push(book);
+    }
+    return map;
+  }, [books]);
+
+  async function selectScheme(schemeID: string) {
+    if (schemeID === activeSchemeID) return;
+    setActiveSchemeID(schemeID);
+    if (shelvesCache[schemeID]) {
+      setShelves(shelvesCache[schemeID]!);
+      return;
+    }
+    const res = await fetch(`/api/schemes/${schemeID}/shelves`);
+    const data = (await res.json()) as { shelves?: SchemePanelShelf[] };
+    if (res.ok && data.shelves) {
+      setShelvesCache((prev) => ({ ...prev, [schemeID]: data.shelves! }));
+      setShelves(data.shelves);
+    }
+  }
+
+  function onSchemeCreated(scheme: SchemePanelScheme) {
+    setSchemes((prev) => {
+      const cleared = scheme.IsDefault
+        ? prev.map((s) => ({ ...s, IsDefault: false }))
+        : prev;
+      return [...cleared, scheme];
+    });
+    setActiveSchemeID(scheme.ShelfSchemeID);
+    const empty: SchemePanelShelf[] = [];
+    setShelves(empty);
+    setShelvesCache((prev) => ({ ...prev, [scheme.ShelfSchemeID]: empty }));
+    void (async () => {
+      const res = await fetch(`/api/schemes/${scheme.ShelfSchemeID}/shelves`);
+      const data = (await res.json()) as { shelves?: SchemePanelShelf[] };
+      if (res.ok && data.shelves) {
+        setShelvesCache((prev) => ({
+          ...prev,
+          [scheme.ShelfSchemeID]: data.shelves!,
+        }));
+        setShelves(data.shelves);
+      }
+    })();
+  }
+
   return (
     <div className="library-stage">
       <LibraryHeader
@@ -33,14 +95,21 @@ export function LibraryView({
         name={name}
         accessLevel={accessLevel}
         isDefault={isDefault}
+        schemes={schemes}
+        activeSchemeID={activeSchemeID}
+        onSelectScheme={(id) => void selectScheme(id)}
+        onSchemeCreated={onSchemeCreated}
         messages={messages}
       />
 
       <SchemePanel
+        key={activeSchemeID}
         libraryID={libraryID}
         schemes={schemes}
-        initialSchemeID={activeSchemeID}
+        activeSchemeID={activeSchemeID}
         initialShelves={shelves}
+        booksByShelf={booksByShelf}
+        schemeNames={schemes.map((s) => s.Name)}
         messages={messages}
       />
     </div>

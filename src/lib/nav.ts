@@ -12,6 +12,7 @@ export function appShellLabels(messages: Messages) {
     readingQueue: messages.navReadingQueue,
     lent: messages.navLent,
     borrowed: messages.navBorrowed,
+    settings: messages.navSettings,
     searchPlaceholder: messages.searchPlaceholder,
     searchAllLibraries: messages.searchAllLibraries,
     searchEmpty: messages.searchEmpty,
