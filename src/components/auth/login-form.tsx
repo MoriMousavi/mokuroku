@@ -171,7 +171,7 @@ export function LoginForm({ messages }: { messages: Messages }) {
           role="status"
         >
           <span className="block text-[var(--color-muted-foreground)]">
-            {messages.tempIssuedDevLabel}
+            {messages.tempPasswordLabel}
           </span>
           <strong className="mt-1 block font-mono text-base tracking-wide text-[var(--color-primary)]">
             {devTemp}

@@ -6,10 +6,6 @@ export function appShellLabels(messages: Messages) {
     closeMenu: messages.closeMenu,
     libraries: messages.navLibraries,
     addLibrary: messages.navAddLibrary,
-    comingSoon: messages.navComingSoon,
-    explore: messages.navExplore,
-    reading: messages.navReading,
-    lending: messages.navLending,
     logout: messages.logout,
   };
 }

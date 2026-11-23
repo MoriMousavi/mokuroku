@@ -4,80 +4,19 @@ import { brand } from "@/lib/brand";
 import { db } from "@/lib/db";
 import {
   libraries,
-  shelves,
   type Library,
   type LibraryAccessLevel,
   type Shelf,
+  type ShelfScheme,
 } from "@/lib/db/schema";
 import { moderateLibraryName } from "@/lib/moderation";
+import {
+  createShelfScheme,
+  ensureDefaultScheme,
+  listSchemeShelves,
+} from "@/lib/schemes";
 
-const DEFAULT_SHELF_NAME = "قفسه اصلی";
-
-async function createDefaultShelf(
-  libraryID: string,
-  actorUserID: string,
-): Promise<Shelf> {
-  const now = new Date().toISOString();
-  const row: Shelf = {
-    ShelfID: randomUUID(),
-    LibraryID: libraryID,
-    Name: DEFAULT_SHELF_NAME,
-    AccessLevel: "inherit_library",
-    SortOrder: 0,
-    IsDefault: true,
-    IsActive: true,
-    CreatedBy: actorUserID,
-    CreatedDateTime: now,
-    ModifiedBy: actorUserID,
-    ModifiedDateTime: now,
-  };
-  await db.insert(shelves).values(row);
-  return row;
-}
-
-async function ensureDefaultShelf(
-  libraryID: string,
-  actorUserID: string,
-): Promise<Shelf> {
-  const existing = await db
-    .select()
-    .from(shelves)
-    .where(
-      and(
-        eq(shelves.LibraryID, libraryID),
-        eq(shelves.IsDefault, true),
-        eq(shelves.IsActive, true),
-      ),
-    )
-    .limit(1)
-    .then((rows) => rows[0]);
-
-  if (existing) return existing;
-
-  const anyShelf = await db
-    .select()
-    .from(shelves)
-    .where(and(eq(shelves.LibraryID, libraryID), eq(shelves.IsActive, true)))
-    .limit(1)
-    .then((rows) => rows[0]);
-
-  if (anyShelf) {
-    const now = new Date().toISOString();
-    await db
-      .update(shelves)
-      .set({
-        IsDefault: true,
-        ModifiedBy: actorUserID,
-        ModifiedDateTime: now,
-      })
-      .where(eq(shelves.ShelfID, anyShelf.ShelfID));
-    return { ...anyShelf, IsDefault: true };
-  }
-
-  return createDefaultShelf(libraryID, actorUserID);
-}
-
-/** Ensure the owner has a default library + default shelf. */
+/** Ensure the owner has a default library + default shelf scheme. */
 export async function ensureDefaultLibrary(ownerUserID: string): Promise<Library> {
   const existingDefault = await db
     .select()
@@ -93,7 +32,7 @@ export async function ensureDefaultLibrary(ownerUserID: string): Promise<Library
     .then((rows) => rows[0]);
 
   if (existingDefault) {
-    await ensureDefaultShelf(existingDefault.LibraryID, ownerUserID);
+    await ensureDefaultScheme(existingDefault.LibraryID, ownerUserID);
     return existingDefault;
   }
 
@@ -116,7 +55,7 @@ export async function ensureDefaultLibrary(ownerUserID: string): Promise<Library
         ModifiedDateTime: now,
       })
       .where(eq(libraries.LibraryID, anyActive.LibraryID));
-    await ensureDefaultShelf(anyActive.LibraryID, ownerUserID);
+    await ensureDefaultScheme(anyActive.LibraryID, ownerUserID);
     return { ...anyActive, IsDefault: true };
   }
 
@@ -158,20 +97,12 @@ export async function getOwnedLibrary(
   return row ?? null;
 }
 
-export async function listLibraryShelves(libraryID: string): Promise<Shelf[]> {
-  return db
-    .select()
-    .from(shelves)
-    .where(and(eq(shelves.LibraryID, libraryID), eq(shelves.IsActive, true)))
-    .orderBy(asc(shelves.SortOrder), asc(shelves.CreatedDateTime));
-}
-
 export async function createLibrary(params: {
   ownerUserID: string;
   name: string;
   accessLevel: LibraryAccessLevel;
   isDefault?: boolean;
-}): Promise<{ library: Library; shelf: Shelf }> {
+}): Promise<{ library: Library; scheme: ShelfScheme; shelf: Shelf }> {
   const name = params.name.trim();
   if (!name) {
     throw new Error("name_required");
@@ -199,8 +130,29 @@ export async function createLibrary(params: {
   };
 
   await db.insert(libraries).values(library);
-  const shelf = await createDefaultShelf(libraryID, params.ownerUserID);
-  return { library, shelf };
+  const { scheme, shelf } = await createShelfScheme({
+    libraryID,
+    actorUserID: params.ownerUserID,
+    name: "عمومی",
+    schemeKind: "custom",
+    isDefault: true,
+  });
+  return { library, scheme, shelf };
+}
+
+export async function getLibraryHomeSurface(
+  ownerUserID: string,
+  libraryID: string,
+): Promise<{
+  library: Library;
+  scheme: ShelfScheme;
+  shelves: Shelf[];
+} | null> {
+  const library = await getOwnedLibrary(ownerUserID, libraryID);
+  if (!library) return null;
+  const scheme = await ensureDefaultScheme(library.LibraryID, ownerUserID);
+  const shelfRows = await listSchemeShelves(scheme.ShelfSchemeID);
+  return { library, scheme, shelves: shelfRows };
 }
 
 export function accessLevelLabelFa(level: string): string {

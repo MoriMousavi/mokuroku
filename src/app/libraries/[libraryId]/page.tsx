@@ -3,10 +3,14 @@ import { t } from "@/lib/i18n";
 import {
   ensureDefaultLibrary,
   getOwnedLibrary,
-  listLibraryShelves,
   listOwnerLibraries,
 } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
+import {
+  ensureDefaultScheme,
+  listLibrarySchemes,
+  listSchemeShelves,
+} from "@/lib/schemes";
 import { AppShell } from "@/components/layout/app-shell";
 import { LibraryView } from "@/components/library/library-view";
 import { notFound, redirect } from "next/navigation";
@@ -38,7 +42,12 @@ export default async function LibraryPage({ params }: PageProps) {
   }
 
   const libraries = await listOwnerLibraries(session.user.id);
-  const shelfRows = await listLibraryShelves(library.LibraryID);
+  const defaultScheme = await ensureDefaultScheme(
+    library.LibraryID,
+    session.user.id,
+  );
+  const schemes = await listLibrarySchemes(library.LibraryID);
+  const shelfRows = await listSchemeShelves(defaultScheme.ShelfSchemeID);
   const displayName = session.user.name ?? session.user.email ?? "";
 
   return (
@@ -52,10 +61,21 @@ export default async function LibraryPage({ params }: PageProps) {
       labels={appShellLabels(messages)}
     >
       <LibraryView
+        libraryID={library.LibraryID}
         name={library.Name}
         accessLevel={library.AccessLevel}
         isDefault={!!library.IsDefault}
-        shelfNames={shelfRows.map((s) => s.Name)}
+        schemes={schemes.map((s) => ({
+          ShelfSchemeID: s.ShelfSchemeID,
+          Name: s.Name,
+          SchemeKind: s.SchemeKind,
+          IsDefault: !!s.IsDefault,
+        }))}
+        activeSchemeID={defaultScheme.ShelfSchemeID}
+        shelves={shelfRows.map((s) => ({
+          ShelfID: s.ShelfID,
+          Name: s.Name,
+        }))}
         messages={messages}
         ownerLabel={displayName || undefined}
       />

@@ -27,10 +27,6 @@ export function AppShell({
     closeMenu: string;
     libraries: string;
     addLibrary: string;
-    comingSoon: string;
-    explore: string;
-    reading: string;
-    lending: string;
     logout: string;
   };
   children: React.ReactNode;
@@ -150,18 +146,6 @@ export function AppShell({
             <Plus size={18} strokeWidth={2} />
             <span>{labels.addLibrary}</span>
           </Link>
-
-          <p className="app-drawer__section">{labels.comingSoon}</p>
-          <ul className="app-drawer__list">
-            {[labels.explore, labels.reading, labels.lending].map((label) => (
-              <li key={label}>
-                <button type="button" className="app-drawer__link is-disabled" disabled>
-                  <span>{label}</span>
-                  <span className="app-drawer__soon">به‌زودی</span>
-                </button>
-              </li>
-            ))}
-          </ul>
         </nav>
 
         <div className="app-drawer__foot">

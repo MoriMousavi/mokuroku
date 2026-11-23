@@ -37,7 +37,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { library, shelf } = await createLibrary({
+    const { library, scheme, shelf } = await createLibrary({
       ownerUserID: session.user.id,
       name: parsed.data.name,
       accessLevel: parsed.data.accessLevel,
@@ -51,12 +51,16 @@ export async function POST(request: Request) {
         Name: library.Name,
         AccessLevel: library.AccessLevel,
         IsDefault: library.IsDefault,
-        NameModerationStatus: library.NameModerationStatus,
+      },
+      scheme: {
+        ShelfSchemeID: scheme.ShelfSchemeID,
+        Name: scheme.Name,
+        SchemeKind: scheme.SchemeKind,
+        IsDefault: scheme.IsDefault,
       },
       shelf: {
         ShelfID: shelf.ShelfID,
         Name: shelf.Name,
-        IsDefault: shelf.IsDefault,
       },
     });
   } catch (err) {

@@ -124,9 +124,6 @@ export function CreateLibraryForm({ messages }: { messages: Messages }) {
             </label>
           ))}
         </div>
-        <p className="text-xs leading-6 text-[var(--color-muted-foreground)]">
-          {messages.libraryAccessHint}
-        </p>
       </fieldset>
 
       {formError ? (

@@ -1,0 +1,54 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { auth } from "@/lib/auth";
+import { addShelf, getOwnedSchemeForUser } from "@/lib/schemes";
+
+type RouteContext = { params: Promise<{ schemeId: string }> };
+
+const bodySchema = z.object({
+  name: z.string().min(1).max(120),
+});
+
+export async function POST(request: Request, context: RouteContext) {
+  const session = await auth();
+  if (!session?.user?.id || session.user.mustChangePassword) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+
+  const { schemeId } = await context.params;
+  const owned = await getOwnedSchemeForUser(session.user.id, schemeId);
+  if (!owned) {
+    return NextResponse.json({ error: "not_found" }, { status: 404 });
+  }
+
+  let json: unknown;
+  try {
+    json = await request.json();
+  } catch {
+    return NextResponse.json({ error: "invalid_json" }, { status: 400 });
+  }
+
+  const parsed = bodySchema.safeParse(json);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "invalid_body" }, { status: 400 });
+  }
+
+  try {
+    const shelf = await addShelf({
+      shelfSchemeID: schemeId,
+      name: parsed.data.name,
+      actorUserID: session.user.id,
+    });
+    return NextResponse.json({
+      ok: true,
+      shelf: { ShelfID: shelf.ShelfID, Name: shelf.Name, SortOrder: shelf.SortOrder },
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "create_failed";
+    if (message === "name_rejected" || message === "name_required") {
+      return NextResponse.json({ error: message }, { status: 400 });
+    }
+    console.error(err);
+    return NextResponse.json({ error: "create_failed" }, { status: 500 });
+  }
+}

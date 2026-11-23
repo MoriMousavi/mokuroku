@@ -1,7 +1,7 @@
 import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core";
 
 /**
- * Auth + libraries + shelves.
+ * Auth + libraries + shelf schemes + shelves.
  * Column names are PascalCase per project convention.
  */
 export const users = sqliteTable("Users", {
@@ -37,19 +37,39 @@ export const libraries = sqliteTable("Libraries", {
   ModifiedDateTime: text("ModifiedDateTime").notNull(),
 });
 
-/**
- * ShelfAccessLevel stub: inherit_library | private | restricted | public
- * Shelf lock UI comes later; column is ready.
- */
-export const shelves = sqliteTable("Shelves", {
-  ShelfID: text("ShelfID").primaryKey(),
+export const SHELF_SCHEME_KINDS = [
+  "publication_date",
+  "subject_genre",
+  "author",
+  "book_group_type",
+  "color_appearance",
+  "custom",
+] as const;
+export type ShelfSchemeKind = (typeof SHELF_SCHEME_KINDS)[number];
+
+export const shelfSchemes = sqliteTable("ShelfSchemes", {
+  ShelfSchemeID: text("ShelfSchemeID").primaryKey(),
   LibraryID: text("LibraryID")
     .notNull()
     .references(() => libraries.LibraryID),
   Name: text("Name").notNull(),
-  AccessLevel: text("AccessLevel").notNull().default("inherit_library"),
-  SortOrder: integer("SortOrder").notNull().default(0),
+  SchemeKind: text("SchemeKind").notNull().default("custom"),
   IsDefault: integer("IsDefault", { mode: "boolean" }).notNull().default(false),
+  IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
+export const shelves = sqliteTable("Shelves", {
+  ShelfID: text("ShelfID").primaryKey(),
+  ShelfSchemeID: text("ShelfSchemeID")
+    .notNull()
+    .references(() => shelfSchemes.ShelfSchemeID),
+  Name: text("Name").notNull(),
+  SortOrder: integer("SortOrder").notNull().default(0),
+  IsLocked: integer("IsLocked", { mode: "boolean" }).notNull().default(false),
   IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
@@ -61,6 +81,8 @@ export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type Library = typeof libraries.$inferSelect;
 export type NewLibrary = typeof libraries.$inferInsert;
+export type ShelfScheme = typeof shelfSchemes.$inferSelect;
+export type NewShelfScheme = typeof shelfSchemes.$inferInsert;
 export type Shelf = typeof shelves.$inferSelect;
 export type NewShelf = typeof shelves.$inferInsert;
 

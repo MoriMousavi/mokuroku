@@ -5,6 +5,7 @@ import { brand } from "../src/lib/brand";
 import { db, sqlitePath } from "../src/lib/db";
 import { users } from "../src/lib/db/schema";
 import { ensureDefaultLibrary } from "../src/lib/libraries";
+import { ensureDefaultScheme, listSchemeShelves } from "../src/lib/schemes";
 import { generateTempPassword, tempPasswordExpiresAt } from "../src/lib/password";
 
 const DEMO_EMAIL = "demo@mokuroku.local";
@@ -26,54 +27,6 @@ function ensureSchema() {
       ModifiedDateTime TEXT NOT NULL
     )
   `);
-  db.run(sql`
-    CREATE TABLE IF NOT EXISTS Libraries (
-      LibraryID TEXT PRIMARY KEY NOT NULL,
-      OwnerUserID TEXT NOT NULL,
-      Name TEXT NOT NULL,
-      NameModerationStatus TEXT NOT NULL DEFAULT 'ok',
-      AccessLevel TEXT NOT NULL DEFAULT 'private',
-      IsDefault INTEGER NOT NULL DEFAULT 0,
-      IsActive INTEGER NOT NULL DEFAULT 1,
-      CreatedBy TEXT NOT NULL,
-      CreatedDateTime TEXT NOT NULL,
-      ModifiedBy TEXT NOT NULL,
-      ModifiedDateTime TEXT NOT NULL
-    )
-  `);
-  db.run(sql`
-    CREATE TABLE IF NOT EXISTS Shelves (
-      ShelfID TEXT PRIMARY KEY NOT NULL,
-      LibraryID TEXT NOT NULL,
-      Name TEXT NOT NULL,
-      AccessLevel TEXT NOT NULL DEFAULT 'inherit_library',
-      SortOrder INTEGER NOT NULL DEFAULT 0,
-      IsDefault INTEGER NOT NULL DEFAULT 0,
-      IsActive INTEGER NOT NULL DEFAULT 1,
-      CreatedBy TEXT NOT NULL,
-      CreatedDateTime TEXT NOT NULL,
-      ModifiedBy TEXT NOT NULL,
-      ModifiedDateTime TEXT NOT NULL
-    )
-  `);
-
-  try {
-    db.run(sql`ALTER TABLE Users ADD COLUMN MustChangePassword INTEGER NOT NULL DEFAULT 1`);
-  } catch {
-    /* exists */
-  }
-  try {
-    db.run(sql`ALTER TABLE Users ADD COLUMN TempPasswordExpiresAt TEXT`);
-  } catch {
-    /* exists */
-  }
-  try {
-    db.run(
-      sql`ALTER TABLE Libraries ADD COLUMN NameModerationStatus TEXT NOT NULL DEFAULT 'ok'`,
-    );
-  } catch {
-    /* exists */
-  }
 }
 
 async function main() {
@@ -153,6 +106,11 @@ async function main() {
   }
 
   const defaultLib = await ensureDefaultLibrary(user.UserID);
+  const defaultScheme = await ensureDefaultScheme(
+    defaultLib.LibraryID,
+    user.UserID,
+  );
+  const shelves = await listSchemeShelves(defaultScheme.ShelfSchemeID);
 
   console.log("");
   console.log("========== MOKUROKU DEMO SEED ==========");
@@ -161,6 +119,8 @@ async function main() {
   console.log(`Temp password: ${tempPassword}`);
   console.log(`Expires (UTC): ${expiresAt}`);
   console.log(`Default lib:   ${defaultLib.Name}`);
+  console.log(`Default scheme:${defaultScheme.Name}`);
+  console.log(`Shelves:       ${shelves.map((s) => s.Name).join(", ")}`);
   console.log(`SQLite:        ${sqlitePath}`);
   console.log("========================================");
   console.log("");

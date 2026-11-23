@@ -1,5 +1,6 @@
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import * as schema from "./schema";
@@ -25,7 +26,6 @@ const sqlite = new Database(sqlitePath);
 sqlite.pragma("journal_mode = WAL");
 sqlite.pragma("foreign_keys = ON");
 
-/** Lightweight local bootstrap so slice DBs stay runnable without a manual migrate step. */
 sqlite.exec(`
   CREATE TABLE IF NOT EXISTS Users (
     UserID TEXT PRIMARY KEY NOT NULL,
@@ -53,12 +53,11 @@ sqlite.exec(`
     ModifiedBy TEXT NOT NULL,
     ModifiedDateTime TEXT NOT NULL
   );
-  CREATE TABLE IF NOT EXISTS Shelves (
-    ShelfID TEXT PRIMARY KEY NOT NULL,
+  CREATE TABLE IF NOT EXISTS ShelfSchemes (
+    ShelfSchemeID TEXT PRIMARY KEY NOT NULL,
     LibraryID TEXT NOT NULL,
     Name TEXT NOT NULL,
-    AccessLevel TEXT NOT NULL DEFAULT 'inherit_library',
-    SortOrder INTEGER NOT NULL DEFAULT 0,
+    SchemeKind TEXT NOT NULL DEFAULT 'custom',
     IsDefault INTEGER NOT NULL DEFAULT 0,
     IsActive INTEGER NOT NULL DEFAULT 1,
     CreatedBy TEXT NOT NULL,
@@ -75,6 +74,146 @@ try {
 } catch {
   /* column exists */
 }
+
+function migrateShelvesToSchemes() {
+  const table = sqlite
+    .prepare(
+      `SELECT name FROM sqlite_master WHERE type='table' AND name='Shelves'`,
+    )
+    .get() as { name: string } | undefined;
+
+  if (!table) {
+    sqlite.exec(`
+      CREATE TABLE Shelves (
+        ShelfID TEXT PRIMARY KEY NOT NULL,
+        ShelfSchemeID TEXT NOT NULL,
+        Name TEXT NOT NULL,
+        SortOrder INTEGER NOT NULL DEFAULT 0,
+        IsLocked INTEGER NOT NULL DEFAULT 0,
+        IsActive INTEGER NOT NULL DEFAULT 1,
+        CreatedBy TEXT NOT NULL,
+        CreatedDateTime TEXT NOT NULL,
+        ModifiedBy TEXT NOT NULL,
+        ModifiedDateTime TEXT NOT NULL
+      );
+    `);
+    return;
+  }
+
+  const cols = sqlite.prepare(`PRAGMA table_info(Shelves)`).all() as Array<{
+    name: string;
+  }>;
+  const names = new Set(cols.map((c) => c.name));
+  const hasSchemeId = names.has("ShelfSchemeID");
+  const hasLibraryId = names.has("LibraryID");
+
+  if (hasSchemeId && !hasLibraryId) {
+    return;
+  }
+
+  // Legacy Shelves(LibraryID…) → ShelfSchemes + Shelves(ShelfSchemeID…)
+  sqlite.exec(`ALTER TABLE Shelves RENAME TO Shelves_Legacy`);
+  sqlite.exec(`
+    CREATE TABLE Shelves (
+      ShelfID TEXT PRIMARY KEY NOT NULL,
+      ShelfSchemeID TEXT NOT NULL,
+      Name TEXT NOT NULL,
+      SortOrder INTEGER NOT NULL DEFAULT 0,
+      IsLocked INTEGER NOT NULL DEFAULT 0,
+      IsActive INTEGER NOT NULL DEFAULT 1,
+      CreatedBy TEXT NOT NULL,
+      CreatedDateTime TEXT NOT NULL,
+      ModifiedBy TEXT NOT NULL,
+      ModifiedDateTime TEXT NOT NULL
+    );
+  `);
+
+  const libs = sqlite
+    .prepare(
+      `SELECT LibraryID, OwnerUserID, CreatedBy FROM Libraries WHERE IsActive = 1`,
+    )
+    .all() as Array<{
+    LibraryID: string;
+    OwnerUserID: string;
+    CreatedBy: string;
+  }>;
+
+  const now = new Date().toISOString();
+  const insertScheme = sqlite.prepare(`
+    INSERT INTO ShelfSchemes (
+      ShelfSchemeID, LibraryID, Name, SchemeKind, IsDefault, IsActive,
+      CreatedBy, CreatedDateTime, ModifiedBy, ModifiedDateTime
+    ) VALUES (?, ?, ?, 'custom', 1, 1, ?, ?, ?, ?)
+  `);
+  const insertShelf = sqlite.prepare(`
+    INSERT INTO Shelves (
+      ShelfID, ShelfSchemeID, Name, SortOrder, IsLocked, IsActive,
+      CreatedBy, CreatedDateTime, ModifiedBy, ModifiedDateTime
+    ) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?)
+  `);
+  const legacyShelves = sqlite.prepare(`
+    SELECT ShelfID, LibraryID, Name, SortOrder, IsActive, CreatedBy, CreatedDateTime, ModifiedBy, ModifiedDateTime
+    FROM Shelves_Legacy
+  `);
+
+  const schemeByLibrary = new Map<string, string>();
+  for (const lib of libs) {
+    const schemeId = randomUUID();
+    const actor = lib.OwnerUserID || lib.CreatedBy || "migrate";
+    insertScheme.run(
+      schemeId,
+      lib.LibraryID,
+      "عمومی",
+      actor,
+      now,
+      actor,
+      now,
+    );
+    schemeByLibrary.set(lib.LibraryID, schemeId);
+  }
+
+  for (const row of legacyShelves.all() as Array<{
+    ShelfID: string;
+    LibraryID: string;
+    Name: string;
+    SortOrder: number;
+    IsActive: number;
+    CreatedBy: string;
+    CreatedDateTime: string;
+    ModifiedBy: string;
+    ModifiedDateTime: string;
+  }>) {
+    let schemeId = schemeByLibrary.get(row.LibraryID);
+    if (!schemeId) {
+      schemeId = randomUUID();
+      insertScheme.run(
+        schemeId,
+        row.LibraryID,
+        "عمومی",
+        row.CreatedBy,
+        now,
+        row.ModifiedBy,
+        now,
+      );
+      schemeByLibrary.set(row.LibraryID, schemeId);
+    }
+    insertShelf.run(
+      row.ShelfID,
+      schemeId,
+      row.Name,
+      row.SortOrder ?? 0,
+      row.IsActive ?? 1,
+      row.CreatedBy,
+      row.CreatedDateTime,
+      row.ModifiedBy,
+      row.ModifiedDateTime,
+    );
+  }
+
+  sqlite.exec(`DROP TABLE IF EXISTS Shelves_Legacy`);
+}
+
+migrateShelvesToSchemes();
 
 export const db = drizzle(sqlite, { schema });
 export { sqlitePath };

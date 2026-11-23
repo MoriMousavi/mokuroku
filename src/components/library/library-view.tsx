@@ -1,19 +1,30 @@
 import { brand } from "@/lib/brand";
 import { accessLevelLabelFa } from "@/lib/libraries";
 import type { Messages } from "@/lib/i18n";
+import {
+  SchemePanel,
+  type SchemePanelScheme,
+  type SchemePanelShelf,
+} from "@/components/library/scheme-panel";
 
 export function LibraryView({
+  libraryID,
   name,
   accessLevel,
   isDefault,
-  shelfNames,
+  schemes,
+  activeSchemeID,
+  shelves,
   messages,
   ownerLabel,
 }: {
+  libraryID: string;
   name: string;
   accessLevel: string;
   isDefault: boolean;
-  shelfNames: string[];
+  schemes: SchemePanelScheme[];
+  activeSchemeID: string;
+  shelves: SchemePanelShelf[];
   messages: Messages;
   ownerLabel?: string;
 }) {
@@ -29,25 +40,19 @@ export function LibraryView({
         </p>
       </section>
 
-      {shelfNames.length > 0 ? (
-        <section className="library-shelves" aria-label={messages.shelvesLabel}>
-          <p className="library-shelves__label">{messages.shelvesLabel}</p>
-          <ul className="library-shelves__list">
-            {shelfNames.map((shelf) => (
-              <li key={shelf} className="library-shelves__item">
-                {shelf}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+      <SchemePanel
+        libraryID={libraryID}
+        schemes={schemes}
+        initialSchemeID={activeSchemeID}
+        initialShelves={shelves}
+        messages={messages}
+      />
 
       <section className="library-surface">
         <div className="library-empty">
           <div className="library-empty__mark" aria-hidden />
           <h2 className="library-empty__title">{messages.libraryEmptyTitle}</h2>
           <p className="library-empty__body">{messages.libraryEmptyBody}</p>
-          <p className="library-empty__hint">{messages.homePlaceholder}</p>
         </div>
       </section>
     </>
