@@ -1,12 +1,16 @@
 /**
  * Central brand / product config.
  * UI and metadata must import from here — do not hardcode the product name elsewhere.
+ *
+ * Mokuroku (目録) — Japanese for catalog / list of sources; temporary product name.
  */
 export const brand = {
-  APP_NAME: "سروش",
-  APP_NAME_EN: "Soroush",
-  APP_TAGLINE_FA: "کتابخانه شخصی و گردش کتاب",
-  APP_TAGLINE_EN: "Personal libraries and book circulation",
+  APP_NAME: "موکوروکو",
+  APP_NAME_EN: "Mokuroku",
+  APP_TAGLINE_FA: "فهرست کتابخانهٔ شخصی شما",
+  APP_TAGLINE_EN: "Your personal library catalog",
+  APP_LOGO: "/brand/mokuroku-mark.svg",
+  DEFAULT_LIBRARY_NAME: "کتابخانه من",
   DEFAULT_LOCALE: "fa" as const,
   SUPPORT_LOCALES: ["fa", "en"] as const,
 } as const;

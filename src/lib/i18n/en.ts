@@ -8,7 +8,10 @@ export const en = {
   invalidCredentials: "Invalid email or password — or the temporary password expired.",
   homeWelcome: "Welcome",
   homePlaceholder:
-    "This is the architecture skeleton. Library and lending features arrive in later slices.",
+    "Your library is ready. Adding books and reading arrive in later slices.",
+  libraryEmptyTitle: "No books yet",
+  libraryEmptyBody:
+    "This is your default library surface — a calm place for reading and keeping sources.",
   logout: "Sign out",
   emailRequired: "Email is required",
   emailInvalid: "Enter a valid email",
@@ -31,5 +34,13 @@ export const en = {
   savingPassword: "Saving…",
   passwordMismatch: "Passwords do not match",
   setPasswordError: "Could not save password. Try again.",
-  brandMotionHint: "Personal libraries, modern and calm",
+  brandMotionHint: "A calm, modern catalog of sources",
+  openMenu: "Open menu",
+  closeMenu: "Close menu",
+  navLibraries: "Libraries",
+  navComingSoon: "Coming soon",
+  navExplore: "Explore",
+  navReading: "Reading",
+  navLending: "Lending",
+  accessPrivate: "Private",
 } as const;

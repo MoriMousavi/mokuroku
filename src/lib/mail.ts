@@ -10,7 +10,7 @@ export async function deliverTempPassword(params: {
 }): Promise<{ channel: "console" }> {
   const banner = [
     "",
-    "========== SOROUSH · رمز موقت / TEMP PASSWORD ==========",
+    "========== MOKUROKU · رمز موقت / TEMP PASSWORD ==========",
     `Email:          ${params.email}`,
     `Temp password:  ${params.tempPassword}`,
     `Expires (UTC):  ${params.expiresAt}`,

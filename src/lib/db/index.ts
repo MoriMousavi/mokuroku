@@ -31,5 +31,34 @@ const sqlite = new Database(sqlitePath);
 sqlite.pragma("journal_mode = WAL");
 sqlite.pragma("foreign_keys = ON");
 
+/** Lightweight local bootstrap so slice DBs stay runnable without a manual migrate step. */
+sqlite.exec(`
+  CREATE TABLE IF NOT EXISTS Users (
+    UserID TEXT PRIMARY KEY NOT NULL,
+    Email TEXT NOT NULL UNIQUE,
+    PasswordHash TEXT NOT NULL,
+    DisplayName TEXT NOT NULL,
+    IsActive INTEGER NOT NULL DEFAULT 1,
+    MustChangePassword INTEGER NOT NULL DEFAULT 1,
+    TempPasswordExpiresAt TEXT,
+    CreatedBy TEXT NOT NULL,
+    CreatedDateTime TEXT NOT NULL,
+    ModifiedBy TEXT NOT NULL,
+    ModifiedDateTime TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS Libraries (
+    LibraryID TEXT PRIMARY KEY NOT NULL,
+    OwnerUserID TEXT NOT NULL,
+    Name TEXT NOT NULL,
+    AccessLevel TEXT NOT NULL DEFAULT 'private',
+    IsDefault INTEGER NOT NULL DEFAULT 0,
+    IsActive INTEGER NOT NULL DEFAULT 1,
+    CreatedBy TEXT NOT NULL,
+    CreatedDateTime TEXT NOT NULL,
+    ModifiedBy TEXT NOT NULL,
+    ModifiedDateTime TEXT NOT NULL
+  );
+`);
+
 export const db = drizzle(sqlite, { schema });
 export { sqlitePath };

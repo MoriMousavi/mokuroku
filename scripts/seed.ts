@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { hashSync } from "bcryptjs";
 import { eq, sql } from "drizzle-orm";
+import { brand } from "../src/lib/brand";
 import { db, sqlitePath } from "../src/lib/db";
-import { users } from "../src/lib/db/schema";
+import { libraries, users } from "../src/lib/db/schema";
 import { generateTempPassword, tempPasswordExpiresAt } from "../src/lib/password";
 
-const DEMO_EMAIL = "demo@soroush.local";
+const DEMO_EMAIL = "demo@mokuroku.local";
 const DEMO_NAME = "کاربر نمونه";
 
 function ensureSchema() {
@@ -25,16 +26,30 @@ function ensureSchema() {
     )
   `);
 
-  // Older slice DBs may lack these columns — ignore if already present.
+  db.run(sql`
+    CREATE TABLE IF NOT EXISTS Libraries (
+      LibraryID TEXT PRIMARY KEY NOT NULL,
+      OwnerUserID TEXT NOT NULL,
+      Name TEXT NOT NULL,
+      AccessLevel TEXT NOT NULL DEFAULT 'private',
+      IsDefault INTEGER NOT NULL DEFAULT 0,
+      IsActive INTEGER NOT NULL DEFAULT 1,
+      CreatedBy TEXT NOT NULL,
+      CreatedDateTime TEXT NOT NULL,
+      ModifiedBy TEXT NOT NULL,
+      ModifiedDateTime TEXT NOT NULL
+    )
+  `);
+
   try {
     db.run(sql`ALTER TABLE Users ADD COLUMN MustChangePassword INTEGER NOT NULL DEFAULT 1`);
   } catch {
-    /* column exists */
+    /* exists */
   }
   try {
     db.run(sql`ALTER TABLE Users ADD COLUMN TempPasswordExpiresAt TEXT`);
   } catch {
-    /* column exists */
+    /* exists */
   }
 }
 
@@ -46,14 +61,40 @@ async function main() {
   const expiresAt = tempPasswordExpiresAt(24);
   const passwordHash = hashSync(tempPassword, 12);
 
-  const existing = await db
+  let user = await db
     .select()
     .from(users)
     .where(eq(users.Email, DEMO_EMAIL))
     .limit(1)
     .then((rows) => rows[0]);
 
-  if (existing) {
+  // Migrate older demo email if present
+  if (!user) {
+    const legacy = await db
+      .select()
+      .from(users)
+      .where(eq(users.Email, "demo@soroush.local"))
+      .limit(1)
+      .then((rows) => rows[0]);
+    if (legacy) {
+      await db
+        .update(users)
+        .set({
+          Email: DEMO_EMAIL,
+          PasswordHash: passwordHash,
+          DisplayName: DEMO_NAME,
+          IsActive: true,
+          MustChangePassword: true,
+          TempPasswordExpiresAt: expiresAt,
+          ModifiedBy: "seed",
+          ModifiedDateTime: now,
+        })
+        .where(eq(users.UserID, legacy.UserID));
+      user = { ...legacy, Email: DEMO_EMAIL };
+    }
+  }
+
+  if (user) {
     await db
       .update(users)
       .set({
@@ -65,10 +106,11 @@ async function main() {
         ModifiedBy: "seed",
         ModifiedDateTime: now,
       })
-      .where(eq(users.UserID, existing.UserID));
+      .where(eq(users.UserID, user.UserID));
   } else {
+    const userId = randomUUID();
     await db.insert(users).values({
-      UserID: randomUUID(),
+      UserID: userId,
       Email: DEMO_EMAIL,
       PasswordHash: passwordHash,
       DisplayName: DEMO_NAME,
@@ -80,18 +122,46 @@ async function main() {
       ModifiedBy: "seed",
       ModifiedDateTime: now,
     });
+    user = await db
+      .select()
+      .from(users)
+      .where(eq(users.UserID, userId))
+      .limit(1)
+      .then((rows) => rows[0]!);
+  }
+
+  const existingLib = await db
+    .select()
+    .from(libraries)
+    .where(eq(libraries.OwnerUserID, user.UserID))
+    .limit(1)
+    .then((rows) => rows[0]);
+
+  if (!existingLib) {
+    await db.insert(libraries).values({
+      LibraryID: randomUUID(),
+      OwnerUserID: user.UserID,
+      Name: brand.DEFAULT_LIBRARY_NAME,
+      AccessLevel: "private",
+      IsDefault: true,
+      IsActive: true,
+      CreatedBy: "seed",
+      CreatedDateTime: now,
+      ModifiedBy: "seed",
+      ModifiedDateTime: now,
+    });
   }
 
   console.log("");
-  console.log("========== SOROUSH DEMO SEED ==========");
+  console.log("========== MOKUROKU DEMO SEED ==========");
+  console.log(`Brand:         ${brand.APP_NAME_EN} / ${brand.APP_NAME}`);
   console.log(`Email:         ${DEMO_EMAIL}`);
   console.log(`Temp password: ${tempPassword}`);
   console.log(`Expires (UTC): ${expiresAt}`);
-  console.log("Must change password on first login: YES");
+  console.log(`Default lib:   ${brand.DEFAULT_LIBRARY_NAME}`);
   console.log(`SQLite:        ${sqlitePath}`);
-  console.log("=======================================");
+  console.log("========================================");
   console.log("");
-  console.log("Or click «دریافت رمز موقت» on /login (prints to server console).");
 }
 
 main().catch((err) => {

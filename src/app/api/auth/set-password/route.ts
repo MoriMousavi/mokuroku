@@ -5,6 +5,7 @@ import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
+import { ensureDefaultLibrary } from "@/lib/libraries";
 
 const bodySchema = z
   .object({
@@ -62,6 +63,8 @@ export async function POST(request: Request) {
       ModifiedDateTime: now,
     })
     .where(eq(users.UserID, session.user.id));
+
+  await ensureDefaultLibrary(session.user.id);
 
   return NextResponse.json({ ok: true, status: "updated" as const });
 }

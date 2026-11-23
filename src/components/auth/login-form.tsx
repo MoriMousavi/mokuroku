@@ -45,7 +45,7 @@ export function LoginForm({ messages }: { messages: Messages }) {
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { email: "demo@soroush.local", password: "" },
+    defaultValues: { email: "demo@mokuroku.local", password: "" },
   });
 
   async function onSubmit(values: FormValues) {

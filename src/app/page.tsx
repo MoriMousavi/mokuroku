@@ -1,12 +1,13 @@
 import { auth } from "@/lib/auth";
 import { brand } from "@/lib/brand";
 import { t } from "@/lib/i18n";
-import { LogoutButton } from "@/components/auth/logout-button";
+import { ensureDefaultLibrary, listOwnerLibraries } from "@/lib/libraries";
+import { AppShell } from "@/components/layout/app-shell";
 import { redirect } from "next/navigation";
 
 export default async function HomePage() {
   const session = await auth();
-  if (!session?.user) {
+  if (!session?.user?.id) {
     redirect("/login");
   }
   if (session.user.mustChangePassword) {
@@ -14,36 +15,46 @@ export default async function HomePage() {
   }
 
   const messages = t("fa");
+  const defaultLibrary = await ensureDefaultLibrary(session.user.id);
+  const libraries = await listOwnerLibraries(session.user.id);
   const displayName = session.user.name ?? session.user.email ?? "";
 
   return (
-    <main className="auth-shell">
-      <div className="auth-orb auth-orb--navy" aria-hidden />
-      <div className="auth-orb auth-orb--teal" aria-hidden />
-      <div className="auth-orb auth-orb--sand" aria-hidden />
+    <AppShell
+      libraries={libraries.map((lib) => ({
+        LibraryID: lib.LibraryID,
+        Name: lib.Name,
+        IsDefault: !!lib.IsDefault,
+      }))}
+      activeLibraryID={defaultLibrary.LibraryID}
+      labels={{
+        openMenu: messages.openMenu,
+        closeMenu: messages.closeMenu,
+        libraries: messages.navLibraries,
+        comingSoon: messages.navComingSoon,
+        explore: messages.navExplore,
+        reading: messages.navReading,
+        lending: messages.navLending,
+        logout: messages.logout,
+      }}
+    >
+      <section className="library-hero">
+        <p className="library-hero__kicker">{brand.APP_NAME}</p>
+        <h1 className="library-hero__title">{defaultLibrary.Name}</h1>
+        <p className="library-hero__meta">
+          {messages.accessPrivate}
+          {displayName ? ` · ${displayName}` : ""}
+        </p>
+      </section>
 
-      <div className="mx-auto flex w-full max-w-xl flex-col gap-8">
-        <header className="auth-brand" style={{ marginBottom: 0, textAlign: "right" }}>
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="text-sm text-[var(--color-muted-foreground)]">
-                {brand.APP_NAME}
-              </p>
-              <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[var(--color-primary)]">
-                {messages.homeWelcome}
-                {displayName ? `، ${displayName}` : ""}
-              </h1>
-            </div>
-            <LogoutButton label={messages.logout} />
-          </div>
-        </header>
-
-        <section className="auth-panel" style={{ width: "100%" }}>
-          <p className="leading-8 text-[var(--color-muted-foreground)]">
-            {messages.homePlaceholder}
-          </p>
-        </section>
-      </div>
-    </main>
+      <section className="library-surface">
+        <div className="library-empty">
+          <div className="library-empty__mark" aria-hidden />
+          <h2 className="library-empty__title">{messages.libraryEmptyTitle}</h2>
+          <p className="library-empty__body">{messages.libraryEmptyBody}</p>
+          <p className="library-empty__hint">{messages.homePlaceholder}</p>
+        </div>
+      </section>
+    </AppShell>
   );
 }

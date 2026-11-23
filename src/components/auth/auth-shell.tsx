@@ -1,3 +1,4 @@
+import { BrandLogo } from "@/components/brand/logo";
 import { brand } from "@/lib/brand";
 
 export function AuthShell({
@@ -18,7 +19,11 @@ export function AuthShell({
       <div className="auth-orb auth-orb--sand" aria-hidden />
 
       <header className="auth-brand">
+        <BrandLogo size={72} priority className="mx-auto" />
         <h1 className="auth-brand__name">{brand.APP_NAME}</h1>
+        <p className="auth-brand__en" dir="ltr">
+          {brand.APP_NAME_EN}
+        </p>
         <p className="auth-brand__tag">{hint ?? brand.APP_TAGLINE_FA}</p>
       </header>
 

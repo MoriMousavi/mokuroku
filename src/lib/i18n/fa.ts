@@ -8,7 +8,10 @@ export const fa = {
   invalidCredentials: "ایمیل یا رمز عبور نادرست است — یا رمز موقت منقضی شده.",
   homeWelcome: "خوش آمدید",
   homePlaceholder:
-    "این نسخهٔ اسکلت است. امکانات کتابخانه و امانت در تکه‌های بعدی اضافه می‌شوند.",
+    "کتابخانه‌تان آماده است. افزودن کتاب و مطالعه در تکه‌های بعدی می‌آید.",
+  libraryEmptyTitle: "هنوز کتابی نیست",
+  libraryEmptyBody:
+    "این سطح اصلی کتابخانهٔ پیش‌فرض شماست — جایی برای خواندن و نگه داشتن منابع.",
   logout: "خروج",
   emailRequired: "ایمیل الزامی است",
   emailInvalid: "ایمیل معتبر نیست",
@@ -31,5 +34,13 @@ export const fa = {
   savingPassword: "در حال ذخیره…",
   passwordMismatch: "رمز و تکرار آن یکسان نیستند",
   setPasswordError: "ذخیره رمز ممکن نشد. دوباره تلاش کنید.",
-  brandMotionHint: "کتابخانهٔ شخصی، به سبک امروز",
+  brandMotionHint: "فهرست منابع، آرام و مدرن",
+  openMenu: "باز کردن منو",
+  closeMenu: "بستن منو",
+  navLibraries: "کتابخانه‌ها",
+  navComingSoon: "به‌زودی",
+  navExplore: "کشف",
+  navReading: "مطالعه",
+  navLending: "امانت",
+  accessPrivate: "خصوصی",
 } as const;
