@@ -16,8 +16,10 @@ type SearchHit = {
 export function LibrarySearch({
   activeLibraryID,
   labels,
+  autoFocus = false,
 }: {
   activeLibraryID?: string;
+  autoFocus?: boolean;
   labels: {
     placeholder: string;
     allLibraries: string;
@@ -28,6 +30,7 @@ export function LibrarySearch({
 }) {
   const listId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [allLibraries, setAllLibraries] = useState(false);
   const [open, setOpen] = useState(false);
@@ -35,6 +38,10 @@ export function LibrarySearch({
   const [results, setResults] = useState<SearchHit[]>([]);
   const trimmed = query.trim();
   const visible = trimmed.length > 0 ? results : [];
+
+  useEffect(() => {
+    if (autoFocus) inputRef.current?.focus();
+  }, [autoFocus]);
 
   useEffect(() => {
     function onDoc(e: MouseEvent) {
@@ -89,6 +96,7 @@ export function LibrarySearch({
       <div className="lib-search__field">
         <Search size={16} strokeWidth={2} aria-hidden />
         <input
+          ref={inputRef}
           type="search"
           value={query}
           onChange={(e) => {

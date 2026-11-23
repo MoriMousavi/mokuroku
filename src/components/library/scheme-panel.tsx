@@ -1,14 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, useTransition } from "react";
-import {
-  ChevronDown,
-  ChevronUp,
-  GripVertical,
-  MoreHorizontal,
-  Plus,
-  Star,
-} from "lucide-react";
+import { GripVertical, MoreHorizontal, Plus, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -30,6 +23,7 @@ export type SchemePanelScheme = {
 export type SchemePanelShelf = {
   ShelfID: string;
   Name: string;
+  BookCount?: number;
 };
 
 export function SchemePanel({
@@ -68,6 +62,7 @@ export function SchemePanel({
   const [newShelfName, setNewShelfName] = useState("");
   const [editingShelfID, setEditingShelfID] = useState<string | null>(null);
   const [shelfRename, setShelfRename] = useState("");
+  const [shelfMenuID, setShelfMenuID] = useState<string | null>(null);
   const shelfInputRef = useRef<HTMLInputElement>(null);
   const loadingSchemes = useRef(new Set<string>());
   const [dragId, setDragId] = useState<string | null>(null);
@@ -173,12 +168,21 @@ export function SchemePanel({
 
       const seedShelf =
         data.shelf && data.shelf.Name !== schemeName
-          ? { ShelfID: data.shelf.ShelfID, Name: data.shelf.Name }
+          ? {
+              ShelfID: data.shelf.ShelfID,
+              Name: data.shelf.Name,
+              BookCount: data.shelf.BookCount ?? 0,
+            }
           : data.shelf
-            ? { ShelfID: data.shelf.ShelfID, Name: DEFAULT_SHELF_NAME }
+            ? {
+                ShelfID: data.shelf.ShelfID,
+                Name: DEFAULT_SHELF_NAME,
+                BookCount: 0,
+              }
             : {
                 ShelfID: `seed-${scheme.ShelfSchemeID}`,
                 Name: DEFAULT_SHELF_NAME,
+                BookCount: 0,
               };
 
       setShelvesByScheme((prev) => ({
@@ -370,7 +374,11 @@ export function SchemePanel({
 
     const schemeID = active.ShelfSchemeID;
     const tempID = `temp-${Date.now()}`;
-    const optimistic: SchemePanelShelf = { ShelfID: tempID, Name: name };
+    const optimistic: SchemePanelShelf = {
+      ShelfID: tempID,
+      Name: name,
+      BookCount: 0,
+    };
     const previous = shelvesByScheme[schemeID] ?? [];
 
     setSchemeShelves(schemeID, [...previous, optimistic]);
@@ -399,7 +407,11 @@ export function SchemePanel({
       }
       setSchemeShelves(schemeID, [
         ...previous,
-        { ShelfID: data.shelf.ShelfID, Name: data.shelf.Name },
+        {
+          ShelfID: data.shelf.ShelfID,
+          Name: data.shelf.Name,
+          BookCount: data.shelf.BookCount ?? 0,
+        },
       ]);
       requestAnimationFrame(() => shelfInputRef.current?.focus());
     } finally {
@@ -721,46 +733,80 @@ export function SchemePanel({
                   >
                     {messages.shelfSave}
                   </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={mutating}
+                    onClick={() => setEditingShelfID(null)}
+                  >
+                    {messages.cancel}
+                  </Button>
                 </div>
               ) : (
                 <div className="shelf-board__row">
                   <span className="shelf-board__grip" aria-hidden>
                     <GripVertical size={16} strokeWidth={2} />
                   </span>
-                  <h3 className="shelf-board__name">{shelf.Name}</h3>
+                  <div className="shelf-board__main">
+                    <h3 className="shelf-board__name">{shelf.Name}</h3>
+                    <span className="shelf-count-tag">
+                      {shelf.BookCount ?? 0} {messages.shelfBookCount}
+                    </span>
+                  </div>
                   {!shelf.ShelfID.startsWith("temp-") ? (
-                    <div className="shelf-board__actions">
+                    <div className="scheme-menu shelf-board__menu">
                       <button
                         type="button"
-                        className="shelf-board__icon"
-                        aria-label={messages.shelfMoveUp}
-                        title={messages.shelfMoveUp}
-                        disabled={mutating || index === 0}
-                        onClick={() => void moveShelf(shelf.ShelfID, -1)}
-                      >
-                        <ChevronUp size={16} strokeWidth={2} />
-                      </button>
-                      <button
-                        type="button"
-                        className="shelf-board__icon"
-                        aria-label={messages.shelfMoveDown}
-                        title={messages.shelfMoveDown}
-                        disabled={mutating || index === shelves.length - 1}
-                        onClick={() => void moveShelf(shelf.ShelfID, 1)}
-                      >
-                        <ChevronDown size={16} strokeWidth={2} />
-                      </button>
-                      <button
-                        type="button"
-                        className="shelf-board__action"
+                        className="scheme-icon-btn"
+                        aria-label={messages.shelfMenu}
+                        aria-expanded={shelfMenuID === shelf.ShelfID}
                         disabled={mutating}
-                        onClick={() => {
-                          setEditingShelfID(shelf.ShelfID);
-                          setShelfRename(shelf.Name);
-                        }}
+                        onClick={() =>
+                          setShelfMenuID((id) =>
+                            id === shelf.ShelfID ? null : shelf.ShelfID,
+                          )
+                        }
                       >
-                        {messages.shelfRename}
+                        <MoreHorizontal size={18} strokeWidth={2} />
                       </button>
+                      {shelfMenuID === shelf.ShelfID ? (
+                        <div className="scheme-menu__pop" role="menu">
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setEditingShelfID(shelf.ShelfID);
+                              setShelfRename(shelf.Name);
+                              setShelfMenuID(null);
+                            }}
+                          >
+                            {messages.shelfRename}
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            disabled={index === 0}
+                            onClick={() => {
+                              setShelfMenuID(null);
+                              void moveShelf(shelf.ShelfID, -1);
+                            }}
+                          >
+                            {messages.shelfMoveUp}
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            disabled={index === shelves.length - 1}
+                            onClick={() => {
+                              setShelfMenuID(null);
+                              void moveShelf(shelf.ShelfID, 1);
+                            }}
+                          >
+                            {messages.shelfMoveDown}
+                          </button>
+                        </div>
+                      ) : null}
                     </div>
                   ) : null}
                 </div>

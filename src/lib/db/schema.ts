@@ -81,6 +81,9 @@ export const shelves = sqliteTable("Shelves", {
   ModifiedDateTime: text("ModifiedDateTime").notNull(),
 });
 
+export const BOOK_READING_STATUSES = ["unread", "reading", "read"] as const;
+export type BookReadingStatus = (typeof BOOK_READING_STATUSES)[number];
+
 /** Lightweight book catalog for search (full Book/Edition/Copy later). */
 export const books = sqliteTable("Books", {
   BookID: text("BookID").primaryKey(),
@@ -90,6 +93,9 @@ export const books = sqliteTable("Books", {
   Title: text("Title").notNull(),
   Author: text("Author").notNull().default(""),
   ShelfID: text("ShelfID"),
+  ReadingStatus: text("ReadingStatus").notNull().default("unread"),
+  /** Null = not in reading queue; lower number = higher priority. */
+  QueuePriority: integer("QueuePriority"),
   IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),

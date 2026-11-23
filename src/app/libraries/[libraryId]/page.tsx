@@ -1,5 +1,11 @@
 import { auth } from "@/lib/auth";
 import { t } from "@/lib/i18n";
+import {
+  countBooksByShelfIDs,
+  ensureLibraryCatalog,
+  listLibraryBooks,
+  listReadingQueue,
+} from "@/lib/books";
 import { getOwnedLibrary, listOwnerLibraries } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
 import {
@@ -50,7 +56,18 @@ export default async function LibraryPage({ params }: PageProps) {
     );
   }
 
+  await ensureLibraryCatalog(
+    library.LibraryID,
+    session.user.id,
+    defaultScheme.ShelfSchemeID,
+  );
+
   const shelfRows = await listSchemeShelves(defaultScheme.ShelfSchemeID);
+  const counts = await countBooksByShelfIDs(shelfRows.map((s) => s.ShelfID));
+  const [queue, catalog] = await Promise.all([
+    listReadingQueue(library.LibraryID),
+    listLibraryBooks(library.LibraryID),
+  ]);
 
   return (
     <AppShell
@@ -80,7 +97,10 @@ export default async function LibraryPage({ params }: PageProps) {
         shelves={shelfRows.map((s) => ({
           ShelfID: s.ShelfID,
           Name: s.Name,
+          BookCount: counts[s.ShelfID] ?? 0,
         }))}
+        queue={queue}
+        catalog={catalog}
         messages={messages}
       />
     </AppShell>

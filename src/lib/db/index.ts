@@ -77,6 +77,8 @@ sqlite.exec(`
     Title TEXT NOT NULL,
     Author TEXT NOT NULL DEFAULT '',
     ShelfID TEXT,
+    ReadingStatus TEXT NOT NULL DEFAULT 'unread',
+    QueuePriority INTEGER,
     IsActive INTEGER NOT NULL DEFAULT 1,
     CreatedBy TEXT NOT NULL,
     CreatedDateTime TEXT NOT NULL,
@@ -87,6 +89,26 @@ sqlite.exec(`
   CREATE INDEX IF NOT EXISTS idx_books_title ON Books(Title);
   CREATE INDEX IF NOT EXISTS idx_books_author ON Books(Author);
 `);
+
+try {
+  sqlite.exec(
+    `ALTER TABLE Books ADD COLUMN ReadingStatus TEXT NOT NULL DEFAULT 'unread'`,
+  );
+} catch {
+  /* column exists */
+}
+try {
+  sqlite.exec(`ALTER TABLE Books ADD COLUMN QueuePriority INTEGER`);
+} catch {
+  /* column exists */
+}
+try {
+  sqlite.exec(
+    `CREATE INDEX IF NOT EXISTS idx_books_queue ON Books(LibraryID, QueuePriority)`,
+  );
+} catch {
+  /* index/column not ready */
+}
 
 try {
   sqlite.exec(

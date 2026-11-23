@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
+import { countBooksByShelfIDs } from "@/lib/books";
 import {
   addShelf,
   getOwnedSchemeForUser,
@@ -31,9 +32,14 @@ export async function GET(_request: Request, context: RouteContext) {
   }
 
   const rows = await listSchemeShelves(schemeId);
+  const counts = await countBooksByShelfIDs(rows.map((s) => s.ShelfID));
   return NextResponse.json({
     ok: true,
-    shelves: rows.map((s) => ({ ShelfID: s.ShelfID, Name: s.Name })),
+    shelves: rows.map((s) => ({
+      ShelfID: s.ShelfID,
+      Name: s.Name,
+      BookCount: counts[s.ShelfID] ?? 0,
+    })),
   });
 }
 
@@ -121,6 +127,7 @@ export async function POST(request: Request, context: RouteContext) {
         ShelfID: shelf.ShelfID,
         Name: shelf.Name,
         SortOrder: shelf.SortOrder,
+        BookCount: 0,
       },
     });
   } catch (err) {

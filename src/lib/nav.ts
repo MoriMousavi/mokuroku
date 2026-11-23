@@ -12,5 +12,6 @@ export function appShellLabels(messages: Messages) {
     searchEmpty: messages.searchEmpty,
     searchMatchTitle: messages.searchMatchTitle,
     searchMatchAuthor: messages.searchMatchAuthor,
+    searchOpen: messages.searchOpen,
   };
 }
