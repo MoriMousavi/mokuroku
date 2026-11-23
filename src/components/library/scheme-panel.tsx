@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { MoreHorizontal, Plus, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -50,7 +51,9 @@ export function SchemePanel({
 
   const [schemeRename, setSchemeRename] = useState("");
   const [editingScheme, setEditingScheme] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
+  const [showAddShelf, setShowAddShelf] = useState(false);
   const [newShelfName, setNewShelfName] = useState("");
   const [editingShelfID, setEditingShelfID] = useState<string | null>(null);
   const [shelfRename, setShelfRename] = useState("");
@@ -60,29 +63,39 @@ export function SchemePanel({
     [schemeList, activeID],
   );
 
+  async function refreshSchemes(preferId?: string) {
+    const res = await fetch(`/api/libraries/${libraryID}/schemes`);
+    const data = (await res.json()) as {
+      schemes?: Array<SchemePanelScheme & { shelves: SchemePanelShelf[] }>;
+    };
+    if (!res.ok || !data.schemes) return;
+    setSchemeList(
+      data.schemes.map((s) => ({
+        ShelfSchemeID: s.ShelfSchemeID,
+        Name: s.Name,
+        SchemeKind: s.SchemeKind,
+        IsDefault: !!s.IsDefault,
+      })),
+    );
+    const id = preferId ?? activeID;
+    const match =
+      data.schemes.find((s) => s.ShelfSchemeID === id) ?? data.schemes[0];
+    if (match) {
+      setActiveID(match.ShelfSchemeID);
+      setShelves(match.shelves ?? []);
+    }
+  }
+
   async function selectScheme(id: string) {
     setError(null);
     setActiveID(id);
     setEditingScheme(false);
     setEditingShelfID(null);
+    setMenuOpen(false);
+    setShowAddShelf(false);
     setBusy(true);
     try {
-      const res = await fetch(`/api/libraries/${libraryID}/schemes`);
-      const data = (await res.json()) as {
-        schemes?: Array<SchemePanelScheme & { shelves: SchemePanelShelf[] }>;
-      };
-      if (res.ok && data.schemes) {
-        setSchemeList(
-          data.schemes.map((s) => ({
-            ShelfSchemeID: s.ShelfSchemeID,
-            Name: s.Name,
-            SchemeKind: s.SchemeKind,
-            IsDefault: !!s.IsDefault,
-          })),
-        );
-        const match = data.schemes.find((s) => s.ShelfSchemeID === id);
-        setShelves(match?.shelves ?? []);
-      }
+      await refreshSchemes(id);
     } finally {
       setBusy(false);
     }
@@ -108,18 +121,13 @@ export function SchemePanel({
       const data = (await res.json()) as {
         error?: string;
         scheme?: SchemePanelScheme;
-        shelf?: SchemePanelShelf;
       };
-      if (!res.ok) {
+      if (!res.ok || !data.scheme) {
         setError(
           data.error === "name_rejected"
             ? messages.libraryNameRejected
             : messages.schemeCreateError,
         );
-        return;
-      }
-      if (!data.scheme) {
-        setError(messages.schemeCreateError);
         return;
       }
       setShowCreate(false);
@@ -152,7 +160,7 @@ export function SchemePanel({
       }
       setEditingScheme(false);
       router.refresh();
-      await selectScheme(active.ShelfSchemeID);
+      await refreshSchemes(active.ShelfSchemeID);
     } finally {
       setBusy(false);
     }
@@ -162,6 +170,7 @@ export function SchemePanel({
     if (!active) return;
     setError(null);
     setBusy(true);
+    setMenuOpen(false);
     try {
       const res = await fetch(`/api/schemes/${active.ShelfSchemeID}`, {
         method: "PATCH",
@@ -173,7 +182,7 @@ export function SchemePanel({
         return;
       }
       router.refresh();
-      await selectScheme(active.ShelfSchemeID);
+      await refreshSchemes(active.ShelfSchemeID);
     } finally {
       setBusy(false);
     }
@@ -194,16 +203,18 @@ export function SchemePanel({
         body: JSON.stringify({ name: newShelfName.trim() }),
       });
       if (!res.ok) {
+        const body = (await res.json()) as { error?: string };
         setError(
-          (await res.json()).error === "name_rejected"
+          body.error === "name_rejected"
             ? messages.libraryNameRejected
             : messages.shelfCreateError,
         );
         return;
       }
       setNewShelfName("");
+      setShowAddShelf(false);
       router.refresh();
-      await selectScheme(active.ShelfSchemeID);
+      await refreshSchemes(active.ShelfSchemeID);
     } finally {
       setBusy(false);
     }
@@ -229,7 +240,7 @@ export function SchemePanel({
       setEditingShelfID(null);
       if (active) {
         router.refresh();
-        await selectScheme(active.ShelfSchemeID);
+        await refreshSchemes(active.ShelfSchemeID);
       }
     } finally {
       setBusy(false);
@@ -239,47 +250,102 @@ export function SchemePanel({
   if (!active) return null;
 
   return (
-    <section className="scheme-panel" aria-label={messages.schemesLabel}>
-      <div className="scheme-panel__head">
-        <p className="scheme-panel__label">{messages.schemesLabel}</p>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={busy}
-          onClick={() => {
-            setShowCreate((v) => !v);
-            setError(null);
-          }}
+    <section className="scheme-stage" aria-label={messages.schemesLabel}>
+      <div className="scheme-toolbar">
+        <div
+          className="scheme-segment"
+          role="tablist"
+          aria-label={messages.schemesLabel}
         >
-          {messages.schemeCreate}
-        </Button>
+          {schemeList.map((scheme) => (
+            <button
+              key={scheme.ShelfSchemeID}
+              type="button"
+              role="tab"
+              aria-selected={scheme.ShelfSchemeID === active.ShelfSchemeID}
+              className={cn(
+                "scheme-segment__item",
+                scheme.ShelfSchemeID === active.ShelfSchemeID && "is-active",
+              )}
+              disabled={busy}
+              onClick={() => selectScheme(scheme.ShelfSchemeID)}
+            >
+              {scheme.IsDefault ? (
+                <Star
+                  size={12}
+                  strokeWidth={2}
+                  className="scheme-segment__star"
+                  aria-hidden
+                />
+              ) : null}
+              <span>{scheme.Name}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="scheme-toolbar__actions">
+          <div className="scheme-menu">
+            <button
+              type="button"
+              className="scheme-icon-btn"
+              aria-label={messages.schemeRename}
+              aria-expanded={menuOpen}
+              disabled={busy}
+              onClick={() => {
+                setMenuOpen((v) => !v);
+                setShowCreate(false);
+              }}
+            >
+              <MoreHorizontal size={18} strokeWidth={2} />
+            </button>
+            {menuOpen ? (
+              <div className="scheme-menu__pop" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setEditingScheme(true);
+                    setSchemeRename(active.Name);
+                    setMenuOpen(false);
+                  }}
+                >
+                  {messages.schemeRename}
+                </button>
+                {!active.IsDefault ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={makeSchemeDefault}
+                  >
+                    {messages.schemeSetDefault}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+
+          <button
+            type="button"
+            className="scheme-icon-btn scheme-icon-btn--primary"
+            aria-label={messages.schemeCreate}
+            disabled={busy}
+            onClick={() => {
+              setShowCreate((v) => !v);
+              setMenuOpen(false);
+              setError(null);
+            }}
+          >
+            <Plus size={18} strokeWidth={2.25} />
+          </button>
+        </div>
       </div>
 
-      <div className="scheme-tabs" role="tablist" aria-label={messages.schemesLabel}>
-        {schemeList.map((scheme) => (
-          <button
-            key={scheme.ShelfSchemeID}
-            type="button"
-            role="tab"
-            aria-selected={scheme.ShelfSchemeID === active.ShelfSchemeID}
-            className={cn(
-              "scheme-tab",
-              scheme.ShelfSchemeID === active.ShelfSchemeID && "is-active",
-            )}
-            disabled={busy}
-            onClick={() => selectScheme(scheme.ShelfSchemeID)}
-          >
-            <span>{scheme.Name}</span>
-            {scheme.IsDefault ? (
-              <span className="scheme-tab__badge">{messages.defaultBadge}</span>
-            ) : null}
-          </button>
-        ))}
-      </div>
+      <p className="scheme-kind-line">
+        {schemeKindLabel(active.SchemeKind, messages)}
+      </p>
 
       {showCreate ? (
-        <div className="scheme-card">
+        <div className="scheme-sheet">
           <div className="flex flex-col gap-3">
             <div className="flex flex-col gap-2">
               <Label htmlFor="scheme-name">{messages.schemeName}</Label>
@@ -288,6 +354,7 @@ export function SchemePanel({
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 maxLength={120}
+                autoFocus
               />
             </div>
             <div className="flex flex-col gap-2">
@@ -332,114 +399,117 @@ export function SchemePanel({
         </div>
       ) : null}
 
-      <div className="scheme-card">
-        <div className="scheme-card__meta">
-          <div>
-            <p className="scheme-card__title">{active.Name}</p>
-            <p className="scheme-card__sub">
-              {schemeKindLabel(active.SchemeKind, messages)}
-              {active.IsDefault ? ` · ${messages.schemeIsDefault}` : ""}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {!active.IsDefault ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={busy}
-                onClick={makeSchemeDefault}
-              >
-                {messages.schemeSetDefault}
-              </Button>
-            ) : null}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={busy}
-              onClick={() => {
-                setEditingScheme((v) => !v);
-                setSchemeRename(active.Name);
-              }}
-            >
-              {messages.schemeRename}
-            </Button>
-          </div>
-        </div>
-
-        {editingScheme ? (
-          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+      {editingScheme ? (
+        <div className="scheme-sheet">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <Input
               value={schemeRename}
               onChange={(e) => setSchemeRename(e.target.value)}
               maxLength={120}
+              autoFocus
             />
             <Button type="button" disabled={busy} onClick={saveSchemeRename}>
               {messages.schemeSave}
             </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => setEditingScheme(false)}
+            >
+              {messages.cancel}
+            </Button>
           </div>
-        ) : null}
-
-        <p className="library-shelves__label mt-5">{messages.shelvesLabel}</p>
-        <ul className="scheme-shelf-list">
-          {shelves.map((shelf) => (
-            <li key={shelf.ShelfID} className="scheme-shelf-item">
-              {editingShelfID === shelf.ShelfID ? (
-                <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center">
-                  <Input
-                    value={shelfRename}
-                    onChange={(e) => setShelfRename(e.target.value)}
-                    maxLength={120}
-                  />
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => saveShelfRename(shelf.ShelfID)}
-                  >
-                    {messages.shelfSave}
-                  </Button>
-                </div>
-              ) : (
-                <>
-                  <span>{shelf.Name}</span>
-                  <button
-                    type="button"
-                    className="scheme-shelf-rename"
-                    disabled={busy}
-                    onClick={() => {
-                      setEditingShelfID(shelf.ShelfID);
-                      setShelfRename(shelf.Name);
-                    }}
-                  >
-                    {messages.shelfRename}
-                  </button>
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
-
-        <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end">
-          <div className="flex-1">
-            <Label htmlFor="new-shelf">{messages.shelfName}</Label>
-            <Input
-              id="new-shelf"
-              className="mt-1"
-              value={newShelfName}
-              onChange={(e) => setNewShelfName(e.target.value)}
-              maxLength={120}
-            />
-          </div>
-          <Button type="button" disabled={busy} onClick={addShelf}>
-            {busy ? messages.shelfAdding : messages.shelfAdd}
-          </Button>
         </div>
+      ) : null}
+
+      <div className="shelf-rail" aria-label={messages.shelvesLabel}>
+        {shelves.map((shelf, index) => (
+          <article
+            key={shelf.ShelfID}
+            className="shelf-board"
+            style={{ animationDelay: `${80 + index * 60}ms` }}
+          >
+            <div className="shelf-board__ledge" aria-hidden />
+            {editingShelfID === shelf.ShelfID ? (
+              <div className="shelf-board__edit">
+                <Input
+                  value={shelfRename}
+                  onChange={(e) => setShelfRename(e.target.value)}
+                  maxLength={120}
+                  autoFocus
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => saveShelfRename(shelf.ShelfID)}
+                >
+                  {messages.shelfSave}
+                </Button>
+              </div>
+            ) : (
+              <div className="shelf-board__row">
+                <h3 className="shelf-board__name">{shelf.Name}</h3>
+                <button
+                  type="button"
+                  className="shelf-board__action"
+                  disabled={busy}
+                  onClick={() => {
+                    setEditingShelfID(shelf.ShelfID);
+                    setShelfRename(shelf.Name);
+                  }}
+                >
+                  {messages.shelfRename}
+                </button>
+              </div>
+            )}
+          </article>
+        ))}
+
+        {showAddShelf ? (
+          <div className="shelf-board shelf-board--add">
+            <Label htmlFor="new-shelf">{messages.shelfName}</Label>
+            <div className="shelf-board__edit mt-2">
+              <Input
+                id="new-shelf"
+                value={newShelfName}
+                onChange={(e) => setNewShelfName(e.target.value)}
+                maxLength={120}
+                autoFocus
+              />
+              <Button type="button" size="sm" disabled={busy} onClick={addShelf}>
+                {busy ? messages.shelfAdding : messages.shelfAdd}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => setShowAddShelf(false)}
+              >
+                {messages.cancel}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            className="shelf-add-row"
+            disabled={busy}
+            onClick={() => {
+              setShowAddShelf(true);
+              setError(null);
+            }}
+          >
+            <Plus size={16} strokeWidth={2} />
+            <span>{messages.shelfAdd}</span>
+          </button>
+        )}
       </div>
 
       {error ? (
-        <p className="mt-3 text-sm text-[var(--color-danger)]" role="alert">
+        <p className="scheme-error" role="alert">
           {error}
         </p>
       ) : null}

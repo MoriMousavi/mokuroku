@@ -96,14 +96,9 @@ export function AppShell({
         <div className="app-drawer__head">
           <div className="app-drawer__brand">
             <BrandLogo size={40} />
-            <div>
-              <p id={titleId} className="app-drawer__title">
-                {brand.APP_NAME}
-              </p>
-              <p className="app-drawer__sub" lang="en">
-                {brand.APP_NAME_EN}
-              </p>
-            </div>
+            <p id={titleId} className="app-drawer__title">
+              {brand.APP_NAME}
+            </p>
           </div>
           <button
             type="button"

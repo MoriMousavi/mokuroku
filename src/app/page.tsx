@@ -32,7 +32,6 @@ export default async function HomePage() {
   );
   const schemes = await listLibrarySchemes(defaultLibrary.LibraryID);
   const shelfRows = await listSchemeShelves(defaultScheme.ShelfSchemeID);
-  const displayName = session.user.name ?? session.user.email ?? "";
 
   return (
     <AppShell
@@ -48,7 +47,6 @@ export default async function HomePage() {
         libraryID={defaultLibrary.LibraryID}
         name={defaultLibrary.Name}
         accessLevel={defaultLibrary.AccessLevel}
-        isDefault={!!defaultLibrary.IsDefault}
         schemes={schemes.map((s) => ({
           ShelfSchemeID: s.ShelfSchemeID,
           Name: s.Name,
@@ -61,7 +59,6 @@ export default async function HomePage() {
           Name: s.Name,
         }))}
         messages={messages}
-        ownerLabel={displayName || undefined}
       />
     </AppShell>
   );
