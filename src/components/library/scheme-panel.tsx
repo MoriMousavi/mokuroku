@@ -1,7 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { MoreHorizontal, Plus, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,12 +35,15 @@ export function SchemePanel({
   initialShelves: SchemePanelShelf[];
   messages: Messages;
 }) {
-  const router = useRouter();
   const [activeID, setActiveID] = useState(initialSchemeID);
-  const [shelves, setShelves] = useState(initialShelves);
   const [schemeList, setSchemeList] = useState(schemes);
+  const [shelvesByScheme, setShelvesByScheme] = useState<
+    Record<string, SchemePanelShelf[]>
+  >(() => ({ [initialSchemeID]: initialShelves }));
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const [mutating, setMutating] = useState(false);
+  const busy = pending || mutating;
 
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState("");
@@ -53,52 +55,54 @@ export function SchemePanel({
   const [editingScheme, setEditingScheme] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const [showAddShelf, setShowAddShelf] = useState(false);
   const [newShelfName, setNewShelfName] = useState("");
   const [editingShelfID, setEditingShelfID] = useState<string | null>(null);
   const [shelfRename, setShelfRename] = useState("");
+  const shelfInputRef = useRef<HTMLInputElement>(null);
+  const loadingSchemes = useRef(new Set<string>());
 
   const active = useMemo(
     () => schemeList.find((s) => s.ShelfSchemeID === activeID) ?? schemeList[0],
     [schemeList, activeID],
   );
 
-  async function refreshSchemes(preferId?: string) {
-    const res = await fetch(`/api/libraries/${libraryID}/schemes`);
-    const data = (await res.json()) as {
-      schemes?: Array<SchemePanelScheme & { shelves: SchemePanelShelf[] }>;
-    };
-    if (!res.ok || !data.schemes) return;
-    setSchemeList(
-      data.schemes.map((s) => ({
-        ShelfSchemeID: s.ShelfSchemeID,
-        Name: s.Name,
-        SchemeKind: s.SchemeKind,
-        IsDefault: !!s.IsDefault,
-      })),
-    );
-    const id = preferId ?? activeID;
-    const match =
-      data.schemes.find((s) => s.ShelfSchemeID === id) ?? data.schemes[0];
-    if (match) {
-      setActiveID(match.ShelfSchemeID);
-      setShelves(match.shelves ?? []);
-    }
+  const shelves = active
+    ? (shelvesByScheme[active.ShelfSchemeID] ?? [])
+    : [];
+
+  function setSchemeShelves(schemeID: string, next: SchemePanelShelf[]) {
+    setShelvesByScheme((prev) => ({ ...prev, [schemeID]: next }));
   }
 
-  async function selectScheme(id: string) {
+  async function loadShelves(schemeID: string, force = false) {
+    if (!force && shelvesByScheme[schemeID]) return shelvesByScheme[schemeID];
+    if (loadingSchemes.current.has(schemeID)) return;
+    loadingSchemes.current.add(schemeID);
+    try {
+      const res = await fetch(`/api/schemes/${schemeID}/shelves`);
+      const data = (await res.json()) as {
+        shelves?: SchemePanelShelf[];
+      };
+      if (res.ok && data.shelves) {
+        setSchemeShelves(schemeID, data.shelves);
+        return data.shelves;
+      }
+    } finally {
+      loadingSchemes.current.delete(schemeID);
+    }
+    return shelvesByScheme[schemeID] ?? [];
+  }
+
+  function selectScheme(id: string) {
+    if (id === activeID) return;
     setError(null);
-    setActiveID(id);
     setEditingScheme(false);
     setEditingShelfID(null);
     setMenuOpen(false);
-    setShowAddShelf(false);
-    setBusy(true);
-    try {
-      await refreshSchemes(id);
-    } finally {
-      setBusy(false);
-    }
+    setActiveID(id);
+    startTransition(() => {
+      void loadShelves(id);
+    });
   }
 
   async function createScheme() {
@@ -107,7 +111,7 @@ export function SchemePanel({
       setError(messages.schemeNameRequired);
       return;
     }
-    setBusy(true);
+    setMutating(true);
     try {
       const res = await fetch(`/api/libraries/${libraryID}/schemes`, {
         method: "POST",
@@ -121,6 +125,7 @@ export function SchemePanel({
       const data = (await res.json()) as {
         error?: string;
         scheme?: SchemePanelScheme;
+        shelf?: SchemePanelShelf;
       };
       if (!res.ok || !data.scheme) {
         setError(
@@ -130,13 +135,27 @@ export function SchemePanel({
         );
         return;
       }
+
+      const scheme = {
+        ...data.scheme,
+        IsDefault: !!data.scheme.IsDefault,
+      };
+      setSchemeList((prev) => {
+        const next = makeDefault
+          ? prev.map((s) => ({ ...s, IsDefault: false }))
+          : [...prev];
+        return [...next, scheme];
+      });
+      setSchemeShelves(
+        scheme.ShelfSchemeID,
+        data.shelf ? [data.shelf] : [],
+      );
+      setActiveID(scheme.ShelfSchemeID);
       setShowCreate(false);
       setNewName("");
       setMakeDefault(false);
-      router.refresh();
-      await selectScheme(data.scheme.ShelfSchemeID);
     } finally {
-      setBusy(false);
+      setMutating(false);
     }
   }
 
@@ -147,103 +166,149 @@ export function SchemePanel({
       setError(messages.schemeNameRequired);
       return;
     }
-    setBusy(true);
+    const previous = active.Name;
+    const nextName = schemeRename.trim();
+    setSchemeList((prev) =>
+      prev.map((s) =>
+        s.ShelfSchemeID === active.ShelfSchemeID
+          ? { ...s, Name: nextName }
+          : s,
+      ),
+    );
+    setEditingScheme(false);
+    setMutating(true);
     try {
       const res = await fetch(`/api/schemes/${active.ShelfSchemeID}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: schemeRename.trim() }),
+        body: JSON.stringify({ name: nextName }),
       });
       if (!res.ok) {
+        setSchemeList((prev) =>
+          prev.map((s) =>
+            s.ShelfSchemeID === active.ShelfSchemeID
+              ? { ...s, Name: previous }
+              : s,
+          ),
+        );
         setError(messages.schemeCreateError);
-        return;
       }
-      setEditingScheme(false);
-      router.refresh();
-      await refreshSchemes(active.ShelfSchemeID);
     } finally {
-      setBusy(false);
+      setMutating(false);
     }
   }
 
   async function makeSchemeDefault() {
-    if (!active) return;
+    if (!active || active.IsDefault) return;
     setError(null);
-    setBusy(true);
     setMenuOpen(false);
+    const schemeID = active.ShelfSchemeID;
+    setSchemeList((prev) =>
+      prev.map((s) => ({
+        ...s,
+        IsDefault: s.ShelfSchemeID === schemeID,
+      })),
+    );
+    setMutating(true);
     try {
-      const res = await fetch(`/api/schemes/${active.ShelfSchemeID}`, {
+      const res = await fetch(`/api/schemes/${schemeID}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ makeDefault: true }),
       });
       if (!res.ok) {
         setError(messages.schemeCreateError);
-        return;
+        setSchemeList((prev) =>
+          prev.map((s) => ({
+            ...s,
+            IsDefault: s.ShelfSchemeID === activeID ? false : s.IsDefault,
+          })),
+        );
       }
-      router.refresh();
-      await refreshSchemes(active.ShelfSchemeID);
     } finally {
-      setBusy(false);
+      setMutating(false);
     }
   }
 
   async function addShelf() {
     if (!active) return;
     setError(null);
-    if (!newShelfName.trim()) {
+    const name = newShelfName.trim();
+    if (!name) {
       setError(messages.shelfNameRequired);
+      shelfInputRef.current?.focus();
       return;
     }
-    setBusy(true);
+
+    const schemeID = active.ShelfSchemeID;
+    const tempID = `temp-${Date.now()}`;
+    const optimistic: SchemePanelShelf = { ShelfID: tempID, Name: name };
+    const previous = shelvesByScheme[schemeID] ?? [];
+
+    setSchemeShelves(schemeID, [...previous, optimistic]);
+    setNewShelfName("");
+    setMutating(true);
+
     try {
-      const res = await fetch(`/api/schemes/${active.ShelfSchemeID}/shelves`, {
+      const res = await fetch(`/api/schemes/${schemeID}/shelves`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: newShelfName.trim() }),
+        body: JSON.stringify({ name }),
       });
-      if (!res.ok) {
-        const body = (await res.json()) as { error?: string };
+      const data = (await res.json()) as {
+        error?: string;
+        shelf?: SchemePanelShelf;
+      };
+      if (!res.ok || !data.shelf) {
+        setSchemeShelves(schemeID, previous);
+        setNewShelfName(name);
         setError(
-          body.error === "name_rejected"
+          data.error === "name_rejected"
             ? messages.libraryNameRejected
             : messages.shelfCreateError,
         );
         return;
       }
-      setNewShelfName("");
-      setShowAddShelf(false);
-      router.refresh();
-      await refreshSchemes(active.ShelfSchemeID);
+      setSchemeShelves(schemeID, [
+        ...previous,
+        { ShelfID: data.shelf.ShelfID, Name: data.shelf.Name },
+      ]);
+      requestAnimationFrame(() => shelfInputRef.current?.focus());
     } finally {
-      setBusy(false);
+      setMutating(false);
     }
   }
 
   async function saveShelfRename(shelfID: string) {
+    if (!active) return;
     setError(null);
-    if (!shelfRename.trim()) {
+    const name = shelfRename.trim();
+    if (!name) {
       setError(messages.shelfNameRequired);
       return;
     }
-    setBusy(true);
+
+    const schemeID = active.ShelfSchemeID;
+    const previous = shelvesByScheme[schemeID] ?? [];
+    setSchemeShelves(
+      schemeID,
+      previous.map((s) => (s.ShelfID === shelfID ? { ...s, Name: name } : s)),
+    );
+    setEditingShelfID(null);
+    setMutating(true);
+
     try {
       const res = await fetch(`/api/shelves/${shelfID}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: shelfRename.trim() }),
+        body: JSON.stringify({ name }),
       });
       if (!res.ok) {
+        setSchemeShelves(schemeID, previous);
         setError(messages.shelfRenameError);
-        return;
-      }
-      setEditingShelfID(null);
-      if (active) {
-        router.refresh();
-        await refreshSchemes(active.ShelfSchemeID);
       }
     } finally {
-      setBusy(false);
+      setMutating(false);
     }
   }
 
@@ -267,7 +332,7 @@ export function SchemePanel({
                 "scheme-segment__item",
                 scheme.ShelfSchemeID === active.ShelfSchemeID && "is-active",
               )}
-              disabled={busy}
+              disabled={busy && scheme.ShelfSchemeID !== active.ShelfSchemeID}
               onClick={() => selectScheme(scheme.ShelfSchemeID)}
             >
               {scheme.IsDefault ? (
@@ -290,7 +355,7 @@ export function SchemePanel({
               className="scheme-icon-btn"
               aria-label={messages.schemeRename}
               aria-expanded={menuOpen}
-              disabled={busy}
+              disabled={mutating}
               onClick={() => {
                 setMenuOpen((v) => !v);
                 setShowCreate(false);
@@ -315,7 +380,7 @@ export function SchemePanel({
                   <button
                     type="button"
                     role="menuitem"
-                    onClick={makeSchemeDefault}
+                    onClick={() => void makeSchemeDefault()}
                   >
                     {messages.schemeSetDefault}
                   </button>
@@ -328,7 +393,7 @@ export function SchemePanel({
             type="button"
             className="scheme-icon-btn scheme-icon-btn--primary"
             aria-label={messages.schemeCreate}
-            disabled={busy}
+            disabled={mutating}
             onClick={() => {
               setShowCreate((v) => !v);
               setMenuOpen(false);
@@ -383,13 +448,17 @@ export function SchemePanel({
               {messages.schemeSetDefault}
             </label>
             <div className="flex gap-2">
-              <Button type="button" disabled={busy} onClick={createScheme}>
-                {busy ? messages.schemeCreating : messages.schemeCreateSubmit}
+              <Button
+                type="button"
+                disabled={mutating}
+                onClick={() => void createScheme()}
+              >
+                {mutating ? messages.schemeCreating : messages.schemeCreateSubmit}
               </Button>
               <Button
                 type="button"
                 variant="ghost"
-                disabled={busy}
+                disabled={mutating}
                 onClick={() => setShowCreate(false)}
               >
                 {messages.cancel}
@@ -408,13 +477,17 @@ export function SchemePanel({
               maxLength={120}
               autoFocus
             />
-            <Button type="button" disabled={busy} onClick={saveSchemeRename}>
+            <Button
+              type="button"
+              disabled={mutating}
+              onClick={() => void saveSchemeRename()}
+            >
               {messages.schemeSave}
             </Button>
             <Button
               type="button"
               variant="ghost"
-              disabled={busy}
+              disabled={mutating}
               onClick={() => setEditingScheme(false)}
             >
               {messages.cancel}
@@ -424,11 +497,13 @@ export function SchemePanel({
       ) : null}
 
       <div className="shelf-rail" aria-label={messages.shelvesLabel}>
-        {shelves.map((shelf, index) => (
+        {shelves.map((shelf) => (
           <article
             key={shelf.ShelfID}
-            className="shelf-board"
-            style={{ animationDelay: `${80 + index * 60}ms` }}
+            className={cn(
+              "shelf-board",
+              shelf.ShelfID.startsWith("temp-") && "is-pending",
+            )}
           >
             <div className="shelf-board__ledge" aria-hidden />
             {editingShelfID === shelf.ShelfID ? (
@@ -438,12 +513,18 @@ export function SchemePanel({
                   onChange={(e) => setShelfRename(e.target.value)}
                   maxLength={120}
                   autoFocus
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      void saveShelfRename(shelf.ShelfID);
+                    }
+                  }}
                 />
                 <Button
                   type="button"
                   size="sm"
-                  disabled={busy}
-                  onClick={() => saveShelfRename(shelf.ShelfID)}
+                  disabled={mutating}
+                  onClick={() => void saveShelfRename(shelf.ShelfID)}
                 >
                   {messages.shelfSave}
                 </Button>
@@ -451,61 +532,50 @@ export function SchemePanel({
             ) : (
               <div className="shelf-board__row">
                 <h3 className="shelf-board__name">{shelf.Name}</h3>
-                <button
-                  type="button"
-                  className="shelf-board__action"
-                  disabled={busy}
-                  onClick={() => {
-                    setEditingShelfID(shelf.ShelfID);
-                    setShelfRename(shelf.Name);
-                  }}
-                >
-                  {messages.shelfRename}
-                </button>
+                {!shelf.ShelfID.startsWith("temp-") ? (
+                  <button
+                    type="button"
+                    className="shelf-board__action"
+                    disabled={mutating}
+                    onClick={() => {
+                      setEditingShelfID(shelf.ShelfID);
+                      setShelfRename(shelf.Name);
+                    }}
+                  >
+                    {messages.shelfRename}
+                  </button>
+                ) : null}
               </div>
             )}
           </article>
         ))}
 
-        {showAddShelf ? (
-          <div className="shelf-board shelf-board--add">
-            <Label htmlFor="new-shelf">{messages.shelfName}</Label>
-            <div className="shelf-board__edit mt-2">
-              <Input
-                id="new-shelf"
-                value={newShelfName}
-                onChange={(e) => setNewShelfName(e.target.value)}
-                maxLength={120}
-                autoFocus
-              />
-              <Button type="button" size="sm" disabled={busy} onClick={addShelf}>
-                {busy ? messages.shelfAdding : messages.shelfAdd}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                disabled={busy}
-                onClick={() => setShowAddShelf(false)}
-              >
-                {messages.cancel}
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <button
-            type="button"
-            className="shelf-add-row"
-            disabled={busy}
-            onClick={() => {
-              setShowAddShelf(true);
-              setError(null);
-            }}
-          >
-            <Plus size={16} strokeWidth={2} />
-            <span>{messages.shelfAdd}</span>
-          </button>
-        )}
+        <form
+          className="shelf-composer"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void addShelf();
+          }}
+        >
+          <Label htmlFor="new-shelf" className="sr-only">
+            {messages.shelfName}
+          </Label>
+          <Input
+            id="new-shelf"
+            ref={shelfInputRef}
+            value={newShelfName}
+            onChange={(e) => setNewShelfName(e.target.value)}
+            maxLength={120}
+            placeholder={messages.shelfName}
+            disabled={mutating}
+            autoComplete="off"
+          />
+          <Button type="submit" size="sm" disabled={mutating}>
+            {mutating && newShelfName === ""
+              ? messages.shelfAdding
+              : messages.shelfAdd}
+          </Button>
+        </form>
       </div>
 
       {error ? (

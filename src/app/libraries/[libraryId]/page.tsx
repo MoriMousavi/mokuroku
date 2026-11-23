@@ -1,10 +1,6 @@
 import { auth } from "@/lib/auth";
 import { t } from "@/lib/i18n";
-import {
-  ensureDefaultLibrary,
-  getOwnedLibrary,
-  listOwnerLibraries,
-} from "@/lib/libraries";
+import { getOwnedLibrary, listOwnerLibraries } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
 import {
   ensureDefaultScheme,
@@ -30,9 +26,12 @@ export default async function LibraryPage({ params }: PageProps) {
 
   const { libraryId } = await params;
   const messages = t("fa");
-  await ensureDefaultLibrary(session.user.id);
 
-  const library = await getOwnedLibrary(session.user.id, libraryId);
+  const [library, libraries] = await Promise.all([
+    getOwnedLibrary(session.user.id, libraryId),
+    listOwnerLibraries(session.user.id),
+  ]);
+
   if (!library) {
     notFound();
   }
@@ -41,12 +40,16 @@ export default async function LibraryPage({ params }: PageProps) {
     redirect("/");
   }
 
-  const libraries = await listOwnerLibraries(session.user.id);
-  const defaultScheme = await ensureDefaultScheme(
-    library.LibraryID,
-    session.user.id,
-  );
   const schemes = await listLibrarySchemes(library.LibraryID);
+  let defaultScheme =
+    schemes.find((s) => s.IsDefault) ?? schemes[0] ?? null;
+  if (!defaultScheme) {
+    defaultScheme = await ensureDefaultScheme(
+      library.LibraryID,
+      session.user.id,
+    );
+  }
+
   const shelfRows = await listSchemeShelves(defaultScheme.ShelfSchemeID);
 
   return (
@@ -63,7 +66,7 @@ export default async function LibraryPage({ params }: PageProps) {
         libraryID={library.LibraryID}
         name={library.Name}
         accessLevel={library.AccessLevel}
-        schemes={schemes.map((s) => ({
+        schemes={(schemes.length ? schemes : [defaultScheme]).map((s) => ({
           ShelfSchemeID: s.ShelfSchemeID,
           Name: s.Name,
           SchemeKind: s.SchemeKind,

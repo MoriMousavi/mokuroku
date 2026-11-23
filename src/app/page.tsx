@@ -25,12 +25,21 @@ export default async function HomePage() {
 
   const messages = t("fa");
   const defaultLibrary = await ensureDefaultLibrary(session.user.id);
-  const libraries = await listOwnerLibraries(session.user.id);
-  const defaultScheme = await ensureDefaultScheme(
-    defaultLibrary.LibraryID,
-    session.user.id,
-  );
-  const schemes = await listLibrarySchemes(defaultLibrary.LibraryID);
+
+  const [libraries, schemes] = await Promise.all([
+    listOwnerLibraries(session.user.id),
+    listLibrarySchemes(defaultLibrary.LibraryID),
+  ]);
+
+  let defaultScheme =
+    schemes.find((s) => s.IsDefault) ?? schemes[0] ?? null;
+  if (!defaultScheme) {
+    defaultScheme = await ensureDefaultScheme(
+      defaultLibrary.LibraryID,
+      session.user.id,
+    );
+  }
+
   const shelfRows = await listSchemeShelves(defaultScheme.ShelfSchemeID);
 
   return (
@@ -47,7 +56,7 @@ export default async function HomePage() {
         libraryID={defaultLibrary.LibraryID}
         name={defaultLibrary.Name}
         accessLevel={defaultLibrary.AccessLevel}
-        schemes={schemes.map((s) => ({
+        schemes={(schemes.length ? schemes : [defaultScheme]).map((s) => ({
           ShelfSchemeID: s.ShelfSchemeID,
           Name: s.Name,
           SchemeKind: s.SchemeKind,

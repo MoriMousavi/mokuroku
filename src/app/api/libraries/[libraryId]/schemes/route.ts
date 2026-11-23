@@ -3,11 +3,7 @@ import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { getOwnedLibrary } from "@/lib/libraries";
 import { SHELF_SCHEME_KINDS } from "@/lib/db/schema";
-import {
-  createShelfScheme,
-  listLibrarySchemes,
-  listSchemeShelves,
-} from "@/lib/schemes";
+import { createShelfScheme, listLibrarySchemes } from "@/lib/schemes";
 import { takeToken } from "@/lib/rate-limit";
 
 type RouteContext = { params: Promise<{ libraryId: string }> };
@@ -32,14 +28,15 @@ export async function GET(_request: Request, context: RouteContext) {
   }
 
   const schemes = await listLibrarySchemes(libraryId);
-  const withShelves = await Promise.all(
-    schemes.map(async (scheme) => ({
-      ...scheme,
-      shelves: await listSchemeShelves(scheme.ShelfSchemeID),
+  return NextResponse.json({
+    ok: true,
+    schemes: schemes.map((s) => ({
+      ShelfSchemeID: s.ShelfSchemeID,
+      Name: s.Name,
+      SchemeKind: s.SchemeKind,
+      IsDefault: !!s.IsDefault,
     })),
-  );
-
-  return NextResponse.json({ ok: true, schemes: withShelves });
+  });
 }
 
 export async function POST(request: Request, context: RouteContext) {

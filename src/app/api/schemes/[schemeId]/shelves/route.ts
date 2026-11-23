@@ -1,13 +1,36 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
-import { addShelf, getOwnedSchemeForUser } from "@/lib/schemes";
+import {
+  addShelf,
+  getOwnedSchemeForUser,
+  listSchemeShelves,
+} from "@/lib/schemes";
 
 type RouteContext = { params: Promise<{ schemeId: string }> };
 
 const bodySchema = z.object({
   name: z.string().min(1).max(120),
 });
+
+export async function GET(_request: Request, context: RouteContext) {
+  const session = await auth();
+  if (!session?.user?.id || session.user.mustChangePassword) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+
+  const { schemeId } = await context.params;
+  const owned = await getOwnedSchemeForUser(session.user.id, schemeId);
+  if (!owned) {
+    return NextResponse.json({ error: "not_found" }, { status: 404 });
+  }
+
+  const rows = await listSchemeShelves(schemeId);
+  return NextResponse.json({
+    ok: true,
+    shelves: rows.map((s) => ({ ShelfID: s.ShelfID, Name: s.Name })),
+  });
+}
 
 export async function POST(request: Request, context: RouteContext) {
   const session = await auth();
@@ -41,7 +64,11 @@ export async function POST(request: Request, context: RouteContext) {
     });
     return NextResponse.json({
       ok: true,
-      shelf: { ShelfID: shelf.ShelfID, Name: shelf.Name, SortOrder: shelf.SortOrder },
+      shelf: {
+        ShelfID: shelf.ShelfID,
+        Name: shelf.Name,
+        SortOrder: shelf.SortOrder,
+      },
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "create_failed";

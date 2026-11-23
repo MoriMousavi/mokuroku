@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, max } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { cachedQuery, invalidateCache } from "@/lib/db/query-cache";
 import {
   libraries,
   shelfSchemes,
@@ -14,24 +15,36 @@ import { moderateLibraryName } from "@/lib/moderation";
 
 const DEFAULT_SCHEME_NAME = "عمومی";
 const DEFAULT_SHELF_NAME = "قفسه اصلی";
+const READ_TTL_MS = 8_000;
 
 export function isShelfSchemeKind(value: string): value is ShelfSchemeKind {
   return (SHELF_SCHEME_KINDS as readonly string[]).includes(value);
 }
 
+function bumpLibraryReads(libraryID: string) {
+  invalidateCache(`schemes:${libraryID}`);
+}
+
+function bumpSchemeReads(shelfSchemeID: string, libraryID?: string) {
+  invalidateCache(`shelves:${shelfSchemeID}`);
+  if (libraryID) bumpLibraryReads(libraryID);
+}
+
 export async function listLibrarySchemes(
   libraryID: string,
 ): Promise<ShelfScheme[]> {
-  return db
-    .select()
-    .from(shelfSchemes)
-    .where(
-      and(
-        eq(shelfSchemes.LibraryID, libraryID),
-        eq(shelfSchemes.IsActive, true),
-      ),
-    )
-    .orderBy(asc(shelfSchemes.CreatedDateTime));
+  return cachedQuery(`schemes:${libraryID}`, READ_TTL_MS, () =>
+    db
+      .select()
+      .from(shelfSchemes)
+      .where(
+        and(
+          eq(shelfSchemes.LibraryID, libraryID),
+          eq(shelfSchemes.IsActive, true),
+        ),
+      )
+      .orderBy(asc(shelfSchemes.CreatedDateTime)),
+  );
 }
 
 export async function getScheme(
@@ -54,13 +67,29 @@ export async function getScheme(
 export async function listSchemeShelves(
   shelfSchemeID: string,
 ): Promise<Shelf[]> {
-  return db
-    .select()
+  return cachedQuery(`shelves:${shelfSchemeID}`, READ_TTL_MS, () =>
+    db
+      .select()
+      .from(shelves)
+      .where(
+        and(
+          eq(shelves.ShelfSchemeID, shelfSchemeID),
+          eq(shelves.IsActive, true),
+        ),
+      )
+      .orderBy(asc(shelves.SortOrder), asc(shelves.CreatedDateTime)),
+  );
+}
+
+async function nextShelfSortOrder(shelfSchemeID: string): Promise<number> {
+  const row = await db
+    .select({ maxOrder: max(shelves.SortOrder) })
     .from(shelves)
     .where(
       and(eq(shelves.ShelfSchemeID, shelfSchemeID), eq(shelves.IsActive, true)),
     )
-    .orderBy(asc(shelves.SortOrder), asc(shelves.CreatedDateTime));
+    .then((rows) => rows[0]);
+  return (row?.maxOrder ?? -1) + 1;
 }
 
 async function createShelfInScheme(params: {
@@ -68,19 +97,21 @@ async function createShelfInScheme(params: {
   name: string;
   actorUserID: string;
   sortOrder?: number;
+  libraryID?: string;
 }): Promise<Shelf> {
   const name = params.name.trim();
   if (!name) throw new Error("name_required");
   const moderation = moderateLibraryName(name);
   if (moderation.status === "rejected") throw new Error("name_rejected");
 
-  const existing = await listSchemeShelves(params.shelfSchemeID);
+  const sortOrder =
+    params.sortOrder ?? (await nextShelfSortOrder(params.shelfSchemeID));
   const now = new Date().toISOString();
   const row: Shelf = {
     ShelfID: randomUUID(),
     ShelfSchemeID: params.shelfSchemeID,
     Name: name,
-    SortOrder: params.sortOrder ?? existing.length,
+    SortOrder: sortOrder,
     IsLocked: false,
     IsActive: true,
     CreatedBy: params.actorUserID,
@@ -89,6 +120,7 @@ async function createShelfInScheme(params: {
     ModifiedDateTime: now,
   };
   await db.insert(shelves).values(row);
+  bumpSchemeReads(params.shelfSchemeID, params.libraryID);
   return row;
 }
 
@@ -123,12 +155,14 @@ export async function createShelfScheme(params: {
     ModifiedDateTime: now,
   };
   await db.insert(shelfSchemes).values(scheme);
+  bumpLibraryReads(params.libraryID);
 
   const shelf = await createShelfInScheme({
     shelfSchemeID: scheme.ShelfSchemeID,
     name: params.initialShelfName?.trim() || DEFAULT_SHELF_NAME,
     actorUserID: params.actorUserID,
     sortOrder: 0,
+    libraryID: params.libraryID,
   });
 
   return { scheme, shelf };
@@ -150,6 +184,7 @@ async function clearDefaultSchemes(libraryID: string, actorUserID: string) {
         eq(shelfSchemes.IsDefault, true),
       ),
     );
+  bumpLibraryReads(libraryID);
 }
 
 /** Ensure library has a default scheme (+ at least one shelf). */
@@ -205,6 +240,7 @@ export async function ensureDefaultScheme(
         ModifiedDateTime: now,
       })
       .where(eq(shelfSchemes.ShelfSchemeID, anyScheme.ShelfSchemeID));
+    bumpLibraryReads(libraryID);
     const shelfRows = await listSchemeShelves(anyScheme.ShelfSchemeID);
     if (shelfRows.length === 0) {
       await createShelfInScheme({
@@ -248,6 +284,7 @@ export async function setDefaultScheme(params: {
     })
     .where(eq(shelfSchemes.ShelfSchemeID, params.shelfSchemeID));
 
+  bumpLibraryReads(params.libraryID);
   return { ...scheme, IsDefault: true };
 }
 
@@ -274,6 +311,7 @@ export async function renameScheme(params: {
     })
     .where(eq(shelfSchemes.ShelfSchemeID, params.shelfSchemeID));
 
+  bumpLibraryReads(scheme.LibraryID);
   return { ...scheme, Name: name };
 }
 
@@ -288,6 +326,7 @@ export async function addShelf(params: {
     shelfSchemeID: params.shelfSchemeID,
     name: params.name,
     actorUserID: params.actorUserID,
+    libraryID: scheme.LibraryID,
   });
 }
 
@@ -320,6 +359,7 @@ export async function renameShelf(params: {
     })
     .where(eq(shelves.ShelfID, params.shelfID));
 
+  bumpSchemeReads(row.ShelfSchemeID);
   return { ...row, Name: name };
 }
 

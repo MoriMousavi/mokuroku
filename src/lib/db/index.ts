@@ -25,6 +25,10 @@ fs.mkdirSync(path.dirname(sqlitePath), { recursive: true });
 const sqlite = new Database(sqlitePath);
 sqlite.pragma("journal_mode = WAL");
 sqlite.pragma("foreign_keys = ON");
+sqlite.pragma("busy_timeout = 5000");
+sqlite.pragma("synchronous = NORMAL");
+sqlite.pragma("temp_store = MEMORY");
+sqlite.pragma("cache_size = -8000");
 
 sqlite.exec(`
   CREATE TABLE IF NOT EXISTS Users (
