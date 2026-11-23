@@ -2,11 +2,20 @@
 
 import { useEffect, useId, useState } from "react";
 import Link from "next/link";
-import { Menu, Plus, Search, X } from "lucide-react";
+import { usePathname } from "next/navigation";
+import {
+  BookMarked,
+  Handshake,
+  ListOrdered,
+  Menu,
+  Plus,
+  Search,
+  X,
+} from "lucide-react";
 import { signOut } from "next-auth/react";
 import { BrandLogo } from "@/components/brand/logo";
-import { LibrarySearch } from "@/components/search/library-search";
 import { brand } from "@/lib/brand";
+import type { AppShellLabels } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
 export type NavLibrary = {
@@ -24,24 +33,12 @@ export function AppShell({
 }: {
   libraries: NavLibrary[];
   activeLibraryID?: string;
-  labels: {
-    openMenu: string;
-    closeMenu: string;
-    libraries: string;
-    addLibrary: string;
-    logout: string;
-    searchPlaceholder: string;
-    searchAllLibraries: string;
-    searchEmpty: string;
-    searchMatchTitle: string;
-    searchMatchAuthor: string;
-    searchOpen?: string;
-  };
+  labels: AppShellLabels;
   children: React.ReactNode;
 }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
   const titleId = useId();
+  const pathname = usePathname();
 
   useEffect(() => {
     if (!drawerOpen) return;
@@ -56,28 +53,50 @@ export function AppShell({
     };
   }, [drawerOpen]);
 
-  useEffect(() => {
-    if (!searchOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSearchOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [searchOpen]);
+  const closeDrawer = () => setDrawerOpen(false);
+
+  const toolLinks = [
+    {
+      href: "/search",
+      label: labels.search,
+      icon: Search,
+      active: pathname === "/search",
+    },
+    {
+      href: "/reading",
+      label: labels.readingQueue,
+      icon: ListOrdered,
+      active: pathname === "/reading",
+    },
+    {
+      href: "/lending/out",
+      label: labels.lent,
+      icon: Handshake,
+      active: pathname === "/lending/out",
+    },
+    {
+      href: "/lending/in",
+      label: labels.borrowed,
+      icon: BookMarked,
+      active: pathname === "/lending/in",
+    },
+  ];
 
   const nav = (
     <>
       <p className="app-drawer__section">{labels.libraries}</p>
       <ul className="app-drawer__list">
         {libraries.map((lib) => {
-          const active = lib.LibraryID === activeLibraryID;
           const href = lib.IsDefault ? "/" : `/libraries/${lib.LibraryID}`;
+          const active =
+            lib.LibraryID === activeLibraryID &&
+            (pathname === "/" || pathname.startsWith("/libraries/"));
           return (
             <li key={lib.LibraryID}>
               <Link
                 href={href}
                 className={cn("app-drawer__link", active && "is-active")}
-                onClick={() => setDrawerOpen(false)}
+                onClick={closeDrawer}
               >
                 <span className="app-drawer__lib-name">{lib.Name}</span>
                 {lib.IsDefault ? (
@@ -91,11 +110,32 @@ export function AppShell({
       <Link
         href="/libraries/new"
         className="app-drawer__add"
-        onClick={() => setDrawerOpen(false)}
+        onClick={closeDrawer}
       >
         <Plus size={18} strokeWidth={2} />
         <span>{labels.addLibrary}</span>
       </Link>
+
+      <p className="app-drawer__section">{labels.tools}</p>
+      <ul className="app-drawer__list">
+        {toolLinks.map((item) => {
+          const Icon = item.icon;
+          return (
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                className={cn("app-drawer__link", item.active && "is-active")}
+                onClick={closeDrawer}
+              >
+                <span className="app-drawer__tool">
+                  <Icon size={16} strokeWidth={2} aria-hidden />
+                  <span>{item.label}</span>
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </>
   );
 
@@ -142,45 +182,12 @@ export function AppShell({
             <span className="app-topbar__brand-text">{brand.APP_NAME}</span>
           </Link>
 
-          <div className="app-topbar__tools">
-            <button
-              type="button"
-              className={cn("app-icon-btn", searchOpen && "is-active")}
-              aria-label={labels.searchOpen ?? labels.searchPlaceholder}
-              aria-expanded={searchOpen}
-              onClick={() => setSearchOpen((v) => !v)}
-            >
-              <Search size={20} strokeWidth={2} />
-            </button>
-            <Link
-              href="/libraries/new"
-              className="app-icon-btn"
-              aria-label={labels.addLibrary}
-            >
-              <Plus size={20} strokeWidth={2} />
-            </Link>
-          </div>
+          <span className="app-topbar__spacer" aria-hidden />
         </header>
-
-        {searchOpen ? (
-          <div className="app-search-panel">
-            <LibrarySearch
-              activeLibraryID={activeLibraryID}
-              autoFocus
-              labels={{
-                placeholder: labels.searchPlaceholder,
-                allLibraries: labels.searchAllLibraries,
-                empty: labels.searchEmpty,
-                matchTitle: labels.searchMatchTitle,
-                matchAuthor: labels.searchMatchAuthor,
-              }}
-            />
-          </div>
-        ) : null}
 
         <div
           className={cn("app-drawer-backdrop", drawerOpen && "is-open")}
-          onClick={() => setDrawerOpen(false)}
+          onClick={closeDrawer}
           aria-hidden={!drawerOpen}
         />
 
@@ -203,7 +210,7 @@ export function AppShell({
               type="button"
               className="app-icon-btn"
               aria-label={labels.closeMenu}
-              onClick={() => setDrawerOpen(false)}
+              onClick={closeDrawer}
             >
               <X size={20} strokeWidth={2} />
             </button>

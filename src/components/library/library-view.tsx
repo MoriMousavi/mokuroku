@@ -1,13 +1,5 @@
 import type { Messages } from "@/lib/i18n";
-import {
-  BookCatalog,
-  type CatalogItem,
-} from "@/components/library/book-catalog";
 import { LibraryHeader } from "@/components/library/library-header";
-import {
-  ReadingQueue,
-  type QueueItem,
-} from "@/components/library/reading-queue";
 import {
   SchemePanel,
   type SchemePanelScheme,
@@ -22,8 +14,6 @@ export function LibraryView({
   schemes,
   activeSchemeID,
   shelves,
-  queue,
-  catalog,
   messages,
 }: {
   libraryID: string;
@@ -33,8 +23,6 @@ export function LibraryView({
   schemes: SchemePanelScheme[];
   activeSchemeID: string;
   shelves: SchemePanelShelf[];
-  queue: QueueItem[];
-  catalog: CatalogItem[];
   messages: Messages;
 }) {
   return (
@@ -45,19 +33,6 @@ export function LibraryView({
         name={name}
         accessLevel={accessLevel}
         isDefault={isDefault}
-        messages={messages}
-      />
-
-      <ReadingQueue
-        key={`queue-${libraryID}-${queue.map((q) => q.BookID).join(",")}`}
-        libraryID={libraryID}
-        initialItems={queue}
-        messages={messages}
-      />
-
-      <BookCatalog
-        libraryID={libraryID}
-        initialItems={catalog}
         messages={messages}
       />
 

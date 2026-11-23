@@ -7,11 +7,17 @@ export function appShellLabels(messages: Messages) {
     libraries: messages.navLibraries,
     addLibrary: messages.navAddLibrary,
     logout: messages.logout,
+    tools: messages.navTools,
+    search: messages.navSearch,
+    readingQueue: messages.navReadingQueue,
+    lent: messages.navLent,
+    borrowed: messages.navBorrowed,
     searchPlaceholder: messages.searchPlaceholder,
     searchAllLibraries: messages.searchAllLibraries,
     searchEmpty: messages.searchEmpty,
     searchMatchTitle: messages.searchMatchTitle,
     searchMatchAuthor: messages.searchMatchAuthor,
-    searchOpen: messages.searchOpen,
   };
 }
+
+export type AppShellLabels = ReturnType<typeof appShellLabels>;
