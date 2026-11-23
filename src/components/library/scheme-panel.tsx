@@ -67,9 +67,15 @@ export function SchemePanel({
     [schemeList, activeID],
   );
 
-  const shelves = active
-    ? (shelvesByScheme[active.ShelfSchemeID] ?? [])
-    : [];
+  const schemeNames = useMemo(
+    () => new Set(schemeList.map((s) => s.Name.trim())),
+    [schemeList],
+  );
+
+  // Never show layout/scheme titles inside the shelf rail.
+  const shelves = (
+    active ? (shelvesByScheme[active.ShelfSchemeID] ?? []) : []
+  ).filter((shelf) => !schemeNames.has(shelf.Name.trim()));
 
   function setSchemeShelves(schemeID: string, next: SchemePanelShelf[]) {
     setShelvesByScheme((prev) => ({ ...prev, [schemeID]: next }));
@@ -409,7 +415,7 @@ export function SchemePanel({
 
           <button
             type="button"
-            className="scheme-icon-btn scheme-icon-btn--primary"
+            className="scheme-text-btn"
             aria-label={messages.schemeCreate}
             title={messages.schemeCreate}
             disabled={mutating}
@@ -419,7 +425,8 @@ export function SchemePanel({
               setError(null);
             }}
           >
-            <Plus size={18} strokeWidth={2.25} />
+            <Plus size={16} strokeWidth={2.25} />
+            <span>{messages.schemeCreate}</span>
           </button>
         </div>
       </div>

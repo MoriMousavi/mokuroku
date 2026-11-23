@@ -249,5 +249,66 @@ sqlite
   }
 }
 
+/**
+ * If default is still the generic seed name but the owner already created
+ * a personal library (e.g. «کای ران»), promote that personal library.
+ */
+{
+  const owners = sqlite
+    .prepare(
+      `SELECT DISTINCT OwnerUserID FROM Libraries WHERE IsActive = 1`,
+    )
+    .all() as Array<{ OwnerUserID: string }>;
+  for (const { OwnerUserID } of owners) {
+    const def = sqlite
+      .prepare(
+        `SELECT LibraryID, Name FROM Libraries
+         WHERE OwnerUserID = ? AND IsActive = 1 AND IsDefault = 1
+         LIMIT 1`,
+      )
+      .get(OwnerUserID) as { LibraryID: string; Name: string } | undefined;
+    if (!def || def.Name !== "کتابخانه من") continue;
+    const personal = sqlite
+      .prepare(
+        `SELECT LibraryID FROM Libraries
+         WHERE OwnerUserID = ? AND IsActive = 1 AND IsDefault = 0
+           AND Name != 'کتابخانه من'
+         ORDER BY CreatedDateTime DESC
+         LIMIT 1`,
+      )
+      .get(OwnerUserID) as { LibraryID: string } | undefined;
+    if (!personal) continue;
+    sqlite
+      .prepare(`UPDATE Libraries SET IsDefault = 0 WHERE LibraryID = ?`)
+      .run(def.LibraryID);
+    sqlite
+      .prepare(`UPDATE Libraries SET IsDefault = 1 WHERE LibraryID = ?`)
+      .run(personal.LibraryID);
+  }
+}
+
+/** Soft-hide shelves that reuse a layout/scheme title (legacy confusion). */
+sqlite.exec(`
+  UPDATE Shelves
+  SET IsActive = 0
+  WHERE IsActive = 1
+    AND ShelfID IN (
+      SELECT s.ShelfID
+      FROM Shelves s
+      INNER JOIN ShelfSchemes home ON home.ShelfSchemeID = s.ShelfSchemeID
+      INNER JOIN ShelfSchemes peer
+        ON peer.LibraryID = home.LibraryID
+       AND peer.IsActive = 1
+       AND peer.Name = s.Name
+    )
+`);
+
+/** Soft-hide known mislabeled shelf «چیدمان موضوعی» left as a shelf row. */
+sqlite
+  .prepare(
+    `UPDATE Shelves SET IsActive = 0 WHERE IsActive = 1 AND Name = ?`,
+  )
+  .run("چیدمان موضوعی");
+
 export const db = drizzle(sqlite, { schema });
 export { sqlitePath };
