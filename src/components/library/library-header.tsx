@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -24,11 +24,6 @@ export function LibraryHeader({
   const router = useRouter();
   const [name, setName] = useState(initialName);
   const [draft, setDraft] = useState(initialName);
-
-  useEffect(() => {
-    setName(initialName);
-    setDraft(initialName);
-  }, [initialName, libraryID]);
   const [editing, setEditing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [busy, setBusy] = useState(false);

@@ -28,6 +28,7 @@ export function LibraryView({
   return (
     <div className="library-stage">
       <LibraryHeader
+        key={`${libraryID}:${name}`}
         libraryID={libraryID}
         name={name}
         accessLevel={accessLevel}
