@@ -1,8 +1,13 @@
 import { auth } from "@/lib/auth";
-import { brand } from "@/lib/brand";
 import { t } from "@/lib/i18n";
-import { ensureDefaultLibrary, listOwnerLibraries } from "@/lib/libraries";
+import {
+  ensureDefaultLibrary,
+  listLibraryShelves,
+  listOwnerLibraries,
+} from "@/lib/libraries";
+import { appShellLabels } from "@/lib/nav";
 import { AppShell } from "@/components/layout/app-shell";
+import { LibraryView } from "@/components/library/library-view";
 import { redirect } from "next/navigation";
 
 export default async function HomePage() {
@@ -17,6 +22,7 @@ export default async function HomePage() {
   const messages = t("fa");
   const defaultLibrary = await ensureDefaultLibrary(session.user.id);
   const libraries = await listOwnerLibraries(session.user.id);
+  const shelfRows = await listLibraryShelves(defaultLibrary.LibraryID);
   const displayName = session.user.name ?? session.user.email ?? "";
 
   return (
@@ -27,34 +33,16 @@ export default async function HomePage() {
         IsDefault: !!lib.IsDefault,
       }))}
       activeLibraryID={defaultLibrary.LibraryID}
-      labels={{
-        openMenu: messages.openMenu,
-        closeMenu: messages.closeMenu,
-        libraries: messages.navLibraries,
-        comingSoon: messages.navComingSoon,
-        explore: messages.navExplore,
-        reading: messages.navReading,
-        lending: messages.navLending,
-        logout: messages.logout,
-      }}
+      labels={appShellLabels(messages)}
     >
-      <section className="library-hero">
-        <p className="library-hero__kicker">{brand.APP_NAME}</p>
-        <h1 className="library-hero__title">{defaultLibrary.Name}</h1>
-        <p className="library-hero__meta">
-          {messages.accessPrivate}
-          {displayName ? ` · ${displayName}` : ""}
-        </p>
-      </section>
-
-      <section className="library-surface">
-        <div className="library-empty">
-          <div className="library-empty__mark" aria-hidden />
-          <h2 className="library-empty__title">{messages.libraryEmptyTitle}</h2>
-          <p className="library-empty__body">{messages.libraryEmptyBody}</p>
-          <p className="library-empty__hint">{messages.homePlaceholder}</p>
-        </div>
-      </section>
+      <LibraryView
+        name={defaultLibrary.Name}
+        accessLevel={defaultLibrary.AccessLevel}
+        isDefault={!!defaultLibrary.IsDefault}
+        shelfNames={shelfRows.map((s) => s.Name)}
+        messages={messages}
+        ownerLabel={displayName || undefined}
+      />
     </AppShell>
   );
 }

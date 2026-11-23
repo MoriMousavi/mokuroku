@@ -5,14 +5,8 @@ import path from "node:path";
 import * as schema from "./schema";
 
 /**
- * Local SQLite for slice 1 — no Neon/Postgres required yet.
+ * Local SQLite for slice development — no Neon/Postgres required yet.
  * Default file: F:\Soroush\app\data\soroush.dev.sqlite
- *
- * To switch to Postgres/Neon later:
- * 1. Set DATABASE_URL to a dedicated Neon connection string (never other DBs).
- * 2. Change drizzle driver to `drizzle-orm/neon-http` or `node-postgres`.
- * 3. Update drizzle.config.ts dialect to `postgresql`.
- * See README.md § "Switching to Postgres / Neon".
  */
 function resolveSqlitePath() {
   const fromEnv = process.env.SQLITE_PATH;
@@ -50,6 +44,7 @@ sqlite.exec(`
     LibraryID TEXT PRIMARY KEY NOT NULL,
     OwnerUserID TEXT NOT NULL,
     Name TEXT NOT NULL,
+    NameModerationStatus TEXT NOT NULL DEFAULT 'ok',
     AccessLevel TEXT NOT NULL DEFAULT 'private',
     IsDefault INTEGER NOT NULL DEFAULT 0,
     IsActive INTEGER NOT NULL DEFAULT 1,
@@ -58,7 +53,28 @@ sqlite.exec(`
     ModifiedBy TEXT NOT NULL,
     ModifiedDateTime TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS Shelves (
+    ShelfID TEXT PRIMARY KEY NOT NULL,
+    LibraryID TEXT NOT NULL,
+    Name TEXT NOT NULL,
+    AccessLevel TEXT NOT NULL DEFAULT 'inherit_library',
+    SortOrder INTEGER NOT NULL DEFAULT 0,
+    IsDefault INTEGER NOT NULL DEFAULT 0,
+    IsActive INTEGER NOT NULL DEFAULT 1,
+    CreatedBy TEXT NOT NULL,
+    CreatedDateTime TEXT NOT NULL,
+    ModifiedBy TEXT NOT NULL,
+    ModifiedDateTime TEXT NOT NULL
+  );
 `);
+
+try {
+  sqlite.exec(
+    `ALTER TABLE Libraries ADD COLUMN NameModerationStatus TEXT NOT NULL DEFAULT 'ok'`,
+  );
+} catch {
+  /* column exists */
+}
 
 export const db = drizzle(sqlite, { schema });
 export { sqlitePath };

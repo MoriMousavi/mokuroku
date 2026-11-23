@@ -1,4 +1,4 @@
-# Mokuroku / موکوروکو — v0.1.2
+# Mokuroku / موکوروکو — v0.1.3
 
 Independent personal library catalog. **Never** connect to other databases or work systems.
 
@@ -9,7 +9,7 @@ Independent personal library catalog. **Never** connect to other databases or wo
 - Next.js App Router + TypeScript + Tailwind + shadcn-style UI
 - Auth.js credentials + invite temporary password (no paid SMS/OTP)
 - Drizzle + SQLite (`data/soroush.dev.sqlite`)
-- Default library home + hamburger drawer
+- Libraries + default shelves; Vazirmatn typography
 
 ## Run (Windows)
 
@@ -29,9 +29,11 @@ Open: [http://localhost:3000](http://localhost:3000)
 | Email | `demo@mokuroku.local` |
 | Temp password | From `pnpm db:seed` console, or UI **دریافت رمز موقت** |
 
-Flow: invite temp password → set personal password → home shows **کتابخانه من** → hamburger menu lists libraries.
+Flow: invite → set password → home **کتابخانه من** → drawer **افزودن کتابخانه**.
+
+Name moderation: local FA/EN denylist now; real AI check later (documented in UI hint).
 
 ## Scope
 
-**In:** brand/logo, login polish, invite auth, default library home, drawer nav.  
-**Out:** register UI, books CRUD, lending, paid OTP.
+**In:** brand, login, libraries create/list/open, default shelf, drawer.  
+**Out:** register UI, books CRUD, lending, paid OTP, shelf-lock UI.

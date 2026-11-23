@@ -21,8 +21,12 @@
   --color-success: #1f7a4c;
   --radius: 0.75rem;
 
-  --font-sans: var(--font-vazirmatn), var(--font-inter), ui-sans-serif, system-ui,
-    sans-serif;
+  /* Vazirmatn first for FA+Latin glyphs; Inter only as Latin fallback pair */
+  --font-sans: var(--font-vazirmatn), var(--font-inter), "Segoe UI", sans-serif;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
 }
 
 @theme inline {
@@ -45,6 +49,10 @@ body {
   background: var(--color-background);
   color: var(--color-foreground);
   font-family: var(--font-sans);
+  font-weight: var(--font-weight-normal);
+  font-feature-settings: "ss01" on;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
 }
 
 a {
@@ -175,7 +183,7 @@ button {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--color-sand-deep);
-  font-family: var(--font-inter), var(--font-sans);
+  font-weight: var(--font-weight-medium);
 }
 
 .auth-brand__tag {
@@ -346,7 +354,26 @@ button {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-sand-deep);
-  font-family: var(--font-inter), var(--font-sans);
+  font-weight: var(--font-weight-medium);
+}
+
+.app-drawer__add {
+  margin-top: 0.65rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  padding: 0.7rem 0.8rem;
+  border-radius: 0.7rem;
+  border: 1px dashed var(--color-border);
+  color: var(--color-accent);
+  font-weight: var(--font-weight-semibold);
+  font-size: 0.92rem;
+  transition: background 160ms ease;
+}
+
+.app-drawer__add:hover {
+  background: var(--color-accent-soft);
 }
 
 .app-drawer__nav {
@@ -505,6 +532,39 @@ button {
 .library-empty__hint {
   font-size: 0.85rem;
   opacity: 0.9;
+}
+
+.library-surface--form {
+  padding-top: 0.5rem;
+}
+
+.library-shelves {
+  margin-bottom: 1.25rem;
+}
+
+.library-shelves__label {
+  margin: 0 0 0.5rem;
+  font-size: 0.8rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-muted-foreground);
+}
+
+.library-shelves__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.library-shelves__item {
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  background: var(--color-muted);
+  color: var(--color-primary);
+  font-size: 0.85rem;
+  font-weight: var(--font-weight-medium);
 }
 
 @media (prefers-reduced-motion: reduce) {

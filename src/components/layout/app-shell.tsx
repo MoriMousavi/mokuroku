@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 import Link from "next/link";
-import { Menu, X } from "lucide-react";
+import { Menu, Plus, X } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { BrandLogo } from "@/components/brand/logo";
 import { brand } from "@/lib/brand";
@@ -26,6 +26,7 @@ export function AppShell({
     openMenu: string;
     closeMenu: string;
     libraries: string;
+    addLibrary: string;
     comingSoon: string;
     explore: string;
     reading: string;
@@ -73,7 +74,13 @@ export function AppShell({
           <span>{brand.APP_NAME}</span>
         </Link>
 
-        <span className="app-topbar__spacer" aria-hidden />
+        <Link
+          href="/libraries/new"
+          className="app-icon-btn"
+          aria-label={labels.addLibrary}
+        >
+          <Plus size={22} strokeWidth={2} />
+        </Link>
       </header>
 
       <div
@@ -97,7 +104,9 @@ export function AppShell({
               <p id={titleId} className="app-drawer__title">
                 {brand.APP_NAME}
               </p>
-              <p className="app-drawer__sub">{brand.APP_NAME_EN}</p>
+              <p className="app-drawer__sub" lang="en">
+                {brand.APP_NAME_EN}
+              </p>
             </div>
           </div>
           <button
@@ -115,10 +124,11 @@ export function AppShell({
           <ul className="app-drawer__list">
             {libraries.map((lib) => {
               const active = lib.LibraryID === activeLibraryID;
+              const href = lib.IsDefault ? "/" : `/libraries/${lib.LibraryID}`;
               return (
                 <li key={lib.LibraryID}>
                   <Link
-                    href="/"
+                    href={href}
                     className={cn("app-drawer__link", active && "is-active")}
                     onClick={() => setOpen(false)}
                   >
@@ -131,6 +141,15 @@ export function AppShell({
               );
             })}
           </ul>
+
+          <Link
+            href="/libraries/new"
+            className="app-drawer__add"
+            onClick={() => setOpen(false)}
+          >
+            <Plus size={18} strokeWidth={2} />
+            <span>{labels.addLibrary}</span>
+          </Link>
 
           <p className="app-drawer__section">{labels.comingSoon}</p>
           <ul className="app-drawer__list">
