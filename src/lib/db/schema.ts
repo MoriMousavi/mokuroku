@@ -81,6 +81,22 @@ export const shelves = sqliteTable("Shelves", {
   ModifiedDateTime: text("ModifiedDateTime").notNull(),
 });
 
+/** Lightweight book catalog for search (full Book/Edition/Copy later). */
+export const books = sqliteTable("Books", {
+  BookID: text("BookID").primaryKey(),
+  LibraryID: text("LibraryID")
+    .notNull()
+    .references(() => libraries.LibraryID),
+  Title: text("Title").notNull(),
+  Author: text("Author").notNull().default(""),
+  ShelfID: text("ShelfID"),
+  IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type Library = typeof libraries.$inferSelect;
@@ -89,6 +105,8 @@ export type ShelfScheme = typeof shelfSchemes.$inferSelect;
 export type NewShelfScheme = typeof shelfSchemes.$inferInsert;
 export type Shelf = typeof shelves.$inferSelect;
 export type NewShelf = typeof shelves.$inferInsert;
+export type Book = typeof books.$inferSelect;
+export type NewBook = typeof books.$inferInsert;
 
 export const LIBRARY_ACCESS_LEVELS = ["private", "restricted", "public"] as const;
 export type LibraryAccessLevel = (typeof LIBRARY_ACCESS_LEVELS)[number];

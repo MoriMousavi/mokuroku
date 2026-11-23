@@ -1,0 +1,161 @@
+"use client";
+
+import { useEffect, useId, useRef, useState } from "react";
+import { Search } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+type SearchHit = {
+  BookID: string;
+  Title: string;
+  Author: string;
+  LibraryID: string;
+  LibraryName: string;
+  MatchOn: "title" | "author" | "both";
+};
+
+export function LibrarySearch({
+  activeLibraryID,
+  labels,
+}: {
+  activeLibraryID?: string;
+  labels: {
+    placeholder: string;
+    allLibraries: string;
+    empty: string;
+    matchTitle: string;
+    matchAuthor: string;
+  };
+}) {
+  const listId = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [query, setQuery] = useState("");
+  const [allLibraries, setAllLibraries] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [results, setResults] = useState<SearchHit[]>([]);
+  const trimmed = query.trim();
+  const visible = trimmed.length > 0 ? results : [];
+
+  useEffect(() => {
+    function onDoc(e: MouseEvent) {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, []);
+
+  useEffect(() => {
+    if (trimmed.length < 1) return;
+    if (!allLibraries && !activeLibraryID) return;
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setBusy(true);
+      try {
+        const params = new URLSearchParams({
+          q: trimmed,
+          limit: "12",
+        });
+        if (allLibraries) params.set("all", "1");
+        else if (activeLibraryID) params.set("libraryId", activeLibraryID);
+
+        const res = await fetch(`/api/search?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        const data = (await res.json()) as {
+          results?: SearchHit[];
+        };
+        if (res.ok) {
+          setResults(data.results ?? []);
+          setOpen(true);
+        }
+      } catch (err) {
+        if ((err as Error).name !== "AbortError") {
+          setResults([]);
+        }
+      } finally {
+        setBusy(false);
+      }
+    }, 220);
+
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [trimmed, allLibraries, activeLibraryID]);
+
+  return (
+    <div className="lib-search" ref={rootRef}>
+      <div className="lib-search__field">
+        <Search size={16} strokeWidth={2} aria-hidden />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setOpen(true);
+          }}
+          onFocus={() => {
+            if (trimmed) setOpen(true);
+          }}
+          placeholder={labels.placeholder}
+          aria-label={labels.placeholder}
+          aria-autocomplete="list"
+          aria-controls={listId}
+          autoComplete="off"
+        />
+      </div>
+
+      <label className="lib-search__all">
+        <input
+          type="checkbox"
+          checked={allLibraries}
+          onChange={(e) => setAllLibraries(e.target.checked)}
+        />
+        <span>{labels.allLibraries}</span>
+      </label>
+
+      {open && trimmed.length > 0 ? (
+        <div className="lib-search__pop" id={listId} role="listbox">
+          {busy && visible.length === 0 ? (
+            <p className="lib-search__empty">…</p>
+          ) : null}
+          {!busy && visible.length === 0 ? (
+            <p className="lib-search__empty">{labels.empty}</p>
+          ) : null}
+          {visible.map((hit) => (
+            <button
+              key={hit.BookID}
+              type="button"
+              role="option"
+              aria-selected={false}
+              className="lib-search__hit"
+              onClick={() => {
+                setQuery(hit.Title);
+                setOpen(false);
+              }}
+            >
+              <span className="lib-search__title">{hit.Title}</span>
+              <span className="lib-search__meta">
+                <span>{hit.Author}</span>
+                {allLibraries && hit.LibraryName ? (
+                  <span className="lib-search__lib">{hit.LibraryName}</span>
+                ) : null}
+                <span
+                  className={cn(
+                    "lib-search__badge",
+                    hit.MatchOn === "author" && "is-author",
+                  )}
+                >
+                  {hit.MatchOn === "author"
+                    ? labels.matchAuthor
+                    : labels.matchTitle}
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}

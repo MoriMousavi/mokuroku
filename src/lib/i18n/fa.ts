@@ -91,4 +91,9 @@ export const fa = {
   kindColorAppearance: "رنگ / ظاهر",
   kindCustom: "دلخواه",
   cancel: "انصراف",
+  searchPlaceholder: "جستجوی کتاب…",
+  searchAllLibraries: "همه کتابخانه‌ها",
+  searchEmpty: "نتیجه‌ای پیدا نشد",
+  searchMatchTitle: "عنوان",
+  searchMatchAuthor: "نویسنده",
 } as const;

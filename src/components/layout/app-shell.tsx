@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Menu, Plus, X } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { BrandLogo } from "@/components/brand/logo";
+import { LibrarySearch } from "@/components/search/library-search";
 import { brand } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 
@@ -29,6 +30,11 @@ export function AppShell({
     libraries: string;
     addLibrary: string;
     logout: string;
+    searchPlaceholder: string;
+    searchAllLibraries: string;
+    searchEmpty: string;
+    searchMatchTitle: string;
+    searchMatchAuthor: string;
   };
   children: React.ReactNode;
 }) {
@@ -68,8 +74,19 @@ export function AppShell({
 
         <Link href="/" className="app-topbar__brand">
           <BrandLogo size={36} />
-          <span>{brand.APP_NAME}</span>
+          <span className="app-topbar__brand-text">{brand.APP_NAME}</span>
         </Link>
+
+        <LibrarySearch
+          activeLibraryID={activeLibraryID}
+          labels={{
+            placeholder: labels.searchPlaceholder,
+            allLibraries: labels.searchAllLibraries,
+            empty: labels.searchEmpty,
+            matchTitle: labels.searchMatchTitle,
+            matchAuthor: labels.searchMatchAuthor,
+          }}
+        />
 
         <Link
           href="/libraries/new"

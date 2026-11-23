@@ -7,5 +7,10 @@ export function appShellLabels(messages: Messages) {
     libraries: messages.navLibraries,
     addLibrary: messages.navAddLibrary,
     logout: messages.logout,
+    searchPlaceholder: messages.searchPlaceholder,
+    searchAllLibraries: messages.searchAllLibraries,
+    searchEmpty: messages.searchEmpty,
+    searchMatchTitle: messages.searchMatchTitle,
+    searchMatchAuthor: messages.searchMatchAuthor,
   };
 }

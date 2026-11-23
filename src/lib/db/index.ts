@@ -71,6 +71,21 @@ sqlite.exec(`
     ModifiedBy TEXT NOT NULL,
     ModifiedDateTime TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS Books (
+    BookID TEXT PRIMARY KEY NOT NULL,
+    LibraryID TEXT NOT NULL,
+    Title TEXT NOT NULL,
+    Author TEXT NOT NULL DEFAULT '',
+    ShelfID TEXT,
+    IsActive INTEGER NOT NULL DEFAULT 1,
+    CreatedBy TEXT NOT NULL,
+    CreatedDateTime TEXT NOT NULL,
+    ModifiedBy TEXT NOT NULL,
+    ModifiedDateTime TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_books_library ON Books(LibraryID);
+  CREATE INDEX IF NOT EXISTS idx_books_title ON Books(Title);
+  CREATE INDEX IF NOT EXISTS idx_books_author ON Books(Author);
 `);
 
 try {

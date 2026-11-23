@@ -91,4 +91,9 @@ export const en = {
   kindColorAppearance: "Color / appearance",
   kindCustom: "Custom",
   cancel: "Cancel",
+  searchPlaceholder: "Search books…",
+  searchAllLibraries: "All libraries",
+  searchEmpty: "No results",
+  searchMatchTitle: "Title",
+  searchMatchAuthor: "Author",
 } as const;
