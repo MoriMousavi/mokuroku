@@ -73,6 +73,8 @@ export default async function LibraryPage({ params }: PageProps) {
           Name: s.Name,
           SchemeKind: s.SchemeKind,
           IsDefault: !!s.IsDefault,
+          GridColumns: s.GridColumns ?? 1,
+          GridRows: s.GridRows ?? 0,
         }))}
         activeSchemeID={defaultScheme.ShelfSchemeID}
         shelves={shelfRows.map((s) => ({

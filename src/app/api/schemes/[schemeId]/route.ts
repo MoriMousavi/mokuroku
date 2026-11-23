@@ -5,6 +5,7 @@ import {
   getOwnedSchemeForUser,
   renameScheme,
   setDefaultScheme,
+  updateSchemeGrid,
 } from "@/lib/schemes";
 
 type RouteContext = { params: Promise<{ schemeId: string }> };
@@ -13,10 +14,17 @@ const bodySchema = z
   .object({
     name: z.string().min(1).max(120).optional(),
     makeDefault: z.boolean().optional(),
+    gridColumns: z.number().int().min(1).max(6).optional(),
+    gridRows: z.number().int().min(0).max(8).optional(),
   })
-  .refine((v) => v.name !== undefined || v.makeDefault === true, {
-    message: "empty",
-  });
+  .refine(
+    (v) =>
+      v.name !== undefined ||
+      v.makeDefault === true ||
+      v.gridColumns !== undefined ||
+      v.gridRows !== undefined,
+    { message: "empty" },
+  );
 
 export async function PATCH(request: Request, context: RouteContext) {
   const session = await auth();
@@ -58,6 +66,17 @@ export async function PATCH(request: Request, context: RouteContext) {
         actorUserID: session.user.id,
       });
     }
+    if (
+      parsed.data.gridColumns !== undefined ||
+      parsed.data.gridRows !== undefined
+    ) {
+      scheme = await updateSchemeGrid({
+        shelfSchemeID: schemeId,
+        actorUserID: session.user.id,
+        gridColumns: parsed.data.gridColumns,
+        gridRows: parsed.data.gridRows,
+      });
+    }
 
     return NextResponse.json({
       ok: true,
@@ -65,7 +84,9 @@ export async function PATCH(request: Request, context: RouteContext) {
         ShelfSchemeID: scheme.ShelfSchemeID,
         Name: scheme.Name,
         SchemeKind: scheme.SchemeKind,
-        IsDefault: scheme.IsDefault,
+        IsDefault: !!scheme.IsDefault,
+        GridColumns: scheme.GridColumns ?? 1,
+        GridRows: scheme.GridRows ?? 0,
       },
     });
   } catch (err) {

@@ -55,6 +55,10 @@ export const shelfSchemes = sqliteTable("ShelfSchemes", {
   Name: text("Name").notNull(),
   SchemeKind: text("SchemeKind").notNull().default("custom"),
   IsDefault: integer("IsDefault", { mode: "boolean" }).notNull().default(false),
+  /** Shelf board columns (1–6). */
+  GridColumns: integer("GridColumns").notNull().default(1),
+  /** Preferred row tracks; 0 = auto flow. */
+  GridRows: integer("GridRows").notNull().default(0),
   IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),

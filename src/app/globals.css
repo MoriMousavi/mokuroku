@@ -459,7 +459,7 @@ button {
 .app-main {
   position: relative;
   z-index: 1;
-  width: min(100%, 40rem);
+  width: min(100%, 52rem);
   margin: 0 auto;
   padding: 1.75rem 1.25rem 3.5rem;
 }
@@ -743,6 +743,50 @@ button {
   gap: 0.75rem;
 }
 
+.shelf-rail__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+}
+
+.shelf-rail__head .scheme-section-label {
+  margin-bottom: 0;
+}
+
+.shelf-grid-controls {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 0.75rem;
+}
+
+.shelf-grid-controls__field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  color: var(--color-muted-foreground);
+}
+
+.shelf-grid-controls__field select {
+  height: 2rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-solid);
+  padding: 0 0.45rem;
+  font: inherit;
+  font-size: 0.8rem;
+  color: var(--color-foreground);
+}
+
+.shelf-grid {
+  display: grid;
+  gap: 0.75rem;
+  align-items: stretch;
+}
+
 .shelf-board {
   position: relative;
   padding: 1.05rem 1rem 0.95rem;
@@ -752,11 +796,23 @@ button {
     var(--color-muted);
   border: 1px solid rgba(30, 42, 74, 0.08);
   overflow: hidden;
-  transition: opacity 180ms ease;
+  transition: opacity 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+  cursor: grab;
+}
+
+.shelf-board:active {
+  cursor: grabbing;
 }
 
 .shelf-board.is-pending {
   opacity: 0.72;
+  cursor: default;
+}
+
+.shelf-board.is-dragging {
+  opacity: 0.55;
+  box-shadow: 0 8px 24px rgba(26, 39, 68, 0.12);
+  transform: scale(0.98);
 }
 
 .shelf-board__ledge {
@@ -777,16 +833,54 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 0.5rem;
   padding-bottom: 0.45rem;
+}
+
+.shelf-board__grip {
+  display: inline-flex;
+  color: var(--color-muted-foreground);
+  opacity: 0.7;
+  flex: 0 0 auto;
 }
 
 .shelf-board__name {
   margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
   font-size: 1.05rem;
   font-weight: var(--font-weight-semibold);
   color: var(--color-primary);
   letter-spacing: -0.02em;
+}
+
+.shelf-board__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  flex: 0 0 auto;
+}
+
+.shelf-board__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  border: 0;
+  border-radius: 0.45rem;
+  background: transparent;
+  color: var(--color-primary);
+  cursor: pointer;
+}
+
+.shelf-board__icon:hover:not(:disabled) {
+  background: rgba(26, 39, 68, 0.08);
+}
+
+.shelf-board__icon:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }
 
 .shelf-board__action {

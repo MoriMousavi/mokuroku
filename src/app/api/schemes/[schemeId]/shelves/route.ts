@@ -5,12 +5,17 @@ import {
   addShelf,
   getOwnedSchemeForUser,
   listSchemeShelves,
+  reorderShelves,
 } from "@/lib/schemes";
 
 type RouteContext = { params: Promise<{ schemeId: string }> };
 
 const bodySchema = z.object({
   name: z.string().min(1).max(120),
+});
+
+const reorderSchema = z.object({
+  order: z.array(z.string().uuid()).min(1),
 });
 
 export async function GET(_request: Request, context: RouteContext) {
@@ -30,6 +35,54 @@ export async function GET(_request: Request, context: RouteContext) {
     ok: true,
     shelves: rows.map((s) => ({ ShelfID: s.ShelfID, Name: s.Name })),
   });
+}
+
+export async function PATCH(request: Request, context: RouteContext) {
+  const session = await auth();
+  if (!session?.user?.id || session.user.mustChangePassword) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+
+  const { schemeId } = await context.params;
+  const owned = await getOwnedSchemeForUser(session.user.id, schemeId);
+  if (!owned) {
+    return NextResponse.json({ error: "not_found" }, { status: 404 });
+  }
+
+  let json: unknown;
+  try {
+    json = await request.json();
+  } catch {
+    return NextResponse.json({ error: "invalid_json" }, { status: 400 });
+  }
+
+  const parsed = reorderSchema.safeParse(json);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "invalid_body" }, { status: 400 });
+  }
+
+  try {
+    const rows = await reorderShelves({
+      shelfSchemeID: schemeId,
+      orderedShelfIDs: parsed.data.order,
+      actorUserID: session.user.id,
+    });
+    return NextResponse.json({
+      ok: true,
+      shelves: rows.map((s) => ({
+        ShelfID: s.ShelfID,
+        Name: s.Name,
+        SortOrder: s.SortOrder,
+      })),
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "reorder_failed";
+    if (message === "invalid_order" || message === "not_found") {
+      return NextResponse.json({ error: message }, { status: 400 });
+    }
+    console.error(err);
+    return NextResponse.json({ error: "reorder_failed" }, { status: 500 });
+  }
 }
 
 export async function POST(request: Request, context: RouteContext) {

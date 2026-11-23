@@ -1,7 +1,14 @@
 "use client";
 
 import { useMemo, useRef, useState, useTransition } from "react";
-import { MoreHorizontal, Plus, Star } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  GripVertical,
+  MoreHorizontal,
+  Plus,
+  Star,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,6 +23,8 @@ export type SchemePanelScheme = {
   Name: string;
   SchemeKind: string;
   IsDefault: boolean;
+  GridColumns?: number;
+  GridRows?: number;
 };
 
 export type SchemePanelShelf = {
@@ -61,6 +70,7 @@ export function SchemePanel({
   const [shelfRename, setShelfRename] = useState("");
   const shelfInputRef = useRef<HTMLInputElement>(null);
   const loadingSchemes = useRef(new Set<string>());
+  const [dragId, setDragId] = useState<string | null>(null);
 
   const active = useMemo(
     () => schemeList.find((s) => s.ShelfSchemeID === activeID) ?? schemeList[0],
@@ -72,10 +82,12 @@ export function SchemePanel({
     [schemeList],
   );
 
-  // Never show layout/scheme titles inside the shelf rail.
   const shelves = (
     active ? (shelvesByScheme[active.ShelfSchemeID] ?? []) : []
   ).filter((shelf) => !schemeNames.has(shelf.Name.trim()));
+
+  const gridColumns = Math.min(6, Math.max(1, active?.GridColumns ?? 1));
+  const gridRows = Math.min(8, Math.max(0, active?.GridRows ?? 0));
 
   function setSchemeShelves(schemeID: string, next: SchemePanelShelf[]) {
     setShelvesByScheme((prev) => ({ ...prev, [schemeID]: next }));
@@ -106,6 +118,7 @@ export function SchemePanel({
     setEditingScheme(false);
     setEditingShelfID(null);
     setMenuOpen(false);
+    setDragId(null);
     setActiveID(id);
     startTransition(() => {
       void loadShelves(id);
@@ -128,7 +141,6 @@ export function SchemePanel({
           name: schemeName,
           schemeKind: newKind,
           makeDefault,
-          // Always a real shelf seed — never reuse the scheme/layout name.
           initialShelfName: DEFAULT_SHELF_NAME,
         }),
       });
@@ -146,11 +158,12 @@ export function SchemePanel({
         return;
       }
 
-      const scheme = {
+      const scheme: SchemePanelScheme = {
         ...data.scheme,
         IsDefault: !!data.scheme.IsDefault,
+        GridColumns: data.scheme.GridColumns ?? 1,
+        GridRows: data.scheme.GridRows ?? 0,
       };
-      // Schemes live only in the tab list — never append to shelves.
       setSchemeList((prev) => {
         const cleared = makeDefault
           ? prev.map((s) => ({ ...s, IsDefault: false }))
@@ -163,7 +176,10 @@ export function SchemePanel({
           ? { ShelfID: data.shelf.ShelfID, Name: data.shelf.Name }
           : data.shelf
             ? { ShelfID: data.shelf.ShelfID, Name: DEFAULT_SHELF_NAME }
-            : { ShelfID: `seed-${scheme.ShelfSchemeID}`, Name: DEFAULT_SHELF_NAME };
+            : {
+                ShelfID: `seed-${scheme.ShelfSchemeID}`,
+                Name: DEFAULT_SHELF_NAME,
+              };
 
       setShelvesByScheme((prev) => ({
         ...prev,
@@ -249,6 +265,97 @@ export function SchemePanel({
     } finally {
       setMutating(false);
     }
+  }
+
+  async function saveGrid(nextCols: number, nextRows: number) {
+    if (!active) return;
+    const schemeID = active.ShelfSchemeID;
+    const prevCols = active.GridColumns ?? 1;
+    const prevRows = active.GridRows ?? 0;
+    setSchemeList((list) =>
+      list.map((s) =>
+        s.ShelfSchemeID === schemeID
+          ? { ...s, GridColumns: nextCols, GridRows: nextRows }
+          : s,
+      ),
+    );
+    setMutating(true);
+    try {
+      const res = await fetch(`/api/schemes/${schemeID}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          gridColumns: nextCols,
+          gridRows: nextRows,
+        }),
+      });
+      if (!res.ok) {
+        setSchemeList((list) =>
+          list.map((s) =>
+            s.ShelfSchemeID === schemeID
+              ? { ...s, GridColumns: prevCols, GridRows: prevRows }
+              : s,
+          ),
+        );
+        setError(messages.schemeCreateError);
+      }
+    } finally {
+      setMutating(false);
+    }
+  }
+
+  async function persistOrder(schemeID: string, next: SchemePanelShelf[]) {
+    const previous = shelvesByScheme[schemeID] ?? [];
+    setSchemeShelves(schemeID, next);
+    setMutating(true);
+    try {
+      const res = await fetch(`/api/schemes/${schemeID}/shelves`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ order: next.map((s) => s.ShelfID) }),
+      });
+      if (!res.ok) {
+        setSchemeShelves(schemeID, previous);
+        setError(messages.shelfReorderError);
+      }
+    } finally {
+      setMutating(false);
+    }
+  }
+
+  async function moveShelf(shelfID: string, direction: -1 | 1) {
+    if (!active) return;
+    const schemeID = active.ShelfSchemeID;
+    const list = [...(shelvesByScheme[schemeID] ?? [])];
+    const index = list.findIndex((s) => s.ShelfID === shelfID);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= list.length) return;
+    const [item] = list.splice(index, 1);
+    list.splice(target, 0, item!);
+    await persistOrder(schemeID, list);
+  }
+
+  function onDropShelf(targetID: string) {
+    if (!active || !dragId || dragId === targetID) {
+      setDragId(null);
+      return;
+    }
+    if (dragId.startsWith("temp-") || targetID.startsWith("temp-")) {
+      setDragId(null);
+      return;
+    }
+    const schemeID = active.ShelfSchemeID;
+    const list = [...(shelvesByScheme[schemeID] ?? [])];
+    const from = list.findIndex((s) => s.ShelfID === dragId);
+    const to = list.findIndex((s) => s.ShelfID === targetID);
+    if (from < 0 || to < 0) {
+      setDragId(null);
+      return;
+    }
+    const [item] = list.splice(from, 1);
+    list.splice(to, 0, item!);
+    setDragId(null);
+    void persistOrder(schemeID, list);
   }
 
   async function addShelf() {
@@ -523,59 +630,144 @@ export function SchemePanel({
       ) : null}
 
       <div className="shelf-rail" aria-label={messages.shelvesLabel}>
-        <p className="scheme-section-label">{messages.shelvesLabel}</p>
-        {shelves.map((shelf) => (
-          <article
-            key={shelf.ShelfID}
-            className={cn(
-              "shelf-board",
-              shelf.ShelfID.startsWith("temp-") && "is-pending",
-            )}
-          >
-            <div className="shelf-board__ledge" aria-hidden />
-            {editingShelfID === shelf.ShelfID ? (
-              <div className="shelf-board__edit">
-                <Input
-                  value={shelfRename}
-                  onChange={(e) => setShelfRename(e.target.value)}
-                  maxLength={120}
-                  autoFocus
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      void saveShelfRename(shelf.ShelfID);
-                    }
-                  }}
-                />
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={mutating}
-                  onClick={() => void saveShelfRename(shelf.ShelfID)}
-                >
-                  {messages.shelfSave}
-                </Button>
-              </div>
-            ) : (
-              <div className="shelf-board__row">
-                <h3 className="shelf-board__name">{shelf.Name}</h3>
-                {!shelf.ShelfID.startsWith("temp-") ? (
-                  <button
-                    type="button"
-                    className="shelf-board__action"
-                    disabled={mutating}
-                    onClick={() => {
-                      setEditingShelfID(shelf.ShelfID);
-                      setShelfRename(shelf.Name);
+        <div className="shelf-rail__head">
+          <p className="scheme-section-label">{messages.shelvesLabel}</p>
+          <div className="shelf-grid-controls" aria-label={messages.shelfGridLabel}>
+            <label className="shelf-grid-controls__field">
+              <span>{messages.shelfGridCols}</span>
+              <select
+                value={gridColumns}
+                disabled={mutating}
+                onChange={(e) =>
+                  void saveGrid(Number(e.target.value), gridRows)
+                }
+              >
+                {[1, 2, 3, 4, 5, 6].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="shelf-grid-controls__field">
+              <span>{messages.shelfGridRows}</span>
+              <select
+                value={gridRows}
+                disabled={mutating}
+                onChange={(e) =>
+                  void saveGrid(gridColumns, Number(e.target.value))
+                }
+              >
+                <option value={0}>{messages.shelfGridRowsAuto}</option>
+                {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div
+          className="shelf-grid"
+          style={{
+            gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))`,
+            ...(gridRows > 0
+              ? { gridTemplateRows: `repeat(${gridRows}, minmax(4.5rem, auto))` }
+              : null),
+          }}
+        >
+          {shelves.map((shelf, index) => (
+            <article
+              key={shelf.ShelfID}
+              className={cn(
+                "shelf-board",
+                shelf.ShelfID.startsWith("temp-") && "is-pending",
+                dragId === shelf.ShelfID && "is-dragging",
+              )}
+              draggable={!shelf.ShelfID.startsWith("temp-") && !mutating}
+              onDragStart={() => setDragId(shelf.ShelfID)}
+              onDragEnd={() => setDragId(null)}
+              onDragOver={(e) => {
+                e.preventDefault();
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                onDropShelf(shelf.ShelfID);
+              }}
+              title={messages.shelfDragHint}
+            >
+              <div className="shelf-board__ledge" aria-hidden />
+              {editingShelfID === shelf.ShelfID ? (
+                <div className="shelf-board__edit">
+                  <Input
+                    value={shelfRename}
+                    onChange={(e) => setShelfRename(e.target.value)}
+                    maxLength={120}
+                    autoFocus
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        void saveShelfRename(shelf.ShelfID);
+                      }
                     }}
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={mutating}
+                    onClick={() => void saveShelfRename(shelf.ShelfID)}
                   >
-                    {messages.shelfRename}
-                  </button>
-                ) : null}
-              </div>
-            )}
-          </article>
-        ))}
+                    {messages.shelfSave}
+                  </Button>
+                </div>
+              ) : (
+                <div className="shelf-board__row">
+                  <span className="shelf-board__grip" aria-hidden>
+                    <GripVertical size={16} strokeWidth={2} />
+                  </span>
+                  <h3 className="shelf-board__name">{shelf.Name}</h3>
+                  {!shelf.ShelfID.startsWith("temp-") ? (
+                    <div className="shelf-board__actions">
+                      <button
+                        type="button"
+                        className="shelf-board__icon"
+                        aria-label={messages.shelfMoveUp}
+                        title={messages.shelfMoveUp}
+                        disabled={mutating || index === 0}
+                        onClick={() => void moveShelf(shelf.ShelfID, -1)}
+                      >
+                        <ChevronUp size={16} strokeWidth={2} />
+                      </button>
+                      <button
+                        type="button"
+                        className="shelf-board__icon"
+                        aria-label={messages.shelfMoveDown}
+                        title={messages.shelfMoveDown}
+                        disabled={mutating || index === shelves.length - 1}
+                        onClick={() => void moveShelf(shelf.ShelfID, 1)}
+                      >
+                        <ChevronDown size={16} strokeWidth={2} />
+                      </button>
+                      <button
+                        type="button"
+                        className="shelf-board__action"
+                        disabled={mutating}
+                        onClick={() => {
+                          setEditingShelfID(shelf.ShelfID);
+                          setShelfRename(shelf.Name);
+                        }}
+                      >
+                        {messages.shelfRename}
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              )}
+            </article>
+          ))}
+        </div>
 
         <form
           className="shelf-composer"

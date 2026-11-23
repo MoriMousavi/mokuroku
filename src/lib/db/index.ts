@@ -63,6 +63,8 @@ sqlite.exec(`
     Name TEXT NOT NULL,
     SchemeKind TEXT NOT NULL DEFAULT 'custom',
     IsDefault INTEGER NOT NULL DEFAULT 0,
+    GridColumns INTEGER NOT NULL DEFAULT 1,
+    GridRows INTEGER NOT NULL DEFAULT 0,
     IsActive INTEGER NOT NULL DEFAULT 1,
     CreatedBy TEXT NOT NULL,
     CreatedDateTime TEXT NOT NULL,
@@ -70,6 +72,21 @@ sqlite.exec(`
     ModifiedDateTime TEXT NOT NULL
   );
 `);
+
+try {
+  sqlite.exec(
+    `ALTER TABLE ShelfSchemes ADD COLUMN GridColumns INTEGER NOT NULL DEFAULT 1`,
+  );
+} catch {
+  /* column exists */
+}
+try {
+  sqlite.exec(
+    `ALTER TABLE ShelfSchemes ADD COLUMN GridRows INTEGER NOT NULL DEFAULT 0`,
+  );
+} catch {
+  /* column exists */
+}
 
 try {
   sqlite.exec(

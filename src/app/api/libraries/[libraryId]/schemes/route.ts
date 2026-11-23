@@ -36,6 +36,8 @@ export async function GET(_request: Request, context: RouteContext) {
       Name: s.Name,
       SchemeKind: s.SchemeKind,
       IsDefault: !!s.IsDefault,
+      GridColumns: s.GridColumns ?? 1,
+      GridRows: s.GridRows ?? 0,
     })),
   });
 }
@@ -100,6 +102,8 @@ export async function POST(request: Request, context: RouteContext) {
         Name: scheme.Name,
         SchemeKind: scheme.SchemeKind,
         IsDefault: !!scheme.IsDefault,
+        GridColumns: scheme.GridColumns ?? 1,
+        GridRows: scheme.GridRows ?? 0,
       },
       shelf: { ShelfID: shelf.ShelfID, Name: shelf.Name },
     });

@@ -152,6 +152,8 @@ export async function createShelfScheme(params: {
     Name: name,
     SchemeKind: params.schemeKind,
     IsDefault: !!params.isDefault,
+    GridColumns: 1,
+    GridRows: 0,
     IsActive: true,
     CreatedBy: params.actorUserID,
     CreatedDateTime: now,
@@ -317,6 +319,72 @@ export async function renameScheme(params: {
 
   bumpLibraryReads(scheme.LibraryID);
   return { ...scheme, Name: name };
+}
+
+export async function updateSchemeGrid(params: {
+  shelfSchemeID: string;
+  actorUserID: string;
+  gridColumns?: number;
+  gridRows?: number;
+}): Promise<ShelfScheme> {
+  const scheme = await getScheme(params.shelfSchemeID);
+  if (!scheme) throw new Error("not_found");
+
+  const gridColumns = clampInt(
+    params.gridColumns ?? scheme.GridColumns ?? 1,
+    1,
+    6,
+  );
+  const gridRows = clampInt(params.gridRows ?? scheme.GridRows ?? 0, 0, 8);
+  const now = new Date().toISOString();
+  await db
+    .update(shelfSchemes)
+    .set({
+      GridColumns: gridColumns,
+      GridRows: gridRows,
+      ModifiedBy: params.actorUserID,
+      ModifiedDateTime: now,
+    })
+    .where(eq(shelfSchemes.ShelfSchemeID, params.shelfSchemeID));
+
+  bumpLibraryReads(scheme.LibraryID);
+  return { ...scheme, GridColumns: gridColumns, GridRows: gridRows };
+}
+
+export async function reorderShelves(params: {
+  shelfSchemeID: string;
+  orderedShelfIDs: string[];
+  actorUserID: string;
+}): Promise<Shelf[]> {
+  const scheme = await getScheme(params.shelfSchemeID);
+  if (!scheme) throw new Error("not_found");
+
+  const existing = await listSchemeShelves(params.shelfSchemeID);
+  const byId = new Map(existing.map((s) => [s.ShelfID, s]));
+  const ordered = params.orderedShelfIDs.filter((id) => byId.has(id));
+  if (ordered.length !== existing.length) {
+    throw new Error("invalid_order");
+  }
+
+  const now = new Date().toISOString();
+  for (let i = 0; i < ordered.length; i++) {
+    await db
+      .update(shelves)
+      .set({
+        SortOrder: i,
+        ModifiedBy: params.actorUserID,
+        ModifiedDateTime: now,
+      })
+      .where(eq(shelves.ShelfID, ordered[i]!));
+  }
+
+  bumpSchemeReads(params.shelfSchemeID, scheme.LibraryID);
+  return listSchemeShelves(params.shelfSchemeID);
+}
+
+function clampInt(value: number, min: number, max: number) {
+  if (!Number.isFinite(value)) return min;
+  return Math.min(max, Math.max(min, Math.round(value)));
 }
 
 export async function addShelf(params: {
