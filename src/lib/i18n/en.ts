@@ -140,7 +140,16 @@ export const en = {
   bookEdition: "Edition / printing",
   bookDescription: "Description",
   bookShelf: "Shelf",
-  bookShelfNone: "No shelf",
+  bookShelfNone: "No shelf (list / queue only)",
+  bookLibrary: "Library",
+  bookScheme: "Layout",
+  bookSchemeEmpty: "No layouts",
+  bookPlacementTitle: "Placement",
+  bookPlacementHint:
+    "Put it on a shelf, or leave it off shelves and only use the reading queue.",
+  bookQueueNoShelfHint:
+    "For a shopping/reading list that stays off shelves, pick No shelf and optionally add to the reading queue.",
+  shelfAddBook: "Add a book to this shelf",
   bookReadingStatus: "Reading status",
   bookAddToQueue: "Add to reading queue",
   bookSave: "Save book",

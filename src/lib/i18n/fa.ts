@@ -140,7 +140,16 @@ export const fa = {
   bookEdition: "نسخه / ویرایش",
   bookDescription: "توضیح",
   bookShelf: "قفسه",
-  bookShelfNone: "بدون قفسه",
+  bookShelfNone: "بدون قفسه (فقط فهرست / صف)",
+  bookLibrary: "کتابخانه",
+  bookScheme: "چیدمان",
+  bookSchemeEmpty: "چیدمانی نیست",
+  bookPlacementTitle: "جای کتاب",
+  bookPlacementHint:
+    "می‌توانید مستقیم روی یک قفسه بگذارید، یا بدون قفسه فقط به صف مطالعه اضافه کنید.",
+  bookQueueNoShelfHint:
+    "برای صف خرید/مطالعه بدون قرار گرفتن روی قفسه، «بدون قفسه» را انتخاب کنید و در صورت تمایل به صف مطالعه هم تیک بزنید.",
+  shelfAddBook: "افزودن کتاب به این قفسه",
   bookReadingStatus: "وضعیت مطالعه",
   bookAddToQueue: "به صف مطالعه اضافه شود",
   bookSave: "ذخیره کتاب",

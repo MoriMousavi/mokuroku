@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
-import { GripVertical, MoreHorizontal } from "lucide-react";
+import { GripVertical, MoreHorizontal, Plus } from "lucide-react";
 import { BookCountBadge } from "@/components/library/book-count-badge";
 import {
   ShelfBooks,
@@ -29,6 +30,7 @@ export type SchemePanelShelf = {
 };
 
 export function SchemePanel({
+  libraryID,
   schemes,
   activeSchemeID,
   initialShelves,
@@ -278,6 +280,19 @@ export function SchemePanel({
                     <h3 className="shelf-board__name">{shelf.Name}</h3>
                   </div>
                   <BookCountBadge count={count} />
+                  {!shelf.ShelfID.startsWith("temp-") ? (
+                    <Link
+                      href={`/books/new?libraryId=${encodeURIComponent(libraryID)}&schemeId=${encodeURIComponent(activeSchemeID)}&shelfId=${encodeURIComponent(shelf.ShelfID)}`}
+                      className="scheme-icon-btn shelf-board__add"
+                      aria-label={messages.shelfAddBook}
+                      title={messages.shelfAddBook}
+                      draggable={false}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <Plus size={16} strokeWidth={2.25} />
+                    </Link>
+                  ) : null}
                   {!shelf.ShelfID.startsWith("temp-") ? (
                     <div className="scheme-menu shelf-board__menu">
                       <button

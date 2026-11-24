@@ -228,7 +228,7 @@ export function LibraryHeader({
           {menuOpen ? (
             <div className="scheme-menu__pop library-hero__pop" role="menu">
               <Link
-                href="/books/new"
+                href={`/books/new?libraryId=${encodeURIComponent(libraryID)}&schemeId=${encodeURIComponent(activeSchemeID)}`}
                 role="menuitem"
                 className="library-menu__settings"
                 onClick={() => setMenuOpen(false)}

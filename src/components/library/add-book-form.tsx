@@ -8,6 +8,18 @@ import { Label } from "@/components/ui/label";
 import type { Messages } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
+type LibraryOption = {
+  LibraryID: string;
+  Name: string;
+  IsDefault: boolean;
+};
+
+type SchemeOption = {
+  ShelfSchemeID: string;
+  Name: string;
+  IsDefault: boolean;
+};
+
 type ShelfOption = { ShelfID: string; Name: string };
 
 type Suggestion = {
@@ -45,43 +57,61 @@ type FormState = {
   language: string;
   editionNote: string;
   description: string;
-  shelfID: string;
   readingStatus: "unread" | "reading" | "read";
   addToQueue: boolean;
   coverPath: string;
   enrichmentSource: string;
 };
 
-const emptyForm = (): FormState => ({
-  title: "",
-  author: "",
-  publisher: "",
-  translator: "",
-  isbn: "",
-  publishYear: "",
-  language: "fa",
-  editionNote: "",
-  description: "",
-  shelfID: "",
-  readingStatus: "unread",
-  addToQueue: false,
-  coverPath: "",
-  enrichmentSource: "",
-});
+function libraryReturnHref(library: LibraryOption | undefined) {
+  if (!library || library.IsDefault) return "/";
+  return `/libraries/${library.LibraryID}`;
+}
 
 export function AddBookForm({
-  libraryID,
-  shelves,
+  libraries,
+  initialLibraryID,
+  initialSchemeID,
+  initialShelfID,
+  initialSchemes,
+  initialShelves,
   messages,
-  returnHref,
 }: {
-  libraryID: string;
-  shelves: ShelfOption[];
+  libraries: LibraryOption[];
+  initialLibraryID: string;
+  initialSchemeID?: string;
+  initialShelfID?: string;
+  initialSchemes: SchemeOption[];
+  initialShelves: ShelfOption[];
   messages: Messages;
-  returnHref: string;
 }) {
   const router = useRouter();
-  const [form, setForm] = useState<FormState>(emptyForm);
+  const [libraryID, setLibraryID] = useState(initialLibraryID);
+  const [schemeID, setSchemeID] = useState(
+    initialSchemeID ??
+      initialSchemes.find((s) => s.IsDefault)?.ShelfSchemeID ??
+      initialSchemes[0]?.ShelfSchemeID ??
+      "",
+  );
+  const [shelfID, setShelfID] = useState(initialShelfID ?? "");
+  const [schemes, setSchemes] = useState(initialSchemes);
+  const [shelves, setShelves] = useState(initialShelves);
+  const [loadingPlacement, setLoadingPlacement] = useState(false);
+  const [form, setForm] = useState<FormState>({
+    title: "",
+    author: "",
+    publisher: "",
+    translator: "",
+    isbn: "",
+    publishYear: "",
+    language: "fa",
+    editionNote: "",
+    description: "",
+    readingStatus: "unread",
+    addToQueue: false,
+    coverPath: "",
+    enrichmentSource: "",
+  });
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [similar, setSimilar] = useState<SimilarItem[]>([]);
   const [ackSimilar, setAckSimilar] = useState(false);
@@ -91,9 +121,70 @@ export function AddBookForm({
   const [error, setError] = useState<string | null>(null);
   const [hint, setHint] = useState<string | null>(null);
 
+  const selectedLibrary = libraries.find((l) => l.LibraryID === libraryID);
+  const returnHref = libraryReturnHref(selectedLibrary);
+
   function patch(partial: Partial<FormState>) {
     setForm((prev) => ({ ...prev, ...partial }));
     setAckSimilar(false);
+  }
+
+  async function loadShelvesForScheme(
+    nextSchemeID: string,
+    preferredShelfID?: string,
+  ) {
+    if (!nextSchemeID) {
+      setShelves([]);
+      setShelfID("");
+      return;
+    }
+    setLoadingPlacement(true);
+    try {
+      const res = await fetch(`/api/schemes/${nextSchemeID}/shelves`);
+      const data = (await res.json()) as { shelves?: ShelfOption[] };
+      if (!res.ok) return;
+      const nextShelves = data.shelves ?? [];
+      setShelves(nextShelves);
+      const keep =
+        preferredShelfID &&
+        nextShelves.some((s) => s.ShelfID === preferredShelfID)
+          ? preferredShelfID
+          : "";
+      setShelfID(keep);
+    } finally {
+      setLoadingPlacement(false);
+    }
+  }
+
+  async function onLibraryChange(nextLibraryID: string) {
+    setLibraryID(nextLibraryID);
+    setShelfID("");
+    setSchemeID("");
+    setLoadingPlacement(true);
+    try {
+      const res = await fetch(`/api/libraries/${nextLibraryID}/schemes`);
+      const data = (await res.json()) as { schemes?: SchemeOption[] };
+      if (!res.ok) {
+        setSchemes([]);
+        setShelves([]);
+        return;
+      }
+      const list = data.schemes ?? [];
+      setSchemes(list);
+      const nextScheme =
+        list.find((s) => s.IsDefault)?.ShelfSchemeID ??
+        list[0]?.ShelfSchemeID ??
+        "";
+      setSchemeID(nextScheme);
+      await loadShelvesForScheme(nextScheme);
+    } finally {
+      setLoadingPlacement(false);
+    }
+  }
+
+  async function onSchemeChange(nextSchemeID: string) {
+    setSchemeID(nextSchemeID);
+    await loadShelvesForScheme(nextSchemeID);
   }
 
   useEffect(() => {
@@ -237,7 +328,7 @@ export function AddBookForm({
           description: form.description,
           coverPath: form.coverPath || null,
           enrichmentSource: form.enrichmentSource,
-          shelfID: form.shelfID || null,
+          shelfID: shelfID || null,
           readingStatus: form.readingStatus,
           addToQueue: form.addToQueue,
         }),
@@ -421,22 +512,6 @@ export function AddBookForm({
             />
           </div>
           <div className="add-book__field">
-            <Label htmlFor="book-shelf">{messages.bookShelf}</Label>
-            <select
-              id="book-shelf"
-              className="scheme-select"
-              value={form.shelfID}
-              onChange={(e) => patch({ shelfID: e.target.value })}
-            >
-              <option value="">{messages.bookShelfNone}</option>
-              {shelves.map((shelf) => (
-                <option key={shelf.ShelfID} value={shelf.ShelfID}>
-                  {shelf.Name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="add-book__field">
             <Label htmlFor="book-status">{messages.bookReadingStatus}</Label>
             <select
               id="book-status"
@@ -466,6 +541,71 @@ export function AddBookForm({
           </div>
         </div>
 
+        <div className="add-book__placement">
+          <p className="add-book__placement-title">{messages.bookPlacementTitle}</p>
+          <p className="add-book__placement-hint">{messages.bookPlacementHint}</p>
+
+          <div className="add-book__grid">
+            <div className="add-book__field">
+              <Label htmlFor="book-library">{messages.bookLibrary}</Label>
+              <select
+                id="book-library"
+                className="scheme-select"
+                value={libraryID}
+                disabled={busy || loadingPlacement}
+                onChange={(e) => void onLibraryChange(e.target.value)}
+              >
+                {libraries.map((lib) => (
+                  <option key={lib.LibraryID} value={lib.LibraryID}>
+                    {lib.Name}
+                    {lib.IsDefault ? ` (${messages.defaultBadge})` : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="add-book__field">
+              <Label htmlFor="book-scheme">{messages.bookScheme}</Label>
+              <select
+                id="book-scheme"
+                className="scheme-select"
+                value={schemeID}
+                disabled={busy || loadingPlacement || schemes.length === 0}
+                onChange={(e) => void onSchemeChange(e.target.value)}
+              >
+                {schemes.length === 0 ? (
+                  <option value="">{messages.bookSchemeEmpty}</option>
+                ) : (
+                  schemes.map((scheme) => (
+                    <option
+                      key={scheme.ShelfSchemeID}
+                      value={scheme.ShelfSchemeID}
+                    >
+                      {scheme.Name}
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
+            <div className="add-book__field add-book__field--wide">
+              <Label htmlFor="book-shelf">{messages.bookShelf}</Label>
+              <select
+                id="book-shelf"
+                className="scheme-select"
+                value={shelfID}
+                disabled={busy || loadingPlacement}
+                onChange={(e) => setShelfID(e.target.value)}
+              >
+                <option value="">{messages.bookShelfNone}</option>
+                {shelves.map((shelf) => (
+                  <option key={shelf.ShelfID} value={shelf.ShelfID}>
+                    {shelf.Name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+
         <label className="add-book__check">
           <input
             type="checkbox"
@@ -474,6 +614,7 @@ export function AddBookForm({
           />
           {messages.bookAddToQueue}
         </label>
+        <p className="add-book__queue-hint">{messages.bookQueueNoShelfHint}</p>
 
         {error ? (
           <p className="scheme-error" role="alert">

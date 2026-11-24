@@ -1528,6 +1528,41 @@ button {
   gap: 0.55rem;
 }
 
+.add-book__placement {
+  margin-top: 1.15rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.add-book__placement-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-primary);
+}
+
+.add-book__placement-hint,
+.add-book__queue-hint {
+  margin: 0.35rem 0 0.85rem;
+  font-size: 0.82rem;
+  line-height: 1.7;
+  color: var(--color-muted-foreground);
+}
+
+.add-book__queue-hint {
+  margin-top: 0.25rem;
+  margin-bottom: 0;
+}
+
+.shelf-board__add {
+  flex: 0 0 auto;
+  color: var(--color-accent);
+}
+
+.shelf-board__add:hover {
+  background: var(--color-accent-soft);
+}
+
 @media (max-width: 700px) {
   .add-book__grid {
     grid-template-columns: 1fr;

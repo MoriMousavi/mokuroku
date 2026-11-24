@@ -1,10 +1,9 @@
 import { auth } from "@/lib/auth";
 import { t } from "@/lib/i18n";
-import {
-  ensureLibraryCatalog,
-} from "@/lib/books";
+import { ensureLibraryCatalog } from "@/lib/books";
 import {
   ensureDefaultLibrary,
+  getOwnedLibrary,
   listOwnerLibraries,
 } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
@@ -17,7 +16,15 @@ import { AddBookForm } from "@/components/library/add-book-form";
 import { AppShell } from "@/components/layout/app-shell";
 import { redirect } from "next/navigation";
 
-export default async function NewBookPage() {
+type PageProps = {
+  searchParams: Promise<{
+    libraryId?: string;
+    schemeId?: string;
+    shelfId?: string;
+  }>;
+};
+
+export default async function NewBookPage({ searchParams }: PageProps) {
   const session = await auth();
   if (!session?.user?.id) {
     redirect("/login");
@@ -26,27 +33,44 @@ export default async function NewBookPage() {
     redirect("/set-password");
   }
 
+  const params = await searchParams;
   const messages = t("fa");
-  const defaultLibrary = await ensureDefaultLibrary(session.user.id);
   const libraries = await listOwnerLibraries(session.user.id);
+  const defaultLibrary = await ensureDefaultLibrary(session.user.id);
 
-  const schemes = await listLibrarySchemes(defaultLibrary.LibraryID);
-  let defaultScheme =
-    schemes.find((s) => s.IsDefault) ?? schemes[0] ?? null;
-  if (!defaultScheme) {
-    defaultScheme = await ensureDefaultScheme(
-      defaultLibrary.LibraryID,
+  let library =
+    params.libraryId
+      ? await getOwnedLibrary(session.user.id, params.libraryId)
+      : null;
+  if (!library) {
+    library = defaultLibrary;
+  }
+
+  const schemes = await listLibrarySchemes(library.LibraryID);
+  let activeScheme =
+    schemes.find((s) => s.ShelfSchemeID === params.schemeId) ??
+    schemes.find((s) => s.IsDefault) ??
+    schemes[0] ??
+    null;
+  if (!activeScheme) {
+    activeScheme = await ensureDefaultScheme(
+      library.LibraryID,
       session.user.id,
     );
   }
 
   await ensureLibraryCatalog(
-    defaultLibrary.LibraryID,
+    library.LibraryID,
     session.user.id,
-    defaultScheme.ShelfSchemeID,
+    activeScheme.ShelfSchemeID,
   );
 
-  const shelves = await listSchemeShelves(defaultScheme.ShelfSchemeID);
+  const shelves = await listSchemeShelves(activeScheme.ShelfSchemeID);
+  const initialShelfID = shelves.some((s) => s.ShelfID === params.shelfId)
+    ? params.shelfId
+    : undefined;
+
+  const schemeList = schemes.length ? schemes : [activeScheme];
 
   return (
     <AppShell
@@ -56,7 +80,7 @@ export default async function NewBookPage() {
         IsDefault: !!lib.IsDefault,
         AccessLevel: lib.AccessLevel,
       }))}
-      activeLibraryID={defaultLibrary.LibraryID}
+      activeLibraryID={library.LibraryID}
       labels={appShellLabels(messages)}
     >
       <section className="library-hero">
@@ -65,13 +89,24 @@ export default async function NewBookPage() {
       </section>
 
       <AddBookForm
-        libraryID={defaultLibrary.LibraryID}
-        shelves={shelves.map((s) => ({
+        libraries={libraries.map((lib) => ({
+          LibraryID: lib.LibraryID,
+          Name: lib.Name,
+          IsDefault: !!lib.IsDefault,
+        }))}
+        initialLibraryID={library.LibraryID}
+        initialSchemeID={activeScheme.ShelfSchemeID}
+        initialShelfID={initialShelfID}
+        initialSchemes={schemeList.map((s) => ({
+          ShelfSchemeID: s.ShelfSchemeID,
+          Name: s.Name,
+          IsDefault: !!s.IsDefault,
+        }))}
+        initialShelves={shelves.map((s) => ({
           ShelfID: s.ShelfID,
           Name: s.Name,
         }))}
         messages={messages}
-        returnHref="/"
       />
     </AppShell>
   );
