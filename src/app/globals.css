@@ -1336,6 +1336,204 @@ button {
   color: var(--color-success);
 }
 
+.add-book__panel {
+  padding: 1.1rem 1.05rem 1.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: calc(var(--radius) + 0.15rem);
+  background: var(--color-surface-solid);
+  animation: rise-in 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.add-book__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-bottom: 0.85rem;
+}
+
+.add-book__cover-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.5rem;
+  padding: 0 0.95rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-muted);
+  color: var(--color-primary);
+  font-size: 0.86rem;
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.add-book__cover-btn:hover {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.add-book__hint {
+  margin: 0 0 0.85rem;
+  font-size: 0.86rem;
+  line-height: 1.7;
+  color: var(--color-muted-foreground);
+}
+
+.add-book__cover-preview {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.95rem;
+}
+
+.add-book__cover-preview img {
+  width: 4.2rem;
+  height: 6rem;
+  object-fit: cover;
+  border-radius: 0.35rem;
+  box-shadow: 0 8px 18px rgba(40, 40, 36, 0.14);
+}
+
+.add-book__cover-preview span {
+  font-size: 0.82rem;
+  color: var(--color-success);
+}
+
+.add-book__suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-bottom: 1rem;
+}
+
+.add-book__suggestion {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  width: 100%;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.7rem;
+  background: var(--color-muted);
+  text-align: start;
+  cursor: pointer;
+  font: inherit;
+}
+
+.add-book__suggestion:hover {
+  border-color: rgba(135, 63, 69, 0.35);
+  background: var(--color-accent-soft);
+}
+
+.add-book__suggestion-title {
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-primary);
+}
+
+.add-book__suggestion-meta,
+.add-book__suggestion-source {
+  font-size: 0.78rem;
+  color: var(--color-muted-foreground);
+}
+
+.add-book__suggestion-apply {
+  margin-top: 0.2rem;
+  font-size: 0.78rem;
+  color: var(--color-accent);
+  font-weight: var(--font-weight-medium);
+}
+
+.add-book__similar {
+  margin-bottom: 1rem;
+  padding: 0.85rem 0.9rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(135, 63, 69, 0.25);
+  background: rgba(240, 228, 229, 0.55);
+}
+
+.add-book__similar-title {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-primary);
+}
+
+.add-book__similar-hint {
+  margin: 0.35rem 0 0.65rem;
+  font-size: 0.84rem;
+  line-height: 1.7;
+  color: var(--color-muted-foreground);
+}
+
+.add-book__similar-list {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.add-book__similar-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  font-size: 0.86rem;
+}
+
+.add-book__similar-list span {
+  color: var(--color-muted-foreground);
+  font-size: 0.78rem;
+}
+
+.add-book__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem 0.75rem;
+}
+
+.add-book__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.add-book__field--wide {
+  grid-column: 1 / -1;
+}
+
+.add-book__textarea {
+  width: 100%;
+  border-radius: 0.5rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-solid);
+  padding: 0.65rem 0.75rem;
+  font: inherit;
+  color: var(--color-foreground);
+  resize: vertical;
+  min-height: 6rem;
+}
+
+.add-book__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 1rem 0 0.35rem;
+  font-size: 0.9rem;
+}
+
+.add-book__actions {
+  margin-top: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+@media (max-width: 700px) {
+  .add-book__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .reading-queue {
   padding: 1rem 1.05rem 1.1rem;
   border: 1px solid var(--color-border);

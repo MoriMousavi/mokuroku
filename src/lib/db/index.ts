@@ -76,6 +76,15 @@ sqlite.exec(`
     LibraryID TEXT NOT NULL,
     Title TEXT NOT NULL,
     Author TEXT NOT NULL DEFAULT '',
+    Publisher TEXT NOT NULL DEFAULT '',
+    Translator TEXT NOT NULL DEFAULT '',
+    ISBN TEXT NOT NULL DEFAULT '',
+    PublishYear TEXT NOT NULL DEFAULT '',
+    Language TEXT NOT NULL DEFAULT 'fa',
+    EditionNote TEXT NOT NULL DEFAULT '',
+    Description TEXT NOT NULL DEFAULT '',
+    CoverPath TEXT,
+    EnrichmentSource TEXT NOT NULL DEFAULT '',
     ShelfID TEXT,
     ReadingStatus TEXT NOT NULL DEFAULT 'unread',
     QueuePriority INTEGER,
@@ -90,17 +99,25 @@ sqlite.exec(`
   CREATE INDEX IF NOT EXISTS idx_books_author ON Books(Author);
 `);
 
-try {
-  sqlite.exec(
-    `ALTER TABLE Books ADD COLUMN ReadingStatus TEXT NOT NULL DEFAULT 'unread'`,
-  );
-} catch {
-  /* column exists */
-}
-try {
-  sqlite.exec(`ALTER TABLE Books ADD COLUMN QueuePriority INTEGER`);
-} catch {
-  /* column exists */
+const bookAlters = [
+  `ALTER TABLE Books ADD COLUMN ReadingStatus TEXT NOT NULL DEFAULT 'unread'`,
+  `ALTER TABLE Books ADD COLUMN QueuePriority INTEGER`,
+  `ALTER TABLE Books ADD COLUMN Publisher TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN Translator TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN ISBN TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN PublishYear TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN Language TEXT NOT NULL DEFAULT 'fa'`,
+  `ALTER TABLE Books ADD COLUMN EditionNote TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN Description TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN CoverPath TEXT`,
+  `ALTER TABLE Books ADD COLUMN EnrichmentSource TEXT NOT NULL DEFAULT ''`,
+];
+for (const stmt of bookAlters) {
+  try {
+    sqlite.exec(stmt);
+  } catch {
+    /* column exists */
+  }
 }
 try {
   sqlite.exec(

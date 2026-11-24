@@ -75,6 +75,15 @@ export async function ensureSampleBooks(
         LibraryID: libraryID,
         Title: b.Title,
         Author: b.Author,
+        Publisher: "",
+        Translator: "",
+        ISBN: "",
+        PublishYear: "",
+        Language: "fa",
+        EditionNote: "",
+        Description: "",
+        CoverPath: null as string | null,
+        EnrichmentSource: "sample",
         ShelfID: shelfID,
         ReadingStatus: b.ReadingStatus ?? "unread",
         QueuePriority: inQueue ? queueRank++ : null,
@@ -390,6 +399,175 @@ export async function updateBookReading(params: {
     ReadingStatus: readingStatus,
     QueuePriority: queuePriority,
   };
+}
+
+export type SimilarBook = {
+  BookID: string;
+  Title: string;
+  Author: string;
+  Publisher: string;
+  ISBN: string;
+  EditionNote: string;
+  PublishYear: string;
+  ReadingStatus: string;
+};
+
+export async function findSimilarBooks(params: {
+  libraryID: string;
+  title: string;
+  author?: string;
+  isbn?: string;
+  limit?: number;
+}): Promise<SimilarBook[]> {
+  const title = params.title.trim();
+  if (title.length < 2 && !params.isbn?.trim()) return [];
+
+  const limit = Math.min(12, Math.max(1, params.limit ?? 6));
+  const clauses = [
+    eq(books.LibraryID, params.libraryID),
+    eq(books.IsActive, true),
+  ];
+
+  const isbn = params.isbn?.replace(/[-\s]/g, "").trim();
+  if (isbn && isbn.length >= 10) {
+    const match =
+      title.length >= 2
+        ? or(
+            like(books.ISBN, `%${escapeLike(isbn)}%`),
+            like(books.Title, `%${escapeLike(title)}%`),
+          )
+        : like(books.ISBN, `%${escapeLike(isbn)}%`);
+    const rows = await db
+      .select({
+        BookID: books.BookID,
+        Title: books.Title,
+        Author: books.Author,
+        Publisher: books.Publisher,
+        ISBN: books.ISBN,
+        EditionNote: books.EditionNote,
+        PublishYear: books.PublishYear,
+        ReadingStatus: books.ReadingStatus,
+      })
+      .from(books)
+      .where(and(...clauses, match))
+      .orderBy(asc(books.Title))
+      .limit(limit);
+    return rows.map((r) => ({
+      ...r,
+      Publisher: r.Publisher ?? "",
+      ISBN: r.ISBN ?? "",
+      EditionNote: r.EditionNote ?? "",
+      PublishYear: r.PublishYear ?? "",
+      ReadingStatus: r.ReadingStatus ?? "unread",
+    }));
+  }
+
+  const pattern = `%${escapeLike(title)}%`;
+  const author = params.author?.trim();
+  const where = author
+    ? and(
+        ...clauses,
+        like(books.Title, pattern),
+        like(books.Author, `%${escapeLike(author)}%`),
+      )
+    : and(...clauses, like(books.Title, pattern));
+  const rows = await db
+    .select({
+      BookID: books.BookID,
+      Title: books.Title,
+      Author: books.Author,
+      Publisher: books.Publisher,
+      ISBN: books.ISBN,
+      EditionNote: books.EditionNote,
+      PublishYear: books.PublishYear,
+      ReadingStatus: books.ReadingStatus,
+    })
+    .from(books)
+    .where(where)
+    .orderBy(asc(books.Title))
+    .limit(limit);
+
+  return rows.map((r) => ({
+    ...r,
+    Publisher: r.Publisher ?? "",
+    ISBN: r.ISBN ?? "",
+    EditionNote: r.EditionNote ?? "",
+    PublishYear: r.PublishYear ?? "",
+    ReadingStatus: r.ReadingStatus ?? "unread",
+  }));
+}
+
+export type CreateBookInput = {
+  libraryID: string;
+  actorUserID: string;
+  title: string;
+  author?: string;
+  publisher?: string;
+  translator?: string;
+  isbn?: string;
+  publishYear?: string;
+  language?: string;
+  editionNote?: string;
+  description?: string;
+  coverPath?: string | null;
+  enrichmentSource?: string;
+  shelfID?: string | null;
+  readingStatus?: BookReadingStatus;
+  addToQueue?: boolean;
+};
+
+export async function createBook(input: CreateBookInput): Promise<Book> {
+  const title = input.title.trim();
+  if (!title) throw new Error("title_required");
+
+  const now = new Date().toISOString();
+  let queuePriority: number | null = null;
+  if (input.addToQueue) {
+    const max = await db
+      .select({
+        max: sql<number>`coalesce(max(${books.QueuePriority}), -1)`,
+      })
+      .from(books)
+      .where(
+        and(
+          eq(books.LibraryID, input.libraryID),
+          eq(books.IsActive, true),
+          isNotNull(books.QueuePriority),
+        ),
+      )
+      .then((rows) => Number(rows[0]?.max ?? -1));
+    queuePriority = max + 1;
+  }
+
+  const bookID = randomUUID();
+  const readingStatus = input.readingStatus ?? "unread";
+  await db.insert(books).values({
+    BookID: bookID,
+    LibraryID: input.libraryID,
+    Title: title,
+    Author: (input.author ?? "").trim(),
+    Publisher: (input.publisher ?? "").trim(),
+    Translator: (input.translator ?? "").trim(),
+    ISBN: (input.isbn ?? "").replace(/\s+/g, "").trim(),
+    PublishYear: (input.publishYear ?? "").trim(),
+    Language: (input.language ?? "fa").trim() || "fa",
+    EditionNote: (input.editionNote ?? "").trim(),
+    Description: (input.description ?? "").trim(),
+    CoverPath: input.coverPath ?? null,
+    EnrichmentSource: (input.enrichmentSource ?? "").trim(),
+    ShelfID: input.shelfID ?? null,
+    ReadingStatus: readingStatus,
+    QueuePriority: queuePriority,
+    IsActive: true,
+    CreatedBy: input.actorUserID,
+    CreatedDateTime: now,
+    ModifiedBy: input.actorUserID,
+    ModifiedDateTime: now,
+  });
+
+  const created = await getOwnedBookForUser(input.actorUserID, bookID);
+  if (!created) throw new Error("create_failed");
+  return created;
 }
 
 export async function ensureLibraryCatalog(

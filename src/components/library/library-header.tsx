@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { MoreHorizontal, Settings } from "lucide-react";
+import { BookPlus, MoreHorizontal, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -227,6 +227,15 @@ export function LibraryHeader({
           </button>
           {menuOpen ? (
             <div className="scheme-menu__pop library-hero__pop" role="menu">
+              <Link
+                href="/books/new"
+                role="menuitem"
+                className="library-menu__settings"
+                onClick={() => setMenuOpen(false)}
+              >
+                <BookPlus size={14} strokeWidth={2} aria-hidden />
+                <span>{messages.addBook}</span>
+              </Link>
               <button
                 type="button"
                 role="menuitem"

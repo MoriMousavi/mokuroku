@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BookMarked,
+  BookPlus,
   Handshake,
   ListOrdered,
   Menu,
@@ -57,6 +58,12 @@ export function AppShell({
   const closeDrawer = () => setDrawerOpen(false);
 
   const toolLinks = [
+    {
+      href: "/books/new",
+      label: labels.addBook,
+      icon: BookPlus,
+      active: pathname === "/books/new",
+    },
     {
       href: "/search",
       label: labels.search,

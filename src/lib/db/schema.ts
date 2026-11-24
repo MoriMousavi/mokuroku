@@ -84,7 +84,7 @@ export const shelves = sqliteTable("Shelves", {
 export const BOOK_READING_STATUSES = ["unread", "reading", "read"] as const;
 export type BookReadingStatus = (typeof BOOK_READING_STATUSES)[number];
 
-/** Lightweight book catalog for search (full Book/Edition/Copy later). */
+/** Lightweight book catalog (Edition/Copy split later). */
 export const books = sqliteTable("Books", {
   BookID: text("BookID").primaryKey(),
   LibraryID: text("LibraryID")
@@ -92,6 +92,15 @@ export const books = sqliteTable("Books", {
     .references(() => libraries.LibraryID),
   Title: text("Title").notNull(),
   Author: text("Author").notNull().default(""),
+  Publisher: text("Publisher").notNull().default(""),
+  Translator: text("Translator").notNull().default(""),
+  ISBN: text("ISBN").notNull().default(""),
+  PublishYear: text("PublishYear").notNull().default(""),
+  Language: text("Language").notNull().default("fa"),
+  EditionNote: text("EditionNote").notNull().default(""),
+  Description: text("Description").notNull().default(""),
+  CoverPath: text("CoverPath"),
+  EnrichmentSource: text("EnrichmentSource").notNull().default(""),
   ShelfID: text("ShelfID"),
   ReadingStatus: text("ReadingStatus").notNull().default("unread"),
   /** Null = not in reading queue; lower number = higher priority. */
