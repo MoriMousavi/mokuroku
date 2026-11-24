@@ -1,3 +1,5 @@
+"use client";
+
 import { cn } from "@/lib/utils";
 
 export type ShelfBookVisual = {
@@ -45,7 +47,13 @@ function fitTitle(title: string, maxChars: number) {
   return `${base.trimEnd()}…`;
 }
 
-export function ShelfBooks({ books }: { books: ShelfBookVisual[] }) {
+export function ShelfBooks({
+  books,
+  onSelectBook,
+}: {
+  books: ShelfBookVisual[];
+  onSelectBook?: (bookID: string) => void;
+}) {
   if (books.length === 0) {
     return <div className="shelf-books shelf-books--empty" aria-hidden />;
   }
@@ -61,26 +69,32 @@ export function ShelfBooks({ books }: { books: ShelfBookVisual[] }) {
     >
       {books.map((book) => {
         const tone = coverTone(book.Title);
+        const label = `${book.Title}${book.Author ? ` — ${book.Author}` : ""}`;
         return (
-          <li
-            key={book.BookID}
-            className={cn(
-              "shelf-book",
-              dense ? "shelf-book--spine" : "shelf-book--cover",
-              tone.className,
-              inkClass(tone.luminance),
-            )}
-            title={`${book.Title}${book.Author ? ` — ${book.Author}` : ""}`}
-          >
-            {dense ? (
-              <span className="shelf-book__spine-title" lang="fa">
-                {fitTitle(book.Title, 32)}
-              </span>
-            ) : (
-              <span className="shelf-book__cover-title" lang="fa">
-                {fitTitle(book.Title, 20)}
-              </span>
-            )}
+          <li key={book.BookID} className="shelf-book-item">
+            <button
+              type="button"
+              className={cn(
+                "shelf-book",
+                dense ? "shelf-book--spine" : "shelf-book--cover",
+                tone.className,
+                inkClass(tone.luminance),
+                onSelectBook && "is-interactive",
+              )}
+              title={label}
+              aria-label={label}
+              onClick={() => onSelectBook?.(book.BookID)}
+            >
+              {dense ? (
+                <span className="shelf-book__spine-title" lang="fa">
+                  {fitTitle(book.Title, 32)}
+                </span>
+              ) : (
+                <span className="shelf-book__cover-title" lang="fa">
+                  {fitTitle(book.Title, 20)}
+                </span>
+              )}
+            </button>
           </li>
         );
       })}

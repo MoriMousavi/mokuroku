@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
-import { getOwnedBookForUser, updateBookReading } from "@/lib/books";
+import {
+  getBookDetailForUser,
+  getOwnedBookForUser,
+  updateBookReading,
+} from "@/lib/books";
 import { BOOK_READING_STATUSES } from "@/lib/db/schema";
 
 type RouteContext = { params: Promise<{ bookId: string }> };
@@ -14,6 +18,21 @@ const bodySchema = z
   .refine((v) => v.readingStatus !== undefined || v.queue !== undefined, {
     message: "empty",
   });
+
+export async function GET(_request: Request, context: RouteContext) {
+  const session = await auth();
+  if (!session?.user?.id || session.user.mustChangePassword) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+
+  const { bookId } = await context.params;
+  const book = await getBookDetailForUser(session.user.id, bookId);
+  if (!book) {
+    return NextResponse.json({ error: "not_found" }, { status: 404 });
+  }
+
+  return NextResponse.json({ ok: true, book });
+}
 
 export async function PATCH(request: Request, context: RouteContext) {
   const session = await auth();

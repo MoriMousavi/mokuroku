@@ -173,4 +173,12 @@ export const fa = {
     "تشخیص خودکار جلد نیاز به کلید OPENAI_API_KEY دارد. جلد ذخیره شد؛ عنوان را وارد کنید و پیشنهاد اینترنتی بگیرید.",
   bookCoverSaved: "جلد ذخیره شد",
   bookEnrichedHint: "پیشنهاد اینترنتی — همه فیلدها قابل ویرایش‌اند",
+  bookDetailTitle: "اطلاعات کتاب",
+  bookDetailClose: "بستن",
+  bookDetailLoading: "در حال بارگذاری…",
+  bookDetailError: "بارگذاری اطلاعات کتاب ممکن نشد.",
+  bookDetailShowMore: "نمایش بیشتر",
+  bookDetailShowLess: "نمایش کمتر",
+  bookDetailInQueue: "صف مطالعه",
+  bookDetailQueuedYes: "در صف است",
 } as const;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { BookDetailSheet } from "@/components/library/book-detail-sheet";
 import { LibraryHeader } from "@/components/library/library-header";
 import {
   SchemePanel,
@@ -37,6 +38,7 @@ export function LibraryView({
   const [shelvesCache, setShelvesCache] = useState<
     Record<string, SchemePanelShelf[]>
   >(() => ({ [initialSchemeID]: initialShelves }));
+  const [selectedBookID, setSelectedBookID] = useState<string | null>(null);
 
   const booksByShelf = useMemo(() => {
     const map: Record<string, ShelfBookVisual[]> = {};
@@ -111,7 +113,17 @@ export function LibraryView({
         booksByShelf={booksByShelf}
         schemeNames={schemes.map((s) => s.Name)}
         messages={messages}
+        onSelectBook={setSelectedBookID}
       />
+
+      {selectedBookID ? (
+        <BookDetailSheet
+          key={selectedBookID}
+          bookID={selectedBookID}
+          messages={messages}
+          onClose={() => setSelectedBookID(null)}
+        />
+      ) : null}
     </div>
   );
 }

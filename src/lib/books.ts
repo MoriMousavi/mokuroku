@@ -4,10 +4,31 @@ import { db } from "@/lib/db";
 import {
   books,
   libraries,
+  shelves,
   type Book,
   type BookReadingStatus,
 } from "@/lib/db/schema";
 import { listSchemeShelves } from "@/lib/schemes";
+
+export type BookDetail = {
+  BookID: string;
+  LibraryID: string;
+  Title: string;
+  Author: string;
+  Publisher: string;
+  Translator: string;
+  ISBN: string;
+  PublishYear: string;
+  Language: string;
+  EditionNote: string;
+  Description: string;
+  CoverPath: string | null;
+  EnrichmentSource: string;
+  ShelfID: string | null;
+  ShelfName: string | null;
+  ReadingStatus: string;
+  QueuePriority: number | null;
+};
 
 const SAMPLE_BOOKS: Array<{
   Title: string;
@@ -311,6 +332,45 @@ export async function getOwnedBookForUser(
     .limit(1)
     .then((rows) => rows[0]);
   return row?.book ?? null;
+}
+
+export async function getBookDetailForUser(
+  ownerUserID: string,
+  bookID: string,
+): Promise<BookDetail | null> {
+  const book = await getOwnedBookForUser(ownerUserID, bookID);
+  if (!book) return null;
+
+  let shelfName: string | null = null;
+  if (book.ShelfID) {
+    const shelf = await db
+      .select({ Name: shelves.Name })
+      .from(shelves)
+      .where(and(eq(shelves.ShelfID, book.ShelfID), eq(shelves.IsActive, true)))
+      .limit(1)
+      .then((rows) => rows[0]);
+    shelfName = shelf?.Name ?? null;
+  }
+
+  return {
+    BookID: book.BookID,
+    LibraryID: book.LibraryID,
+    Title: book.Title,
+    Author: book.Author,
+    Publisher: book.Publisher ?? "",
+    Translator: book.Translator ?? "",
+    ISBN: book.ISBN ?? "",
+    PublishYear: book.PublishYear ?? "",
+    Language: book.Language ?? "",
+    EditionNote: book.EditionNote ?? "",
+    Description: book.Description ?? "",
+    CoverPath: book.CoverPath ?? null,
+    EnrichmentSource: book.EnrichmentSource ?? "",
+    ShelfID: book.ShelfID ?? null,
+    ShelfName: shelfName,
+    ReadingStatus: book.ReadingStatus ?? "unread",
+    QueuePriority: book.QueuePriority ?? null,
+  };
 }
 
 export async function updateBookReading(params: {

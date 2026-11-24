@@ -37,6 +37,7 @@ export function SchemePanel({
   booksByShelf,
   schemeNames,
   messages,
+  onSelectBook,
 }: {
   libraryID: string;
   schemes: SchemePanelScheme[];
@@ -45,6 +46,7 @@ export function SchemePanel({
   booksByShelf: Record<string, ShelfBookVisual[]>;
   schemeNames: string[];
   messages: Messages;
+  onSelectBook?: (bookID: string) => void;
 }) {
   const [shelves, setShelves] = useState(initialShelves);
   const [error, setError] = useState<string | null>(null);
@@ -351,7 +353,7 @@ export function SchemePanel({
                 </div>
               )}
 
-              <ShelfBooks books={shelfBooks} />
+              <ShelfBooks books={shelfBooks} onSelectBook={onSelectBook} />
               <div className="shelf-board__ledge" aria-hidden />
             </article>
           );

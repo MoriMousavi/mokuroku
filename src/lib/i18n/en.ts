@@ -173,4 +173,12 @@ export const en = {
     "Cover OCR needs OPENAI_API_KEY. Cover was saved — type the title and use web suggestions.",
   bookCoverSaved: "Cover saved",
   bookEnrichedHint: "Web suggestion — every field stays editable",
+  bookDetailTitle: "Book details",
+  bookDetailClose: "Close",
+  bookDetailLoading: "Loading…",
+  bookDetailError: "Could not load book details.",
+  bookDetailShowMore: "Show more",
+  bookDetailShowLess: "Show less",
+  bookDetailInQueue: "Reading queue",
+  bookDetailQueuedYes: "In the queue",
 } as const;
