@@ -8,7 +8,7 @@ import {
   updateBookReading,
   updateBookShelf,
 } from "@/lib/books";
-import { BOOK_READING_STATUSES } from "@/lib/db/schema";
+import { BOOK_READING_STATUSES, BOOK_WORK_KINDS } from "@/lib/db/schema";
 
 type RouteContext = { params: Promise<{ bookId: string }> };
 
@@ -26,6 +26,10 @@ const bodySchema = z
     language: z.string().max(20).optional(),
     editionNote: z.string().max(300).optional(),
     description: z.string().max(8000).optional(),
+    workKind: z.enum(BOOK_WORK_KINDS).optional(),
+    characters: z.string().max(8000).optional(),
+    plotSummary: z.string().max(8000).optional(),
+    readerTakeaways: z.string().max(8000).optional(),
   })
   .refine(
     (v) =>
@@ -40,7 +44,11 @@ const bodySchema = z
       v.publishYear !== undefined ||
       v.language !== undefined ||
       v.editionNote !== undefined ||
-      v.description !== undefined,
+      v.description !== undefined ||
+      v.workKind !== undefined ||
+      v.characters !== undefined ||
+      v.plotSummary !== undefined ||
+      v.readerTakeaways !== undefined,
     { message: "empty" },
   );
 
@@ -105,6 +113,10 @@ export async function PATCH(request: Request, context: RouteContext) {
       data.language !== undefined ||
       data.editionNote !== undefined ||
       data.description !== undefined ||
+      data.workKind !== undefined ||
+      data.characters !== undefined ||
+      data.plotSummary !== undefined ||
+      data.readerTakeaways !== undefined ||
       data.readingStatus !== undefined;
 
     if (hasFields && data.queue === undefined) {
@@ -120,6 +132,10 @@ export async function PATCH(request: Request, context: RouteContext) {
         language: data.language,
         editionNote: data.editionNote,
         description: data.description,
+        workKind: data.workKind,
+        characters: data.characters,
+        plotSummary: data.plotSummary,
+        readerTakeaways: data.readerTakeaways,
         readingStatus: data.readingStatus,
       });
       return NextResponse.json({ ok: true, book });

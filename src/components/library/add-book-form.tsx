@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { BOOK_WORK_KINDS } from "@/lib/db/schema";
 import type { Messages } from "@/lib/i18n";
+import { workKindLabel } from "@/lib/work-kind-labels";
 import { cn } from "@/lib/utils";
 
 type LibraryOption = {
@@ -57,6 +59,10 @@ type FormState = {
   language: string;
   editionNote: string;
   description: string;
+  workKind: string;
+  characters: string;
+  plotSummary: string;
+  readerTakeaways: string;
   readingStatus: "unread" | "reading" | "read";
   addToQueue: boolean;
   coverPath: string;
@@ -107,6 +113,10 @@ export function AddBookForm({
     language: "fa",
     editionNote: "",
     description: "",
+    workKind: "other",
+    characters: "",
+    plotSummary: "",
+    readerTakeaways: "",
     readingStatus: "unread",
     addToQueue: false,
     coverPath: "",
@@ -326,6 +336,10 @@ export function AddBookForm({
           language: form.language,
           editionNote: form.editionNote,
           description: form.description,
+          workKind: form.workKind,
+          characters: form.characters,
+          plotSummary: form.plotSummary,
+          readerTakeaways: form.readerTakeaways,
           coverPath: form.coverPath || null,
           enrichmentSource: form.enrichmentSource,
           shelfID: shelfID || null,
@@ -509,6 +523,45 @@ export function AddBookForm({
               value={form.editionNote}
               maxLength={300}
               onChange={(e) => patch({ editionNote: e.target.value })}
+            />
+          </div>
+          <div className="add-book__field">
+            <Label htmlFor="book-work-kind">{messages.bookWorkKind}</Label>
+            <select
+              id="book-work-kind"
+              className="scheme-select"
+              value={form.workKind}
+              onChange={(e) => patch({ workKind: e.target.value })}
+            >
+              {BOOK_WORK_KINDS.map((kind) => (
+                <option key={kind} value={kind}>
+                  {workKindLabel(kind, messages)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="add-book__field add-book__field--wide">
+            <Label htmlFor="book-plot">{messages.bookPlotSummary}</Label>
+            <textarea
+              id="book-plot"
+              className="add-book__textarea"
+              rows={3}
+              value={form.plotSummary}
+              maxLength={8000}
+              onChange={(e) => patch({ plotSummary: e.target.value })}
+            />
+          </div>
+          <div className="add-book__field add-book__field--wide">
+            <Label htmlFor="book-takeaways">
+              {messages.bookReaderTakeaways}
+            </Label>
+            <textarea
+              id="book-takeaways"
+              className="add-book__textarea"
+              rows={3}
+              value={form.readerTakeaways}
+              maxLength={8000}
+              onChange={(e) => patch({ readerTakeaways: e.target.value })}
             />
           </div>
           <div className="add-book__field">

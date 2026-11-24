@@ -3,6 +3,7 @@ import { t } from "@/lib/i18n";
 import { ensureDefaultLibrary, listOwnerLibraries } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
 import { AppShell } from "@/components/layout/app-shell";
+import { LendingPanel } from "@/components/lending/lending-panel";
 import { redirect } from "next/navigation";
 
 export default async function LentOutPage() {
@@ -31,12 +32,9 @@ export default async function LentOutPage() {
     >
       <section className="library-hero">
         <h1 className="library-hero__title">{messages.navLent}</h1>
+        <p className="library-hero__meta">{messages.lendingOutSubtitle}</p>
       </section>
-      <section className="reading-void" aria-label={messages.lendingSoonTitle}>
-        <div className="reading-void__mark" aria-hidden />
-        <p className="reading-void__title">{messages.lendingSoonTitle}</p>
-        <p className="reading-void__body">{messages.lendingLentBody}</p>
-      </section>
+      <LendingPanel direction="out" messages={messages} />
     </AppShell>
   );
 }

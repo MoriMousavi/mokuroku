@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
+import { eq } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { LIBRARY_ACCESS_LEVELS, libraries as librariesTable } from "@/lib/db/schema";
 import {
   getOwnedLibrary,
   renameLibrary,
@@ -13,10 +16,15 @@ const bodySchema = z
   .object({
     name: z.string().min(1).max(120).optional(),
     makeDefault: z.boolean().optional(),
+    accessLevel: z.enum(LIBRARY_ACCESS_LEVELS).optional(),
   })
-  .refine((v) => v.name !== undefined || v.makeDefault === true, {
-    message: "empty",
-  });
+  .refine(
+    (v) =>
+      v.name !== undefined ||
+      v.makeDefault === true ||
+      v.accessLevel !== undefined,
+    { message: "empty" },
+  );
 
 export async function GET(_request: Request, context: RouteContext) {
   const session = await auth();
@@ -79,6 +87,18 @@ export async function PATCH(request: Request, context: RouteContext) {
         libraryID: libraryId,
         ownerUserID: session.user.id,
       });
+    }
+    if (parsed.data.accessLevel !== undefined) {
+      const now = new Date().toISOString();
+      await db
+        .update(librariesTable)
+        .set({
+          AccessLevel: parsed.data.accessLevel,
+          ModifiedBy: session.user.id,
+          ModifiedDateTime: now,
+        })
+        .where(eq(librariesTable.LibraryID, libraryId));
+      library = { ...library, AccessLevel: parsed.data.accessLevel };
     }
 
     return NextResponse.json({

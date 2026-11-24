@@ -1,7 +1,7 @@
 import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core";
 
 /**
- * Auth + libraries + shelf schemes + shelves.
+ * Auth + libraries + shelf schemes + shelves + catalog + lending.
  * Column names are PascalCase per project convention.
  */
 export const users = sqliteTable("Users", {
@@ -14,6 +14,9 @@ export const users = sqliteTable("Users", {
     .notNull()
     .default(true),
   TempPasswordExpiresAt: text("TempPasswordExpiresAt"),
+  /** Soft reputation score (starts at 100). */
+  ReputationScore: integer("ReputationScore").notNull().default(100),
+  Role: text("Role").notNull().default("user"),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
   ModifiedBy: text("ModifiedBy").notNull(),
@@ -55,9 +58,7 @@ export const shelfSchemes = sqliteTable("ShelfSchemes", {
   Name: text("Name").notNull(),
   SchemeKind: text("SchemeKind").notNull().default("custom"),
   IsDefault: integer("IsDefault", { mode: "boolean" }).notNull().default(false),
-  /** Shelf board columns (1–6). */
   GridColumns: integer("GridColumns").notNull().default(1),
-  /** Preferred row tracks; 0 = auto flow. */
   GridRows: integer("GridRows").notNull().default(0),
   IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
   CreatedBy: text("CreatedBy").notNull(),
@@ -84,6 +85,16 @@ export const shelves = sqliteTable("Shelves", {
 export const BOOK_READING_STATUSES = ["unread", "reading", "read"] as const;
 export type BookReadingStatus = (typeof BOOK_READING_STATUSES)[number];
 
+export const BOOK_WORK_KINDS = [
+  "novel",
+  "poetry",
+  "play",
+  "screenplay",
+  "essay",
+  "other",
+] as const;
+export type BookWorkKind = (typeof BOOK_WORK_KINDS)[number];
+
 /** Lightweight book catalog (Edition/Copy split later). */
 export const books = sqliteTable("Books", {
   BookID: text("BookID").primaryKey(),
@@ -99,13 +110,139 @@ export const books = sqliteTable("Books", {
   Language: text("Language").notNull().default("fa"),
   EditionNote: text("EditionNote").notNull().default(""),
   Description: text("Description").notNull().default(""),
+  WorkKind: text("WorkKind").notNull().default("other"),
+  Characters: text("Characters").notNull().default(""),
+  PlotSummary: text("PlotSummary").notNull().default(""),
+  ReaderTakeaways: text("ReaderTakeaways").notNull().default(""),
   CoverPath: text("CoverPath"),
   EnrichmentSource: text("EnrichmentSource").notNull().default(""),
   ShelfID: text("ShelfID"),
   ReadingStatus: text("ReadingStatus").notNull().default("unread"),
-  /** Null = not in reading queue; lower number = higher priority. */
   QueuePriority: integer("QueuePriority"),
   IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
+export const PERSON_KINDS = [
+  "author",
+  "poet",
+  "translator",
+  "other",
+] as const;
+export type PersonKind = (typeof PERSON_KINDS)[number];
+
+/** Personal directory of people (authors, poets, translators…). */
+export const people = sqliteTable("People", {
+  PersonID: text("PersonID").primaryKey(),
+  OwnerUserID: text("OwnerUserID")
+    .notNull()
+    .references(() => users.UserID),
+  Name: text("Name").notNull(),
+  PersonKind: text("PersonKind").notNull().default("author"),
+  Notes: text("Notes").notNull().default(""),
+  IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
+export const publishers = sqliteTable("Publishers", {
+  PublisherID: text("PublisherID").primaryKey(),
+  OwnerUserID: text("OwnerUserID")
+    .notNull()
+    .references(() => users.UserID),
+  Name: text("Name").notNull(),
+  Notes: text("Notes").notNull().default(""),
+  IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
+export const BOOK_PERSON_ROLES = [
+  "author",
+  "poet",
+  "translator",
+  "other",
+] as const;
+export type BookPersonRole = (typeof BOOK_PERSON_ROLES)[number];
+
+export const bookPeople = sqliteTable("BookPeople", {
+  BookPersonID: text("BookPersonID").primaryKey(),
+  BookID: text("BookID")
+    .notNull()
+    .references(() => books.BookID),
+  PersonID: text("PersonID")
+    .notNull()
+    .references(() => people.PersonID),
+  Role: text("Role").notNull().default("author"),
+  SortOrder: integer("SortOrder").notNull().default(0),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+});
+
+export const bookLists = sqliteTable("BookLists", {
+  BookListID: text("BookListID").primaryKey(),
+  LibraryID: text("LibraryID")
+    .notNull()
+    .references(() => libraries.LibraryID),
+  Name: text("Name").notNull(),
+  ListKind: text("ListKind").notNull().default("custom"),
+  IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
+export const bookListItems = sqliteTable("BookListItems", {
+  BookListItemID: text("BookListItemID").primaryKey(),
+  BookListID: text("BookListID")
+    .notNull()
+    .references(() => bookLists.BookListID),
+  BookID: text("BookID")
+    .notNull()
+    .references(() => books.BookID),
+  Note: text("Note").notNull().default(""),
+  SortOrder: integer("SortOrder").notNull().default(0),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+});
+
+export const LENDING_STATUSES = [
+  "requested",
+  "approved",
+  "rejected",
+  "returned",
+  "cancelled",
+] as const;
+export type LendingStatus = (typeof LENDING_STATUSES)[number];
+
+export const lendingRequests = sqliteTable("LendingRequests", {
+  LendingRequestID: text("LendingRequestID").primaryKey(),
+  BookID: text("BookID")
+    .notNull()
+    .references(() => books.BookID),
+  LibraryID: text("LibraryID")
+    .notNull()
+    .references(() => libraries.LibraryID),
+  OwnerUserID: text("OwnerUserID")
+    .notNull()
+    .references(() => users.UserID),
+  BorrowerUserID: text("BorrowerUserID")
+    .notNull()
+    .references(() => users.UserID),
+  Status: text("Status").notNull().default("requested"),
+  Message: text("Message").notNull().default(""),
+  OwnerNote: text("OwnerNote").notNull().default(""),
+  RequestedAt: text("RequestedAt").notNull(),
+  DecidedAt: text("DecidedAt"),
+  ReturnedAt: text("ReturnedAt"),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
   ModifiedBy: text("ModifiedBy").notNull(),
@@ -122,6 +259,10 @@ export type Shelf = typeof shelves.$inferSelect;
 export type NewShelf = typeof shelves.$inferInsert;
 export type Book = typeof books.$inferSelect;
 export type NewBook = typeof books.$inferInsert;
+export type Person = typeof people.$inferSelect;
+export type Publisher = typeof publishers.$inferSelect;
+export type BookList = typeof bookLists.$inferSelect;
+export type LendingRequest = typeof lendingRequests.$inferSelect;
 
 export const LIBRARY_ACCESS_LEVELS = ["private", "restricted", "public"] as const;
 export type LibraryAccessLevel = (typeof LIBRARY_ACCESS_LEVELS)[number];

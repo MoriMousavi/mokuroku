@@ -8,7 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { accessLevelLabelFa } from "@/lib/access-labels";
-import { SHELF_SCHEME_KINDS } from "@/lib/db/schema";
+import {
+  LIBRARY_ACCESS_LEVELS,
+  SHELF_SCHEME_KINDS,
+  type LibraryAccessLevel,
+} from "@/lib/db/schema";
 import type { Messages } from "@/lib/i18n";
 import { DEFAULT_SHELF_NAME } from "@/lib/library-defaults";
 import { schemeKindLabel } from "@/lib/scheme-labels";
@@ -39,6 +43,7 @@ export function LibraryHeader({
   const router = useRouter();
   const [name, setName] = useState(initialName);
   const [draft, setDraft] = useState(initialName);
+  const [access, setAccess] = useState(accessLevel);
   const [editing, setEditing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [showCreateScheme, setShowCreateScheme] = useState(false);
@@ -84,6 +89,27 @@ export function LibraryHeader({
         );
         return;
       }
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveAccess(next: LibraryAccessLevel) {
+    if (next === access) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/libraries/${libraryID}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accessLevel: next }),
+      });
+      if (!res.ok) {
+        setError(messages.settingsAccessError);
+        return;
+      }
+      setAccess(next);
       router.refresh();
     } finally {
       setBusy(false);
@@ -298,10 +324,22 @@ export function LibraryHeader({
                 <span>{messages.navSettings}</span>
               </Link>
 
-              <p className="library-privacy-note">
-                <span>{messages.libraryPrivacy}</span>
-                <span>{accessLevelLabelFa(accessLevel)}</span>
-              </p>
+              <p className="library-menu__section">{messages.libraryPrivacy}</p>
+              <select
+                className="scheme-select library-menu__access"
+                value={access}
+                disabled={busy}
+                aria-label={messages.libraryAccess}
+                onChange={(e) =>
+                  void saveAccess(e.target.value as LibraryAccessLevel)
+                }
+              >
+                {LIBRARY_ACCESS_LEVELS.map((level) => (
+                  <option key={level} value={level}>
+                    {accessLevelLabelFa(level)}
+                  </option>
+                ))}
+              </select>
             </div>
           ) : null}
         </div>

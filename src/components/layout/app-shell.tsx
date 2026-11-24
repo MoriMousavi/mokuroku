@@ -6,12 +6,17 @@ import { usePathname } from "next/navigation";
 import {
   BookMarked,
   BookPlus,
+  Compass,
   Handshake,
   ListOrdered,
+  ListTree,
   Menu,
   Plus,
   Search,
   Settings,
+  UserRound,
+  Users,
+  Building2,
   X,
 } from "lucide-react";
 import { signOut } from "next-auth/react";
@@ -69,6 +74,37 @@ export function AppShell({
       label: labels.search,
       icon: Search,
       active: pathname === "/search",
+    },
+    {
+      href: "/explore",
+      label: labels.explore,
+      icon: Compass,
+      active:
+        pathname === "/explore" || pathname.startsWith("/explore/"),
+    },
+    {
+      href: "/people",
+      label: labels.people,
+      icon: UserRound,
+      active: pathname === "/people",
+    },
+    {
+      href: "/publishers",
+      label: labels.publishers,
+      icon: Building2,
+      active: pathname === "/publishers",
+    },
+    {
+      href: "/lists",
+      label: labels.lists,
+      icon: ListTree,
+      active: pathname === "/lists",
+    },
+    {
+      href: "/users",
+      label: labels.users,
+      icon: Users,
+      active: pathname === "/users",
     },
     {
       href: "/reading",

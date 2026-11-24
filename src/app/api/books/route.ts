@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { createBook } from "@/lib/books";
-import { BOOK_READING_STATUSES } from "@/lib/db/schema";
+import { BOOK_READING_STATUSES, BOOK_WORK_KINDS } from "@/lib/db/schema";
 import { getOwnedLibrary } from "@/lib/libraries";
 import { takeToken } from "@/lib/rate-limit";
 
@@ -17,6 +17,10 @@ const bodySchema = z.object({
   language: z.string().max(16).optional(),
   editionNote: z.string().max(300).optional(),
   description: z.string().max(4000).optional(),
+  workKind: z.enum(BOOK_WORK_KINDS).optional(),
+  characters: z.string().max(8000).optional(),
+  plotSummary: z.string().max(8000).optional(),
+  readerTakeaways: z.string().max(8000).optional(),
   coverPath: z.string().max(200).nullable().optional(),
   enrichmentSource: z.string().max(120).optional(),
   shelfID: z.string().uuid().nullable().optional(),
@@ -75,6 +79,10 @@ export async function POST(request: Request) {
       language: parsed.data.language,
       editionNote: parsed.data.editionNote,
       description: parsed.data.description,
+      workKind: parsed.data.workKind,
+      characters: parsed.data.characters,
+      plotSummary: parsed.data.plotSummary,
+      readerTakeaways: parsed.data.readerTakeaways,
       coverPath: parsed.data.coverPath,
       enrichmentSource: parsed.data.enrichmentSource,
       shelfID: parsed.data.shelfID,

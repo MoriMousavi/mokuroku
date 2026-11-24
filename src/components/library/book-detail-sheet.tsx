@@ -5,7 +5,9 @@ import { Pencil, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { BOOK_WORK_KINDS } from "@/lib/db/schema";
 import type { Messages } from "@/lib/i18n";
+import { workKindLabel } from "@/lib/work-kind-labels";
 import { cn } from "@/lib/utils";
 
 export type BookDetailView = {
@@ -20,6 +22,10 @@ export type BookDetailView = {
   Language: string;
   EditionNote: string;
   Description: string;
+  WorkKind: string;
+  Characters: string;
+  PlotSummary: string;
+  ReaderTakeaways: string;
   CoverPath: string | null;
   EnrichmentSource: string;
   ShelfID: string | null;
@@ -79,6 +85,10 @@ type EditForm = {
   language: string;
   editionNote: string;
   description: string;
+  workKind: string;
+  characters: string;
+  plotSummary: string;
+  readerTakeaways: string;
   readingStatus: "unread" | "reading" | "read";
 };
 
@@ -97,6 +107,10 @@ function toEditForm(book: BookDetailView): EditForm {
     language: book.Language,
     editionNote: book.EditionNote,
     description: book.Description,
+    workKind: book.WorkKind || "other",
+    characters: book.Characters,
+    plotSummary: book.PlotSummary,
+    readerTakeaways: book.ReaderTakeaways,
     readingStatus: status,
   };
 }
@@ -137,6 +151,8 @@ export function BookDetailSheet({
   const [moving, setMoving] = useState(false);
   const [moveError, setMoveError] = useState<string | null>(null);
   const [moveNote, setMoveNote] = useState<string | null>(null);
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const [coverError, setCoverError] = useState<string | null>(null);
 
   const moveShelves =
     moveSchemeID === activeSchemeID
@@ -266,6 +282,10 @@ export function BookDetailSheet({
           language: editForm.language,
           editionNote: editForm.editionNote,
           description: editForm.description,
+          workKind: editForm.workKind,
+          characters: editForm.characters,
+          plotSummary: editForm.plotSummary,
+          readerTakeaways: editForm.readerTakeaways,
           readingStatus: editForm.readingStatus,
         }),
       });
@@ -297,6 +317,40 @@ export function BookDetailSheet({
     .filter((v) => v && v.trim())
     .join(" · ");
 
+  async function uploadCover(file: File) {
+    if (!book) return;
+    setUploadingCover(true);
+    setCoverError(null);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const res = await fetch(`/api/books/${encodeURIComponent(book.BookID)}/cover`, {
+        method: "POST",
+        body,
+      });
+      if (!res.ok) {
+        setCoverError(messages.bookSaveError);
+        return;
+      }
+      const detailRes = await fetch(
+        `/api/books/${encodeURIComponent(book.BookID)}`,
+      );
+      const detail = (await detailRes.json()) as {
+        book?: BookDetailView;
+      };
+      if (!detailRes.ok || !detail.book) {
+        setCoverError(messages.bookSaveError);
+        return;
+      }
+      setBook(detail.book);
+      onBookChanged?.(detail.book);
+    } catch {
+      setCoverError(messages.bookSaveError);
+    } finally {
+      setUploadingCover(false);
+    }
+  }
+
   const hasMore =
     !!book &&
     !!(
@@ -304,6 +358,9 @@ export function BookDetailSheet({
       book.Language ||
       book.EditionNote ||
       book.Description ||
+      book.Characters ||
+      book.PlotSummary ||
+      book.ReaderTakeaways ||
       book.EnrichmentSource ||
       book.QueuePriority !== null
     );
@@ -468,6 +525,69 @@ export function BookDetailSheet({
                 />
               </div>
               <div className="book-sheet__edit-row">
+                <Label htmlFor="edit-work-kind">{messages.bookWorkKind}</Label>
+                <select
+                  id="edit-work-kind"
+                  className="scheme-select"
+                  value={editForm.workKind}
+                  onChange={(e) =>
+                    setEditForm((f) =>
+                      f ? { ...f, workKind: e.target.value } : f,
+                    )
+                  }
+                >
+                  {BOOK_WORK_KINDS.map((kind) => (
+                    <option key={kind} value={kind}>
+                      {workKindLabel(kind, messages)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="book-sheet__edit-row">
+                <Label htmlFor="edit-characters">{messages.bookCharacters}</Label>
+                <textarea
+                  id="edit-characters"
+                  className="book-sheet__textarea"
+                  rows={3}
+                  value={editForm.characters}
+                  onChange={(e) =>
+                    setEditForm((f) =>
+                      f ? { ...f, characters: e.target.value } : f,
+                    )
+                  }
+                />
+              </div>
+              <div className="book-sheet__edit-row">
+                <Label htmlFor="edit-plot">{messages.bookPlotSummary}</Label>
+                <textarea
+                  id="edit-plot"
+                  className="book-sheet__textarea"
+                  rows={4}
+                  value={editForm.plotSummary}
+                  onChange={(e) =>
+                    setEditForm((f) =>
+                      f ? { ...f, plotSummary: e.target.value } : f,
+                    )
+                  }
+                />
+              </div>
+              <div className="book-sheet__edit-row">
+                <Label htmlFor="edit-takeaways">
+                  {messages.bookReaderTakeaways}
+                </Label>
+                <textarea
+                  id="edit-takeaways"
+                  className="book-sheet__textarea"
+                  rows={3}
+                  value={editForm.readerTakeaways}
+                  onChange={(e) =>
+                    setEditForm((f) =>
+                      f ? { ...f, readerTakeaways: e.target.value } : f,
+                    )
+                  }
+                />
+              </div>
+              <div className="book-sheet__edit-row">
                 <Label htmlFor="edit-status">
                   {messages.bookReadingStatus}
                 </Label>
@@ -548,7 +668,27 @@ export function BookDetailSheet({
                 ) : (
                   <span aria-hidden>{book.Title.slice(0, 1)}</span>
                 )}
+                <label className="book-sheet__cover-upload">
+                  <span>
+                    {uploadingCover
+                      ? messages.bookCoverUploading
+                      : messages.bookCoverChange}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={uploadingCover}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) void uploadCover(file);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
               </div>
+              {coverError ? (
+                <p className="book-sheet__inline-error">{coverError}</p>
+              ) : null}
               <div className="book-sheet__hero-text">
                 <h2 id={titleId} className="book-sheet__title">
                   {book.Title}
@@ -563,6 +703,19 @@ export function BookDetailSheet({
             </div>
 
             <dl className="book-sheet__essentials">
+              <Field
+                label={messages.bookWorkKind}
+                value={workKindLabel(book.WorkKind, messages)}
+              />
+              <Field
+                label={messages.bookPlotSummary}
+                value={book.PlotSummary}
+              />
+              <Field
+                label={messages.bookReaderTakeaways}
+                value={book.ReaderTakeaways}
+              />
+              <Field label={messages.bookCharacters} value={book.Characters} />
               <Field label={messages.bookTranslator} value={book.Translator} />
               <Field
                 label={messages.bookShelf}

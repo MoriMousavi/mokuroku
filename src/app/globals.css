@@ -2381,6 +2381,289 @@ button.shelf-book.shelf-book--spine {
   color: var(--color-muted-foreground);
 }
 
+.explore-panel .explore-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.explore-search input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.explore-section__title {
+  margin: 0 0 0.75rem;
+  font-size: 0.95rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-primary);
+}
+
+.explore-section + .explore-section {
+  margin-top: 1.5rem;
+}
+
+.explore-empty {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--color-muted-foreground);
+}
+
+.explore-lib-grid,
+.explore-book-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+}
+
+.explore-card {
+  display: block;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(74, 26, 26, 0.12);
+  background: var(--color-card);
+  text-decoration: none;
+  color: inherit;
+}
+
+.explore-card--book {
+  text-decoration: none;
+}
+
+.explore-card__title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-primary);
+}
+
+.explore-card__meta {
+  margin: 0.35rem 0 0;
+  font-size: 0.82rem;
+  color: var(--color-muted-foreground);
+}
+
+.explore-card__meta--sub {
+  font-size: 0.78rem;
+}
+
+.explore-card__count,
+.explore-card__plot {
+  margin: 0.4rem 0 0;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  color: var(--color-muted-foreground);
+}
+
+.explore-card__link {
+  display: inline-block;
+  margin-top: 0.5rem;
+  font-size: 0.82rem;
+  color: var(--color-accent);
+}
+
+.explore-borrow-form {
+  margin-top: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.explore-library-detail__meta {
+  margin: 0 0 1rem;
+  font-size: 0.88rem;
+  color: var(--color-muted-foreground);
+}
+
+.people-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  align-items: center;
+}
+
+.people-filters input {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.people-create__grid {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+}
+
+.people-create__wide {
+  grid-column: 1 / -1;
+}
+
+.people-list {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.people-list__item {
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(74, 26, 26, 0.1);
+  background: rgba(255, 252, 248, 0.6);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  align-items: baseline;
+}
+
+.people-list__item--stack {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.people-list__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.people-list__kind {
+  font-size: 0.8rem;
+  color: var(--color-accent);
+}
+
+.people-list__notes {
+  font-size: 0.82rem;
+  color: var(--color-muted-foreground);
+  flex: 1 1 100%;
+}
+
+.list-items {
+  margin-top: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.list-items__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.88rem;
+}
+
+.list-add {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.lending-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+}
+
+.lending-card {
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(74, 26, 26, 0.14);
+  background: var(--color-card);
+}
+
+.lending-card__title {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-primary);
+}
+
+.lending-card__meta,
+.lending-card__message,
+.lending-card__date {
+  margin: 0.35rem 0 0;
+  font-size: 0.82rem;
+  color: var(--color-muted-foreground);
+  line-height: 1.55;
+}
+
+.lending-card__status {
+  margin: 0.5rem 0 0;
+  font-size: 0.8rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-accent);
+}
+
+.lending-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.65rem;
+}
+
+.lending-panel__toolbar {
+  margin-bottom: 0.75rem;
+}
+
+.users-table-wrap {
+  overflow-x: auto;
+}
+
+.users-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.users-table th,
+.users-table td {
+  padding: 0.55rem 0.65rem;
+  text-align: right;
+  border-bottom: 1px solid rgba(74, 26, 26, 0.1);
+}
+
+.users-table th {
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-primary);
+}
+
+.library-menu__access {
+  width: calc(100% - 1rem);
+  margin: 0.25rem 0.5rem 0.5rem;
+}
+
+.book-sheet__cover-upload {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  padding: 0.35rem;
+  font-size: 0.72rem;
+  text-align: center;
+  background: rgba(26, 39, 68, 0.55);
+  color: #fff;
+  cursor: pointer;
+}
+
+.book-sheet__cover-upload input {
+  display: none;
+}
+
+.book-sheet__cover {
+  position: relative;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .auth-orb,
   .auth-brand,

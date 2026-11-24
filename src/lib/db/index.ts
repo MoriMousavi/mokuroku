@@ -111,6 +111,10 @@ const bookAlters = [
   `ALTER TABLE Books ADD COLUMN Description TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE Books ADD COLUMN CoverPath TEXT`,
   `ALTER TABLE Books ADD COLUMN EnrichmentSource TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN WorkKind TEXT NOT NULL DEFAULT 'other'`,
+  `ALTER TABLE Books ADD COLUMN Characters TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN PlotSummary TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN ReaderTakeaways TEXT NOT NULL DEFAULT ''`,
 ];
 for (const stmt of bookAlters) {
   try {
@@ -119,6 +123,105 @@ for (const stmt of bookAlters) {
     /* column exists */
   }
 }
+
+const userAlters = [
+  `ALTER TABLE Users ADD COLUMN ReputationScore INTEGER NOT NULL DEFAULT 100`,
+  `ALTER TABLE Users ADD COLUMN Role TEXT NOT NULL DEFAULT 'user'`,
+];
+for (const stmt of userAlters) {
+  try {
+    sqlite.exec(stmt);
+  } catch {
+    /* column exists */
+  }
+}
+
+sqlite.exec(`
+  CREATE TABLE IF NOT EXISTS People (
+    PersonID TEXT PRIMARY KEY NOT NULL,
+    OwnerUserID TEXT NOT NULL,
+    Name TEXT NOT NULL,
+    PersonKind TEXT NOT NULL DEFAULT 'author',
+    Notes TEXT NOT NULL DEFAULT '',
+    IsActive INTEGER NOT NULL DEFAULT 1,
+    CreatedBy TEXT NOT NULL,
+    CreatedDateTime TEXT NOT NULL,
+    ModifiedBy TEXT NOT NULL,
+    ModifiedDateTime TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_people_owner ON People(OwnerUserID);
+  CREATE INDEX IF NOT EXISTS idx_people_name ON People(Name);
+
+  CREATE TABLE IF NOT EXISTS Publishers (
+    PublisherID TEXT PRIMARY KEY NOT NULL,
+    OwnerUserID TEXT NOT NULL,
+    Name TEXT NOT NULL,
+    Notes TEXT NOT NULL DEFAULT '',
+    IsActive INTEGER NOT NULL DEFAULT 1,
+    CreatedBy TEXT NOT NULL,
+    CreatedDateTime TEXT NOT NULL,
+    ModifiedBy TEXT NOT NULL,
+    ModifiedDateTime TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_publishers_owner ON Publishers(OwnerUserID);
+
+  CREATE TABLE IF NOT EXISTS BookPeople (
+    BookPersonID TEXT PRIMARY KEY NOT NULL,
+    BookID TEXT NOT NULL,
+    PersonID TEXT NOT NULL,
+    Role TEXT NOT NULL DEFAULT 'author',
+    SortOrder INTEGER NOT NULL DEFAULT 0,
+    CreatedBy TEXT NOT NULL,
+    CreatedDateTime TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_bookpeople_book ON BookPeople(BookID);
+  CREATE INDEX IF NOT EXISTS idx_bookpeople_person ON BookPeople(PersonID);
+
+  CREATE TABLE IF NOT EXISTS BookLists (
+    BookListID TEXT PRIMARY KEY NOT NULL,
+    LibraryID TEXT NOT NULL,
+    Name TEXT NOT NULL,
+    ListKind TEXT NOT NULL DEFAULT 'custom',
+    IsActive INTEGER NOT NULL DEFAULT 1,
+    CreatedBy TEXT NOT NULL,
+    CreatedDateTime TEXT NOT NULL,
+    ModifiedBy TEXT NOT NULL,
+    ModifiedDateTime TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_booklists_library ON BookLists(LibraryID);
+
+  CREATE TABLE IF NOT EXISTS BookListItems (
+    BookListItemID TEXT PRIMARY KEY NOT NULL,
+    BookListID TEXT NOT NULL,
+    BookID TEXT NOT NULL,
+    Note TEXT NOT NULL DEFAULT '',
+    SortOrder INTEGER NOT NULL DEFAULT 0,
+    CreatedBy TEXT NOT NULL,
+    CreatedDateTime TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_booklistitems_list ON BookListItems(BookListID);
+
+  CREATE TABLE IF NOT EXISTS LendingRequests (
+    LendingRequestID TEXT PRIMARY KEY NOT NULL,
+    BookID TEXT NOT NULL,
+    LibraryID TEXT NOT NULL,
+    OwnerUserID TEXT NOT NULL,
+    BorrowerUserID TEXT NOT NULL,
+    Status TEXT NOT NULL DEFAULT 'requested',
+    Message TEXT NOT NULL DEFAULT '',
+    OwnerNote TEXT NOT NULL DEFAULT '',
+    RequestedAt TEXT NOT NULL,
+    DecidedAt TEXT,
+    ReturnedAt TEXT,
+    CreatedBy TEXT NOT NULL,
+    CreatedDateTime TEXT NOT NULL,
+    ModifiedBy TEXT NOT NULL,
+    ModifiedDateTime TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_lending_owner ON LendingRequests(OwnerUserID, Status);
+  CREATE INDEX IF NOT EXISTS idx_lending_borrower ON LendingRequests(BorrowerUserID, Status);
+  CREATE INDEX IF NOT EXISTS idx_lending_book ON LendingRequests(BookID);
+`);
 try {
   sqlite.exec(
     `CREATE INDEX IF NOT EXISTS idx_books_queue ON Books(LibraryID, QueuePriority)`,
@@ -382,4 +485,4 @@ sqlite
   .run("چیدمان موضوعی");
 
 export const db = drizzle(sqlite, { schema });
-export { sqlitePath };
+export { sqlitePath, sqlite };

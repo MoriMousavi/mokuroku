@@ -8,7 +8,9 @@ import {
 } from "@/lib/schemes";
 import { AppShell } from "@/components/layout/app-shell";
 import { LibraryExport } from "@/components/settings/library-export";
+import { LibraryPrivacySettings } from "@/components/settings/library-privacy-settings";
 import { ShelfGridSettings } from "@/components/settings/shelf-grid-settings";
+import type { LibraryAccessLevel } from "@/lib/db/schema";
 import { redirect } from "next/navigation";
 
 export default async function SettingsPage() {
@@ -48,6 +50,13 @@ export default async function SettingsPage() {
         <h1 className="library-hero__title">{messages.settingsTitle}</h1>
         <p className="library-hero__meta">{messages.settingsSubtitle}</p>
       </section>
+
+      <LibraryPrivacySettings
+        libraryID={defaultLibrary.LibraryID}
+        libraryName={defaultLibrary.Name}
+        initialAccess={defaultLibrary.AccessLevel as LibraryAccessLevel}
+        messages={messages}
+      />
 
       <ShelfGridSettings
         schemeID={defaultScheme.ShelfSchemeID}

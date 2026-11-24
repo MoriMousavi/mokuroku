@@ -23,6 +23,10 @@ export type BookDetail = {
   Language: string;
   EditionNote: string;
   Description: string;
+  WorkKind: string;
+  Characters: string;
+  PlotSummary: string;
+  ReaderTakeaways: string;
   CoverPath: string | null;
   EnrichmentSource: string;
   ShelfID: string | null;
@@ -374,6 +378,10 @@ export async function getBookDetailForUser(
     Language: book.Language ?? "",
     EditionNote: book.EditionNote ?? "",
     Description: book.Description ?? "",
+    WorkKind: book.WorkKind ?? "other",
+    Characters: book.Characters ?? "",
+    PlotSummary: book.PlotSummary ?? "",
+    ReaderTakeaways: book.ReaderTakeaways ?? "",
     CoverPath: book.CoverPath ?? null,
     EnrichmentSource: book.EnrichmentSource ?? "",
     ShelfID: book.ShelfID ?? null,
@@ -434,6 +442,10 @@ export type UpdateBookFieldsInput = {
   language?: string;
   editionNote?: string;
   description?: string;
+  workKind?: string;
+  characters?: string;
+  plotSummary?: string;
+  readerTakeaways?: string;
   readingStatus?: BookReadingStatus;
 };
 
@@ -484,6 +496,22 @@ export async function updateBookFields(
         params.description !== undefined
           ? params.description.trim()
           : book.Description,
+      WorkKind:
+        params.workKind !== undefined
+          ? params.workKind.trim() || "other"
+          : book.WorkKind ?? "other",
+      Characters:
+        params.characters !== undefined
+          ? params.characters.trim()
+          : book.Characters ?? "",
+      PlotSummary:
+        params.plotSummary !== undefined
+          ? params.plotSummary.trim()
+          : book.PlotSummary ?? "",
+      ReaderTakeaways:
+        params.readerTakeaways !== undefined
+          ? params.readerTakeaways.trim()
+          : book.ReaderTakeaways ?? "",
       ReadingStatus: params.readingStatus ?? book.ReadingStatus,
       ModifiedBy: params.actorUserID,
       ModifiedDateTime: now,
@@ -494,6 +522,28 @@ export async function updateBookFields(
     params.actorUserID,
     params.bookID,
   );
+  if (!detail) throw new Error("not_found");
+  return detail;
+}
+
+
+export async function updateBookCover(params: {
+  bookID: string;
+  actorUserID: string;
+  coverPath: string | null;
+}): Promise<BookDetail> {
+  const book = await getOwnedBookForUser(params.actorUserID, params.bookID);
+  if (!book) throw new Error("not_found");
+  const now = new Date().toISOString();
+  await db
+    .update(books)
+    .set({
+      CoverPath: params.coverPath,
+      ModifiedBy: params.actorUserID,
+      ModifiedDateTime: now,
+    })
+    .where(eq(books.BookID, params.bookID));
+  const detail = await getBookDetailForUser(params.actorUserID, params.bookID);
   if (!detail) throw new Error("not_found");
   return detail;
 }
@@ -781,6 +831,10 @@ export type CreateBookInput = {
   language?: string;
   editionNote?: string;
   description?: string;
+  workKind?: string;
+  characters?: string;
+  plotSummary?: string;
+  readerTakeaways?: string;
   coverPath?: string | null;
   enrichmentSource?: string;
   shelfID?: string | null;
@@ -825,6 +879,10 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     Language: (input.language ?? "fa").trim() || "fa",
     EditionNote: (input.editionNote ?? "").trim(),
     Description: (input.description ?? "").trim(),
+    WorkKind: (input.workKind ?? "other").trim() || "other",
+    Characters: (input.characters ?? "").trim(),
+    PlotSummary: (input.plotSummary ?? "").trim(),
+    ReaderTakeaways: (input.readerTakeaways ?? "").trim(),
     CoverPath: input.coverPath ?? null,
     EnrichmentSource: (input.enrichmentSource ?? "").trim(),
     ShelfID: input.shelfID ?? null,
