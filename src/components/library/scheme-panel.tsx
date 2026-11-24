@@ -229,9 +229,6 @@ export function SchemePanel({
                 shelf.ShelfID.startsWith("temp-") && "is-pending",
                 dragId === shelf.ShelfID && "is-dragging",
               )}
-              draggable={!shelf.ShelfID.startsWith("temp-") && !mutating}
-              onDragStart={() => setDragId(shelf.ShelfID)}
-              onDragEnd={() => setDragId(null)}
               onDragOver={(e) => {
                 e.preventDefault();
               }}
@@ -239,7 +236,6 @@ export function SchemePanel({
                 e.preventDefault();
                 onDropShelf(shelf.ShelfID);
               }}
-              title={messages.shelfDragHint}
             >
               {editingShelfID === shelf.ShelfID ? (
                 <div className="shelf-board__edit">
@@ -275,9 +271,33 @@ export function SchemePanel({
                 </div>
               ) : (
                 <div className="shelf-board__row">
-                  <span className="shelf-board__grip" aria-hidden>
+                  <button
+                    type="button"
+                    className="shelf-board__grip"
+                    data-shelf-grip
+                    aria-label={messages.shelfDragHint}
+                    title={messages.shelfDragHint}
+                    disabled={shelf.ShelfID.startsWith("temp-") || mutating}
+                    draggable={!shelf.ShelfID.startsWith("temp-") && !mutating}
+                    onDragStart={(e) => {
+                      if (shelf.ShelfID.startsWith("temp-") || mutating) {
+                        e.preventDefault();
+                        return;
+                      }
+                      setDragId(shelf.ShelfID);
+                      e.dataTransfer.effectAllowed = "move";
+                      e.dataTransfer.setData("text/plain", shelf.ShelfID);
+                      const board = e.currentTarget.closest(
+                        ".shelf-board",
+                      ) as HTMLElement | null;
+                      if (board) {
+                        e.dataTransfer.setDragImage(board, 24, 24);
+                      }
+                    }}
+                    onDragEnd={() => setDragId(null)}
+                  >
                     <GripVertical size={16} strokeWidth={2} />
-                  </span>
+                  </button>
                   <div className="shelf-board__main">
                     <h3 className="shelf-board__name">{shelf.Name}</h3>
                   </div>
@@ -353,7 +373,16 @@ export function SchemePanel({
                 </div>
               )}
 
-              <ShelfBooks books={shelfBooks} onSelectBook={onSelectBook} />
+              <div
+                className="shelf-board__books"
+                draggable={false}
+                onDragStart={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }}
+              >
+                <ShelfBooks books={shelfBooks} onSelectBook={onSelectBook} />
+              </div>
               <div className="shelf-board__ledge" aria-hidden />
             </article>
           );
