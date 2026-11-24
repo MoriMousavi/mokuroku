@@ -1116,32 +1116,30 @@ button {
 }
 
 .book-count-badge {
-  position: relative;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 1.7rem;
-  height: 1.55rem;
+  gap: 0.28rem;
   flex: 0 0 auto;
+  height: 1.55rem;
+  padding: 0 0.45rem 0 0.35rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(40, 40, 36, 0.1);
   color: var(--color-accent);
 }
 
 .book-count-badge__icon {
-  opacity: 0.9;
+  flex: 0 0 auto;
+  opacity: 0.95;
 }
 
 .book-count-badge__num {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding-top: 0.2rem;
-  font-size: 0.62rem;
+  font-size: 0.78rem;
   font-weight: var(--font-weight-bold);
   color: var(--color-primary);
   line-height: 1;
-  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
 }
 
 .library-hero__title-wrap {
@@ -1191,12 +1189,12 @@ button {
 
 .shelf-books {
   list-style: none;
-  margin: 0.55rem 0 0.35rem;
-  padding: 0 0.15rem;
+  margin: 0.55rem 0 0.2rem;
+  padding: 0 0.1rem;
   display: flex;
   align-items: flex-end;
-  gap: 0.35rem;
-  min-height: 4.75rem;
+  gap: 0.4rem;
+  min-height: 5.25rem;
 }
 
 .shelf-books--empty {
@@ -1206,21 +1204,25 @@ button {
 .shelf-books--covers {
   justify-content: flex-start;
   flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 .shelf-books--dense {
-  gap: 0.12rem;
-  overflow: hidden;
+  gap: 0.14rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 0.15rem;
 }
 
 .shelf-book {
   position: relative;
   flex: 0 0 auto;
-  border-radius: 0.2rem 0.35rem 0.35rem 0.2rem;
+  border-radius: 0.22rem 0.4rem 0.4rem 0.22rem;
   box-shadow:
     inset -3px 0 6px rgba(40, 40, 36, 0.14),
     0 4px 10px rgba(40, 40, 36, 0.08);
   transition: transform 160ms ease;
+  overflow: hidden;
 }
 
 .shelf-book.tone-a {
@@ -1240,54 +1242,60 @@ button {
 }
 
 .shelf-book--cover {
-  width: 2.35rem;
-  height: 3.45rem;
+  width: 3.15rem;
+  height: 4.55rem;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0.35rem 0.28rem 0.45rem;
+}
+
+.shelf-book__cover-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  width: 100%;
+  text-align: center;
+  font-size: 0.52rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.35;
+  color: rgba(245, 242, 235, 0.95);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  word-break: break-word;
 }
 
 .shelf-book--spine {
-  width: 0.72rem;
-  height: 3.6rem;
-  border-radius: 0.12rem;
+  width: 0.95rem;
+  height: 4.55rem;
+  border-radius: 0.14rem;
 }
 
 .shelf-book--spine .shelf-book__spine-title {
   position: absolute;
-  inset: 0;
+  inset: 0.2rem 0;
   display: flex;
   align-items: center;
   justify-content: center;
   writing-mode: vertical-rl;
   transform: rotate(180deg);
-  font-size: 0.42rem;
-  letter-spacing: 0.02em;
-  color: rgba(245, 242, 235, 0.72);
+  font-size: 0.5rem;
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+  color: rgba(245, 242, 235, 0.92);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
   overflow: hidden;
-  padding: 0.25rem 0;
+  padding: 0.15rem 0;
   white-space: nowrap;
+  text-overflow: ellipsis;
+  max-height: 100%;
 }
 
-.shelf-book.is-flat {
-  width: 2.8rem;
-  height: 0.55rem;
-  border-radius: 0.15rem;
-  align-self: flex-end;
-  margin-inline-end: 0.15rem;
-  box-shadow: 0 2px 6px rgba(40, 40, 36, 0.12);
-}
-
-.shelf-book.is-flat .shelf-book__spine-title,
-.shelf-book.is-flat .shelf-book__face-mark {
-  display: none;
-}
-
-.shelf-book__face-mark {
-  position: absolute;
-  inset-inline-start: 18%;
-  top: 18%;
-  width: 55%;
-  height: 2px;
-  border-radius: 999px;
-  background: rgba(245, 242, 235, 0.35);
+.shelf-book--cover:hover,
+.shelf-book--spine:hover {
+  transform: translateY(-2px);
+  z-index: 1;
 }
 
 .settings-card {

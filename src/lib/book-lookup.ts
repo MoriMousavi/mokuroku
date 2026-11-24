@@ -1,5 +1,6 @@
 /**
  * Free web metadata lookup (Open Library + Google Books).
+ * Prefers Persian-script results when the query is Persian.
  * Optional OpenAI vision for cover OCR when OPENAI_API_KEY is set.
  */
 
@@ -16,6 +17,26 @@ export type BookLookupSuggestion = {
   Source: string;
   Confidence: number;
 };
+
+const ARABIC_SCRIPT = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+
+function hasArabicScript(value: string) {
+  return ARABIC_SCRIPT.test(value);
+}
+
+function arabicScriptRatio(value: string) {
+  const chars = value.replace(/\s+/g, "");
+  if (!chars) return 0;
+  let hits = 0;
+  for (const ch of chars) {
+    if (ARABIC_SCRIPT.test(ch)) hits += 1;
+  }
+  return hits / chars.length;
+}
+
+function isPersianQuery(query: string) {
+  return arabicScriptRatio(query) >= 0.35;
+}
 
 function pickYear(value: unknown): string {
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
@@ -34,12 +55,38 @@ function asList(value: unknown): string[] {
     .filter(Boolean);
 }
 
+/** Prefer Persian-script names; drop heavy Latin transliteration when Persian ones exist. */
+function preferPersianNames(names: string[]): string {
+  const persian = names.filter((n) => arabicScriptRatio(n) >= 0.4);
+  const chosen = persian.length > 0 ? persian : names;
+  return chosen.slice(0, 3).join("، ");
+}
+
+function scorePersianFit(
+  item: BookLookupSuggestion,
+  wantPersian: boolean,
+): number {
+  if (!wantPersian) return 0;
+  let bonus = 0;
+  const titleRatio = arabicScriptRatio(item.Title);
+  const authorRatio = arabicScriptRatio(item.Author);
+  bonus += titleRatio * 0.35;
+  bonus += authorRatio * 0.25;
+  if (item.Language === "fa" || item.Language === "per" || item.Language === "fas") {
+    bonus += 0.2;
+  }
+  if (titleRatio < 0.2 && hasArabicScript(item.Title) === false) bonus -= 0.15;
+  if (authorRatio > 0 && authorRatio < 0.15) bonus -= 0.2;
+  return bonus;
+}
+
 async function lookupOpenLibrary(
   query: string,
+  preferPersian: boolean,
 ): Promise<BookLookupSuggestion[]> {
   const url = new URL("https://openlibrary.org/search.json");
-  url.searchParams.set("q", query);
-  url.searchParams.set("limit", "6");
+  url.searchParams.set("q", preferPersian ? `${query} language:per` : query);
+  url.searchParams.set("limit", "8");
   url.searchParams.set(
     "fields",
     "key,title,author_name,publisher,isbn,first_publish_year,language,cover_i",
@@ -54,83 +101,126 @@ async function lookupOpenLibrary(
     docs?: Array<Record<string, unknown>>;
   };
 
-  return (data.docs ?? []).slice(0, 6).map((doc, index) => {
+  let docs = data.docs ?? [];
+  if (preferPersian && docs.length < 2) {
+    const fallbackUrl = new URL("https://openlibrary.org/search.json");
+    fallbackUrl.searchParams.set("q", query);
+    fallbackUrl.searchParams.set("limit", "8");
+    fallbackUrl.searchParams.set(
+      "fields",
+      "key,title,author_name,publisher,isbn,first_publish_year,language,cover_i",
+    );
+    const fallback = await fetch(fallbackUrl, {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(12000),
+    });
+    if (fallback.ok) {
+      const fb = (await fallback.json()) as {
+        docs?: Array<Record<string, unknown>>;
+      };
+      docs = [...docs, ...(fb.docs ?? [])];
+    }
+  }
+
+  return docs.slice(0, 8).map((doc, index) => {
     const isbns = asList(doc.isbn);
     const coverId =
       typeof doc.cover_i === "number" ? doc.cover_i : Number(doc.cover_i);
+    const langs = asList(doc.language);
+    const lang =
+      langs.find((l) => l === "per" || l === "fa" || l === "fas") ??
+      langs[0] ??
+      "";
     return {
       Title: String(doc.title ?? "").trim(),
-      Author: asList(doc.author_name).slice(0, 3).join("، "),
+      Author: preferPersianNames(asList(doc.author_name)),
       Publisher: asList(doc.publisher)[0] ?? "",
       Translator: "",
-      ISBN: isbns.find((v) => v.replace(/\D/g, "").length >= 10) ?? isbns[0] ?? "",
+      ISBN:
+        isbns.find((v) => v.replace(/\D/g, "").length >= 10) ?? isbns[0] ?? "",
       PublishYear: pickYear(doc.first_publish_year),
-      Language: asList(doc.language)[0] ?? "",
+      Language: lang === "per" ? "fa" : lang,
       Description: "",
       CoverURL:
         Number.isFinite(coverId) && coverId > 0
           ? `https://covers.openlibrary.org/b/id/${coverId}-M.jpg`
           : "",
       Source: "openlibrary",
-      Confidence: Math.max(0.45, 0.92 - index * 0.08),
+      Confidence: Math.max(0.4, 0.9 - index * 0.07),
     };
   });
 }
 
 async function lookupGoogleBooks(
   query: string,
+  preferPersian: boolean,
 ): Promise<BookLookupSuggestion[]> {
-  const url = new URL("https://www.googleapis.com/books/v1/volumes");
-  url.searchParams.set("q", query);
-  url.searchParams.set("maxResults", "6");
-  url.searchParams.set("printType", "books");
-  const key = process.env.GOOGLE_BOOKS_API_KEY?.trim();
-  if (key) url.searchParams.set("key", key);
+  async function fetchOnce(langRestrict?: string) {
+    const url = new URL("https://www.googleapis.com/books/v1/volumes");
+    url.searchParams.set("q", query);
+    url.searchParams.set("maxResults", "8");
+    url.searchParams.set("printType", "books");
+    if (langRestrict) url.searchParams.set("langRestrict", langRestrict);
+    const key = process.env.GOOGLE_BOOKS_API_KEY?.trim();
+    if (key) url.searchParams.set("key", key);
 
-  const res = await fetch(url, {
-    headers: { Accept: "application/json" },
-    signal: AbortSignal.timeout(12000),
-  });
-  if (!res.ok) return [];
-  const data = (await res.json()) as {
-    items?: Array<{
-      volumeInfo?: Record<string, unknown>;
-    }>;
-  };
-
-  return (data.items ?? []).slice(0, 6).map((item, index) => {
-    const info = item.volumeInfo ?? {};
-    const industry = Array.isArray(info.industryIdentifiers)
-      ? (info.industryIdentifiers as Array<{ type?: string; identifier?: string }>)
-      : [];
-    const isbn13 = industry.find((x) => x.type === "ISBN_13")?.identifier;
-    const isbn10 = industry.find((x) => x.type === "ISBN_10")?.identifier;
-    const imageLinks =
-      info.imageLinks && typeof info.imageLinks === "object"
-        ? (info.imageLinks as Record<string, string>)
-        : {};
-    return {
-      Title: String(info.title ?? "").trim(),
-      Author: asList(info.authors).slice(0, 3).join("، "),
-      Publisher: String(info.publisher ?? "").trim(),
-      Translator: "",
-      ISBN: isbn13 ?? isbn10 ?? "",
-      PublishYear: pickYear(info.publishedDate),
-      Language: String(info.language ?? "").trim(),
-      Description: String(info.description ?? "")
-        .replace(/<[^>]+>/g, " ")
-        .replace(/\s+/g, " ")
-        .trim()
-        .slice(0, 1200),
-      CoverURL: imageLinks.thumbnail ?? imageLinks.smallThumbnail ?? "",
-      Source: "google_books",
-      Confidence: Math.max(0.4, 0.88 - index * 0.08),
+    const res = await fetch(url, {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!res.ok) return [] as BookLookupSuggestion[];
+    const data = (await res.json()) as {
+      items?: Array<{
+        volumeInfo?: Record<string, unknown>;
+      }>;
     };
-  });
+
+    return (data.items ?? []).map((item, index) => {
+      const info = item.volumeInfo ?? {};
+      const industry = Array.isArray(info.industryIdentifiers)
+        ? (info.industryIdentifiers as Array<{
+            type?: string;
+            identifier?: string;
+          }>)
+        : [];
+      const isbn13 = industry.find((x) => x.type === "ISBN_13")?.identifier;
+      const isbn10 = industry.find((x) => x.type === "ISBN_10")?.identifier;
+      const imageLinks =
+        info.imageLinks && typeof info.imageLinks === "object"
+          ? (info.imageLinks as Record<string, string>)
+          : {};
+      return {
+        Title: String(info.title ?? "").trim(),
+        Author: preferPersianNames(asList(info.authors)),
+        Publisher: String(info.publisher ?? "").trim(),
+        Translator: "",
+        ISBN: isbn13 ?? isbn10 ?? "",
+        PublishYear: pickYear(info.publishedDate),
+        Language: String(info.language ?? "").trim(),
+        Description: String(info.description ?? "")
+          .replace(/<[^>]+>/g, " ")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 1200),
+        CoverURL: imageLinks.thumbnail ?? imageLinks.smallThumbnail ?? "",
+        Source: "google_books",
+        Confidence: Math.max(0.38, 0.86 - index * 0.07),
+      };
+    });
+  }
+
+  if (preferPersian) {
+    const fa = await fetchOnce("fa");
+    if (fa.length >= 2) return fa;
+    const all = await fetchOnce();
+    return [...fa, ...all];
+  }
+  return fetchOnce();
 }
 
 function dedupeSuggestions(
   items: BookLookupSuggestion[],
+  wantPersian: boolean,
 ): BookLookupSuggestion[] {
   const seen = new Set<string>();
   const out: BookLookupSuggestion[] = [];
@@ -141,7 +231,10 @@ function dedupeSuggestions(
       .replace(/\s+/g, " ");
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push(item);
+    out.push({
+      ...item,
+      Confidence: item.Confidence + scorePersianFit(item, wantPersian),
+    });
   }
   return out.sort((a, b) => b.Confidence - a.Confidence).slice(0, 8);
 }
@@ -151,17 +244,18 @@ export async function lookupBookMetadata(
 ): Promise<BookLookupSuggestion[]> {
   const q = query.trim();
   if (q.length < 2) return [];
+  const wantPersian = isPersianQuery(q);
 
   const settled = await Promise.allSettled([
-    lookupOpenLibrary(q),
-    lookupGoogleBooks(q),
+    lookupOpenLibrary(q, wantPersian),
+    lookupGoogleBooks(q, wantPersian),
   ]);
 
   const merged: BookLookupSuggestion[] = [];
   for (const result of settled) {
     if (result.status === "fulfilled") merged.push(...result.value);
   }
-  return dedupeSuggestions(merged);
+  return dedupeSuggestions(merged, wantPersian);
 }
 
 export type CoverVisionResult = {
@@ -195,14 +289,14 @@ export async function suggestFromCoverImage(
           {
             role: "system",
             content:
-              "Extract bibliographic fields from a book cover photo. Return JSON with keys: Title, Author, Publisher, Translator, ISBN, PublishYear, Language, Description. Use empty string when unknown. Prefer Persian script when the cover is Persian.",
+              "Extract bibliographic fields from a book cover photo. Return JSON with keys: Title, Author, Publisher, Translator, ISBN, PublishYear, Language, Description. Use empty string when unknown. Always prefer Persian (Farsi) script when the cover text is Persian — never transliterate into Latin.",
           },
           {
             role: "user",
             content: [
               {
                 type: "text",
-                text: "Read this book cover and extract metadata.",
+                text: "Read this book cover and extract metadata in the original script.",
               },
               { type: "image_url", image_url: { url: dataUrl } },
             ],

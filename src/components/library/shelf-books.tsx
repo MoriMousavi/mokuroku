@@ -16,13 +16,10 @@ function coverTone(title: string) {
   return tones[Math.abs(hash) % tones.length];
 }
 
-function shouldLieFlat(book: ShelfBookVisual, index: number, total: number) {
-  if (total < 5) return false;
-  let hash = index * 17;
-  for (let i = 0; i < book.Title.length; i++) {
-    hash = (hash * 13 + book.Title.charCodeAt(i)) | 0;
-  }
-  return Math.abs(hash) % 7 === 0;
+function shortTitle(title: string, max = 28) {
+  const t = title.trim();
+  if (t.length <= max) return t;
+  return `${t.slice(0, max - 1)}…`;
 }
 
 export function ShelfBooks({ books }: { books: ShelfBookVisual[] }) {
@@ -39,27 +36,27 @@ export function ShelfBooks({ books }: { books: ShelfBookVisual[] }) {
         dense ? "shelf-books--dense" : "shelf-books--covers",
       )}
     >
-      {books.map((book, index) => {
-        const flat = shouldLieFlat(book, index, books.length);
-        return (
-          <li
-            key={book.BookID}
-            className={cn(
-              "shelf-book",
-              dense ? "shelf-book--spine" : "shelf-book--cover",
-              flat && "is-flat",
-              coverTone(book.Title),
-            )}
-            title={`${book.Title} — ${book.Author}`}
-          >
-            {dense && !flat ? (
-              <span className="shelf-book__spine-title">{book.Title}</span>
-            ) : (
-              <span className="shelf-book__face-mark" aria-hidden />
-            )}
-          </li>
-        );
-      })}
+      {books.map((book) => (
+        <li
+          key={book.BookID}
+          className={cn(
+            "shelf-book",
+            dense ? "shelf-book--spine" : "shelf-book--cover",
+            coverTone(book.Title),
+          )}
+          title={`${book.Title}${book.Author ? ` — ${book.Author}` : ""}`}
+        >
+          {dense ? (
+            <span className="shelf-book__spine-title" lang="fa">
+              {shortTitle(book.Title, 36)}
+            </span>
+          ) : (
+            <span className="shelf-book__cover-title" lang="fa">
+              {shortTitle(book.Title, 22)}
+            </span>
+          )}
+        </li>
+      ))}
     </ul>
   );
 }
