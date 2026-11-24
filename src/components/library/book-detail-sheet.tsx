@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { X } from "lucide-react";
+import { Pencil, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import type { Messages } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -22,9 +24,18 @@ export type BookDetailView = {
   EnrichmentSource: string;
   ShelfID: string | null;
   ShelfName: string | null;
+  ShelfSchemeID: string | null;
   ReadingStatus: string;
   QueuePriority: number | null;
 };
+
+type SchemeOption = {
+  ShelfSchemeID: string;
+  Name: string;
+  IsDefault?: boolean;
+};
+
+type ShelfOption = { ShelfID: string; Name: string };
 
 function statusLabel(status: string, messages: Messages) {
   if (status === "read") return messages.readingStatusRead;
@@ -58,20 +69,81 @@ function Field({ label, value }: { label: string; value: string }) {
   );
 }
 
+type EditForm = {
+  title: string;
+  author: string;
+  publisher: string;
+  translator: string;
+  isbn: string;
+  publishYear: string;
+  language: string;
+  editionNote: string;
+  description: string;
+  readingStatus: "unread" | "reading" | "read";
+};
+
+function toEditForm(book: BookDetailView): EditForm {
+  const status =
+    book.ReadingStatus === "read" || book.ReadingStatus === "reading"
+      ? book.ReadingStatus
+      : "unread";
+  return {
+    title: book.Title,
+    author: book.Author,
+    publisher: book.Publisher,
+    translator: book.Translator,
+    isbn: book.ISBN,
+    publishYear: book.PublishYear,
+    language: book.Language,
+    editionNote: book.EditionNote,
+    description: book.Description,
+    readingStatus: status,
+  };
+}
+
 export function BookDetailSheet({
   bookID,
+  schemes,
+  activeSchemeID,
+  initialShelves,
   messages,
   onClose,
+  onBookChanged,
 }: {
   bookID: string;
+  schemes: SchemeOption[];
+  activeSchemeID: string;
+  initialShelves: ShelfOption[];
   messages: Messages;
   onClose: () => void;
+  onBookChanged?: (book: BookDetailView) => void;
 }) {
   const titleId = useId();
   const [book, setBook] = useState<BookDetailView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editForm, setEditForm] = useState<EditForm | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+
+  const [moveSchemeID, setMoveSchemeID] = useState(activeSchemeID);
+  const [fetchedShelves, setFetchedShelves] = useState<ShelfOption[] | null>(
+    null,
+  );
+  const [fetchedForScheme, setFetchedForScheme] = useState<string | null>(null);
+  const [moveShelfID, setMoveShelfID] = useState("");
+  const [moving, setMoving] = useState(false);
+  const [moveError, setMoveError] = useState<string | null>(null);
+  const [moveNote, setMoveNote] = useState<string | null>(null);
+
+  const moveShelves =
+    moveSchemeID === activeSchemeID
+      ? initialShelves
+      : fetchedForScheme === moveSchemeID && fetchedShelves
+        ? fetchedShelves
+        : [];
 
   useEffect(() => {
     let cancelled = false;
@@ -90,6 +162,13 @@ export function BookDetailSheet({
           return;
         }
         setBook(data.book);
+        const schemeForBook =
+          data.book.ShelfSchemeID &&
+          schemes.some((s) => s.ShelfSchemeID === data.book!.ShelfSchemeID)
+            ? data.book.ShelfSchemeID
+            : activeSchemeID;
+        setMoveSchemeID(schemeForBook);
+        setMoveShelfID(data.book.ShelfID ?? "");
         setLoading(false);
       } catch {
         if (!cancelled) {
@@ -102,7 +181,22 @@ export function BookDetailSheet({
     return () => {
       cancelled = true;
     };
-  }, [bookID, messages.bookDetailError]);
+  }, [bookID, messages.bookDetailError, schemes, activeSchemeID]);
+
+  useEffect(() => {
+    if (!moveSchemeID || moveSchemeID === activeSchemeID) return;
+    let cancelled = false;
+    void (async () => {
+      const res = await fetch(`/api/schemes/${moveSchemeID}/shelves`);
+      const data = (await res.json()) as { shelves?: ShelfOption[] };
+      if (cancelled || !res.ok) return;
+      setFetchedShelves(data.shelves ?? []);
+      setFetchedForScheme(moveSchemeID);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [moveSchemeID, activeSchemeID]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -116,6 +210,87 @@ export function BookDetailSheet({
       document.body.style.overflow = prev;
     };
   }, [onClose]);
+
+  async function saveMove() {
+    if (!book) return;
+    setMoving(true);
+    setMoveError(null);
+    setMoveNote(null);
+    try {
+      const res = await fetch(`/api/books/${encodeURIComponent(book.BookID)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          shelfID: moveShelfID.trim() ? moveShelfID : null,
+        }),
+      });
+      const data = (await res.json()) as {
+        book?: BookDetailView;
+        error?: string;
+      };
+      if (!res.ok || !data.book) {
+        setMoveError(messages.bookMoveError);
+        return;
+      }
+      setBook(data.book);
+      setMoveShelfID(data.book.ShelfID ?? "");
+      if (data.book.ShelfSchemeID) setMoveSchemeID(data.book.ShelfSchemeID);
+      setMoveNote(messages.bookMoveDone);
+      onBookChanged?.(data.book);
+    } catch {
+      setMoveError(messages.bookMoveError);
+    } finally {
+      setMoving(false);
+    }
+  }
+
+  async function saveEdit() {
+    if (!book || !editForm) return;
+    if (!editForm.title.trim()) {
+      setEditError(messages.bookTitleRequired);
+      return;
+    }
+    setSavingEdit(true);
+    setEditError(null);
+    try {
+      const res = await fetch(`/api/books/${encodeURIComponent(book.BookID)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: editForm.title,
+          author: editForm.author,
+          publisher: editForm.publisher,
+          translator: editForm.translator,
+          isbn: editForm.isbn,
+          publishYear: editForm.publishYear,
+          language: editForm.language,
+          editionNote: editForm.editionNote,
+          description: editForm.description,
+          readingStatus: editForm.readingStatus,
+        }),
+      });
+      const data = (await res.json()) as {
+        book?: BookDetailView;
+        error?: string;
+      };
+      if (!res.ok || !data.book) {
+        setEditError(
+          data.error === "title_required"
+            ? messages.bookTitleRequired
+            : messages.bookEditError,
+        );
+        return;
+      }
+      setBook(data.book);
+      setEditing(false);
+      setEditForm(null);
+      onBookChanged?.(data.book);
+    } catch {
+      setEditError(messages.bookEditError);
+    } finally {
+      setSavingEdit(false);
+    }
+  }
 
   const coverUrl = book?.CoverPath ? `/api/covers/${book.CoverPath}` : null;
   const publisherLine = [book?.Publisher, book?.PublishYear]
@@ -133,6 +308,9 @@ export function BookDetailSheet({
       book.QueuePriority !== null
     );
 
+  const moveDirty =
+    !!book && (moveShelfID || "") !== (book.ShelfID ?? "");
+
   return (
     <div className="book-sheet" role="presentation">
       <button
@@ -149,14 +327,31 @@ export function BookDetailSheet({
       >
         <header className="book-sheet__head">
           <p className="book-sheet__kicker">{messages.bookDetailTitle}</p>
-          <button
-            type="button"
-            className="scheme-icon-btn"
-            aria-label={messages.bookDetailClose}
-            onClick={onClose}
-          >
-            <X size={18} strokeWidth={2} />
-          </button>
+          <div className="book-sheet__head-actions">
+            {book && !editing ? (
+              <button
+                type="button"
+                className="scheme-icon-btn"
+                aria-label={messages.bookEdit}
+                title={messages.bookEdit}
+                onClick={() => {
+                  setEditForm(toEditForm(book));
+                  setEditing(true);
+                  setEditError(null);
+                }}
+              >
+                <Pencil size={16} strokeWidth={2} />
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="scheme-icon-btn"
+              aria-label={messages.bookDetailClose}
+              onClick={onClose}
+            >
+              <X size={18} strokeWidth={2} />
+            </button>
+          </div>
         </header>
 
         {loading ? (
@@ -165,6 +360,179 @@ export function BookDetailSheet({
           <p className="book-sheet__status is-error">
             {error ?? messages.bookDetailError}
           </p>
+        ) : editing && editForm ? (
+          <div className="book-sheet__body">
+            <div className="book-sheet__edit">
+              <div className="book-sheet__edit-row">
+                <Label htmlFor="edit-title">{messages.bookTitle}</Label>
+                <Input
+                  id="edit-title"
+                  value={editForm.title}
+                  onChange={(e) =>
+                    setEditForm((f) =>
+                      f ? { ...f, title: e.target.value } : f,
+                    )
+                  }
+                />
+              </div>
+              <div className="book-sheet__edit-row">
+                <Label htmlFor="edit-author">{messages.bookAuthor}</Label>
+                <Input
+                  id="edit-author"
+                  value={editForm.author}
+                  onChange={(e) =>
+                    setEditForm((f) =>
+                      f ? { ...f, author: e.target.value } : f,
+                    )
+                  }
+                />
+              </div>
+              <div className="book-sheet__edit-row">
+                <Label htmlFor="edit-translator">
+                  {messages.bookTranslator}
+                </Label>
+                <Input
+                  id="edit-translator"
+                  value={editForm.translator}
+                  onChange={(e) =>
+                    setEditForm((f) =>
+                      f ? { ...f, translator: e.target.value } : f,
+                    )
+                  }
+                />
+              </div>
+              <div className="book-sheet__edit-grid">
+                <div className="book-sheet__edit-row">
+                  <Label htmlFor="edit-publisher">
+                    {messages.bookPublisher}
+                  </Label>
+                  <Input
+                    id="edit-publisher"
+                    value={editForm.publisher}
+                    onChange={(e) =>
+                      setEditForm((f) =>
+                        f ? { ...f, publisher: e.target.value } : f,
+                      )
+                    }
+                  />
+                </div>
+                <div className="book-sheet__edit-row">
+                  <Label htmlFor="edit-year">{messages.bookYear}</Label>
+                  <Input
+                    id="edit-year"
+                    value={editForm.publishYear}
+                    onChange={(e) =>
+                      setEditForm((f) =>
+                        f ? { ...f, publishYear: e.target.value } : f,
+                      )
+                    }
+                  />
+                </div>
+              </div>
+              <div className="book-sheet__edit-grid">
+                <div className="book-sheet__edit-row">
+                  <Label htmlFor="edit-isbn">{messages.bookIsbn}</Label>
+                  <Input
+                    id="edit-isbn"
+                    value={editForm.isbn}
+                    onChange={(e) =>
+                      setEditForm((f) =>
+                        f ? { ...f, isbn: e.target.value } : f,
+                      )
+                    }
+                  />
+                </div>
+                <div className="book-sheet__edit-row">
+                  <Label htmlFor="edit-lang">{messages.bookLanguage}</Label>
+                  <Input
+                    id="edit-lang"
+                    value={editForm.language}
+                    onChange={(e) =>
+                      setEditForm((f) =>
+                        f ? { ...f, language: e.target.value } : f,
+                      )
+                    }
+                  />
+                </div>
+              </div>
+              <div className="book-sheet__edit-row">
+                <Label htmlFor="edit-edition">{messages.bookEdition}</Label>
+                <Input
+                  id="edit-edition"
+                  value={editForm.editionNote}
+                  onChange={(e) =>
+                    setEditForm((f) =>
+                      f ? { ...f, editionNote: e.target.value } : f,
+                    )
+                  }
+                />
+              </div>
+              <div className="book-sheet__edit-row">
+                <Label htmlFor="edit-status">
+                  {messages.bookReadingStatus}
+                </Label>
+                <select
+                  id="edit-status"
+                  className="scheme-select"
+                  value={editForm.readingStatus}
+                  onChange={(e) =>
+                    setEditForm((f) =>
+                      f
+                        ? {
+                            ...f,
+                            readingStatus: e.target.value as EditForm["readingStatus"],
+                          }
+                        : f,
+                    )
+                  }
+                >
+                  <option value="unread">{messages.readingStatusUnread}</option>
+                  <option value="reading">
+                    {messages.readingStatusReading}
+                  </option>
+                  <option value="read">{messages.readingStatusRead}</option>
+                </select>
+              </div>
+              <div className="book-sheet__edit-row">
+                <Label htmlFor="edit-desc">{messages.bookDescription}</Label>
+                <textarea
+                  id="edit-desc"
+                  className="book-sheet__textarea"
+                  rows={4}
+                  value={editForm.description}
+                  onChange={(e) =>
+                    setEditForm((f) =>
+                      f ? { ...f, description: e.target.value } : f,
+                    )
+                  }
+                />
+              </div>
+              {editError ? (
+                <p className="book-sheet__inline-error">{editError}</p>
+              ) : null}
+              <div className="book-sheet__edit-actions">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={savingEdit}
+                  onClick={() => {
+                    setEditing(false);
+                    setEditForm(null);
+                    setEditError(null);
+                  }}
+                >
+                  {messages.cancel}
+                </Button>
+                <Button
+                  type="button"
+                  disabled={savingEdit}
+                  onClick={() => void saveEdit()}
+                >
+                  {savingEdit ? messages.bookSaving : messages.bookEditSave}
+                </Button>
+              </div>
+            </div>
+          </div>
         ) : (
           <div className="book-sheet__body">
             <div className="book-sheet__hero">
@@ -205,6 +573,69 @@ export function BookDetailSheet({
                 value={publisherLine}
               />
             </dl>
+
+            <div className="book-sheet__move">
+              <p className="book-sheet__move-title">{messages.bookMoveShelf}</p>
+              {schemes.length > 1 ? (
+                <div className="book-sheet__edit-row">
+                  <Label htmlFor="move-scheme">{messages.bookScheme}</Label>
+                  <select
+                    id="move-scheme"
+                    className="scheme-select"
+                    value={moveSchemeID}
+                    disabled={moving}
+                    onChange={(e) => {
+                      setMoveSchemeID(e.target.value);
+                      setMoveShelfID("");
+                      setMoveNote(null);
+                    }}
+                  >
+                    {schemes.map((s) => (
+                      <option
+                        key={s.ShelfSchemeID}
+                        value={s.ShelfSchemeID}
+                      >
+                        {s.Name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
+              <div className="book-sheet__edit-row">
+                <Label htmlFor="move-shelf">{messages.bookShelf}</Label>
+                <select
+                  id="move-shelf"
+                  className="scheme-select"
+                  value={moveShelfID}
+                  disabled={moving}
+                  onChange={(e) => {
+                    setMoveShelfID(e.target.value);
+                    setMoveNote(null);
+                  }}
+                >
+                  <option value="">{messages.bookShelfNone}</option>
+                  {moveShelves.map((s) => (
+                    <option key={s.ShelfID} value={s.ShelfID}>
+                      {s.Name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {moveError ? (
+                <p className="book-sheet__inline-error">{moveError}</p>
+              ) : null}
+              {moveNote ? (
+                <p className="book-sheet__inline-ok">{moveNote}</p>
+              ) : null}
+              <Button
+                type="button"
+                size="sm"
+                disabled={moving || !moveDirty}
+                onClick={() => void saveMove()}
+              >
+                {moving ? messages.bookMoving : messages.bookMoveSave}
+              </Button>
+            </div>
 
             {hasMore ? (
               <div className="book-sheet__more">

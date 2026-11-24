@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 
 export type ShelfBookVisual = {
@@ -7,6 +8,7 @@ export type ShelfBookVisual = {
   Title: string;
   Author: string;
   ShelfID?: string | null;
+  CoverPath?: string | null;
 };
 
 type CoverTone = {
@@ -70,6 +72,9 @@ export function ShelfBooks({
       {books.map((book) => {
         const tone = coverTone(book.Title);
         const label = `${book.Title}${book.Author ? ` — ${book.Author}` : ""}`;
+        const coverUrl = book.CoverPath
+          ? `/api/covers/${book.CoverPath}`
+          : null;
         return (
           <li key={book.BookID} className="shelf-book-item">
             <button
@@ -77,14 +82,32 @@ export function ShelfBooks({
               className={cn(
                 "shelf-book",
                 dense ? "shelf-book--spine" : "shelf-book--cover",
-                tone.className,
-                inkClass(tone.luminance),
+                !coverUrl && tone.className,
+                !coverUrl && inkClass(tone.luminance),
+                coverUrl && "has-photo",
+                coverUrl && "ink-light",
                 onSelectBook && "is-interactive",
               )}
               title={label}
               aria-label={label}
               onClick={() => onSelectBook?.(book.BookID)}
+              style={
+                coverUrl
+                  ? ({
+                      ["--shelf-cover"]: `url("${coverUrl}")`,
+                    } as CSSProperties)
+                  : undefined
+              }
             >
+              {coverUrl && !dense ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  className="shelf-book__photo"
+                  src={coverUrl}
+                  alt=""
+                  draggable={false}
+                />
+              ) : null}
               {dense ? (
                 <span className="shelf-book__spine-title" lang="fa">
                   {fitTitle(book.Title, 32)}

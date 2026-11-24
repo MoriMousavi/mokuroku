@@ -1,7 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BookDetailSheet } from "@/components/library/book-detail-sheet";
+import {
+  BookDetailSheet,
+  type BookDetailView,
+} from "@/components/library/book-detail-sheet";
 import { LibraryHeader } from "@/components/library/library-header";
 import {
   SchemePanel,
@@ -19,7 +22,7 @@ export function LibraryView({
   schemes: initialSchemes,
   activeSchemeID: initialSchemeID,
   shelves: initialShelves,
-  books,
+  books: initialBooks,
   messages,
 }: {
   libraryID: string;
@@ -38,6 +41,7 @@ export function LibraryView({
   const [shelvesCache, setShelvesCache] = useState<
     Record<string, SchemePanelShelf[]>
   >(() => ({ [initialSchemeID]: initialShelves }));
+  const [books, setBooks] = useState(initialBooks);
   const [selectedBookID, setSelectedBookID] = useState<string | null>(null);
 
   const booksByShelf = useMemo(() => {
@@ -89,6 +93,22 @@ export function LibraryView({
     })();
   }
 
+  function onBookChanged(book: BookDetailView) {
+    setBooks((prev) =>
+      prev.map((b) =>
+        b.BookID === book.BookID
+          ? {
+              ...b,
+              Title: book.Title,
+              Author: book.Author,
+              ShelfID: book.ShelfID,
+              CoverPath: book.CoverPath,
+            }
+          : b,
+      ),
+    );
+  }
+
   return (
     <div className="library-stage">
       <LibraryHeader
@@ -120,8 +140,15 @@ export function LibraryView({
         <BookDetailSheet
           key={selectedBookID}
           bookID={selectedBookID}
+          schemes={schemes}
+          activeSchemeID={activeSchemeID}
+          initialShelves={shelves.map((s) => ({
+            ShelfID: s.ShelfID,
+            Name: s.Name,
+          }))}
           messages={messages}
           onClose={() => setSelectedBookID(null)}
+          onBookChanged={onBookChanged}
         />
       ) : null}
     </div>

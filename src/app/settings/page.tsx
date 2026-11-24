@@ -7,6 +7,7 @@ import {
   listLibrarySchemes,
 } from "@/lib/schemes";
 import { AppShell } from "@/components/layout/app-shell";
+import { LibraryExport } from "@/components/settings/library-export";
 import { ShelfGridSettings } from "@/components/settings/shelf-grid-settings";
 import { redirect } from "next/navigation";
 
@@ -53,6 +54,12 @@ export default async function SettingsPage() {
         schemeName={defaultScheme.Name}
         gridColumns={defaultScheme.GridColumns ?? 1}
         gridRows={defaultScheme.GridRows ?? 0}
+        messages={messages}
+      />
+
+      <LibraryExport
+        libraryID={defaultLibrary.LibraryID}
+        libraryName={defaultLibrary.Name}
         messages={messages}
       />
     </AppShell>

@@ -5,10 +5,11 @@ import {
   books,
   libraries,
   shelves,
+  shelfSchemes,
   type Book,
   type BookReadingStatus,
 } from "@/lib/db/schema";
-import { listSchemeShelves } from "@/lib/schemes";
+import { getOwnedShelfForUser, listSchemeShelves } from "@/lib/schemes";
 
 export type BookDetail = {
   BookID: string;
@@ -26,6 +27,7 @@ export type BookDetail = {
   EnrichmentSource: string;
   ShelfID: string | null;
   ShelfName: string | null;
+  ShelfSchemeID: string | null;
   ReadingStatus: string;
   QueuePriority: number | null;
 };
@@ -253,6 +255,7 @@ export type CatalogBook = {
   ReadingStatus: string;
   QueuePriority: number | null;
   ShelfID: string | null;
+  CoverPath: string | null;
 };
 
 export async function listLibraryBooks(
@@ -266,6 +269,7 @@ export async function listLibraryBooks(
       ReadingStatus: books.ReadingStatus,
       QueuePriority: books.QueuePriority,
       ShelfID: books.ShelfID,
+      CoverPath: books.CoverPath,
     })
     .from(books)
     .where(and(eq(books.LibraryID, libraryID), eq(books.IsActive, true)))
@@ -278,6 +282,7 @@ export async function listLibraryBooks(
     ReadingStatus: r.ReadingStatus ?? "unread",
     QueuePriority: r.QueuePriority,
     ShelfID: r.ShelfID,
+    CoverPath: r.CoverPath ?? null,
   }));
 }
 
@@ -342,14 +347,19 @@ export async function getBookDetailForUser(
   if (!book) return null;
 
   let shelfName: string | null = null;
+  let shelfSchemeID: string | null = null;
   if (book.ShelfID) {
     const shelf = await db
-      .select({ Name: shelves.Name })
+      .select({
+        Name: shelves.Name,
+        ShelfSchemeID: shelves.ShelfSchemeID,
+      })
       .from(shelves)
       .where(and(eq(shelves.ShelfID, book.ShelfID), eq(shelves.IsActive, true)))
       .limit(1)
       .then((rows) => rows[0]);
     shelfName = shelf?.Name ?? null;
+    shelfSchemeID = shelf?.ShelfSchemeID ?? null;
   }
 
   return {
@@ -368,8 +378,210 @@ export async function getBookDetailForUser(
     EnrichmentSource: book.EnrichmentSource ?? "",
     ShelfID: book.ShelfID ?? null,
     ShelfName: shelfName,
+    ShelfSchemeID: shelfSchemeID,
     ReadingStatus: book.ReadingStatus ?? "unread",
     QueuePriority: book.QueuePriority ?? null,
+  };
+}
+
+export async function updateBookShelf(params: {
+  bookID: string;
+  actorUserID: string;
+  shelfID: string | null;
+}): Promise<BookDetail> {
+  const book = await getOwnedBookForUser(params.actorUserID, params.bookID);
+  if (!book) throw new Error("not_found");
+
+  let nextShelfID: string | null = null;
+  if (params.shelfID) {
+    const owned = await getOwnedShelfForUser(
+      params.actorUserID,
+      params.shelfID,
+    );
+    if (!owned || owned.scheme.LibraryID !== book.LibraryID) {
+      throw new Error("invalid_shelf");
+    }
+    nextShelfID = owned.shelf.ShelfID;
+  }
+
+  const now = new Date().toISOString();
+  await db
+    .update(books)
+    .set({
+      ShelfID: nextShelfID,
+      ModifiedBy: params.actorUserID,
+      ModifiedDateTime: now,
+    })
+    .where(eq(books.BookID, params.bookID));
+
+  const detail = await getBookDetailForUser(
+    params.actorUserID,
+    params.bookID,
+  );
+  if (!detail) throw new Error("not_found");
+  return detail;
+}
+
+export type UpdateBookFieldsInput = {
+  bookID: string;
+  actorUserID: string;
+  title?: string;
+  author?: string;
+  publisher?: string;
+  translator?: string;
+  isbn?: string;
+  publishYear?: string;
+  language?: string;
+  editionNote?: string;
+  description?: string;
+  readingStatus?: BookReadingStatus;
+};
+
+export async function updateBookFields(
+  params: UpdateBookFieldsInput,
+): Promise<BookDetail> {
+  const book = await getOwnedBookForUser(params.actorUserID, params.bookID);
+  if (!book) throw new Error("not_found");
+
+  const title =
+    params.title !== undefined ? params.title.trim() : book.Title;
+  if (!title) throw new Error("title_required");
+
+  const now = new Date().toISOString();
+  await db
+    .update(books)
+    .set({
+      Title: title,
+      Author:
+        params.author !== undefined
+          ? params.author.trim()
+          : book.Author,
+      Publisher:
+        params.publisher !== undefined
+          ? params.publisher.trim()
+          : book.Publisher,
+      Translator:
+        params.translator !== undefined
+          ? params.translator.trim()
+          : book.Translator,
+      ISBN:
+        params.isbn !== undefined
+          ? params.isbn.replace(/\s+/g, "").trim()
+          : book.ISBN,
+      PublishYear:
+        params.publishYear !== undefined
+          ? params.publishYear.trim()
+          : book.PublishYear,
+      Language:
+        params.language !== undefined
+          ? params.language.trim() || "fa"
+          : book.Language,
+      EditionNote:
+        params.editionNote !== undefined
+          ? params.editionNote.trim()
+          : book.EditionNote,
+      Description:
+        params.description !== undefined
+          ? params.description.trim()
+          : book.Description,
+      ReadingStatus: params.readingStatus ?? book.ReadingStatus,
+      ModifiedBy: params.actorUserID,
+      ModifiedDateTime: now,
+    })
+    .where(eq(books.BookID, params.bookID));
+
+  const detail = await getBookDetailForUser(
+    params.actorUserID,
+    params.bookID,
+  );
+  if (!detail) throw new Error("not_found");
+  return detail;
+}
+
+export type LibraryExportPayload = {
+  ExportedAt: string;
+  LibraryID: string;
+  LibraryName: string;
+  Books: Array<{
+    BookID: string;
+    Title: string;
+    Author: string;
+    Publisher: string;
+    Translator: string;
+    ISBN: string;
+    PublishYear: string;
+    Language: string;
+    EditionNote: string;
+    Description: string;
+    CoverPath: string | null;
+    EnrichmentSource: string;
+    ShelfID: string | null;
+    ShelfName: string | null;
+    ShelfSchemeID: string | null;
+    ShelfSchemeName: string | null;
+    ReadingStatus: string;
+    QueuePriority: number | null;
+  }>;
+};
+
+export async function exportLibraryForUser(
+  ownerUserID: string,
+  libraryID: string,
+): Promise<LibraryExportPayload | null> {
+  const library = await db
+    .select()
+    .from(libraries)
+    .where(
+      and(
+        eq(libraries.LibraryID, libraryID),
+        eq(libraries.OwnerUserID, ownerUserID),
+        eq(libraries.IsActive, true),
+      ),
+    )
+    .limit(1)
+    .then((rows) => rows[0]);
+  if (!library) return null;
+
+  const rows = await db
+    .select({
+      book: books,
+      ShelfName: shelves.Name,
+      ShelfSchemeID: shelves.ShelfSchemeID,
+      ShelfSchemeName: shelfSchemes.Name,
+    })
+    .from(books)
+    .leftJoin(shelves, eq(shelves.ShelfID, books.ShelfID))
+    .leftJoin(
+      shelfSchemes,
+      eq(shelfSchemes.ShelfSchemeID, shelves.ShelfSchemeID),
+    )
+    .where(and(eq(books.LibraryID, libraryID), eq(books.IsActive, true)))
+    .orderBy(asc(books.Title));
+
+  return {
+    ExportedAt: new Date().toISOString(),
+    LibraryID: library.LibraryID,
+    LibraryName: library.Name,
+    Books: rows.map((r) => ({
+      BookID: r.book.BookID,
+      Title: r.book.Title,
+      Author: r.book.Author,
+      Publisher: r.book.Publisher ?? "",
+      Translator: r.book.Translator ?? "",
+      ISBN: r.book.ISBN ?? "",
+      PublishYear: r.book.PublishYear ?? "",
+      Language: r.book.Language ?? "",
+      EditionNote: r.book.EditionNote ?? "",
+      Description: r.book.Description ?? "",
+      CoverPath: r.book.CoverPath ?? null,
+      EnrichmentSource: r.book.EnrichmentSource ?? "",
+      ShelfID: r.book.ShelfID ?? null,
+      ShelfName: r.ShelfName ?? null,
+      ShelfSchemeID: r.ShelfSchemeID ?? null,
+      ShelfSchemeName: r.ShelfSchemeName ?? null,
+      ReadingStatus: r.book.ReadingStatus ?? "unread",
+      QueuePriority: r.book.QueuePriority ?? null,
+    })),
   };
 }
 

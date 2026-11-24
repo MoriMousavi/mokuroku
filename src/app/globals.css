@@ -1303,6 +1303,43 @@ button.shelf-book.shelf-book--spine {
   padding: 0.28rem 0.08rem;
 }
 
+
+.shelf-book.has-photo {
+  background-color: #2a2622;
+  background-image: var(--shelf-cover);
+  background-size: cover;
+  background-position: center;
+}
+
+.shelf-book__photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+}
+
+.shelf-book--cover.has-photo .shelf-book__cover-title {
+  position: relative;
+  z-index: 1;
+  padding: 0.2rem 0.1rem;
+  border-radius: 0.2rem;
+  background: linear-gradient(
+    180deg,
+    rgba(20, 18, 14, 0) 0%,
+    rgba(20, 18, 14, 0.72) 35%,
+    rgba(20, 18, 14, 0.88) 100%
+  );
+}
+
+.shelf-book--spine.has-photo .shelf-book__spine-title {
+  position: relative;
+  z-index: 1;
+  padding: 0.15rem 0;
+  background: rgba(20, 18, 14, 0.55);
+}
 .shelf-book__cover-title {
   display: -webkit-box;
   -webkit-line-clamp: 5;
@@ -1403,6 +1440,12 @@ button.shelf-book.shelf-book--spine {
   justify-content: space-between;
   gap: 0.75rem;
   margin-bottom: 0.85rem;
+}
+
+.book-sheet__head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
 }
 
 .book-sheet__kicker {
@@ -1561,6 +1604,87 @@ button.shelf-book.shelf-book--spine {
   align-self: flex-start;
   color: var(--color-accent);
 }
+.book-sheet__move {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.85rem 0 0.15rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.book-sheet__move-title {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-primary);
+}
+
+.book-sheet__edit {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.book-sheet__edit-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.book-sheet__edit-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+}
+
+.book-sheet__textarea {
+  width: 100%;
+  min-height: 5.5rem;
+  resize: vertical;
+  border-radius: 0.5rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-solid);
+  padding: 0.6rem 0.7rem;
+  font: inherit;
+  color: var(--color-foreground);
+}
+
+.book-sheet__edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding-top: 0.35rem;
+}
+
+.book-sheet__inline-error {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--color-danger);
+}
+
+.book-sheet__inline-ok {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--color-success);
+}
+
+.settings-card + .settings-card {
+  margin-top: 0.85rem;
+}
+
+.settings-card__body {
+  margin: 0.35rem 0 1rem;
+  font-size: 0.86rem;
+  color: var(--color-muted-foreground);
+  line-height: 1.7;
+}
+
+.settings-card__error {
+  margin: 0.65rem 0 0;
+  font-size: 0.82rem;
+  color: var(--color-danger);
+}
+
 
 @keyframes fade-in {
   from {

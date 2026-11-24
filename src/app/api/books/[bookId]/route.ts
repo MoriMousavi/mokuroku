@@ -4,7 +4,9 @@ import { auth } from "@/lib/auth";
 import {
   getBookDetailForUser,
   getOwnedBookForUser,
+  updateBookFields,
   updateBookReading,
+  updateBookShelf,
 } from "@/lib/books";
 import { BOOK_READING_STATUSES } from "@/lib/db/schema";
 
@@ -14,10 +16,33 @@ const bodySchema = z
   .object({
     readingStatus: z.enum(BOOK_READING_STATUSES).optional(),
     queue: z.enum(["add", "remove", "up", "down"]).optional(),
+    shelfID: z.union([z.string().uuid(), z.null()]).optional(),
+    title: z.string().min(1).max(300).optional(),
+    author: z.string().max(300).optional(),
+    publisher: z.string().max(300).optional(),
+    translator: z.string().max(300).optional(),
+    isbn: z.string().max(40).optional(),
+    publishYear: z.string().max(20).optional(),
+    language: z.string().max(20).optional(),
+    editionNote: z.string().max(300).optional(),
+    description: z.string().max(8000).optional(),
   })
-  .refine((v) => v.readingStatus !== undefined || v.queue !== undefined, {
-    message: "empty",
-  });
+  .refine(
+    (v) =>
+      v.readingStatus !== undefined ||
+      v.queue !== undefined ||
+      v.shelfID !== undefined ||
+      v.title !== undefined ||
+      v.author !== undefined ||
+      v.publisher !== undefined ||
+      v.translator !== undefined ||
+      v.isbn !== undefined ||
+      v.publishYear !== undefined ||
+      v.language !== undefined ||
+      v.editionNote !== undefined ||
+      v.description !== undefined,
+    { message: "empty" },
+  );
 
 export async function GET(_request: Request, context: RouteContext) {
   const session = await auth();
@@ -59,11 +84,52 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 
   try {
+    const data = parsed.data;
+
+    if (data.shelfID !== undefined) {
+      const book = await updateBookShelf({
+        bookID: bookId,
+        actorUserID: session.user.id,
+        shelfID: data.shelfID,
+      });
+      return NextResponse.json({ ok: true, book });
+    }
+
+    const hasFields =
+      data.title !== undefined ||
+      data.author !== undefined ||
+      data.publisher !== undefined ||
+      data.translator !== undefined ||
+      data.isbn !== undefined ||
+      data.publishYear !== undefined ||
+      data.language !== undefined ||
+      data.editionNote !== undefined ||
+      data.description !== undefined ||
+      data.readingStatus !== undefined;
+
+    if (hasFields && data.queue === undefined) {
+      const book = await updateBookFields({
+        bookID: bookId,
+        actorUserID: session.user.id,
+        title: data.title,
+        author: data.author,
+        publisher: data.publisher,
+        translator: data.translator,
+        isbn: data.isbn,
+        publishYear: data.publishYear,
+        language: data.language,
+        editionNote: data.editionNote,
+        description: data.description,
+        readingStatus: data.readingStatus,
+      });
+      return NextResponse.json({ ok: true, book });
+    }
+
     const book = await updateBookReading({
       bookID: bookId,
       actorUserID: session.user.id,
-      readingStatus: parsed.data.readingStatus,
-      queue: parsed.data.queue,
+      readingStatus: data.readingStatus,
+      queue: data.queue,
     });
     return NextResponse.json({
       ok: true,
@@ -73,12 +139,19 @@ export async function PATCH(request: Request, context: RouteContext) {
         Author: book.Author,
         ReadingStatus: book.ReadingStatus,
         QueuePriority: book.QueuePriority,
+        ShelfID: book.ShelfID,
       },
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "update_failed";
     if (message === "not_found") {
       return NextResponse.json({ error: message }, { status: 404 });
+    }
+    if (message === "invalid_shelf") {
+      return NextResponse.json({ error: message }, { status: 400 });
+    }
+    if (message === "title_required") {
+      return NextResponse.json({ error: message }, { status: 400 });
     }
     console.error(err);
     return NextResponse.json({ error: "update_failed" }, { status: 500 });
