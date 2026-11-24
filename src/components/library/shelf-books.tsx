@@ -7,19 +7,42 @@ export type ShelfBookVisual = {
   ShelfID?: string | null;
 };
 
-function coverTone(title: string) {
+type CoverTone = {
+  className: string;
+  /** Relative luminance of the cover face (0–1). */
+  luminance: number;
+};
+
+const TONES: CoverTone[] = [
+  { className: "tone-a", luminance: 0.18 },
+  { className: "tone-b", luminance: 0.12 },
+  { className: "tone-c", luminance: 0.42 },
+  { className: "tone-d", luminance: 0.22 },
+  { className: "tone-e", luminance: 0.55 },
+  { className: "tone-f", luminance: 0.28 },
+];
+
+function coverTone(title: string): CoverTone {
   let hash = 0;
   for (let i = 0; i < title.length; i++) {
     hash = (hash * 31 + title.charCodeAt(i)) | 0;
   }
-  const tones = ["tone-a", "tone-b", "tone-c", "tone-d"] as const;
-  return tones[Math.abs(hash) % tones.length];
+  return TONES[Math.abs(hash) % TONES.length]!;
 }
 
-function shortTitle(title: string, max = 28) {
-  const t = title.trim();
-  if (t.length <= max) return t;
-  return `${t.slice(0, max - 1)}…`;
+function inkClass(luminance: number) {
+  return luminance >= 0.38 ? "ink-dark" : "ink-light";
+}
+
+/** Fit title to available glyphs without leaving a dangling mid-word cut when possible. */
+function fitTitle(title: string, maxChars: number) {
+  const t = title.trim().replace(/\s+/g, " ");
+  if (t.length <= maxChars) return t;
+  const slice = t.slice(0, maxChars - 1);
+  const lastSpace = slice.lastIndexOf(" ");
+  const base =
+    lastSpace >= Math.floor(maxChars * 0.45) ? slice.slice(0, lastSpace) : slice;
+  return `${base.trimEnd()}…`;
 }
 
 export function ShelfBooks({ books }: { books: ShelfBookVisual[] }) {
@@ -36,27 +59,31 @@ export function ShelfBooks({ books }: { books: ShelfBookVisual[] }) {
         dense ? "shelf-books--dense" : "shelf-books--covers",
       )}
     >
-      {books.map((book) => (
-        <li
-          key={book.BookID}
-          className={cn(
-            "shelf-book",
-            dense ? "shelf-book--spine" : "shelf-book--cover",
-            coverTone(book.Title),
-          )}
-          title={`${book.Title}${book.Author ? ` — ${book.Author}` : ""}`}
-        >
-          {dense ? (
-            <span className="shelf-book__spine-title" lang="fa">
-              {shortTitle(book.Title, 36)}
-            </span>
-          ) : (
-            <span className="shelf-book__cover-title" lang="fa">
-              {shortTitle(book.Title, 22)}
-            </span>
-          )}
-        </li>
-      ))}
+      {books.map((book) => {
+        const tone = coverTone(book.Title);
+        return (
+          <li
+            key={book.BookID}
+            className={cn(
+              "shelf-book",
+              dense ? "shelf-book--spine" : "shelf-book--cover",
+              tone.className,
+              inkClass(tone.luminance),
+            )}
+            title={`${book.Title}${book.Author ? ` — ${book.Author}` : ""}`}
+          >
+            {dense ? (
+              <span className="shelf-book__spine-title" lang="fa">
+                {fitTitle(book.Title, 32)}
+              </span>
+            ) : (
+              <span className="shelf-book__cover-title" lang="fa">
+                {fitTitle(book.Title, 20)}
+              </span>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }

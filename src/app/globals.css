@@ -1215,14 +1215,18 @@ button {
 }
 
 .shelf-book {
+  --shelf-ink: #f3efe6;
+  --shelf-ink-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
   position: relative;
   flex: 0 0 auto;
+  box-sizing: border-box;
   border-radius: 0.22rem 0.4rem 0.4rem 0.22rem;
   box-shadow:
     inset -3px 0 6px rgba(40, 40, 36, 0.14),
     0 4px 10px rgba(40, 40, 36, 0.08);
   transition: transform 160ms ease;
   overflow: hidden;
+  contain: paint;
 }
 
 .shelf-book.tone-a {
@@ -1241,55 +1245,82 @@ button {
   background: linear-gradient(160deg, #6b4a52, #873f45);
 }
 
+.shelf-book.tone-e {
+  background: linear-gradient(160deg, #c4b49a, #9a8b72);
+}
+
+.shelf-book.tone-f {
+  background: linear-gradient(160deg, #4a5c6a, #2f3b44);
+}
+
+.shelf-book.ink-light {
+  --shelf-ink: #f6f2ea;
+  --shelf-ink-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.shelf-book.ink-dark {
+  --shelf-ink: #1c1914;
+  --shelf-ink-shadow: 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
 .shelf-book--cover {
   width: 3.15rem;
   height: 4.55rem;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding: 0.35rem 0.28rem 0.45rem;
+  padding: 0.42rem 0.32rem 0.48rem;
 }
 
 .shelf-book__cover-title {
   display: -webkit-box;
-  -webkit-line-clamp: 4;
+  -webkit-line-clamp: 5;
   -webkit-box-orient: vertical;
+  box-sizing: border-box;
   overflow: hidden;
   width: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  margin: 0;
   text-align: center;
-  font-size: 0.52rem;
+  font-size: 0.48rem;
   font-weight: var(--font-weight-semibold);
-  line-height: 1.35;
-  color: rgba(245, 242, 235, 0.95);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  line-height: 1.28;
+  color: var(--shelf-ink);
+  text-shadow: var(--shelf-ink-shadow);
   word-break: break-word;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .shelf-book--spine {
   width: 0.95rem;
   height: 4.55rem;
   border-radius: 0.14rem;
-}
-
-.shelf-book--spine .shelf-book__spine-title {
-  position: absolute;
-  inset: 0.2rem 0;
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 0.28rem 0.08rem;
+}
+
+.shelf-book--spine .shelf-book__spine-title {
+  display: block;
+  box-sizing: border-box;
   writing-mode: vertical-rl;
   transform: rotate(180deg);
-  font-size: 0.5rem;
-  font-weight: var(--font-weight-medium);
-  letter-spacing: 0.01em;
-  line-height: 1.1;
-  color: rgba(245, 242, 235, 0.92);
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+  max-width: 100%;
+  max-height: calc(100% - 0.1rem);
   overflow: hidden;
-  padding: 0.15rem 0;
-  white-space: nowrap;
   text-overflow: ellipsis;
-  max-height: 100%;
+  white-space: nowrap;
+  font-size: 0.46rem;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.01em;
+  line-height: 1;
+  color: var(--shelf-ink);
+  text-shadow: var(--shelf-ink-shadow);
+  padding: 0;
+  margin: 0;
 }
 
 .shelf-book--cover:hover,
