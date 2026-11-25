@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { GripVertical, MoreHorizontal, Plus } from "lucide-react";
-import { BookCountBadge } from "@/components/library/book-count-badge";
 import {
   ShelfBooks,
+  parseBookDrag,
   type ShelfBookVisual,
 } from "@/components/library/shelf-books";
 import { Button } from "@/components/ui/button";
@@ -29,15 +29,18 @@ export type SchemePanelShelf = {
   BookCount?: number;
 };
 
+const SHELF_DRAG_MIME = "application/x-soroush-shelf";
+
 export function SchemePanel({
   libraryID,
   schemes,
   activeSchemeID,
   initialShelves,
-  booksByShelf,
+  booksByShelf: booksByShelfProp,
   schemeNames,
   messages,
   onSelectBook,
+  onBooksChange,
 }: {
   libraryID: string;
   schemes: SchemePanelScheme[];
@@ -47,8 +50,10 @@ export function SchemePanel({
   schemeNames: string[];
   messages: Messages;
   onSelectBook?: (bookID: string) => void;
+  onBooksChange?: (next: Record<string, ShelfBookVisual[]>) => void;
 }) {
   const [shelves, setShelves] = useState(initialShelves);
+  const [booksByShelf, setBooksByShelf] = useState(booksByShelfProp);
   const [error, setError] = useState<string | null>(null);
   const [mutating, setMutating] = useState(false);
   const [newShelfName, setNewShelfName] = useState("");
@@ -57,6 +62,14 @@ export function SchemePanel({
   const [shelfMenuID, setShelfMenuID] = useState<string | null>(null);
   const shelfInputRef = useRef<HTMLInputElement>(null);
   const [dragId, setDragId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setBooksByShelf(booksByShelfProp);
+  }, [booksByShelfProp]);
+
+  useEffect(() => {
+    setShelves(initialShelves);
+  }, [initialShelves]);
 
   const active =
     schemes.find((s) => s.ShelfSchemeID === activeSchemeID) ?? schemes[0];
@@ -118,6 +131,88 @@ export function SchemePanel({
     list.splice(to, 0, item!);
     setDragId(null);
     void persistOrder(list);
+  }
+
+  async function persistBookOrders(
+    previous: Record<string, ShelfBookVisual[]>,
+    next: Record<string, ShelfBookVisual[]>,
+    affectedShelfIDs: string[],
+  ) {
+    setMutating(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/libraries/${libraryID}/shelf-books`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          shelves: affectedShelfIDs.map((shelfID) => ({
+            shelfID,
+            order: (next[shelfID] ?? []).map((b) => b.BookID),
+          })),
+        }),
+      });
+      if (!res.ok) {
+        setBooksByShelf(previous);
+        onBooksChange?.(previous);
+        setError(messages.bookReorderError);
+      }
+    } finally {
+      setMutating(false);
+    }
+  }
+
+  function moveBook(payload: {
+    bookID: string;
+    fromShelfID: string;
+    toShelfID: string;
+    toIndex: number;
+  }) {
+    if (mutating) return;
+    const previous = booksByShelf;
+    const fromList = [...(previous[payload.fromShelfID] ?? [])];
+    const fromIndex = fromList.findIndex((b) => b.BookID === payload.bookID);
+    if (fromIndex < 0) return;
+
+    const [moved] = fromList.splice(fromIndex, 1);
+    if (!moved) return;
+
+    let toList =
+      payload.fromShelfID === payload.toShelfID
+        ? fromList
+        : [...(previous[payload.toShelfID] ?? [])];
+
+    let insertAt = Math.max(0, Math.min(payload.toIndex, toList.length));
+    if (
+      payload.fromShelfID === payload.toShelfID &&
+      fromIndex < insertAt
+    ) {
+      insertAt -= 1;
+    }
+
+    if (
+      payload.fromShelfID === payload.toShelfID &&
+      fromIndex === insertAt
+    ) {
+      return;
+    }
+
+    toList.splice(insertAt, 0, { ...moved, ShelfID: payload.toShelfID });
+
+    const next: Record<string, ShelfBookVisual[]> = {
+      ...previous,
+      [payload.fromShelfID]:
+        payload.fromShelfID === payload.toShelfID ? toList : fromList,
+      [payload.toShelfID]: toList,
+    };
+
+    setBooksByShelf(next);
+    onBooksChange?.(next);
+
+    const affected =
+      payload.fromShelfID === payload.toShelfID
+        ? [payload.toShelfID]
+        : [payload.fromShelfID, payload.toShelfID];
+    void persistBookOrders(previous, next, affected);
   }
 
   async function addShelf() {
@@ -220,7 +315,6 @@ export function SchemePanel({
       >
         {visibleShelves.map((shelf, index) => {
           const shelfBooks = booksByShelf[shelf.ShelfID] ?? [];
-          const count = shelf.BookCount ?? shelfBooks.length;
           return (
             <article
               key={shelf.ShelfID}
@@ -231,9 +325,20 @@ export function SchemePanel({
               )}
               onDragOver={(e) => {
                 e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
               }}
               onDrop={(e) => {
                 e.preventDefault();
+                const bookPayload = parseBookDrag(e.dataTransfer);
+                if (bookPayload) {
+                  moveBook({
+                    bookID: bookPayload.bookID,
+                    fromShelfID: bookPayload.shelfID,
+                    toShelfID: shelf.ShelfID,
+                    toIndex: (booksByShelf[shelf.ShelfID] ?? []).length,
+                  });
+                  return;
+                }
                 onDropShelf(shelf.ShelfID);
               }}
             >
@@ -286,6 +391,7 @@ export function SchemePanel({
                       }
                       setDragId(shelf.ShelfID);
                       e.dataTransfer.effectAllowed = "move";
+                      e.dataTransfer.setData(SHELF_DRAG_MIME, shelf.ShelfID);
                       e.dataTransfer.setData("text/plain", shelf.ShelfID);
                       const board = e.currentTarget.closest(
                         ".shelf-board",
@@ -301,7 +407,6 @@ export function SchemePanel({
                   <div className="shelf-board__main">
                     <h3 className="shelf-board__name">{shelf.Name}</h3>
                   </div>
-                  <BookCountBadge count={count} />
                   {!shelf.ShelfID.startsWith("temp-") ? (
                     <Link
                       href={`/books/new?libraryId=${encodeURIComponent(libraryID)}&schemeId=${encodeURIComponent(activeSchemeID)}&shelfId=${encodeURIComponent(shelf.ShelfID)}`}
@@ -373,21 +478,22 @@ export function SchemePanel({
                 </div>
               )}
 
-              <div
-                className="shelf-board__books"
-                draggable={false}
-                onDragStart={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                }}
-              >
-                <ShelfBooks books={shelfBooks} onSelectBook={onSelectBook} />
+              <div className="shelf-board__books">
+                <ShelfBooks
+                  books={shelfBooks}
+                  shelfID={shelf.ShelfID}
+                  onSelectBook={onSelectBook}
+                  onReorder={moveBook}
+                  disabled={mutating || shelf.ShelfID.startsWith("temp-")}
+                />
               </div>
               <div className="shelf-board__ledge" aria-hidden />
             </article>
           );
         })}
       </div>
+
+      <p className="shelf-rail__hint">{messages.bookDragHint}</p>
 
       <form
         className="shelf-composer"

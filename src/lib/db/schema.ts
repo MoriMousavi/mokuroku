@@ -142,6 +142,7 @@ export const bookPlacements = sqliteTable("BookPlacements", {
     .notNull()
     .references(() => libraries.LibraryID),
   ShelfID: text("ShelfID"),
+  SortOrder: integer("SortOrder").notNull().default(0),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
   ModifiedBy: text("ModifiedBy").notNull(),

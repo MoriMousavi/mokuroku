@@ -15,6 +15,7 @@ import {
 } from "@/lib/db/schema";
 import type { Messages } from "@/lib/i18n";
 import { DEFAULT_SHELF_NAME } from "@/lib/library-defaults";
+import { toPersianDigits } from "@/lib/persian-digits";
 import { schemeKindLabel } from "@/lib/scheme-labels";
 import { cn } from "@/lib/utils";
 import type { SchemePanelScheme } from "@/components/library/scheme-panel";
@@ -24,6 +25,7 @@ export function LibraryHeader({
   name: initialName,
   accessLevel,
   isDefault,
+  bookCount = 0,
   schemes,
   activeSchemeID,
   onSelectScheme,
@@ -34,6 +36,7 @@ export function LibraryHeader({
   name: string;
   accessLevel: string;
   isDefault: boolean;
+  bookCount?: number;
   schemes: SchemePanelScheme[];
   activeSchemeID: string;
   onSelectScheme: (schemeID: string) => void;
@@ -231,9 +234,14 @@ export function LibraryHeader({
         ) : (
           <div className="library-hero__title-wrap">
             <h1 className="library-hero__title">{name}</h1>
-            {activeScheme ? (
-              <p className="library-hero__scheme">{activeScheme.Name}</p>
-            ) : null}
+            <p className="library-hero__meta-line">
+              <span className="library-hero__count" lang="fa">
+                {toPersianDigits(bookCount)} {messages.libraryBookCount}
+              </span>
+              {activeScheme ? (
+                <span className="library-hero__scheme">{activeScheme.Name}</span>
+              ) : null}
+            </p>
           </div>
         )}
 

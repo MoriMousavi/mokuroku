@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { useRef, type CSSProperties, type DragEvent } from "react";
 import { cn } from "@/lib/utils";
 
 export type ShelfBookVisual = {
@@ -9,6 +9,14 @@ export type ShelfBookVisual = {
   Author: string;
   ShelfID?: string | null;
   CoverPath?: string | null;
+  SortOrder?: number;
+};
+
+export const BOOK_DRAG_MIME = "application/x-soroush-book";
+
+export type BookDragPayload = {
+  bookID: string;
+  shelfID: string;
 };
 
 type CoverTone = {
@@ -49,18 +57,69 @@ function fitTitle(title: string, maxChars: number) {
   return `${base.trimEnd()}…`;
 }
 
+export function parseBookDrag(dataTransfer: DataTransfer): BookDragPayload | null {
+  const raw = dataTransfer.getData(BOOK_DRAG_MIME);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as BookDragPayload;
+    if (!parsed?.bookID || !parsed?.shelfID) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
 export function ShelfBooks({
   books,
+  shelfID,
   onSelectBook,
+  onReorder,
+  disabled = false,
 }: {
   books: ShelfBookVisual[];
+  shelfID: string;
   onSelectBook?: (bookID: string) => void;
+  onReorder?: (payload: {
+    bookID: string;
+    fromShelfID: string;
+    toShelfID: string;
+    toIndex: number;
+  }) => void;
+  disabled?: boolean;
 }) {
+  const didDragRef = useRef(false);
+
   if (books.length === 0) {
     return <div className="shelf-books shelf-books--empty" aria-hidden />;
   }
 
   const dense = books.length > 4;
+
+  function startDrag(e: DragEvent, bookID: string) {
+    if (disabled || !onReorder) {
+      e.preventDefault();
+      return;
+    }
+    didDragRef.current = true;
+    const payload: BookDragPayload = { bookID, shelfID };
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData(BOOK_DRAG_MIME, JSON.stringify(payload));
+    e.dataTransfer.setData("text/plain", bookID);
+  }
+
+  function dropOnIndex(e: DragEvent, toIndex: number) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!onReorder || disabled) return;
+    const payload = parseBookDrag(e.dataTransfer);
+    if (!payload) return;
+    onReorder({
+      bookID: payload.bookID,
+      fromShelfID: payload.shelfID,
+      toShelfID: shelfID,
+      toIndex,
+    });
+  }
 
   return (
     <ul
@@ -69,14 +128,24 @@ export function ShelfBooks({
         dense ? "shelf-books--dense" : "shelf-books--covers",
       )}
     >
-      {books.map((book) => {
+      {books.map((book, index) => {
         const tone = coverTone(book.Title);
         const label = `${book.Title}${book.Author ? ` — ${book.Author}` : ""}`;
         const coverUrl = book.CoverPath
           ? `/api/covers/${book.CoverPath}`
           : null;
         return (
-          <li key={book.BookID} className="shelf-book-item">
+          <li
+            key={book.BookID}
+            className="shelf-book-item"
+            onDragOver={(e) => {
+              if (!onReorder || disabled) return;
+              e.preventDefault();
+              e.stopPropagation();
+              e.dataTransfer.dropEffect = "move";
+            }}
+            onDrop={(e) => dropOnIndex(e, index)}
+          >
             <button
               type="button"
               className={cn(
@@ -87,10 +156,21 @@ export function ShelfBooks({
                 coverUrl && "has-photo",
                 coverUrl && "ink-light",
                 onSelectBook && "is-interactive",
+                onReorder && !disabled && "is-draggable",
               )}
               title={label}
               aria-label={label}
-              onClick={() => onSelectBook?.(book.BookID)}
+              draggable={!!onReorder && !disabled}
+              onDragStart={(e) => startDrag(e, book.BookID)}
+              onDragEnd={() => {
+                window.setTimeout(() => {
+                  didDragRef.current = false;
+                }, 0);
+              }}
+              onClick={() => {
+                if (didDragRef.current) return;
+                onSelectBook?.(book.BookID);
+              }}
               style={
                 coverUrl
                   ? ({

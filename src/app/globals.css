@@ -1181,10 +1181,51 @@ button {
   min-width: 0;
 }
 
-.library-hero__scheme {
+.library-hero__meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.55rem 0.85rem;
   margin: 0.35rem 0 0;
+}
+
+.library-hero__count {
+  font-size: 0.82rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.library-hero__scheme {
+  margin: 0;
   font-size: 0.82rem;
   color: var(--color-muted-foreground);
+}
+
+.shelf-rail__hint {
+  margin: 0.65rem 0 0;
+  font-size: 0.78rem;
+  color: var(--color-muted-foreground);
+}
+
+.shelf-book.is-draggable {
+  cursor: grab;
+}
+
+.shelf-book.is-draggable:active {
+  cursor: grabbing;
+}
+
+.queue-board__count {
+  margin-inline-start: 0.35rem;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(40, 40, 36, 0.08);
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-accent);
+  font-variant-numeric: tabular-nums;
 }
 
 .library-menu__section {

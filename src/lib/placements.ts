@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, max } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   bookPlacements,
@@ -101,11 +101,27 @@ export async function upsertBookPlacement(params: {
     .limit(1)
     .then((rows) => rows[0]);
 
+  let sortOrder = existing?.SortOrder ?? 0;
+  if (nextShelfID && (!existing || existing.ShelfID !== nextShelfID)) {
+    const top = await db
+      .select({ max: max(bookPlacements.SortOrder) })
+      .from(bookPlacements)
+      .where(
+        and(
+          eq(bookPlacements.LibraryID, params.libraryID),
+          eq(bookPlacements.ShelfID, nextShelfID),
+        ),
+      )
+      .then((rows) => rows[0]?.max);
+    sortOrder = (top ?? -1) + 1;
+  }
+
   if (existing) {
     await db
       .update(bookPlacements)
       .set({
         ShelfID: nextShelfID,
+        SortOrder: sortOrder,
         ModifiedBy: params.actorUserID,
         ModifiedDateTime: now,
       })
@@ -116,6 +132,7 @@ export async function upsertBookPlacement(params: {
       BookID: params.bookID,
       LibraryID: params.libraryID,
       ShelfID: nextShelfID,
+      SortOrder: sortOrder,
       CreatedBy: params.actorUserID,
       CreatedDateTime: now,
       ModifiedBy: params.actorUserID,
@@ -179,13 +196,14 @@ export async function listShelfBooksForLibrary(libraryID: string) {
       Author: books.Author,
       CoverPath: books.CoverPath,
       ShelfID: bookPlacements.ShelfID,
+      SortOrder: bookPlacements.SortOrder,
     })
     .from(bookPlacements)
     .innerJoin(books, eq(books.BookID, bookPlacements.BookID))
     .where(
       and(eq(bookPlacements.LibraryID, libraryID), eq(books.IsActive, true)),
     )
-    .orderBy(asc(books.Title));
+    .orderBy(asc(bookPlacements.SortOrder), asc(books.Title));
 
   if (placed.length > 0) {
     return placed.map((r) => ({
@@ -194,6 +212,7 @@ export async function listShelfBooksForLibrary(libraryID: string) {
       Author: r.Author,
       CoverPath: r.CoverPath ?? null,
       ShelfID: r.ShelfID ?? null,
+      SortOrder: r.SortOrder ?? 0,
     }));
   }
 
@@ -209,13 +228,89 @@ export async function listShelfBooksForLibrary(libraryID: string) {
     .where(and(eq(books.LibraryID, libraryID), eq(books.IsActive, true)))
     .orderBy(asc(books.Title));
 
-  return legacy.map((r) => ({
+  return legacy.map((r, index) => ({
     BookID: r.BookID,
     Title: r.Title,
     Author: r.Author,
     CoverPath: r.CoverPath ?? null,
     ShelfID: r.ShelfID ?? null,
+    SortOrder: index,
   }));
+}
+
+/** Persist shelf membership + order for one or more shelves in a library. */
+export async function applyShelfBookOrders(params: {
+  libraryID: string;
+  actorUserID: string;
+  shelves: Array<{ shelfID: string; order: string[] }>;
+}): Promise<void> {
+  const lib = await getOwnedLibrary(params.actorUserID, params.libraryID);
+  if (!lib) throw new Error("not_found");
+
+  const now = new Date().toISOString();
+
+  for (const shelf of params.shelves) {
+    const ownedShelf = await getOwnedShelfForUser(
+      params.actorUserID,
+      shelf.shelfID,
+    );
+    if (!ownedShelf || ownedShelf.scheme.LibraryID !== params.libraryID) {
+      throw new Error("invalid_shelf");
+    }
+
+    for (let i = 0; i < shelf.order.length; i++) {
+      const bookID = shelf.order[i]!;
+      const book = await getOwnedBookRow(params.actorUserID, bookID);
+      if (!book) continue;
+
+      const existing = await db
+        .select()
+        .from(bookPlacements)
+        .where(
+          and(
+            eq(bookPlacements.BookID, bookID),
+            eq(bookPlacements.LibraryID, params.libraryID),
+          ),
+        )
+        .limit(1)
+        .then((rows) => rows[0]);
+
+      if (existing) {
+        await db
+          .update(bookPlacements)
+          .set({
+            ShelfID: shelf.shelfID,
+            SortOrder: i,
+            ModifiedBy: params.actorUserID,
+            ModifiedDateTime: now,
+          })
+          .where(eq(bookPlacements.BookPlacementID, existing.BookPlacementID));
+      } else {
+        await db.insert(bookPlacements).values({
+          BookPlacementID: randomUUID(),
+          BookID: bookID,
+          LibraryID: params.libraryID,
+          ShelfID: shelf.shelfID,
+          SortOrder: i,
+          CreatedBy: params.actorUserID,
+          CreatedDateTime: now,
+          ModifiedBy: params.actorUserID,
+          ModifiedDateTime: now,
+        });
+      }
+
+      if (book.LibraryID === params.libraryID) {
+        await db
+          .update(books)
+          .set({
+            ShelfID: shelf.shelfID,
+            ModifiedBy: params.actorUserID,
+            ModifiedDateTime: now,
+          })
+          .where(eq(books.BookID, bookID));
+      }
+    }
+  }
 }
 
 export async function ensurePlacementOnCreate(params: {
@@ -230,6 +325,7 @@ export async function ensurePlacementOnCreate(params: {
     BookID: params.bookID,
     LibraryID: params.libraryID,
     ShelfID: params.shelfID,
+    SortOrder: 0,
     CreatedBy: params.actorUserID,
     CreatedDateTime: now,
     ModifiedBy: params.actorUserID,

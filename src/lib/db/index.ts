@@ -131,6 +131,7 @@ sqlite.exec(`
     BookID TEXT NOT NULL,
     LibraryID TEXT NOT NULL,
     ShelfID TEXT,
+    SortOrder INTEGER NOT NULL DEFAULT 0,
     CreatedBy TEXT NOT NULL,
     CreatedDateTime TEXT NOT NULL,
     ModifiedBy TEXT NOT NULL,
@@ -143,6 +144,17 @@ sqlite.exec(`
   CREATE INDEX IF NOT EXISTS idx_books_purchase_queue
     ON Books(LibraryID, PurchaseQueuePriority);
 `);
+
+{
+  const cols = sqlite
+    .prepare(`PRAGMA table_info(BookPlacements)`)
+    .all() as Array<{ name: string }>;
+  if (!cols.some((c) => c.name === "SortOrder")) {
+    sqlite.exec(
+      `ALTER TABLE BookPlacements ADD COLUMN SortOrder INTEGER NOT NULL DEFAULT 0`,
+    );
+  }
+}
 
 /** Backfill placements from legacy Books.ShelfID / LibraryID once. */
 {

@@ -118,6 +118,25 @@ export function LibraryView({
     );
   }
 
+  function onBooksChange(nextByShelf: Record<string, ShelfBookVisual[]>) {
+    setBooks((prev) => {
+      const shelvedIds = new Set(
+        Object.values(nextByShelf)
+          .flat()
+          .map((b) => b.BookID),
+      );
+      const unshelved = prev.filter((b) => !shelvedIds.has(b.BookID));
+      const shelved = Object.entries(nextByShelf).flatMap(([shelfID, list]) =>
+        list.map((b, index) => ({
+          ...b,
+          ShelfID: shelfID,
+          SortOrder: index,
+        })),
+      );
+      return [...shelved, ...unshelved];
+    });
+  }
+
   return (
     <div className="library-stage">
       <LibraryHeader
@@ -126,6 +145,7 @@ export function LibraryView({
         name={name}
         accessLevel={accessLevel}
         isDefault={isDefault}
+        bookCount={books.length}
         schemes={schemes}
         activeSchemeID={activeSchemeID}
         onSelectScheme={(id) => void selectScheme(id)}
@@ -143,6 +163,7 @@ export function LibraryView({
         schemeNames={schemes.map((s) => s.Name)}
         messages={messages}
         onSelectBook={setSelectedBookID}
+        onBooksChange={onBooksChange}
       />
 
       {selectedBookID ? (
