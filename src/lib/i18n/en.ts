@@ -161,10 +161,10 @@ export const en = {
   bookLibrary: "Library",
   bookScheme: "Layout",
   bookSchemeEmpty: "No layouts",
-  bookPlacementTitle: "Placement across libraries",
+  bookPlacementTitle: "Placement across libraries and layouts",
   bookPlacementHint:
-    "Pick a scheme and shelf for each library. Leave blank to use that library’s default scheme and shelf.",
-  bookPlacementDefault: "Default",
+    "Every library and layout is listed here. Tick each layout you want and pick its shelf. If you tick nothing for a library, its default layout and shelf are used.",
+  bookPlacementDefault: "Default shelf for this layout",
   bookQueueNoShelfHint:
     "For a shopping/reading list that stays off shelves, pick No shelf and optionally add to the reading queue.",
   bookUserRating: "My rating",

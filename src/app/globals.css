@@ -2447,6 +2447,65 @@ button.shelf-book.shelf-book--spine {
   color: var(--color-primary);
 }
 
+.add-book__placement-loading {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-muted-foreground);
+}
+
+.add-book__scheme-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.add-book__scheme-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 0.45rem 0.75rem;
+  align-items: center;
+  padding: 0.45rem 0.55rem;
+  border-radius: 0.55rem;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.45);
+  opacity: 0.72;
+}
+
+.add-book__scheme-row.is-enabled {
+  opacity: 1;
+  border-color: rgba(40, 40, 36, 0.1);
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.add-book__scheme-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  font-size: 0.88rem;
+  color: var(--color-foreground);
+  cursor: pointer;
+}
+
+.add-book__scheme-check span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.add-book__scheme-row .add-book__field {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .add-book__scheme-row {
+    grid-template-columns: 1fr;
+  }
+}
+
 .queue-board__body {
   flex: 1 1 10rem;
   min-width: 0;

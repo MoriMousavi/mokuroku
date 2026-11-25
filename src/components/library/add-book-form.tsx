@@ -73,11 +73,19 @@ type FormState = {
   enrichmentSource: string;
 };
 
-type LibPlacement = {
+type SchemePlacement = {
   schemeID: string;
+  name: string;
+  isDefault: boolean;
+  /** Include this layout when saving. */
+  enabled: boolean;
   shelfID: string;
-  schemes: SchemeOption[];
   shelves: ShelfOption[];
+  loadingShelves: boolean;
+};
+
+type LibPlacement = {
+  schemes: SchemePlacement[];
   loading: boolean;
 };
 
@@ -107,29 +115,32 @@ export function AddBookForm({
   const libraryID = initialLibraryID;
   const [placements, setPlacements] = useState<Record<string, LibPlacement>>(
     () => {
-      const homeScheme =
-        initialSchemeID ??
-        initialSchemes.find((s) => s.IsDefault)?.ShelfSchemeID ??
-        initialSchemes[0]?.ShelfSchemeID ??
-        "";
       const map: Record<string, LibPlacement> = {};
       for (const lib of libraries) {
         if (lib.LibraryID === initialLibraryID) {
           map[lib.LibraryID] = {
-            schemeID: homeScheme,
-            shelfID: initialShelfID ?? "",
-            schemes: initialSchemes,
-            shelves: initialShelves,
             loading: false,
+            schemes: initialSchemes.map((s) => {
+              const focusID =
+                initialSchemeID ??
+                initialSchemes.find((x) => x.IsDefault)?.ShelfSchemeID ??
+                initialSchemes[0]?.ShelfSchemeID;
+              const isFocus = s.ShelfSchemeID === focusID;
+              return {
+                schemeID: s.ShelfSchemeID,
+                name: s.Name,
+                isDefault: !!s.IsDefault,
+                // All layouts visible; only the active/default one starts checked.
+                enabled: isFocus || initialSchemes.length === 1,
+                shelfID:
+                  isFocus && initialShelfID ? initialShelfID : "",
+                shelves: isFocus ? initialShelves : [],
+                loadingShelves: false,
+              } satisfies SchemePlacement;
+            }),
           };
         } else {
-          map[lib.LibraryID] = {
-            schemeID: "",
-            shelfID: "",
-            schemes: [],
-            shelves: [],
-            loading: false,
-          };
+          map[lib.LibraryID] = { schemes: [], loading: false };
         }
       }
       return map;
@@ -175,71 +186,94 @@ export function AddBookForm({
     setAckSimilar(false);
   }
 
-  function patchPlacement(
+  function patchLib(
     libID: string,
-    partial: Partial<LibPlacement>,
+    updater: (prev: LibPlacement) => LibPlacement,
   ) {
     setPlacements((prev) => ({
       ...prev,
-      [libID]: { ...(prev[libID] ?? {
-        schemeID: "",
-        shelfID: "",
-        schemes: [],
-        shelves: [],
-        loading: false,
-      }), ...partial },
+      [libID]: updater(prev[libID] ?? { schemes: [], loading: false }),
     }));
   }
 
-  async function ensureSchemesLoaded(libID: string) {
+  function patchScheme(
+    libID: string,
+    schemeID: string,
+    partial: Partial<SchemePlacement>,
+  ) {
+    patchLib(libID, (lib) => ({
+      ...lib,
+      schemes: lib.schemes.map((s) =>
+        s.schemeID === schemeID ? { ...s, ...partial } : s,
+      ),
+    }));
+  }
+
+  async function loadShelvesForScheme(libID: string, schemeID: string) {
+    patchScheme(libID, schemeID, { loadingShelves: true });
+    try {
+      const res = await fetch(`/api/schemes/${schemeID}/shelves`);
+      const data = (await res.json()) as { shelves?: ShelfOption[] };
+      const nextShelves = res.ok ? (data.shelves ?? []) : [];
+      patchScheme(libID, schemeID, {
+        shelves: nextShelves,
+        loadingShelves: false,
+      });
+    } catch {
+      patchScheme(libID, schemeID, { loadingShelves: false });
+    }
+  }
+
+  async function ensureLibrarySchemes(libID: string) {
     const row = placements[libID];
-    if (row && row.schemes.length > 0) return row;
-    patchPlacement(libID, { loading: true });
+    if (row && row.schemes.length > 0) {
+      for (const s of row.schemes) {
+        if (s.enabled && s.shelves.length === 0) {
+          void loadShelvesForScheme(libID, s.schemeID);
+        }
+      }
+      return;
+    }
+    patchLib(libID, (lib) => ({ ...lib, loading: true }));
     try {
       const res = await fetch(`/api/libraries/${libID}/schemes`);
       const data = (await res.json()) as { schemes?: SchemeOption[] };
       const list = res.ok ? (data.schemes ?? []) : [];
-      patchPlacement(libID, { schemes: list, loading: false });
-      return {
-        schemeID: row?.schemeID ?? "",
-        shelfID: row?.shelfID ?? "",
-        schemes: list,
-        shelves: row?.shelves ?? [],
-        loading: false,
-      } satisfies LibPlacement;
-    } catch {
-      patchPlacement(libID, { loading: false });
-      return row;
-    }
-  }
-
-  async function onPlacementSchemeChange(libID: string, nextSchemeID: string) {
-    if (!nextSchemeID) {
-      patchPlacement(libID, { schemeID: "", shelfID: "", shelves: [] });
-      return;
-    }
-    patchPlacement(libID, { schemeID: nextSchemeID, shelfID: "", loading: true });
-    try {
-      const res = await fetch(`/api/schemes/${nextSchemeID}/shelves`);
-      const data = (await res.json()) as { shelves?: ShelfOption[] };
-      const nextShelves = res.ok ? (data.shelves ?? []) : [];
-      patchPlacement(libID, {
-        schemeID: nextSchemeID,
-        shelves: nextShelves,
+      const schemes: SchemePlacement[] = list.map((s) => ({
+        schemeID: s.ShelfSchemeID,
+        name: s.Name,
+        isDefault: !!s.IsDefault,
+        // Default layout is on; other layouts start off until user jumps in.
+        enabled: !!s.IsDefault || list.length === 1,
         shelfID: "",
-        loading: false,
-      });
+        shelves: [],
+        loadingShelves: false,
+      }));
+      patchLib(libID, () => ({ schemes, loading: false }));
+      for (const s of schemes) {
+        if (s.enabled) void loadShelvesForScheme(libID, s.schemeID);
+      }
     } catch {
-      patchPlacement(libID, { loading: false });
+      patchLib(libID, (lib) => ({ ...lib, loading: false }));
     }
   }
 
   useEffect(() => {
     for (const lib of libraries) {
-      if (lib.LibraryID === initialLibraryID) continue;
-      void ensureSchemesLoaded(lib.LibraryID);
+      void ensureLibrarySchemes(lib.LibraryID);
     }
-    // Load scheme lists for other libraries once on mount.
+    // Prefetch every library's layouts so the picker is a single jump list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const home = placements[initialLibraryID];
+    if (!home) return;
+    for (const s of home.schemes) {
+      if (s.shelves.length === 0 && !s.loadingShelves) {
+        void loadShelvesForScheme(initialLibraryID, s.schemeID);
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -391,17 +425,35 @@ export function AddBookForm({
           readerTakeaways: form.readerTakeaways,
           coverPath: form.coverPath || null,
           enrichmentSource: form.enrichmentSource,
-          shelfID: placements[libraryID]?.shelfID || null,
-          placements: libraries.map((lib) => {
+          shelfID: (() => {
+            const home = placements[libraryID];
+            const picked = home?.schemes.find(
+              (s) => s.enabled && (s.shelfID || s.shelves[0]?.ShelfID),
+            );
+            return picked?.shelfID || picked?.shelves[0]?.ShelfID || null;
+          })(),
+          placements: libraries.flatMap((lib) => {
             const row = placements[lib.LibraryID];
-            const shelf =
-              row?.shelfID ||
-              (row?.schemeID && row.shelves[0]?.ShelfID) ||
-              null;
-            return {
-              libraryID: lib.LibraryID,
-              shelfID: shelf,
-            };
+            const enabled = (row?.schemes ?? []).filter((s) => s.enabled);
+            const rows: Array<{
+              libraryID: string;
+              shelfID: string | null;
+              schemeID: string | null;
+            }> =
+              enabled.length === 0
+                ? [
+                    {
+                      libraryID: lib.LibraryID,
+                      shelfID: null,
+                      schemeID: null,
+                    },
+                  ]
+                : enabled.map((s) => ({
+                    libraryID: lib.LibraryID,
+                    shelfID: s.shelfID || s.shelves[0]?.ShelfID || null,
+                    schemeID: s.schemeID,
+                  }));
+            return rows;
           }),
           readingStatus: form.readingStatus,
           addToQueue: form.addToQueue,
@@ -713,74 +765,100 @@ export function AddBookForm({
             {libraries.map((lib) => {
               const row = placements[lib.LibraryID];
               const schemes = row?.schemes ?? [];
-              const shelves = row?.shelves ?? [];
               const loading = row?.loading ?? false;
               return (
                 <li key={lib.LibraryID} className="add-book__lib-row">
                   <p className="add-book__lib-name">
                     {lib.Name}
                     {lib.IsDefault ? ` (${messages.defaultBadge})` : ""}
-                    {lib.LibraryID === libraryID
-                      ? ` · ${messages.bookLibrary}`
-                      : ""}
                   </p>
-                  <div className="add-book__grid">
-                    <div className="add-book__field">
-                      <Label htmlFor={`scheme-${lib.LibraryID}`}>
-                        {messages.bookScheme}
-                      </Label>
-                      <select
-                        id={`scheme-${lib.LibraryID}`}
-                        className="scheme-select"
-                        value={row?.schemeID ?? ""}
-                        disabled={busy || loading}
-                        onFocus={() => void ensureSchemesLoaded(lib.LibraryID)}
-                        onChange={(e) =>
-                          void onPlacementSchemeChange(
-                            lib.LibraryID,
-                            e.target.value,
-                          )
-                        }
+                  {loading && schemes.length === 0 ? (
+                    <p className="add-book__placement-loading">…</p>
+                  ) : null}
+                  <ul className="add-book__scheme-list">
+                    {schemes.map((scheme) => (
+                      <li
+                        key={scheme.schemeID}
+                        className={cn(
+                          "add-book__scheme-row",
+                          scheme.enabled && "is-enabled",
+                        )}
                       >
-                        <option value="">
-                          {messages.bookPlacementDefault}
-                        </option>
-                        {schemes.map((scheme) => (
-                          <option
-                            key={scheme.ShelfSchemeID}
-                            value={scheme.ShelfSchemeID}
+                        <label className="add-book__scheme-check">
+                          <input
+                            type="checkbox"
+                            checked={scheme.enabled}
+                            disabled={busy}
+                            onChange={(e) => {
+                              const enabled = e.target.checked;
+                              patchScheme(lib.LibraryID, scheme.schemeID, {
+                                enabled,
+                              });
+                              if (
+                                enabled &&
+                                scheme.shelves.length === 0 &&
+                                !scheme.loadingShelves
+                              ) {
+                                void loadShelvesForScheme(
+                                  lib.LibraryID,
+                                  scheme.schemeID,
+                                );
+                              }
+                            }}
+                          />
+                          <span>
+                            {scheme.name}
+                            {scheme.isDefault
+                              ? ` (${messages.defaultBadge})`
+                              : ""}
+                          </span>
+                        </label>
+                        <div className="add-book__field">
+                          <Label
+                            htmlFor={`shelf-${lib.LibraryID}-${scheme.schemeID}`}
+                            className="sr-only"
                           >
-                            {scheme.Name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="add-book__field">
-                      <Label htmlFor={`shelf-${lib.LibraryID}`}>
-                        {messages.bookShelf}
-                      </Label>
-                      <select
-                        id={`shelf-${lib.LibraryID}`}
-                        className="scheme-select"
-                        value={row?.shelfID ?? ""}
-                        disabled={busy || loading || !row?.schemeID}
-                        onChange={(e) =>
-                          patchPlacement(lib.LibraryID, {
-                            shelfID: e.target.value,
-                          })
-                        }
-                      >
-                        <option value="">
-                          {messages.bookPlacementDefault}
-                        </option>
-                        {shelves.map((shelf) => (
-                          <option key={shelf.ShelfID} value={shelf.ShelfID}>
-                            {shelf.Name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
+                            {messages.bookShelf}
+                          </Label>
+                          <select
+                            id={`shelf-${lib.LibraryID}-${scheme.schemeID}`}
+                            className="scheme-select"
+                            value={scheme.shelfID}
+                            disabled={
+                              busy ||
+                              !scheme.enabled ||
+                              scheme.loadingShelves
+                            }
+                            onFocus={() => {
+                              if (scheme.shelves.length === 0) {
+                                void loadShelvesForScheme(
+                                  lib.LibraryID,
+                                  scheme.schemeID,
+                                );
+                              }
+                            }}
+                            onChange={(e) =>
+                              patchScheme(lib.LibraryID, scheme.schemeID, {
+                                shelfID: e.target.value,
+                              })
+                            }
+                          >
+                            <option value="">
+                              {messages.bookPlacementDefault}
+                            </option>
+                            {scheme.shelves.map((shelf) => (
+                              <option
+                                key={shelf.ShelfID}
+                                value={shelf.ShelfID}
+                              >
+                                {shelf.Name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
                 </li>
               );
             })}

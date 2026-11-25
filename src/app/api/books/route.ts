@@ -35,6 +35,7 @@ const bodySchema = z.object({
       z.object({
         libraryID: z.string().uuid(),
         shelfID: z.string().uuid().nullable().optional(),
+        schemeID: z.string().uuid().nullable().optional(),
       }),
     )
     .optional(),

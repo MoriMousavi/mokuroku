@@ -980,7 +980,11 @@ export type CreateBookInput = {
   addToQueue?: boolean;
   addToPurchaseQueue?: boolean;
   /** Extra placements across owner libraries (defaults resolve server-side). */
-  placements?: Array<{ libraryID: string; shelfID?: string | null }>;
+  placements?: Array<{
+    libraryID: string;
+    shelfID?: string | null;
+    schemeID?: string | null;
+  }>;
 };
 
 export async function createBook(input: CreateBookInput): Promise<Book> {
