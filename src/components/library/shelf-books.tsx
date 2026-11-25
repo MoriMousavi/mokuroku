@@ -18,8 +18,8 @@ export type ShelfBookVisual = {
   SortOrder?: number;
 };
 
-export const BOOK_DRAG_MIME = "application/x-soroush-book";
-const BOOK_DRAG_PREFIX = "soroush-book:";
+export const BOOK_DRAG_MIME = "application/x-mokuroku-book";
+const BOOK_DRAG_PREFIX = "mokuroku-book:";
 
 export type BookDragPayload = {
   bookID: string;

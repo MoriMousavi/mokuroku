@@ -5,6 +5,6 @@ export default defineConfig({
   out: "./drizzle",
   dialect: "sqlite",
   dbCredentials: {
-    url: process.env.SQLITE_PATH ?? "./data/soroush.dev.sqlite",
+    url: process.env.SQLITE_PATH ?? "./data/mokuroku.dev.sqlite",
   },
 });

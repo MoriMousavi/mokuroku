@@ -30,7 +30,7 @@ export type SchemePanelShelf = {
   BookCount?: number;
 };
 
-const SHELF_DRAG_MIME = "application/x-soroush-shelf";
+const SHELF_DRAG_MIME = "application/x-mokuroku-shelf";
 
 export function SchemePanel({
   libraryID,

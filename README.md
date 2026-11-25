@@ -8,17 +8,18 @@ Independent personal library catalog. **Never** connect to other databases or wo
 
 - Next.js App Router + TypeScript + Tailwind + shadcn-style UI
 - Auth.js credentials + invite temporary password (no paid SMS/OTP)
-- Drizzle + SQLite (`data/soroush.dev.sqlite`)
+- Drizzle + SQLite (`data/mokuroku.dev.sqlite`)
 - Libraries + default shelves; Vazirmatn typography
 
 ## Run (Windows)
 
 ```powershell
-cd F:\Soroush\app
+cd <mokuroku-app>
 pnpm install
 pnpm db:setup
-pnpm dev
+pnpm start
 ```
+
 
 Open: [http://localhost:3000](http://localhost:3000)
 

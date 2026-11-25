@@ -7,7 +7,7 @@ import * as schema from "./schema";
 
 /**
  * Local SQLite for slice development — no Neon/Postgres required yet.
- * Default file: F:\Soroush\app\data\soroush.dev.sqlite
+ * Default file: ./data/mokuroku.dev.sqlite
  */
 function resolveSqlitePath() {
   const fromEnv = process.env.SQLITE_PATH;
@@ -16,7 +16,7 @@ function resolveSqlitePath() {
       ? fromEnv
       : path.join(/*turbopackIgnore: true*/ process.cwd(), fromEnv);
   }
-  return path.join(/*turbopackIgnore: true*/ process.cwd(), "data", "soroush.dev.sqlite");
+  return path.join(/*turbopackIgnore: true*/ process.cwd(), "data", "mokuroku.dev.sqlite");
 }
 
 const sqlitePath = resolveSqlitePath();
