@@ -676,98 +676,150 @@ export function AddBookForm({
     }
   }
 
+  const essentialsDone =
+    (form.title.trim() ? 1 : 0) + (form.author.trim() ? 1 : 0);
+  const enrichDone =
+    (form.description.trim() ? 1 : 0) +
+    (form.coverPath ? 1 : 0) +
+    (form.publisher.trim() || form.isbn.trim() ? 1 : 0);
+  const progressPct = Math.round(((essentialsDone + enrichDone) / 5) * 100);
+
   return (
     <div className="add-book">
-      <section className="add-book__panel">
-        <div className="add-book__toolbar">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={lookingUp || busy}
-            onClick={() => void runLookup()}
-          >
-            {lookingUp ? messages.bookLookingUp : messages.bookLookup}
-          </Button>
-          <label className="add-book__cover-btn">
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              className="sr-only"
-              disabled={detecting || busy}
-              onChange={(e) =>
-                void onCoverSelected(e.target.files?.[0] ?? null)
-              }
-            />
-            <span>
-              {detecting ? messages.bookCoverDetecting : messages.bookCoverDetect}
-            </span>
-          </label>
-        </div>
-
-        {hint ? <p className="add-book__hint">{hint}</p> : null}
-
-        {coverPreview ? (
-          <div className="add-book__cover-preview">
-            {/* eslint-disable-next-line @next/next/no-img-element -- local authenticated cover file */}
-            <img src={coverPreview} alt="" />
-            <span>{messages.bookCoverSaved}</span>
-          </div>
-        ) : null}
-
-        {suggestions.length > 0 ? (
-          <div className="add-book__suggestions">
-            {suggestions.map((item, index) => (
-              <button
-                key={`${item.Source}-${item.Title}-${index}`}
-                type="button"
-                className="add-book__suggestion"
-                onClick={() => applySuggestion(item)}
-              >
-                <span className="add-book__suggestion-title">{item.Title}</span>
-                <span className="add-book__suggestion-meta">
-                  {[item.Author, item.Publisher, item.PublishYear]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-                <span className="add-book__suggestion-source">
-                  {messages.bookLookupSource}: {item.Source}
-                </span>
-                <span className="add-book__suggestion-apply">
-                  {messages.bookLookupApply}
-                </span>
-              </button>
-            ))}
-          </div>
-        ) : null}
-
-        {similar.length > 0 ? (
-          <div className="add-book__similar" role="status">
-            <p className="add-book__similar-title">{messages.bookSimilarTitle}</p>
-            <p className="add-book__similar-hint">{messages.bookSimilarHint}</p>
-            <ul className="add-book__similar-list">
-              {similar.map((item) => (
-                <li key={item.BookID}>
-                  <strong>{item.Title}</strong>
-                  <span>
-                    {[item.Author, item.Publisher, item.EditionNote, item.ISBN]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
-                </li>
-              ))}
-            </ul>
+      <div className="add-book__workspace">
+        <aside className="add-book__assist surface-panel">
+          <p className="type-meta add-book__assist-label">کمک‌یار فهرست‌نویسی</p>
+          <div className="add-book__toolbar" role="tablist" aria-label="ابزار پیشنهاد">
             <Button
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => setAckSimilar(true)}
+              disabled={lookingUp || busy}
+              onClick={() => void runLookup()}
             >
-              {messages.bookSimilarContinue}
+              {lookingUp ? messages.bookLookingUp : messages.bookLookup}
             </Button>
+            <label className="add-book__cover-btn">
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                className="sr-only"
+                disabled={detecting || busy}
+                onChange={(e) =>
+                  void onCoverSelected(e.target.files?.[0] ?? null)
+                }
+              />
+              <span>
+                {detecting
+                  ? messages.bookCoverDetecting
+                  : messages.bookCoverDetect}
+              </span>
+            </label>
           </div>
-        ) : null}
 
-        <h2 className="add-book__section-title">{messages.sectionMain}</h2>
+          {hint ? <p className="add-book__hint">{hint}</p> : null}
+
+          <div className="add-book__cover-stage">
+            {coverPreview ? (
+              <div className="add-book__cover-preview">
+                {/* eslint-disable-next-line @next/next/no-img-element -- local authenticated cover file */}
+                <img src={coverPreview} alt="" />
+                <span>{messages.bookCoverSaved}</span>
+              </div>
+            ) : (
+              <div className="add-book__cover-empty" aria-hidden>
+                <span>جلد</span>
+              </div>
+            )}
+          </div>
+
+          {suggestions.length > 0 ? (
+            <div className="add-book__suggestions">
+              {suggestions.map((item, index) => (
+                <button
+                  key={`${item.Source}-${item.Title}-${index}`}
+                  type="button"
+                  className="add-book__suggestion"
+                  onClick={() => applySuggestion(item)}
+                >
+                  <span className="add-book__suggestion-title type-book-title">
+                    {item.Title}
+                  </span>
+                  <span className="add-book__suggestion-meta">
+                    {[item.Author, item.Publisher, item.PublishYear]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                  <span className="add-book__suggestion-source">
+                    {messages.bookLookupSource}: {item.Source}
+                  </span>
+                  <span className="add-book__suggestion-apply">
+                    {messages.bookLookupApply}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </aside>
+
+        <section className="add-book__panel surface-panel">
+          <div className="add-book__progress" aria-live="polite">
+            <div className="add-book__progress-head">
+              <p className="type-meta">وضعیت تکمیل فرم</p>
+              <span className="type-tabular type-meta">{progressPct}٪</span>
+            </div>
+            <div
+              className="add-book__progress-track"
+              role="progressbar"
+              aria-valuenow={progressPct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
+              <span
+                className="add-book__progress-fill"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+            <p className="type-secondary add-book__progress-hint">
+              عنوان و نویسنده برای ثبت کافی‌اند؛ بقیه اختیاری‌اند.
+            </p>
+          </div>
+
+          {similar.length > 0 ? (
+            <div className="add-book__similar" role="status">
+              <p className="add-book__similar-title">{messages.bookSimilarTitle}</p>
+              <p className="add-book__similar-hint">{messages.bookSimilarHint}</p>
+              <ul className="add-book__similar-list">
+                {similar.map((item) => (
+                  <li key={item.BookID}>
+                    <strong className="type-book-title">{item.Title}</strong>
+                    <span>
+                      {[
+                        item.Author,
+                        item.Publisher,
+                        item.EditionNote,
+                        item.ISBN,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setAckSimilar(true)}
+              >
+                {messages.bookSimilarContinue}
+              </Button>
+            </div>
+          ) : null}
+
+          <h2 className="add-book__section-title type-section">
+            {messages.sectionMain}
+          </h2>
         <div className="add-book__grid">
           <div className="add-book__field">
             <Label htmlFor="book-title-fa">{messages.bookTitleFa}</Label>
@@ -1500,6 +1552,7 @@ export function AddBookForm({
           </Button>
         </div>
       </section>
+      </div>
     </div>
   );
 }

@@ -83,10 +83,15 @@ export default async function NewBookPage({ searchParams }: PageProps) {
       activeLibraryID={library.LibraryID}
       labels={appShellLabels(messages)}
     >
-      <section className="library-hero">
-        <h1 className="library-hero__title">{messages.addBookTitle}</h1>
-        <p className="library-hero__meta">{messages.addBookSubtitle}</p>
-      </section>
+      <header className="page-header catalog-header">
+        <p className="type-meta catalog-header__eyebrow">Mokuroku</p>
+        <h1 className="page-header__title type-page-title">
+          {messages.addBookTitle}
+        </h1>
+        <p className="page-header__desc type-secondary">
+          {messages.addBookSubtitle}
+        </p>
+      </header>
 
       <AddBookForm
         libraries={libraries.map((lib) => ({

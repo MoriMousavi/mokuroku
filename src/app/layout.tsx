@@ -1,19 +1,27 @@
 import type { Metadata } from "next";
-import { Inter, Vazirmatn } from "next/font/google";
+import { IBM_Plex_Sans_Arabic, Noto_Naskh_Arabic } from "next/font/google";
 import { brand } from "@/lib/brand";
 import { AuthSessionProvider } from "@/components/providers/session-provider";
 import "./globals.css";
 
-const vazirmatn = Vazirmatn({
-  variable: "--font-vazirmatn",
+/**
+ * UI family: IBM Plex Sans Arabic — matched Persian + Latin proportions,
+ * calm editorial sans suitable for a digital library product.
+ */
+const plexArabic = IBM_Plex_Sans_Arabic({
+  variable: "--font-ui",
   subsets: ["arabic", "latin"],
   weight: ["400", "500", "600", "700"],
   display: "swap",
 });
 
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
+/**
+ * Literary family: Noto Naskh Arabic — for book titles, quotes, and
+ * reading-oriented content where a Naskh voice elevates the catalog.
+ */
+const naskh = Noto_Naskh_Arabic({
+  variable: "--font-naskh",
+  subsets: ["arabic", "latin"],
   weight: ["400", "500", "600", "700"],
   display: "swap",
 });
@@ -32,7 +40,7 @@ export default function RootLayout({
     <html
       lang="fa"
       dir="rtl"
-      className={`${vazirmatn.variable} ${inter.variable} ${vazirmatn.className} h-full antialiased`}
+      className={`${plexArabic.variable} ${naskh.variable} ${plexArabic.className} h-full antialiased`}
     >
       <body className="min-h-full font-sans antialiased">
         <AuthSessionProvider>{children}</AuthSessionProvider>
