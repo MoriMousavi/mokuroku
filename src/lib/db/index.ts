@@ -232,6 +232,11 @@ sqlite.exec(`
     `ALTER TABLE People ADD COLUMN NameFa TEXT NOT NULL DEFAULT ''`,
     `ALTER TABLE People ADD COLUMN NameEn TEXT NOT NULL DEFAULT ''`,
     `ALTER TABLE People ADD COLUMN NameOriginal TEXT NOT NULL DEFAULT ''`,
+    `ALTER TABLE People ADD COLUMN Roles TEXT NOT NULL DEFAULT '[]'`,
+    `ALTER TABLE People ADD COLUMN Nationality TEXT NOT NULL DEFAULT 'IR'`,
+    `ALTER TABLE People ADD COLUMN BirthYearGregorian INTEGER`,
+    `ALTER TABLE People ADD COLUMN BirthYearJalali INTEGER`,
+    `ALTER TABLE People ADD COLUMN Residence TEXT NOT NULL DEFAULT ''`,
   ];
   for (const stmt of peopleAlters) {
     try {
@@ -244,6 +249,12 @@ sqlite.exec(`
     UPDATE People
     SET NameFa = Name
     WHERE (NameFa IS NULL OR NameFa = '') AND Name IS NOT NULL AND Name != ''
+  `);
+  sqlite.exec(`
+    UPDATE People
+    SET Roles = '["' || REPLACE(PersonKind, '"', '') || '"]'
+    WHERE (Roles IS NULL OR Roles = '' OR Roles = '[]')
+      AND PersonKind IS NOT NULL AND PersonKind != ''
   `);
   try {
     sqlite.exec(`ALTER TABLE Publishers ADD COLUMN PhotoPath TEXT`);

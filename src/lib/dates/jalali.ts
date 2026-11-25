@@ -107,3 +107,56 @@ export function todayJalali(): JalaliParts {
     now.getDate(),
   );
 }
+
+/** Mid-year anchor: 1 July Gregorian → Jalali year (deterministic, not approximate offset). */
+export function gregorianYearToJalaliYear(gy: number): number | null {
+  if (!Number.isInteger(gy) || gy < 1 || gy > 9999) return null;
+  return gregorianToJalali(gy, 7, 1).jy;
+}
+
+/** Mid-year anchor: 1 Tir Jalali → Gregorian year. */
+export function jalaliYearToGregorianYear(jy: number): number | null {
+  if (!Number.isInteger(jy) || jy < 1 || jy > 9999) return null;
+  if (!isValidJalaaliDate(jy, 4, 1)) return null;
+  return jalaliToGregorian(jy, 4, 1).gy;
+}
+
+export function isValidGregorianYear(value: number | null | undefined): boolean {
+  return (
+    value != null &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= 9999
+  );
+}
+
+export function isValidJalaliYear(value: number | null | undefined): boolean {
+  return (
+    value != null &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= 9999 &&
+    isValidJalaaliDate(value, 1, 1)
+  );
+}
+
+/**
+ * Both empty → ok.
+ * One filled → ok.
+ * Both filled → must match mid-year conversion both directions.
+ */
+export function birthYearsCompatible(
+  gregorian: number | null | undefined,
+  jalali: number | null | undefined,
+): boolean {
+  const hasG = gregorian != null;
+  const hasJ = jalali != null;
+  if (!hasG && !hasJ) return true;
+  if (hasG && !isValidGregorianYear(gregorian)) return false;
+  if (hasJ && !isValidJalaliYear(jalali)) return false;
+  if (hasG && !hasJ) return true;
+  if (hasJ && !hasG) return true;
+  const jFromG = gregorianYearToJalaliYear(gregorian!);
+  const gFromJ = jalaliYearToGregorianYear(jalali!);
+  return jFromG === jalali && gFromJ === gregorian;
+}

@@ -2,6 +2,12 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { PERSON_KINDS } from "@/lib/db/schema";
+import { isCountryCode } from "@/lib/catalogs/countries";
+import {
+  birthYearsCompatible,
+  isValidGregorianYear,
+  isValidJalaliYear,
+} from "@/lib/dates/jalali";
 import { softDeletePerson, updatePerson } from "@/lib/people";
 
 type RouteContext = { params: Promise<{ personId: string }> };
@@ -13,6 +19,11 @@ const patchSchema = z
     nameEn: z.string().max(300).optional(),
     nameOriginal: z.string().max(300).optional(),
     personKind: z.enum(PERSON_KINDS).optional(),
+    roles: z.array(z.enum(PERSON_KINDS)).max(10).optional(),
+    nationality: z.string().max(8).optional(),
+    birthYearGregorian: z.number().int().nullable().optional(),
+    birthYearJalali: z.number().int().nullable().optional(),
+    residence: z.string().max(300).optional(),
     notes: z.string().max(2000).optional(),
   })
   .refine(
@@ -22,9 +33,54 @@ const patchSchema = z
       v.nameEn !== undefined ||
       v.nameOriginal !== undefined ||
       v.personKind !== undefined ||
+      v.roles !== undefined ||
+      v.nationality !== undefined ||
+      v.birthYearGregorian !== undefined ||
+      v.birthYearJalali !== undefined ||
+      v.residence !== undefined ||
       v.notes !== undefined,
     { message: "empty" },
-  );
+  )
+  .superRefine((v, ctx) => {
+    if (v.nationality !== undefined && !isCountryCode(v.nationality)) {
+      ctx.addIssue({
+        code: "custom",
+        message: "invalid_nationality",
+        path: ["nationality"],
+      });
+    }
+    if (
+      v.birthYearGregorian != null &&
+      !isValidGregorianYear(v.birthYearGregorian)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "invalid_birth_year",
+        path: ["birthYearGregorian"],
+      });
+    }
+    if (
+      v.birthYearJalali != null &&
+      !isValidJalaliYear(v.birthYearJalali)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "invalid_birth_year",
+        path: ["birthYearJalali"],
+      });
+    }
+    if (
+      v.birthYearGregorian !== undefined &&
+      v.birthYearJalali !== undefined &&
+      !birthYearsCompatible(v.birthYearGregorian, v.birthYearJalali)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "birth_years_mismatch",
+        path: ["birthYearJalali"],
+      });
+    }
+  });
 
 export async function PATCH(request: Request, context: RouteContext) {
   const session = await auth();
@@ -43,6 +99,15 @@ export async function PATCH(request: Request, context: RouteContext) {
 
   const parsed = patchSchema.safeParse(json);
   if (!parsed.success) {
+    const msg = parsed.error.issues[0]?.message;
+    if (
+      msg === "invalid_birth_year" ||
+      msg === "birth_years_mismatch" ||
+      msg === "invalid_nationality" ||
+      msg === "empty"
+    ) {
+      return NextResponse.json({ error: msg }, { status: 400 });
+    }
     return NextResponse.json({ error: "invalid_body" }, { status: 400 });
   }
 
@@ -55,6 +120,11 @@ export async function PATCH(request: Request, context: RouteContext) {
       nameEn: parsed.data.nameEn,
       nameOriginal: parsed.data.nameOriginal,
       personKind: parsed.data.personKind,
+      roles: parsed.data.roles,
+      nationality: parsed.data.nationality,
+      birthYearGregorian: parsed.data.birthYearGregorian,
+      birthYearJalali: parsed.data.birthYearJalali,
+      residence: parsed.data.residence,
       notes: parsed.data.notes,
     });
     return NextResponse.json({ ok: true, person });
@@ -63,7 +133,11 @@ export async function PATCH(request: Request, context: RouteContext) {
     if (message === "not_found") {
       return NextResponse.json({ error: message }, { status: 404 });
     }
-    if (message === "name_required") {
+    if (
+      message === "name_required" ||
+      message === "invalid_birth_year" ||
+      message === "birth_years_mismatch"
+    ) {
       return NextResponse.json({ error: message }, { status: 400 });
     }
     console.error(err);

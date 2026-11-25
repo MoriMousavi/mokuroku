@@ -266,6 +266,9 @@ export const PERSON_KINDS = [
   "author",
   "poet",
   "translator",
+  "corrector",
+  "compiler",
+  "editor",
   "other",
 ] as const;
 export type PersonKind = (typeof PERSON_KINDS)[number];
@@ -276,13 +279,23 @@ export const people = sqliteTable("People", {
   OwnerUserID: text("OwnerUserID")
     .notNull()
     .references(() => users.UserID),
+  /** Full display name (primary). */
   Name: text("Name").notNull(),
   /** Persian writing (mirrors Name when set). */
   NameFa: text("NameFa").notNull().default(""),
+  /** Latin / English name. */
   NameEn: text("NameEn").notNull().default(""),
-  /** Original-script name. */
+  /** Original-script name (legacy; kept for older rows). */
   NameOriginal: text("NameOriginal").notNull().default(""),
+  /** Primary role (first of Roles) for filters / legacy. */
   PersonKind: text("PersonKind").notNull().default("author"),
+  /** JSON string array of PersonKind values. */
+  Roles: text("Roles").notNull().default("[]"),
+  /** ISO 3166-1 alpha-2; default IR. */
+  Nationality: text("Nationality").notNull().default("IR"),
+  BirthYearGregorian: integer("BirthYearGregorian"),
+  BirthYearJalali: integer("BirthYearJalali"),
+  Residence: text("Residence").notNull().default(""),
   Notes: text("Notes").notNull().default(""),
   PhotoPath: text("PhotoPath"),
   IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),

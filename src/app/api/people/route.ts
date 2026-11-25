@@ -2,6 +2,12 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { PERSON_KINDS } from "@/lib/db/schema";
+import { DEFAULT_NATIONALITY, isCountryCode } from "@/lib/catalogs/countries";
+import {
+  birthYearsCompatible,
+  isValidGregorianYear,
+  isValidJalaliYear,
+} from "@/lib/dates/jalali";
 import {
   ensurePersonByName,
   isPersonKind,
@@ -9,14 +15,58 @@ import {
   updatePerson,
 } from "@/lib/people";
 
-const createSchema = z.object({
-  name: z.string().min(1).max(300),
-  nameFa: z.string().max(300).optional(),
-  nameEn: z.string().max(300).optional(),
-  nameOriginal: z.string().max(300).optional(),
-  personKind: z.enum(PERSON_KINDS).optional(),
-  notes: z.string().max(2000).optional(),
-});
+const createSchema = z
+  .object({
+    name: z.string().min(1).max(300),
+    nameFa: z.string().max(300).optional(),
+    nameEn: z.string().max(300).optional(),
+    nameOriginal: z.string().max(300).optional(),
+    personKind: z.enum(PERSON_KINDS).optional(),
+    roles: z.array(z.enum(PERSON_KINDS)).max(10).optional(),
+    nationality: z.string().max(8).optional(),
+    birthYearGregorian: z.number().int().nullable().optional(),
+    birthYearJalali: z.number().int().nullable().optional(),
+    residence: z.string().max(300).optional(),
+    notes: z.string().max(2000).optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.nationality !== undefined && !isCountryCode(v.nationality)) {
+      ctx.addIssue({
+        code: "custom",
+        message: "invalid_nationality",
+        path: ["nationality"],
+      });
+    }
+    if (
+      v.birthYearGregorian != null &&
+      !isValidGregorianYear(v.birthYearGregorian)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "invalid_birth_year",
+        path: ["birthYearGregorian"],
+      });
+    }
+    if (
+      v.birthYearJalali != null &&
+      !isValidJalaliYear(v.birthYearJalali)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "invalid_birth_year",
+        path: ["birthYearJalali"],
+      });
+    }
+    if (
+      !birthYearsCompatible(v.birthYearGregorian, v.birthYearJalali)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "birth_years_mismatch",
+        path: ["birthYearJalali"],
+      });
+    }
+  });
 
 export async function GET(request: Request) {
   const session = await auth();
@@ -54,40 +104,50 @@ export async function POST(request: Request) {
 
   const parsed = createSchema.safeParse(json);
   if (!parsed.success) {
+    const msg = parsed.error.issues[0]?.message;
+    if (
+      msg === "invalid_birth_year" ||
+      msg === "birth_years_mismatch" ||
+      msg === "invalid_nationality"
+    ) {
+      return NextResponse.json({ error: msg }, { status: 400 });
+    }
     return NextResponse.json({ error: "invalid_body" }, { status: 400 });
   }
 
   try {
-    // Reuse existing person when the name already matches (normalized).
     let person = await ensurePersonByName({
       ownerUserID: session.user.id,
       name: parsed.data.name,
-      personKind: parsed.data.personKind,
+      personKind:
+        parsed.data.roles?.[0] ?? parsed.data.personKind ?? "author",
     });
 
-    const hasExtra =
-      parsed.data.nameFa !== undefined ||
-      parsed.data.nameEn !== undefined ||
-      parsed.data.nameOriginal !== undefined ||
-      parsed.data.notes !== undefined ||
-      parsed.data.personKind !== undefined;
-
-    if (hasExtra) {
-      person = await updatePerson({
-        ownerUserID: session.user.id,
-        personID: person.PersonID,
-        nameFa: parsed.data.nameFa,
-        nameEn: parsed.data.nameEn,
-        nameOriginal: parsed.data.nameOriginal,
-        personKind: parsed.data.personKind,
-        notes: parsed.data.notes,
-      });
-    }
+    person = await updatePerson({
+      ownerUserID: session.user.id,
+      personID: person.PersonID,
+      name: parsed.data.name,
+      nameFa: parsed.data.nameFa ?? parsed.data.name,
+      nameEn: parsed.data.nameEn,
+      nameOriginal: parsed.data.nameOriginal,
+      personKind: parsed.data.personKind,
+      roles: parsed.data.roles,
+      nationality: parsed.data.nationality ?? DEFAULT_NATIONALITY,
+      birthYearGregorian: parsed.data.birthYearGregorian,
+      birthYearJalali: parsed.data.birthYearJalali,
+      residence: parsed.data.residence,
+      notes: parsed.data.notes,
+    });
 
     return NextResponse.json({ ok: true, person });
   } catch (err) {
     const message = err instanceof Error ? err.message : "create_failed";
-    if (message === "name_required" || message === "not_found") {
+    if (
+      message === "name_required" ||
+      message === "not_found" ||
+      message === "invalid_birth_year" ||
+      message === "birth_years_mismatch"
+    ) {
       return NextResponse.json({ error: message }, { status: 400 });
     }
     console.error(err);

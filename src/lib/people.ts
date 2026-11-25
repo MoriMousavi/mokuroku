@@ -11,6 +11,20 @@ import {
   type Person,
   type PersonKind,
 } from "@/lib/db/schema";
+import {
+  primaryPersonRole,
+  rolesFromPerson,
+  serializePersonRoles,
+} from "@/lib/catalogs/person-roles";
+import {
+  DEFAULT_NATIONALITY,
+  isCountryCode,
+} from "@/lib/catalogs/countries";
+import {
+  birthYearsCompatible,
+  isValidGregorianYear,
+  isValidJalaliYear,
+} from "@/lib/dates/jalali";
 import { workIdentityKey } from "@/lib/work-identity";
 
 export function isPersonKind(value: string): value is PersonKind {
@@ -62,7 +76,6 @@ export async function listPeopleForUser(
     eq(people.OwnerUserID, ownerUserID),
     eq(people.IsActive, true),
   ];
-  if (opts?.kind) clauses.push(eq(people.PersonKind, opts.kind));
   const queryRaw = opts?.query?.trim() ?? "";
   if (queryRaw) {
     const pattern = `%${queryRaw}%`;
@@ -72,17 +85,25 @@ export async function listPeopleForUser(
         like(people.NameFa, pattern),
         like(people.NameEn, pattern),
         like(people.NameOriginal, pattern),
+        like(people.Residence, pattern),
       )!,
     );
   }
 
   await dedupePeopleForOwner(ownerUserID);
 
-  const rows = await db
+  let rows = await db
     .select()
     .from(people)
     .where(and(...clauses))
     .orderBy(asc(people.Name));
+
+  if (opts?.kind) {
+    rows = rows.filter((row) => {
+      const roles = rolesFromPerson(row);
+      return roles.includes(opts.kind!) || row.PersonKind === opts.kind;
+    });
+  }
 
   if (rows.length === 0) return [];
 
@@ -179,11 +200,39 @@ export async function createPerson(params: {
   nameEn?: string;
   nameOriginal?: string;
   personKind?: PersonKind;
+  roles?: string[];
+  nationality?: string;
+  birthYearGregorian?: number | null;
+  birthYearJalali?: number | null;
+  residence?: string;
   notes?: string;
   photoPath?: string | null;
 }): Promise<Person> {
   const names = resolvePersonNames(params);
   if (!names.name) throw new Error("name_required");
+
+  const roles =
+    params.roles && params.roles.length > 0
+      ? params.roles
+      : params.personKind
+        ? [params.personKind]
+        : ["author"];
+  const personKind = primaryPersonRole(roles);
+  const nationality = isCountryCode(params.nationality)
+    ? params.nationality!
+    : DEFAULT_NATIONALITY;
+  const gy = params.birthYearGregorian ?? null;
+  const jy = params.birthYearJalali ?? null;
+  if (gy != null && !isValidGregorianYear(gy)) {
+    throw new Error("invalid_birth_year");
+  }
+  if (jy != null && !isValidJalaliYear(jy)) {
+    throw new Error("invalid_birth_year");
+  }
+  if (!birthYearsCompatible(gy, jy)) {
+    throw new Error("birth_years_mismatch");
+  }
+
   const now = new Date().toISOString();
   const row: Person = {
     PersonID: randomUUID(),
@@ -192,7 +241,12 @@ export async function createPerson(params: {
     NameFa: names.nameFa,
     NameEn: names.nameEn,
     NameOriginal: names.nameOriginal,
-    PersonKind: params.personKind ?? "author",
+    PersonKind: personKind,
+    Roles: serializePersonRoles(roles),
+    Nationality: nationality,
+    BirthYearGregorian: gy,
+    BirthYearJalali: jy,
+    Residence: (params.residence ?? "").trim(),
     Notes: (params.notes ?? "").trim(),
     PhotoPath: params.photoPath ?? null,
     IsActive: true,
@@ -357,6 +411,11 @@ export async function updatePerson(params: {
   nameEn?: string;
   nameOriginal?: string;
   personKind?: PersonKind;
+  roles?: string[];
+  nationality?: string;
+  birthYearGregorian?: number | null;
+  birthYearJalali?: number | null;
+  residence?: string;
   notes?: string;
   photoPath?: string | null;
 }): Promise<Person> {
@@ -397,13 +456,67 @@ export async function updatePerson(params: {
         : existing.NameOriginal,
   });
   if (!names.name) throw new Error("name_required");
+
+  let rolesJson = existing.Roles;
+  let personKind = existing.PersonKind as PersonKind;
+  if (params.roles !== undefined) {
+    const roles =
+      params.roles.length > 0
+        ? params.roles
+        : params.personKind
+          ? [params.personKind]
+          : rolesFromPerson(existing);
+    personKind = primaryPersonRole(roles);
+    rolesJson = serializePersonRoles(roles);
+  } else if (params.personKind !== undefined) {
+    personKind = params.personKind;
+    const current = rolesFromPerson(existing);
+    const nextRoles = current.includes(params.personKind)
+      ? [params.personKind, ...current.filter((r) => r !== params.personKind)]
+      : [params.personKind, ...current];
+    rolesJson = serializePersonRoles(nextRoles);
+  }
+
+  const nationality =
+    params.nationality !== undefined
+      ? isCountryCode(params.nationality)
+        ? params.nationality
+        : existing.Nationality || DEFAULT_NATIONALITY
+      : existing.Nationality || DEFAULT_NATIONALITY;
+
+  const gy =
+    params.birthYearGregorian !== undefined
+      ? params.birthYearGregorian
+      : existing.BirthYearGregorian;
+  const jy =
+    params.birthYearJalali !== undefined
+      ? params.birthYearJalali
+      : existing.BirthYearJalali;
+  if (gy != null && !isValidGregorianYear(gy)) {
+    throw new Error("invalid_birth_year");
+  }
+  if (jy != null && !isValidJalaliYear(jy)) {
+    throw new Error("invalid_birth_year");
+  }
+  if (!birthYearsCompatible(gy, jy)) {
+    throw new Error("birth_years_mismatch");
+  }
+
   const now = new Date().toISOString();
   const next = {
     Name: names.name,
     NameFa: names.nameFa,
     NameEn: names.nameEn,
     NameOriginal: names.nameOriginal,
-    PersonKind: params.personKind ?? existing.PersonKind,
+    PersonKind: personKind,
+    Roles: rolesJson,
+    Nationality: nationality,
+    BirthYearGregorian: gy,
+    BirthYearJalali: jy,
+    Residence:
+      params.residence !== undefined
+        ? params.residence.trim()
+        : existing.Residence,
     Notes:
       params.notes !== undefined ? params.notes.trim() : existing.Notes,
     PhotoPath:

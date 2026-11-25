@@ -4,10 +4,18 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Camera, ChevronDown, ChevronUp, Plus, Search } from "lucide-react";
 import { BookCountBadge } from "@/components/library/book-count-badge";
+import {
+  emptyPersonFormValues,
+  parseYearInput,
+  PersonFormFields,
+  type PersonFormValues,
+  validatePersonForm,
+} from "@/components/people/person-form-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { PERSON_KINDS, type PersonKind } from "@/lib/db/schema";
+import { countryLabel, DEFAULT_NATIONALITY } from "@/lib/catalogs/countries";
+import { rolesFromPerson } from "@/lib/catalogs/person-roles";
 import type { Messages } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -18,6 +26,11 @@ type PersonRow = {
   NameEn?: string;
   NameOriginal?: string;
   PersonKind: string;
+  Roles?: string;
+  Nationality?: string;
+  BirthYearGregorian?: number | null;
+  BirthYearJalali?: number | null;
+  Residence?: string;
   Notes: string;
   PhotoPath?: string | null;
   BookCount?: number;
@@ -28,8 +41,56 @@ type PersonBook = { BookID: string; Title: string; Author: string };
 function personKindLabel(kind: string, messages: Messages) {
   if (kind === "poet") return messages.personKindPoet;
   if (kind === "translator") return messages.personKindTranslator;
+  if (kind === "corrector") return messages.personKindCorrector;
+  if (kind === "compiler") return messages.personKindCompiler;
+  if (kind === "editor") return messages.personKindEditor;
   if (kind === "other") return messages.personKindOther;
   return messages.personKindAuthor;
+}
+
+function formFromPerson(person: PersonRow): PersonFormValues {
+  return {
+    name: person.NameFa || person.Name,
+    nameEn: person.NameEn || "",
+    nationality: person.Nationality || DEFAULT_NATIONALITY,
+    birthYearGregorian:
+      person.BirthYearGregorian != null
+        ? String(person.BirthYearGregorian)
+        : "",
+    birthYearJalali:
+      person.BirthYearJalali != null ? String(person.BirthYearJalali) : "",
+    residence: person.Residence || "",
+    roles: rolesFromPerson(person),
+    notes: person.Notes || "",
+  };
+}
+
+function payloadFromForm(values: PersonFormValues) {
+  const gy = parseYearInput(values.birthYearGregorian);
+  const jy = parseYearInput(values.birthYearJalali);
+  return {
+    name: values.name.trim(),
+    nameFa: values.name.trim(),
+    nameEn: values.nameEn.trim(),
+    roles: values.roles,
+    personKind: (values.roles[0] as PersonKind) || "author",
+    nationality: values.nationality || DEFAULT_NATIONALITY,
+    birthYearGregorian: gy,
+    birthYearJalali: jy,
+    residence: values.residence.trim(),
+    notes: values.notes.trim(),
+  };
+}
+
+function mapFormError(
+  code: string | null,
+  messages: Messages,
+): string | null {
+  if (!code) return null;
+  if (code === "name_required") return messages.personNameRequired;
+  if (code === "invalid_birth_year") return messages.personBirthYearInvalid;
+  if (code === "birth_years_mismatch") return messages.personBirthYearsMismatch;
+  return messages.personCreateError;
 }
 
 function PersonCard({
@@ -46,20 +107,15 @@ function PersonCard({
   const [books, setBooks] = useState<PersonBook[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [name, setName] = useState(person.NameFa || person.Name);
-  const [nameEn, setNameEn] = useState(person.NameEn || "");
-  const [nameOriginal, setNameOriginal] = useState(person.NameOriginal || "");
-  const [kind, setKind] = useState(person.PersonKind as PersonKind);
-  const [notes, setNotes] = useState(person.Notes);
+  const [error, setError] = useState<string | null>(null);
+  const [form, setForm] = useState<PersonFormValues>(() =>
+    formFromPerson(person),
+  );
   const [photoPath, setPhotoPath] = useState(person.PhotoPath ?? null);
   const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
-    setName(person.NameFa || person.Name);
-    setNameEn(person.NameEn || "");
-    setNameOriginal(person.NameOriginal || "");
-    setKind(person.PersonKind as PersonKind);
-    setNotes(person.Notes);
+    setForm(formFromPerson(person));
     setPhotoPath(person.PhotoPath ?? null);
   }, [person]);
 
@@ -81,21 +137,24 @@ function PersonCard({
   }
 
   async function save() {
+    const invalid = validatePersonForm(form);
+    if (invalid) {
+      setError(mapFormError(invalid, messages));
+      return;
+    }
     setBusy(true);
+    setError(null);
     try {
       const res = await fetch(`/api/people/${person.PersonID}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: name.trim(),
-          nameFa: name.trim(),
-          nameEn: nameEn.trim(),
-          nameOriginal: nameOriginal.trim(),
-          personKind: kind,
-          notes: notes.trim(),
-        }),
+        body: JSON.stringify(payloadFromForm(form)),
       });
-      if (!res.ok) return;
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setError(mapFormError(data.error ?? "create_failed", messages));
+        return;
+      }
       setEditing(false);
       onUpdated();
     } finally {
@@ -112,10 +171,7 @@ function PersonCard({
         method: "POST",
         body,
       });
-      const data = (await res.json()) as {
-        photoPath?: string;
-        person?: PersonRow;
-      };
+      const data = (await res.json()) as { photoPath?: string };
       if (res.ok && data.photoPath) {
         setPhotoPath(data.photoPath);
         onUpdated();
@@ -127,6 +183,8 @@ function PersonCard({
 
   const photoUrl = photoPath ? `/api/covers/${photoPath}` : null;
   const count = person.BookCount ?? 0;
+  const roles = rolesFromPerson(person);
+  const displayName = person.NameFa || person.Name;
 
   return (
     <article className="directory-card">
@@ -142,7 +200,7 @@ function PersonCard({
               // eslint-disable-next-line @next/next/no-img-element
               <img src={photoUrl} alt="" />
             ) : (
-              person.Name.slice(0, 1)
+              displayName.slice(0, 1)
             )}
           </span>
           <span className="directory-card__avatar-action">
@@ -168,45 +226,36 @@ function PersonCard({
         <div className="directory-card__main">
           {editing ? (
             <div className="directory-card__edit">
-              <Input
-                value={name}
-                maxLength={300}
-                onChange={(e) => setName(e.target.value)}
-                aria-label={messages.personNameFa}
-                placeholder={messages.personNameFa}
+              <PersonFormFields
+                values={form}
+                messages={messages}
+                disabled={busy}
+                onChange={(partial) =>
+                  setForm((prev) => ({ ...prev, ...partial }))
+                }
+                photoSlot={
+                  <label className="person-form__photo">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      disabled={uploading || busy}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) void uploadPhoto(file);
+                        e.target.value = "";
+                      }}
+                    />
+                    {photoUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={photoUrl} alt="" />
+                    ) : (
+                      <span>{messages.personPhoto}</span>
+                    )}
+                  </label>
+                }
               />
-              <Input
-                value={nameEn}
-                maxLength={300}
-                dir="ltr"
-                onChange={(e) => setNameEn(e.target.value)}
-                aria-label={messages.personNameEn}
-                placeholder={messages.personNameEn}
-              />
-              <Input
-                value={nameOriginal}
-                maxLength={300}
-                onChange={(e) => setNameOriginal(e.target.value)}
-                aria-label={messages.personNameOriginal}
-                placeholder={messages.personNameOriginal}
-              />
-              <select
-                className="scheme-select"
-                value={kind}
-                onChange={(e) => setKind(e.target.value as PersonKind)}
-              >
-                {PERSON_KINDS.map((k) => (
-                  <option key={k} value={k}>
-                    {personKindLabel(k, messages)}
-                  </option>
-                ))}
-              </select>
-              <Input
-                value={notes}
-                maxLength={2000}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder={messages.personNotes}
-              />
+              {error ? <p className="settings-card__error">{error}</p> : null}
               <div className="directory-card__edit-actions">
                 <Button
                   type="button"
@@ -223,11 +272,8 @@ function PersonCard({
                   disabled={busy}
                   onClick={() => {
                     setEditing(false);
-                    setName(person.NameFa || person.Name);
-                    setNameEn(person.NameEn || "");
-                    setNameOriginal(person.NameOriginal || "");
-                    setKind(person.PersonKind as PersonKind);
-                    setNotes(person.Notes);
+                    setError(null);
+                    setForm(formFromPerson(person));
                   }}
                 >
                   {messages.cancel}
@@ -237,18 +283,33 @@ function PersonCard({
           ) : (
             <>
               <div className="directory-card__title-row">
-                <h3 className="directory-card__name">{person.Name}</h3>
-                <span className="directory-card__badge">
-                  {personKindLabel(person.PersonKind, messages)}
-                </span>
+                <h3 className="directory-card__name">{displayName}</h3>
               </div>
-              {(person.NameEn || person.NameOriginal) ? (
-                <p className="directory-card__alt-names">
-                  {[person.NameOriginal, person.NameEn]
-                    .filter(Boolean)
+              {roles.length > 0 ? (
+                <p className="directory-card__roles">
+                  {roles
+                    .map((r) => personKindLabel(r, messages))
                     .join(" · ")}
                 </p>
               ) : null}
+              {person.NameEn ? (
+                <p className="directory-card__alt-names" dir="ltr">
+                  {person.NameEn}
+                </p>
+              ) : null}
+              <p className="directory-card__meta-line">
+                {[
+                  countryLabel(person.Nationality || DEFAULT_NATIONALITY),
+                  person.Residence?.trim() || null,
+                  person.BirthYearJalali != null
+                    ? `${person.BirthYearJalali}`
+                    : person.BirthYearGregorian != null
+                      ? String(person.BirthYearGregorian)
+                      : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
               {person.Notes.trim() ? (
                 <p className="directory-card__notes">{person.Notes}</p>
               ) : null}
@@ -314,11 +375,9 @@ export function PeoplePanel({ messages }: { messages: Messages }) {
   const [kind, setKind] = useState<"" | PersonKind>("");
   const [query, setQuery] = useState("");
   const [people, setPeople] = useState<PersonRow[]>([]);
-  const [name, setName] = useState("");
-  const [nameEn, setNameEn] = useState("");
-  const [nameOriginal, setNameOriginal] = useState("");
-  const [newKind, setNewKind] = useState<PersonKind>("author");
-  const [notes, setNotes] = useState("");
+  const [form, setForm] = useState<PersonFormValues>(emptyPersonFormValues);
+  const [pendingPhoto, setPendingPhoto] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
@@ -336,31 +395,48 @@ export function PeoplePanel({ messages }: { messages: Messages }) {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    if (!pendingPhoto) {
+      setPhotoPreview(null);
+      return;
+    }
+    const url = URL.createObjectURL(pendingPhoto);
+    setPhotoPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [pendingPhoto]);
+
   async function create() {
-    if (!name.trim()) return;
+    const invalid = validatePersonForm(form);
+    if (invalid) {
+      setError(mapFormError(invalid, messages));
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
       const res = await fetch("/api/people", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: name.trim(),
-          nameFa: name.trim(),
-          nameEn: nameEn.trim() || undefined,
-          nameOriginal: nameOriginal.trim() || undefined,
-          personKind: newKind,
-          notes: notes.trim() || undefined,
-        }),
+        body: JSON.stringify(payloadFromForm(form)),
       });
-      if (!res.ok) {
-        setError(messages.personCreateError);
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        person?: PersonRow;
+      };
+      if (!res.ok || !data.person) {
+        setError(mapFormError(data.error ?? "create_failed", messages));
         return;
       }
-      setName("");
-      setNameEn("");
-      setNameOriginal("");
-      setNotes("");
+      if (pendingPhoto) {
+        const body = new FormData();
+        body.append("file", pendingPhoto);
+        await fetch(`/api/people/${data.person.PersonID}/photo`, {
+          method: "POST",
+          body,
+        });
+      }
+      setForm(emptyPersonFormValues());
+      setPendingPhoto(null);
       setShowCreate(false);
       await load();
     } finally {
@@ -387,10 +463,7 @@ export function PeoplePanel({ messages }: { messages: Messages }) {
         <div className="directory-toolbar__filters" role="group">
           <button
             type="button"
-            className={cn(
-              "directory-chip",
-              kind === "" && "is-active",
-            )}
+            className={cn("directory-chip", kind === "" && "is-active")}
             onClick={() => setKind("")}
           >
             {messages.personFilterAll}
@@ -419,62 +492,34 @@ export function PeoplePanel({ messages }: { messages: Messages }) {
       {showCreate ? (
         <div className="directory-create">
           <h2 className="directory-create__title">{messages.personCreate}</h2>
-          <div className="directory-create__grid">
-            <div>
-              <Label htmlFor="person-name">{messages.personNameFa}</Label>
-              <Input
-                id="person-name"
-                value={name}
-                maxLength={300}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </div>
-            <div>
-              <Label htmlFor="person-name-en">{messages.personNameEn}</Label>
-              <Input
-                id="person-name-en"
-                value={nameEn}
-                maxLength={300}
-                dir="ltr"
-                onChange={(e) => setNameEn(e.target.value)}
-              />
-            </div>
-            <div>
-              <Label htmlFor="person-name-original">
-                {messages.personNameOriginal}
-              </Label>
-              <Input
-                id="person-name-original"
-                value={nameOriginal}
-                maxLength={300}
-                onChange={(e) => setNameOriginal(e.target.value)}
-              />
-            </div>
-            <div>
-              <Label htmlFor="person-kind">{messages.personKind}</Label>
-              <select
-                id="person-kind"
-                className="scheme-select"
-                value={newKind}
-                onChange={(e) => setNewKind(e.target.value as PersonKind)}
-              >
-                {PERSON_KINDS.map((k) => (
-                  <option key={k} value={k}>
-                    {personKindLabel(k, messages)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="directory-create__wide">
-              <Label htmlFor="person-notes">{messages.personNotes}</Label>
-              <Input
-                id="person-notes"
-                value={notes}
-                maxLength={2000}
-                onChange={(e) => setNotes(e.target.value)}
-              />
-            </div>
-          </div>
+          <PersonFormFields
+            values={form}
+            messages={messages}
+            disabled={busy}
+            onChange={(partial) =>
+              setForm((prev) => ({ ...prev, ...partial }))
+            }
+            photoSlot={
+              <label className="person-form__photo">
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  disabled={busy}
+                  onChange={(e) => {
+                    setPendingPhoto(e.target.files?.[0] ?? null);
+                    e.target.value = "";
+                  }}
+                />
+                {photoPreview ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={photoPreview} alt="" />
+                ) : (
+                  <span>{messages.personPhoto}</span>
+                )}
+              </label>
+            }
+          />
           {error ? <p className="settings-card__error">{error}</p> : null}
           <div className="directory-create__actions">
             <Button type="button" disabled={busy} onClick={() => void create()}>
@@ -484,7 +529,12 @@ export function PeoplePanel({ messages }: { messages: Messages }) {
               type="button"
               variant="ghost"
               disabled={busy}
-              onClick={() => setShowCreate(false)}
+              onClick={() => {
+                setShowCreate(false);
+                setError(null);
+                setForm(emptyPersonFormValues());
+                setPendingPhoto(null);
+              }}
             >
               {messages.cancel}
             </Button>

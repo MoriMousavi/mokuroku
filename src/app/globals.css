@@ -4584,6 +4584,95 @@ button.shelf-book.shelf-book--spine {
   margin-top: 0.85rem;
 }
 
+.person-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.person-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.person-form__field--hero .person-form__name-input {
+  min-height: 2.75rem;
+  font-size: 1.05rem;
+  font-weight: var(--font-weight-semibold);
+}
+
+.person-form__req {
+  margin-inline-start: 0.2rem;
+  color: var(--color-accent);
+  font-weight: var(--font-weight-semibold);
+}
+
+.person-form__row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+@media (max-width: 640px) {
+  .person-form__row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.person-form__textarea {
+  width: 100%;
+  border-radius: var(--radius);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-elevated);
+  padding: 0.65rem 0.75rem;
+  font: inherit;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  color: var(--color-foreground);
+  resize: vertical;
+  min-height: 5rem;
+}
+
+.person-form__textarea:focus-visible {
+  outline: none;
+  border-color: color-mix(in oklab, var(--color-accent) 42%, var(--color-border));
+  box-shadow: var(--shadow-focus);
+}
+
+.person-form__photo {
+  width: 5.5rem;
+  height: 5.5rem;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px dashed var(--color-border-strong);
+  background: color-mix(in oklab, var(--color-muted) 55%, transparent);
+  color: var(--color-muted-foreground);
+  font-size: var(--text-meta);
+  cursor: pointer;
+}
+
+.person-form__photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.directory-card__roles,
+.directory-card__meta-line {
+  margin: 0.2rem 0 0;
+  font-size: 0.8rem;
+  color: var(--color-muted-foreground);
+  line-height: 1.5;
+}
+
+.directory-card__roles {
+  color: var(--color-accent);
+  font-weight: var(--font-weight-medium);
+}
+
 .directory-empty {
   margin: 1.5rem 0;
   text-align: center;
