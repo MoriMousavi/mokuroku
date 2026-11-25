@@ -43,8 +43,10 @@ export type BookDetailView = {
   ShelfName: string | null;
   ShelfSchemeID: string | null;
   ReadingStatus: string;
+  UserRating: number | null;
   QueuePriority: number | null;
   PurchaseQueuePriority: number | null;
+  PurchasedDateTime?: string | null;
   Placements: BookPlacementView[];
   People?: BookPersonChip[];
   PublisherInfo?: {
@@ -83,6 +85,8 @@ type BibForm = {
 
 type ReadingForm = {
   readingStatus: "unread" | "reading" | "read";
+  userRating: number | null;
+  charactersEnabled: boolean;
   characters: string;
   plotSummary: string;
   readerTakeaways: string;
@@ -133,9 +137,12 @@ function toReadingForm(book: BookDetailView): ReadingForm {
     book.ReadingStatus === "read" || book.ReadingStatus === "reading"
       ? book.ReadingStatus
       : "unread";
+  const characters = book.Characters ?? "";
   return {
     readingStatus: status,
-    characters: book.Characters,
+    userRating: book.UserRating ?? null,
+    charactersEnabled: characters.trim().length > 0,
+    characters,
     plotSummary: book.PlotSummary,
     readerTakeaways: book.ReaderTakeaways,
   };
@@ -510,7 +517,10 @@ export function BookDetailSheet({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           readingStatus: readingForm.readingStatus,
-          characters: readingForm.characters,
+          userRating: readingForm.userRating,
+          characters: readingForm.charactersEnabled
+            ? readingForm.characters
+            : "",
           plotSummary: readingForm.plotSummary,
           readerTakeaways: readingForm.readerTakeaways,
         }),
@@ -973,18 +983,84 @@ export function BookDetailSheet({
                     {messages.bookDetailInPurchaseQueue}
                   </label>
                   <div className="book-sheet__edit-row">
-                    <Label>{messages.bookCharacters}</Label>
-                    <textarea
-                      className="book-sheet__textarea"
-                      rows={3}
-                      value={readingForm.characters}
+                    <Label>{messages.bookUserRating}</Label>
+                    <div className="book-sheet__rating" role="group">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button
+                          key={star}
+                          type="button"
+                          className={cn(
+                            "book-sheet__star",
+                            readingForm.userRating !== null &&
+                              star <= readingForm.userRating &&
+                              "is-active",
+                          )}
+                          aria-label={`${star}`}
+                          aria-pressed={readingForm.userRating === star}
+                          onClick={() =>
+                            setReadingForm((f) =>
+                              f
+                                ? {
+                                    ...f,
+                                    userRating:
+                                      f.userRating === star ? null : star,
+                                  }
+                                : f,
+                            )
+                          }
+                        >
+                          ★
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        className="shelf-board__action"
+                        onClick={() =>
+                          setReadingForm((f) =>
+                            f ? { ...f, userRating: null } : f,
+                          )
+                        }
+                      >
+                        {messages.bookUserRatingClear}
+                      </button>
+                    </div>
+                  </div>
+                  <label className="book-sheet__queue-toggle">
+                    <input
+                      type="checkbox"
+                      checked={readingForm.charactersEnabled}
                       onChange={(e) =>
                         setReadingForm((f) =>
-                          f ? { ...f, characters: e.target.value } : f,
+                          f
+                            ? {
+                                ...f,
+                                charactersEnabled: e.target.checked,
+                                characters: e.target.checked
+                                  ? f.characters
+                                  : "",
+                              }
+                            : f,
                         )
                       }
                     />
-                  </div>
+                    {messages.bookCharactersEnable}
+                  </label>
+                  {readingForm.charactersEnabled ? (
+                    <div className="book-sheet__edit-row">
+                      <Label>{messages.bookCharacters}</Label>
+                      <textarea
+                        className="book-sheet__textarea"
+                        rows={3}
+                        placeholder={messages.bookCharactersHint}
+                        value={readingForm.characters}
+                        onChange={(e) =>
+                          setReadingForm((f) =>
+                            f ? { ...f, characters: e.target.value } : f,
+                          )
+                        }
+                      />
+                    </div>
+                  ) : null}
                   <div className="book-sheet__edit-row">
                     <Label>{messages.bookPlotSummary}</Label>
                     <textarea

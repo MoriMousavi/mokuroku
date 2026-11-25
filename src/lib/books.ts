@@ -12,8 +12,8 @@ import {
 import { getOwnedShelfForUser, listSchemeShelves } from "@/lib/schemes";
 import { syncBookCredits } from "@/lib/credits";
 import {
-  ensurePlacementOnCreate,
   listPlacementsForBook,
+  placeBookAcrossOwnerLibraries,
   upsertBookPlacement,
 } from "@/lib/placements";
 import { listBookPeople } from "@/lib/people";
@@ -62,8 +62,10 @@ export type BookDetail = {
   ShelfName: string | null;
   ShelfSchemeID: string | null;
   ReadingStatus: string;
+  UserRating: number | null;
   QueuePriority: number | null;
   PurchaseQueuePriority: number | null;
+  PurchasedDateTime: string | null;
   Placements: import("@/lib/placements").BookPlacementView[];
   People: import("@/lib/people").BookPersonView[];
   PublisherInfo: {
@@ -441,8 +443,10 @@ export async function getBookDetailForUser(
     ShelfName: shelfName,
     ShelfSchemeID: shelfSchemeID,
     ReadingStatus: book.ReadingStatus ?? "unread",
+    UserRating: book.UserRating ?? null,
     QueuePriority: book.QueuePriority ?? null,
     PurchaseQueuePriority: book.PurchaseQueuePriority ?? null,
+    PurchasedDateTime: book.PurchasedDateTime ?? null,
     Placements: await listPlacementsForBook(book.BookID),
     People: await listBookPeople(book.BookID),
     PublisherInfo: publisherRow
@@ -511,6 +515,7 @@ export type UpdateBookFieldsInput = {
   plotSummary?: string;
   readerTakeaways?: string;
   readingStatus?: BookReadingStatus;
+  userRating?: number | null;
 };
 
 export async function updateBookFields(
@@ -544,6 +549,17 @@ export async function updateBookFields(
   if (!titles.title) throw new Error("title_required");
 
   const now = new Date().toISOString();
+  const nextReadingStatus = params.readingStatus ?? book.ReadingStatus;
+  const leaveReadingQueue = nextReadingStatus === "read";
+  let nextRating = book.UserRating ?? null;
+  if (params.userRating !== undefined) {
+    if (params.userRating === null) nextRating = null;
+    else {
+      const n = Math.round(params.userRating);
+      nextRating = n >= 1 && n <= 5 ? n : null;
+    }
+  }
+
   await db
     .update(books)
     .set({
@@ -599,7 +615,9 @@ export async function updateBookFields(
         params.readerTakeaways !== undefined
           ? params.readerTakeaways.trim()
           : book.ReaderTakeaways ?? "",
-      ReadingStatus: params.readingStatus ?? book.ReadingStatus,
+      ReadingStatus: nextReadingStatus,
+      UserRating: nextRating,
+      ...(leaveReadingQueue ? { QueuePriority: null } : {}),
       ModifiedBy: params.actorUserID,
       ModifiedDateTime: now,
     })
@@ -762,6 +780,11 @@ export async function updateBookReading(params: {
 
   if (params.readingStatus) {
     readingStatus = params.readingStatus;
+  }
+
+  // Finished books leave the reading queue automatically.
+  if (readingStatus === "read") {
+    queuePriority = null;
   }
 
   if (params.queue === "remove") {
@@ -956,6 +979,8 @@ export type CreateBookInput = {
   readingStatus?: BookReadingStatus;
   addToQueue?: boolean;
   addToPurchaseQueue?: boolean;
+  /** Extra placements across owner libraries (defaults resolve server-side). */
+  placements?: Array<{ libraryID: string; shelfID?: string | null }>;
 };
 
 export async function createBook(input: CreateBookInput): Promise<Book> {
@@ -1033,11 +1058,12 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     ModifiedDateTime: now,
   });
 
-  await ensurePlacementOnCreate({
+  await placeBookAcrossOwnerLibraries({
     bookID,
-    libraryID: input.libraryID,
-    shelfID: input.shelfID ?? null,
     actorUserID: input.actorUserID,
+    homeLibraryID: input.libraryID,
+    homeShelfID: input.shelfID ?? null,
+    placements: input.placements,
   });
 
   await syncBookCredits({
@@ -1124,15 +1150,19 @@ export async function listPurchaseQueue(libraryID: string): Promise<QueueBook[]>
 export async function updateBookPurchaseQueue(params: {
   bookID: string;
   actorUserID: string;
-  queue: "add" | "remove" | "up" | "down";
+  queue: "add" | "remove" | "up" | "down" | "bought";
 }): Promise<Book> {
   const book = await getOwnedBookForUser(params.actorUserID, params.bookID);
   if (!book) throw new Error("not_found");
   const now = new Date().toISOString();
   let purchasePriority = book.PurchaseQueuePriority ?? null;
+  let purchasedDateTime = book.PurchasedDateTime ?? null;
 
-  if (params.queue === "remove") {
+  if (params.queue === "remove" || params.queue === "bought") {
     purchasePriority = null;
+    if (params.queue === "bought") {
+      purchasedDateTime = now;
+    }
   } else if (params.queue === "add") {
     if (purchasePriority === null || purchasePriority === undefined) {
       const max = await db
@@ -1188,12 +1218,17 @@ export async function updateBookPurchaseQueue(params: {
     .update(books)
     .set({
       PurchaseQueuePriority: purchasePriority,
+      PurchasedDateTime: purchasedDateTime,
       ModifiedBy: params.actorUserID,
       ModifiedDateTime: now,
     })
     .where(eq(books.BookID, params.bookID));
 
-  return { ...book, PurchaseQueuePriority: purchasePriority };
+  return {
+    ...book,
+    PurchaseQueuePriority: purchasePriority,
+    PurchasedDateTime: purchasedDateTime,
+  };
 }
 
 export async function reorderQueue(params: {

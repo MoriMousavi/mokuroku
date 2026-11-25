@@ -31,7 +31,9 @@ export default async function PeoplePage() {
     >
       <section className="library-hero">
         <h1 className="library-hero__title">{messages.personTitle}</h1>
-        <p className="library-hero__meta">{messages.personSubtitle}</p>
+        {messages.personSubtitle ? (
+          <p className="library-hero__meta">{messages.personSubtitle}</p>
+        ) : null}
       </section>
       <PeoplePanel messages={messages} />
     </AppShell>

@@ -13,6 +13,7 @@ export type ShelfBookVisual = {
 };
 
 export const BOOK_DRAG_MIME = "application/x-soroush-book";
+const BOOK_DRAG_PREFIX = "soroush-book:";
 
 export type BookDragPayload = {
   bookID: string;
@@ -21,7 +22,6 @@ export type BookDragPayload = {
 
 type CoverTone = {
   className: string;
-  /** Relative luminance of the cover face (0–1). */
   luminance: number;
 };
 
@@ -46,7 +46,6 @@ function inkClass(luminance: number) {
   return luminance >= 0.38 ? "ink-dark" : "ink-light";
 }
 
-/** Fit title to available glyphs without leaving a dangling mid-word cut when possible. */
 function fitTitle(title: string, maxChars: number) {
   const t = title.trim().replace(/\s+/g, " ");
   if (t.length <= maxChars) return t;
@@ -58,7 +57,13 @@ function fitTitle(title: string, maxChars: number) {
 }
 
 export function parseBookDrag(dataTransfer: DataTransfer): BookDragPayload | null {
-  const raw = dataTransfer.getData(BOOK_DRAG_MIME);
+  const typed = dataTransfer.getData(BOOK_DRAG_MIME);
+  const plain = dataTransfer.getData("text/plain");
+  const raw =
+    typed ||
+    (plain.startsWith(BOOK_DRAG_PREFIX)
+      ? plain.slice(BOOK_DRAG_PREFIX.length)
+      : "");
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as BookDragPayload;
@@ -88,23 +93,48 @@ export function ShelfBooks({
   disabled?: boolean;
 }) {
   const didDragRef = useRef(false);
+  const dragFromIndex = useRef<number | null>(null);
 
   if (books.length === 0) {
-    return <div className="shelf-books shelf-books--empty" aria-hidden />;
+    return (
+      <div
+        className="shelf-books shelf-books--empty"
+        onDragOver={(e) => {
+          if (!onReorder || disabled) return;
+          e.preventDefault();
+          e.stopPropagation();
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (!onReorder || disabled) return;
+          const payload = parseBookDrag(e.dataTransfer);
+          if (!payload) return;
+          onReorder({
+            bookID: payload.bookID,
+            fromShelfID: payload.shelfID,
+            toShelfID: shelfID,
+            toIndex: 0,
+          });
+        }}
+      />
+    );
   }
 
   const dense = books.length > 4;
 
-  function startDrag(e: DragEvent, bookID: string) {
+  function startDrag(e: DragEvent, bookID: string, index: number) {
     if (disabled || !onReorder) {
       e.preventDefault();
       return;
     }
     didDragRef.current = true;
+    dragFromIndex.current = index;
     const payload: BookDragPayload = { bookID, shelfID };
+    const serialized = JSON.stringify(payload);
     e.dataTransfer.effectAllowed = "move";
-    e.dataTransfer.setData(BOOK_DRAG_MIME, JSON.stringify(payload));
-    e.dataTransfer.setData("text/plain", bookID);
+    e.dataTransfer.setData(BOOK_DRAG_MIME, serialized);
+    e.dataTransfer.setData("text/plain", `${BOOK_DRAG_PREFIX}${serialized}`);
   }
 
   function dropOnIndex(e: DragEvent, toIndex: number) {
@@ -137,7 +167,18 @@ export function ShelfBooks({
         return (
           <li
             key={book.BookID}
-            className="shelf-book-item"
+            className={cn(
+              "shelf-book-item",
+              onReorder && !disabled && "is-draggable",
+            )}
+            draggable={!!onReorder && !disabled}
+            onDragStart={(e) => startDrag(e, book.BookID, index)}
+            onDragEnd={() => {
+              dragFromIndex.current = null;
+              window.setTimeout(() => {
+                didDragRef.current = false;
+              }, 0);
+            }}
             onDragOver={(e) => {
               if (!onReorder || disabled) return;
               e.preventDefault();
@@ -146,8 +187,9 @@ export function ShelfBooks({
             }}
             onDrop={(e) => dropOnIndex(e, index)}
           >
-            <button
-              type="button"
+            <div
+              role="button"
+              tabIndex={0}
               className={cn(
                 "shelf-book",
                 dense ? "shelf-book--spine" : "shelf-book--cover",
@@ -156,18 +198,16 @@ export function ShelfBooks({
                 coverUrl && "has-photo",
                 coverUrl && "ink-light",
                 onSelectBook && "is-interactive",
-                onReorder && !disabled && "is-draggable",
               )}
               title={label}
               aria-label={label}
-              draggable={!!onReorder && !disabled}
-              onDragStart={(e) => startDrag(e, book.BookID)}
-              onDragEnd={() => {
-                window.setTimeout(() => {
-                  didDragRef.current = false;
-                }, 0);
-              }}
               onClick={() => {
+                if (didDragRef.current) return;
+                onSelectBook?.(book.BookID);
+              }}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" && e.key !== " ") return;
+                e.preventDefault();
                 if (didDragRef.current) return;
                 onSelectBook?.(book.BookID);
               }}
@@ -197,7 +237,7 @@ export function ShelfBooks({
                   {fitTitle(book.Title, 20)}
                 </span>
               )}
-            </button>
+            </div>
           </li>
         );
       })}

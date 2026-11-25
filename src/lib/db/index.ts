@@ -119,6 +119,8 @@ const bookAlters = [
   `ALTER TABLE Books ADD COLUMN TitleFa TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE Books ADD COLUMN TitleEn TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE Books ADD COLUMN TitleOriginal TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN UserRating INTEGER`,
+  `ALTER TABLE Books ADD COLUMN PurchasedDateTime TEXT`,
 ];
 for (const stmt of bookAlters) {
   try {

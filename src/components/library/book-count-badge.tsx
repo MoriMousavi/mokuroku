@@ -1,7 +1,7 @@
 import { toPersianDigits } from "@/lib/persian-digits";
 import { cn } from "@/lib/utils";
 
-/** Compact book-shaped mark with the count in the center — no «N کتاب» text. */
+/** Three books on a shelf + ochre count pill (matches product icon). */
 export function BookCountBadge({
   count,
   className,
@@ -9,7 +9,6 @@ export function BookCountBadge({
 }: {
   count: number;
   className?: string;
-  /** Accessible name, e.g. messages.libraryBookCount */
   label?: string;
 }) {
   const digits = toPersianDigits(count);
@@ -23,24 +22,34 @@ export function BookCountBadge({
     >
       <svg
         className="book-count-mark__svg"
-        viewBox="0 0 40 48"
+        viewBox="0 0 64 64"
         aria-hidden
         focusable="false"
       >
-        <path
-          className="book-count-mark__cover"
-          d="M6 4.5h22c2.5 0 4.5 2 4.5 4.5v30c0 2.5-2 4.5-4.5 4.5H6c-1.4 0-2.5-1.1-2.5-2.5V7c0-1.4 1.1-2.5 2.5-2.5z"
+        <rect
+          className="book-count-mark__plate"
+          x="4"
+          y="4"
+          width="56"
+          height="56"
+          rx="14"
         />
-        <path
-          className="book-count-mark__spine"
-          d="M6 4.5c1.4 0 2.5 1.1 2.5 2.5v31.5c0 1.4-1.1 2.5-2.5 2.5"
-        />
-        <path
-          className="book-count-mark__edge"
-          d="M28.5 7.5h2.2c1.2 0 2.2 1 2.2 2.2v25.6c0 1.2-1 2.2-2.2 2.2h-2.2"
-        />
+        {/* upright books */}
+        <rect className="book-count-mark__book" x="16" y="22" width="9" height="26" rx="1.5" />
+        <rect className="book-count-mark__book" x="27" y="20" width="9" height="28" rx="1.5" />
+        {/* leaning book */}
+        <g transform="rotate(14 42 34)">
+          <rect className="book-count-mark__book" x="37.5" y="18" width="9" height="28" rx="1.5" />
+          <rect className="book-count-mark__stripe" x="39.2" y="22" width="5.6" height="1.6" rx="0.6" />
+          <rect className="book-count-mark__stripe" x="39.2" y="25.2" width="5.6" height="1.6" rx="0.6" />
+        </g>
+        <rect className="book-count-mark__stripe" x="17.7" y="26" width="5.6" height="1.6" rx="0.6" />
+        <rect className="book-count-mark__stripe" x="17.7" y="29.2" width="5.6" height="1.6" rx="0.6" />
+        <rect className="book-count-mark__stripe" x="28.7" y="24" width="5.6" height="1.6" rx="0.6" />
+        <rect className="book-count-mark__stripe" x="28.7" y="27.2" width="5.6" height="1.6" rx="0.6" />
+        <rect className="book-count-mark__shelf" x="14" y="48" width="36" height="3.5" rx="1.75" />
       </svg>
-      <span className="book-count-mark__num" lang="fa">
+      <span className="book-count-mark__pill" lang="fa">
         {digits}
       </span>
     </span>

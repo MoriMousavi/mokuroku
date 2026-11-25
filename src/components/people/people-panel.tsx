@@ -370,7 +370,9 @@ export function PeoplePanel({ messages }: { messages: Messages }) {
 
   return (
     <div className="directory-panel">
-      <p className="directory-panel__hint">{messages.personDirectoryHint}</p>
+      {messages.personDirectoryHint ? (
+        <p className="directory-panel__hint">{messages.personDirectoryHint}</p>
+      ) : null}
 
       <div className="directory-toolbar">
         <div className="directory-toolbar__search">

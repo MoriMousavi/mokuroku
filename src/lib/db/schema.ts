@@ -123,10 +123,14 @@ export const books = sqliteTable("Books", {
   EnrichmentSource: text("EnrichmentSource").notNull().default(""),
   ShelfID: text("ShelfID"),
   ReadingStatus: text("ReadingStatus").notNull().default("unread"),
+  /** User star rating 1–5; null = unrated. */
+  UserRating: integer("UserRating"),
   /** Reading queue priority; null = not in reading queue. */
   QueuePriority: integer("QueuePriority"),
   /** Purchase queue priority; null = not in purchase queue. */
   PurchaseQueuePriority: integer("PurchaseQueuePriority"),
+  /** When set, book left the purchase queue as bought. */
+  PurchasedDateTime: text("PurchasedDateTime"),
   IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),

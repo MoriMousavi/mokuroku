@@ -294,7 +294,9 @@ export function PublishersPanel({ messages }: { messages: Messages }) {
 
   return (
     <div className="directory-panel">
-      <p className="directory-panel__hint">{messages.publisherDirectoryHint}</p>
+      {messages.publisherDirectoryHint ? (
+        <p className="directory-panel__hint">{messages.publisherDirectoryHint}</p>
+      ) : null}
 
       <div className="directory-toolbar">
         <div className="directory-toolbar__search">

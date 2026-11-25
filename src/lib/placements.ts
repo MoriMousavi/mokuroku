@@ -332,3 +332,62 @@ export async function ensurePlacementOnCreate(params: {
     ModifiedDateTime: now,
   });
 }
+
+/** First shelf of the library's default scheme (creates defaults if needed). */
+export async function resolveDefaultShelfID(
+  libraryID: string,
+  actorUserID: string,
+): Promise<string | null> {
+  const { ensureDefaultScheme, listSchemeShelves } = await import(
+    "@/lib/schemes"
+  );
+  const scheme = await ensureDefaultScheme(libraryID, actorUserID);
+  const rows = await listSchemeShelves(scheme.ShelfSchemeID);
+  return rows[0]?.ShelfID ?? null;
+}
+
+/**
+ * Place a newly created book on every owner library.
+ * Explicit shelfIDs win; otherwise default scheme + first/default shelf.
+ */
+export async function placeBookAcrossOwnerLibraries(params: {
+  bookID: string;
+  actorUserID: string;
+  homeLibraryID: string;
+  homeShelfID: string | null;
+  placements?: Array<{ libraryID: string; shelfID?: string | null }>;
+}) {
+  const { listOwnerLibraries } = await import("@/lib/libraries");
+  const ownerLibs = await listOwnerLibraries(params.actorUserID);
+  const overrides = new Map(
+    (params.placements ?? []).map((p) => [p.libraryID, p.shelfID]),
+  );
+
+  for (const lib of ownerLibs) {
+    const hasOverride = overrides.has(lib.LibraryID);
+    let shelfID: string | null;
+    if (lib.LibraryID === params.homeLibraryID && !hasOverride) {
+      shelfID =
+        params.homeShelfID ??
+        (await resolveDefaultShelfID(lib.LibraryID, params.actorUserID));
+    } else if (hasOverride) {
+      const raw = overrides.get(lib.LibraryID);
+      shelfID =
+        raw === undefined || raw === null || raw === ""
+          ? await resolveDefaultShelfID(lib.LibraryID, params.actorUserID)
+          : raw;
+    } else {
+      shelfID = await resolveDefaultShelfID(
+        lib.LibraryID,
+        params.actorUserID,
+      );
+    }
+
+    await upsertBookPlacement({
+      actorUserID: params.actorUserID,
+      bookID: params.bookID,
+      libraryID: lib.LibraryID,
+      shelfID,
+    });
+  }
+}

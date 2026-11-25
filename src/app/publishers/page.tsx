@@ -30,7 +30,9 @@ export default async function PublishersPage() {
     >
       <section className="library-hero">
         <h1 className="library-hero__title">{messages.publisherTitle}</h1>
-        <p className="library-hero__meta">{messages.publisherSubtitle}</p>
+        {messages.publisherSubtitle ? (
+          <p className="library-hero__meta">{messages.publisherSubtitle}</p>
+        ) : null}
       </section>
       <PublishersPanel messages={messages} />
     </AppShell>

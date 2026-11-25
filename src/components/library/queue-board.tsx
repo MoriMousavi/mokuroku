@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useState, type DragEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { GripVertical, LayoutGrid, List, ListOrdered } from "lucide-react";
@@ -66,7 +66,7 @@ export function QueueBoard({
       });
       if (!res.ok) return;
       await refresh();
-      if (body.readingStatus !== undefined) router.refresh();
+      router.refresh();
     } finally {
       setBusy(false);
     }
@@ -87,11 +87,27 @@ export function QueueBoard({
     }
   }
 
+  function startDrag(e: DragEvent, index: number) {
+    if (busy) {
+      e.preventDefault();
+      return;
+    }
+    setDragIndex(index);
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", String(index));
+  }
+
   function onDrop(targetIndex: number) {
-    if (dragIndex === null || dragIndex === targetIndex) return;
+    if (dragIndex === null || dragIndex === targetIndex) {
+      setDragIndex(null);
+      return;
+    }
     const next = [...items];
     const [moved] = next.splice(dragIndex, 1);
-    if (!moved) return;
+    if (!moved) {
+      setDragIndex(null);
+      return;
+    }
     next.splice(targetIndex, 0, moved);
     setItems(next);
     setDragIndex(null);
@@ -100,6 +116,65 @@ export function QueueBoard({
 
   const queueField =
     kind === "purchase" ? { purchaseQueue: "remove" } : { queue: "remove" };
+
+  function renderActions(item: QueueItem) {
+    return (
+      <div className="queue-board__actions">
+        <button
+          type="button"
+          className="shelf-board__action"
+          disabled={busy}
+          onClick={() => void patch(item.BookID, queueField)}
+        >
+          {messages.readingRemoveFromQueue}
+        </button>
+        {kind === "purchase" ? (
+          <button
+            type="button"
+            className="shelf-board__action"
+            disabled={busy}
+            onClick={() =>
+              void patch(item.BookID, { purchaseQueue: "bought" })
+            }
+          >
+            {messages.purchaseMarkBought}
+          </button>
+        ) : null}
+        {kind === "reading" ? (
+          <select
+            className="reading-status-select"
+            value={item.ReadingStatus}
+            disabled={busy}
+            aria-label={messages.bookReadingStatus}
+            onChange={(e) =>
+              void patch(item.BookID, {
+                readingStatus: e.target.value,
+              })
+            }
+          >
+            <option value="unread">{messages.readingStatusUnread}</option>
+            <option value="reading">{messages.readingStatusReading}</option>
+            <option value="read">{messages.readingStatusRead}</option>
+          </select>
+        ) : null}
+      </div>
+    );
+  }
+
+  function renderStatus(item: QueueItem) {
+    if (kind !== "reading") return null;
+    return (
+      <span
+        className={cn(
+          "reading-status",
+          item.ReadingStatus === "read" && "is-read",
+          item.ReadingStatus === "reading" && "is-reading",
+        )}
+      >
+        {statusLabel(item.ReadingStatus, messages)}
+      </span>
+    );
+  }
 
   return (
     <section className="queue-board" aria-label={title}>
@@ -151,40 +226,38 @@ export function QueueBoard({
                 "queue-board__card",
                 dragIndex === index && "is-dragging",
               )}
-              draggable={!busy}
-              onDragStart={() => setDragIndex(index)}
-              onDragEnd={() => setDragIndex(null)}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={() => onDrop(index)}
+              onDragOver={(e) => {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                onDrop(index);
+              }}
             >
-              <span className="queue-board__rank">{index + 1}</span>
-              <GripVertical size={14} className="queue-board__grip" aria-hidden />
+              <div className="queue-board__card-top">
+                <span className="queue-board__rank">{index + 1}</span>
+                <button
+                  type="button"
+                  className="queue-board__grip"
+                  aria-label={messages.queueDragHint}
+                  draggable={!busy}
+                  onDragStart={(e) => startDrag(e, index)}
+                  onDragEnd={() => setDragIndex(null)}
+                >
+                  <GripVertical size={14} aria-hidden />
+                </button>
+              </div>
               <Link
                 href={`/?openBook=${encodeURIComponent(item.BookID)}`}
                 className="queue-board__link"
+                draggable={false}
               >
                 <span className="queue-board__book">{item.Title}</span>
                 <span className="queue-board__author">{item.Author}</span>
               </Link>
-              {kind === "reading" ? (
-                <span
-                  className={cn(
-                    "reading-status",
-                    item.ReadingStatus === "read" && "is-read",
-                    item.ReadingStatus === "reading" && "is-reading",
-                  )}
-                >
-                  {statusLabel(item.ReadingStatus, messages)}
-                </span>
-              ) : null}
-              <button
-                type="button"
-                className="shelf-board__action"
-                disabled={busy}
-                onClick={() => void patch(item.BookID, queueField)}
-              >
-                {messages.readingRemoveFromQueue}
-              </button>
+              {renderStatus(item)}
+              {renderActions(item)}
             </li>
           ))}
         </ul>
@@ -197,65 +270,38 @@ export function QueueBoard({
                 "queue-board__item",
                 dragIndex === index && "is-dragging",
               )}
-              draggable={!busy}
-              onDragStart={() => setDragIndex(index)}
-              onDragEnd={() => setDragIndex(null)}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={() => onDrop(index)}
+              onDragOver={(e) => {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                onDrop(index);
+              }}
             >
               <span className="queue-board__rank">{index + 1}</span>
-              <GripVertical size={14} className="queue-board__grip" aria-hidden />
+              <button
+                type="button"
+                className="queue-board__grip"
+                aria-label={messages.queueDragHint}
+                draggable={!busy}
+                onDragStart={(e) => startDrag(e, index)}
+                onDragEnd={() => setDragIndex(null)}
+              >
+                <GripVertical size={14} aria-hidden />
+              </button>
               <div className="queue-board__body">
                 <Link
                   href={`/?openBook=${encodeURIComponent(item.BookID)}`}
                   className="queue-board__link"
+                  draggable={false}
                 >
                   <p className="queue-board__book">{item.Title}</p>
                   <p className="queue-board__author">{item.Author}</p>
                 </Link>
               </div>
-              {kind === "reading" ? (
-                <span
-                  className={cn(
-                    "reading-status",
-                    item.ReadingStatus === "read" && "is-read",
-                    item.ReadingStatus === "reading" && "is-reading",
-                  )}
-                >
-                  {statusLabel(item.ReadingStatus, messages)}
-                </span>
-              ) : null}
-              <div className="queue-board__actions">
-                <button
-                  type="button"
-                  className="shelf-board__action"
-                  disabled={busy}
-                  onClick={() => void patch(item.BookID, queueField)}
-                >
-                  {messages.readingRemoveFromQueue}
-                </button>
-                {kind === "reading" ? (
-                  <select
-                    className="reading-status-select"
-                    value={item.ReadingStatus}
-                    disabled={busy}
-                    aria-label={messages.bookReadingStatus}
-                    onChange={(e) =>
-                      void patch(item.BookID, {
-                        readingStatus: e.target.value,
-                      })
-                    }
-                  >
-                    <option value="unread">
-                      {messages.readingStatusUnread}
-                    </option>
-                    <option value="reading">
-                      {messages.readingStatusReading}
-                    </option>
-                    <option value="read">{messages.readingStatusRead}</option>
-                  </select>
-                ) : null}
-              </div>
+              {renderStatus(item)}
+              {renderActions(item)}
             </li>
           ))}
         </ol>

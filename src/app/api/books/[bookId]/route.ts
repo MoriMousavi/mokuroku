@@ -18,12 +18,14 @@ import {
 type RouteContext = { params: Promise<{ bookId: string }> };
 
 const queueAction = z.enum(["add", "remove", "up", "down"]);
+const purchaseQueueAction = z.enum(["add", "remove", "up", "down", "bought"]);
 
 const bodySchema = z
   .object({
     readingStatus: z.enum(BOOK_READING_STATUSES).optional(),
     queue: queueAction.optional(),
-    purchaseQueue: queueAction.optional(),
+    purchaseQueue: purchaseQueueAction.optional(),
+    userRating: z.union([z.number().int().min(1).max(5), z.null()]).optional(),
     shelfID: z.union([z.string().uuid(), z.null()]).optional(),
     placement: z
       .object({
@@ -72,7 +74,8 @@ const bodySchema = z
       v.workKind !== undefined ||
       v.characters !== undefined ||
       v.plotSummary !== undefined ||
-      v.readerTakeaways !== undefined,
+      v.readerTakeaways !== undefined ||
+      v.userRating !== undefined,
     { message: "empty" },
   );
 
@@ -184,7 +187,8 @@ export async function PATCH(request: Request, context: RouteContext) {
       data.characters !== undefined ||
       data.plotSummary !== undefined ||
       data.readerTakeaways !== undefined ||
-      data.readingStatus !== undefined;
+      data.readingStatus !== undefined ||
+      data.userRating !== undefined;
 
     if (hasFields && data.queue === undefined) {
       const book = await updateBookFields({
@@ -207,6 +211,7 @@ export async function PATCH(request: Request, context: RouteContext) {
         plotSummary: data.plotSummary,
         readerTakeaways: data.readerTakeaways,
         readingStatus: data.readingStatus,
+        userRating: data.userRating,
       });
       return NextResponse.json({ ok: true, book });
     }

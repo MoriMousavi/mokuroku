@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -28,6 +29,7 @@ export function LibrarySearch({
     matchAuthor: string;
   };
 }) {
+  const router = useRouter();
   const listId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -38,6 +40,17 @@ export function LibrarySearch({
   const [results, setResults] = useState<SearchHit[]>([]);
   const trimmed = query.trim();
   const visible = trimmed.length > 0 ? results : [];
+
+  function openBook(hit: SearchHit) {
+    setQuery(hit.Title);
+    setOpen(false);
+    // Home (`/`) hosts the default library; other libraries use `/libraries/:id`.
+    const target =
+      activeLibraryID && hit.LibraryID === activeLibraryID
+        ? `/?openBook=${encodeURIComponent(hit.BookID)}`
+        : `/libraries/${encodeURIComponent(hit.LibraryID)}?openBook=${encodeURIComponent(hit.BookID)}`;
+    router.push(target);
+  }
 
   useEffect(() => {
     if (autoFocus) inputRef.current?.focus();
@@ -138,10 +151,7 @@ export function LibrarySearch({
               role="option"
               aria-selected={false}
               className="lib-search__hit"
-              onClick={() => {
-                setQuery(hit.Title);
-                setOpen(false);
-              }}
+              onClick={() => openBook(hit)}
             >
               <span className="lib-search__title">{hit.Title}</span>
               <span className="lib-search__meta">

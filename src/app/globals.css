@@ -1151,48 +1151,50 @@ button {
 
 .book-count-mark {
   position: relative;
-  display: inline-grid;
-  place-items: center;
-  width: 1.85rem;
-  height: 2.2rem;
+  display: inline-block;
+  width: 2.35rem;
+  height: 2.35rem;
   flex: 0 0 auto;
-  color: var(--color-accent);
+  vertical-align: middle;
 }
 
 .book-count-mark__svg {
-  position: absolute;
-  inset: 0;
+  display: block;
   width: 100%;
   height: 100%;
 }
 
-.book-count-mark__cover {
-  fill: rgba(255, 252, 248, 0.95);
-  stroke: rgba(135, 63, 69, 0.55);
-  stroke-width: 1.4;
+.book-count-mark__plate {
+  fill: #f3ebe0;
 }
 
-.book-count-mark__spine {
-  fill: none;
-  stroke: rgba(135, 63, 69, 0.4);
-  stroke-width: 1.2;
+.book-count-mark__book {
+  fill: #1f2a44;
 }
 
-.book-count-mark__edge {
-  fill: none;
-  stroke: rgba(135, 63, 69, 0.28);
-  stroke-width: 1;
+.book-count-mark__stripe {
+  fill: #f3ebe0;
 }
 
-.book-count-mark__num {
-  position: relative;
-  z-index: 1;
-  font-size: 0.72rem;
+.book-count-mark__shelf {
+  fill: #1f2a44;
+}
+
+.book-count-mark__pill {
+  position: absolute;
+  top: -0.15rem;
+  inset-inline-end: -0.45rem;
+  min-width: 1.35rem;
+  padding: 0.12rem 0.38rem;
+  border-radius: 999px;
+  background: #c9922e;
+  color: #fff;
+  font-size: 0.68rem;
   font-weight: var(--font-weight-bold);
-  color: var(--color-primary);
-  line-height: 1;
+  line-height: 1.15;
+  text-align: center;
   font-variant-numeric: tabular-nums;
-  margin-top: 0.12rem;
+  box-shadow: 0 1px 2px rgba(40, 40, 36, 0.18);
 }
 
 .directory-card__alt-names {
@@ -1235,12 +1237,18 @@ button {
   color: var(--color-muted-foreground);
 }
 
+.shelf-book-item.is-draggable,
 .shelf-book.is-draggable {
   cursor: grab;
 }
 
+.shelf-book-item.is-draggable:active,
 .shelf-book.is-draggable:active {
   cursor: grabbing;
+}
+
+.shelf-book-item.is-draggable .shelf-book {
+  cursor: inherit;
 }
 
 .queue-board__count {
@@ -1307,7 +1315,8 @@ button {
   align-items: flex-end;
 }
 
-button.shelf-book {
+button.shelf-book,
+div.shelf-book {
   appearance: none;
   border: none;
   cursor: pointer;
@@ -2301,9 +2310,73 @@ button.shelf-book.shelf-book--spine {
 }
 
 .queue-board__grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
   color: var(--color-muted-foreground);
   flex-shrink: 0;
   cursor: grab;
+}
+
+.queue-board__grip:active {
+  cursor: grabbing;
+}
+
+.queue-board__card-top {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.book-sheet__rating {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.book-sheet__star {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0.1rem 0.2rem;
+  font-size: 1.25rem;
+  line-height: 1;
+  color: rgba(40, 40, 36, 0.28);
+  cursor: pointer;
+}
+
+.book-sheet__star.is-active {
+  color: #c4a035;
+}
+
+.add-book__lib-list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.add-book__lib-row {
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-muted);
+}
+
+.add-book__lib-name {
+  margin: 0 0 0.55rem;
+  font-size: 0.92rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-primary);
 }
 
 .queue-board__body {
