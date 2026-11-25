@@ -8,6 +8,7 @@ import {
   parseBookDrag,
   type ShelfBookVisual,
 } from "@/components/library/shelf-books";
+import { BookCountBadge } from "@/components/library/book-count-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -405,7 +406,13 @@ export function SchemePanel({
                     <GripVertical size={16} strokeWidth={2} />
                   </button>
                   <div className="shelf-board__main">
-                    <h3 className="shelf-board__name">{shelf.Name}</h3>
+                    <div className="shelf-board__title-row">
+                      <h3 className="shelf-board__name">{shelf.Name}</h3>
+                      <BookCountBadge
+                        count={shelfBooks.length}
+                        label={messages.shelfBookCount}
+                      />
+                    </div>
                   </div>
                   {!shelf.ShelfID.startsWith("temp-") ? (
                     <Link

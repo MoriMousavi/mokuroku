@@ -15,7 +15,7 @@ export async function listBookLists(
 ): Promise<BookList[]> {
   const lib = await getOwnedLibrary(ownerUserID, libraryID);
   if (!lib) throw new Error("not_found");
-  await ensureDefaultBookLists(ownerUserID, libraryID);
+  // Reading/purchase "lists" are the queues on /reading — not BookList rows.
   return db
     .select()
     .from(bookLists)
@@ -23,50 +23,6 @@ export async function listBookLists(
       and(eq(bookLists.LibraryID, libraryID), eq(bookLists.IsActive, true)),
     )
     .orderBy(asc(bookLists.CreatedDateTime));
-}
-
-const DEFAULT_LISTS: Array<{ name: string; listKind: string }> = [
-  { name: "فهرست مطالعه", listKind: "reading" },
-  { name: "فهرست خرید", listKind: "purchase" },
-];
-
-/** Ensure purchase + reading lists exist for the library. */
-export async function ensureDefaultBookLists(
-  ownerUserID: string,
-  libraryID: string,
-): Promise<void> {
-  const lib = await getOwnedLibrary(ownerUserID, libraryID);
-  if (!lib) return;
-
-  const existing = await db
-    .select({
-      BookListID: bookLists.BookListID,
-      Name: bookLists.Name,
-      ListKind: bookLists.ListKind,
-    })
-    .from(bookLists)
-    .where(
-      and(eq(bookLists.LibraryID, libraryID), eq(bookLists.IsActive, true)),
-    );
-
-  for (const def of DEFAULT_LISTS) {
-    const found = existing.find(
-      (row) =>
-        row.ListKind === def.listKind ||
-        row.Name.trim() === def.name ||
-        (def.listKind === "reading" &&
-          /مطالعه|reading/i.test(row.Name)) ||
-        (def.listKind === "purchase" &&
-          /خرید|purchase|buy/i.test(row.Name)),
-    );
-    if (found) continue;
-    await createBookList({
-      ownerUserID,
-      libraryID,
-      name: def.name,
-      listKind: def.listKind,
-    });
-  }
 }
 
 export async function createBookList(params: {

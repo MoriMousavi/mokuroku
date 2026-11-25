@@ -1124,6 +1124,26 @@ button {
   gap: 0.35rem;
 }
 
+.shelf-board__title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.55rem;
+  min-width: 0;
+  width: 100%;
+}
+
+.shelf-board__title-row .book-count-mark {
+  width: 1.85rem;
+  height: 1.85rem;
+}
+
+.shelf-board__title-row .book-count-mark__pill {
+  font-size: 0.62rem;
+  min-width: 1.15rem;
+  padding: 0.08rem 0.3rem;
+}
+
 .shelf-board__name {
   margin: 0;
   font-size: 1.05rem;
@@ -1210,6 +1230,37 @@ button {
   min-width: 0;
 }
 
+.library-hero__title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 0.75rem;
+  min-width: 0;
+}
+
+.library-hero__title-row .library-hero__title {
+  flex: 0 1 auto;
+}
+
+.list-all-books__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.list-all-books__head .settings-card__title {
+  margin: 0;
+}
+
+.settings-card__hint {
+  margin: 0.45rem 0 0;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: var(--color-muted-foreground);
+}
+
 .library-hero__meta-line {
   display: flex;
   flex-wrap: wrap;
@@ -1225,10 +1276,27 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
-.library-hero__scheme {
+.library-hero__scheme,
+.library-hero__scheme-tag {
   margin: 0;
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   color: var(--color-muted-foreground);
+}
+
+.library-hero__scheme-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.22rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid rgba(40, 40, 36, 0.12);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--color-primary);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.2;
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .shelf-rail__hint {

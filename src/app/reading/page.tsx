@@ -2,7 +2,6 @@ import { auth } from "@/lib/auth";
 import { t } from "@/lib/i18n";
 import {
   ensureLibraryCatalog,
-  listLibraryBooks,
   listPurchaseQueue,
   listReadingQueue,
 } from "@/lib/books";
@@ -10,7 +9,6 @@ import { ensureDefaultLibrary, listOwnerLibraries } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
 import { ensureDefaultScheme, listLibrarySchemes } from "@/lib/schemes";
 import { AppShell } from "@/components/layout/app-shell";
-import { BookCatalog } from "@/components/library/book-catalog";
 import { QueueBoard } from "@/components/library/queue-board";
 import { redirect } from "next/navigation";
 
@@ -43,10 +41,9 @@ export default async function ReadingPage() {
     defaultScheme.ShelfSchemeID,
   );
 
-  const [readingQueue, purchaseQueue, catalog] = await Promise.all([
+  const [readingQueue, purchaseQueue] = await Promise.all([
     listReadingQueue(defaultLibrary.LibraryID),
     listPurchaseQueue(defaultLibrary.LibraryID),
-    listLibraryBooks(defaultLibrary.LibraryID),
   ]);
 
   return (
@@ -77,11 +74,6 @@ export default async function ReadingPage() {
           libraryID={defaultLibrary.LibraryID}
           kind="purchase"
           initialItems={purchaseQueue}
-          messages={messages}
-        />
-        <BookCatalog
-          libraryID={defaultLibrary.LibraryID}
-          initialItems={catalog}
           messages={messages}
         />
       </div>

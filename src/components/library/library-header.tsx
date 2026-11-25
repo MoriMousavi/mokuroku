@@ -233,16 +233,18 @@ export function LibraryHeader({
           </div>
         ) : (
           <div className="library-hero__title-wrap">
-            <h1 className="library-hero__title">{name}</h1>
-            <p className="library-hero__meta-line">
+            <div className="library-hero__title-row">
+              <h1 className="library-hero__title">{name}</h1>
               <BookCountBadge
                 count={bookCount}
                 label={messages.libraryBookCount}
               />
               {activeScheme ? (
-                <span className="library-hero__scheme">{activeScheme.Name}</span>
+                <span className="library-hero__scheme-tag">
+                  {activeScheme.Name}
+                </span>
               ) : null}
-            </p>
+            </div>
           </div>
         )}
 
