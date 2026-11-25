@@ -1,0 +1,130 @@
+import { randomUUID } from "node:crypto";
+import { and, asc, eq, like } from "drizzle-orm";
+import { BUILTIN_BOOKSTORE_NAMES } from "@/lib/catalogs/bookstores";
+import { db } from "@/lib/db";
+import { bookstores, type Bookstore } from "@/lib/db/schema";
+
+export { BUILTIN_BOOKSTORE_NAMES };
+
+export async function ensureBuiltinBookstores(
+  ownerUserID: string,
+): Promise<void> {
+  for (const name of BUILTIN_BOOKSTORE_NAMES) {
+    const existing = await db
+      .select({ BookstoreID: bookstores.BookstoreID })
+      .from(bookstores)
+      .where(
+        and(
+          eq(bookstores.OwnerUserID, ownerUserID),
+          eq(bookstores.IsActive, true),
+          eq(bookstores.Name, name),
+        ),
+      )
+      .limit(1)
+      .then((rows) => rows[0]);
+    if (existing) continue;
+    const now = new Date().toISOString();
+    await db.insert(bookstores).values({
+      BookstoreID: randomUUID(),
+      OwnerUserID: ownerUserID,
+      Name: name,
+      Notes: "",
+      IsBuiltin: true,
+      IsActive: true,
+      CreatedBy: ownerUserID,
+      CreatedDateTime: now,
+      ModifiedBy: ownerUserID,
+      ModifiedDateTime: now,
+    });
+  }
+}
+
+export async function listBookstoresForUser(
+  ownerUserID: string,
+  query?: string,
+): Promise<Bookstore[]> {
+  await ensureBuiltinBookstores(ownerUserID);
+
+  const clauses = [
+    eq(bookstores.OwnerUserID, ownerUserID),
+    eq(bookstores.IsActive, true),
+  ];
+  if (query?.trim()) {
+    clauses.push(like(bookstores.Name, `%${query.trim()}%`));
+  }
+
+  const rows = await db
+    .select()
+    .from(bookstores)
+    .where(and(...clauses))
+    .orderBy(asc(bookstores.Name));
+
+  // Built-ins first, then alphabetical among the rest (SQL already alpha;
+  // re-sort so builtins lead).
+  const builtin = new Set<string>(BUILTIN_BOOKSTORE_NAMES);
+  return [...rows].sort((a, b) => {
+    const aB = builtin.has(a.Name) ? 0 : 1;
+    const bB = builtin.has(b.Name) ? 0 : 1;
+    if (aB !== bB) return aB - bB;
+    return a.Name.localeCompare(b.Name, "fa");
+  });
+}
+
+export async function createBookstore(params: {
+  ownerUserID: string;
+  name: string;
+  notes?: string;
+  isBuiltin?: boolean;
+}): Promise<Bookstore> {
+  const name = params.name.trim();
+  if (!name) throw new Error("name_required");
+  const now = new Date().toISOString();
+  const row: Bookstore = {
+    BookstoreID: randomUUID(),
+    OwnerUserID: params.ownerUserID,
+    Name: name,
+    Notes: (params.notes ?? "").trim(),
+    IsBuiltin: params.isBuiltin ?? false,
+    IsActive: true,
+    CreatedBy: params.ownerUserID,
+    CreatedDateTime: now,
+    ModifiedBy: params.ownerUserID,
+    ModifiedDateTime: now,
+  };
+  await db.insert(bookstores).values(row);
+  return row;
+}
+
+export async function ensureBookstoreByName(params: {
+  ownerUserID: string;
+  name: string;
+}): Promise<Bookstore> {
+  const name = params.name.trim();
+  if (!name) throw new Error("name_required");
+
+  await ensureBuiltinBookstores(params.ownerUserID);
+
+  const existing = await db
+    .select()
+    .from(bookstores)
+    .where(
+      and(
+        eq(bookstores.OwnerUserID, params.ownerUserID),
+        eq(bookstores.IsActive, true),
+        eq(bookstores.Name, name),
+      ),
+    )
+    .limit(1)
+    .then((rows) => rows[0]);
+
+  if (existing) return existing;
+
+  const isBuiltin = (BUILTIN_BOOKSTORE_NAMES as readonly string[]).includes(
+    name,
+  );
+  return createBookstore({
+    ownerUserID: params.ownerUserID,
+    name,
+    isBuiltin,
+  });
+}

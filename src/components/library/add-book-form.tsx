@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BookLanguageFields } from "@/components/library/book-language-fields";
+import { BookstoreSelect } from "@/components/library/bookstore-select";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { JalaliDatePicker } from "@/components/ui/jalali-date-picker";
 import { MultiChipSelect } from "@/components/ui/multi-chip-select";
@@ -99,6 +100,7 @@ type FormState = {
   trimSize: string;
   pageCount: string;
   acquiredDate: string;
+  bookstore: string;
   storageLocation: string;
   physicalCondition: string;
   personalNote: string;
@@ -241,6 +243,7 @@ export function AddBookForm({
     trimSize: "",
     pageCount: "",
     acquiredDate: "",
+    bookstore: "",
     storageLocation: "",
     physicalCondition: "",
     personalNote: "",
@@ -604,6 +607,7 @@ export function AddBookForm({
           trimSize: form.trimSize,
           pageCount: parseMoneyAmount(form.pageCount),
           acquiredDate: form.acquiredDate,
+          bookstore: form.bookstore,
           storageLocation: form.storageLocation,
           physicalCondition: form.physicalCondition,
           personalNote: form.personalNote,
@@ -716,6 +720,7 @@ export function AddBookForm({
       form.acquiredDate ||
         form.coverPriceText.trim() ||
         form.purchasePriceText.trim() ||
+        form.bookstore.trim() ||
         form.storageLocation.trim() ||
         form.physicalCondition ||
         form.personalNote.trim(),
@@ -1331,6 +1336,18 @@ export function AddBookForm({
                     disabled={busy}
                     placeholder={messages.bookDatePlaceholder}
                     clearLabel={messages.bookDateClear}
+                  />
+                </div>
+                <div className="add-book__field">
+                  <Label htmlFor="book-bookstore">
+                    {messages.bookBookstore}
+                  </Label>
+                  <BookstoreSelect
+                    id="book-bookstore"
+                    value={form.bookstore}
+                    disabled={busy}
+                    messages={messages}
+                    onChange={(bookstore) => patch({ bookstore })}
                   />
                 </div>
                 <div className="add-book__field">

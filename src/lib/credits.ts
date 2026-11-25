@@ -12,10 +12,11 @@ import {
   ensurePersonByName,
   linkPersonToBook,
 } from "@/lib/people";
+import { ensureBookstoreByName } from "@/lib/bookstores";
 import { ensurePublisherByName } from "@/lib/publishers";
 
 /**
- * Keep People / Publishers / BookPeople in sync with free-text book fields.
+ * Keep People / Publishers / Bookstores / BookPeople in sync with free-text book fields.
  */
 export async function syncBookCredits(params: {
   actorUserID: string;
@@ -23,10 +24,12 @@ export async function syncBookCredits(params: {
   author?: string | null;
   translator?: string | null;
   publisher?: string | null;
+  bookstore?: string | null;
 }): Promise<void> {
   const author = (params.author ?? "").trim();
   const translator = (params.translator ?? "").trim();
   const publisher = (params.publisher ?? "").trim();
+  const bookstore = (params.bookstore ?? "").trim();
 
   // Collapse accidental duplicate people before linking.
   await dedupePeopleForOwner(params.actorUserID);
@@ -51,6 +54,13 @@ export async function syncBookCredits(params: {
     await ensurePublisherByName({
       ownerUserID: params.actorUserID,
       name: publisher,
+    });
+  }
+
+  if (bookstore) {
+    await ensureBookstoreByName({
+      ownerUserID: params.actorUserID,
+      name: bookstore,
     });
   }
 }

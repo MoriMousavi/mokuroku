@@ -188,6 +188,8 @@ export const books = sqliteTable("Books", {
   AcquiredDate: text("AcquiredDate").notNull().default(""),
   PurchasePriceAmount: integer("PurchasePriceAmount"),
   PurchasePriceCurrency: text("PurchasePriceCurrency").notNull().default("IRR"),
+  /** Bookstore / purchase source name (links to Bookstores by name). */
+  Bookstore: text("Bookstore").notNull().default(""),
   StorageLocation: text("StorageLocation").notNull().default(""),
   PhysicalCondition: text("PhysicalCondition").notNull().default(""),
   PersonalNote: text("PersonalNote").notNull().default(""),
@@ -320,6 +322,22 @@ export const publishers = sqliteTable("Publishers", {
   ModifiedDateTime: text("ModifiedDateTime").notNull(),
 });
 
+/** Personal directory of bookstores / purchase sources. */
+export const bookstores = sqliteTable("Bookstores", {
+  BookstoreID: text("BookstoreID").primaryKey(),
+  OwnerUserID: text("OwnerUserID")
+    .notNull()
+    .references(() => users.UserID),
+  Name: text("Name").notNull(),
+  Notes: text("Notes").notNull().default(""),
+  IsBuiltin: integer("IsBuiltin", { mode: "boolean" }).notNull().default(false),
+  IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
 export const BOOK_PERSON_ROLES = [
   "author",
   "poet",
@@ -419,6 +437,7 @@ export type ReadingRecord = typeof readingRecords.$inferSelect;
 export type NewReadingRecord = typeof readingRecords.$inferInsert;
 export type Person = typeof people.$inferSelect;
 export type Publisher = typeof publishers.$inferSelect;
+export type Bookstore = typeof bookstores.$inferSelect;
 export type BookList = typeof bookLists.$inferSelect;
 export type LendingRequest = typeof lendingRequests.$inferSelect;
 

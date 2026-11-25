@@ -1856,9 +1856,14 @@ button {
 }
 
 .search-select__option:hover,
-.search-select__option.is-selected {
+.search-select__option.is-selected,
+.search-select__option.is-create {
   background: var(--color-accent-soft);
   color: var(--color-accent);
+}
+
+.search-select__option.is-create {
+  font-weight: var(--font-weight-medium);
 }
 
 .search-select__meta {

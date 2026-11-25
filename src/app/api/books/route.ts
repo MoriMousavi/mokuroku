@@ -81,6 +81,7 @@ export async function POST(request: Request) {
       acquiredDate: d.acquiredDate,
       purchasePriceAmount: d.purchasePriceAmount,
       purchasePriceCurrency: d.purchasePriceCurrency,
+      bookstore: d.bookstore,
       storageLocation: d.storageLocation,
       physicalCondition: d.physicalCondition,
       personalNote: d.personalNote,

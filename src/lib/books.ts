@@ -88,6 +88,7 @@ export type BookDetail = {
   AcquiredDate: string;
   PurchasePriceAmount: number | null;
   PurchasePriceCurrency: string;
+  Bookstore: string;
   StorageLocation: string;
   PhysicalCondition: string;
   PersonalNote: string;
@@ -521,6 +522,7 @@ export async function getBookDetailForUser(
     AcquiredDate: book.AcquiredDate ?? "",
     PurchasePriceAmount: book.PurchasePriceAmount ?? null,
     PurchasePriceCurrency: moneyCurrencyOrDefault(book.PurchasePriceCurrency),
+    Bookstore: book.Bookstore ?? "",
     StorageLocation: book.StorageLocation ?? "",
     PhysicalCondition: book.PhysicalCondition ?? "",
     PersonalNote: book.PersonalNote ?? "",
@@ -626,6 +628,7 @@ export type UpdateBookFieldsInput = {
   acquiredDate?: string;
   purchasePriceAmount?: number | null | string;
   purchasePriceCurrency?: string;
+  bookstore?: string;
   storageLocation?: string;
   physicalCondition?: string;
   personalNote?: string;
@@ -853,6 +856,10 @@ export async function updateBookFields(
         params.purchasePriceCurrency !== undefined
           ? moneyCurrencyOrDefault(params.purchasePriceCurrency)
           : moneyCurrencyOrDefault(book.PurchasePriceCurrency),
+      Bookstore:
+        params.bookstore !== undefined
+          ? params.bookstore.trim()
+          : book.Bookstore ?? "",
       StorageLocation:
         params.storageLocation !== undefined
           ? params.storageLocation.trim()
@@ -903,10 +910,16 @@ export async function updateBookFields(
       ? params.translator.trim()
       : book.Translator;
 
+  const nextBookstore =
+    params.bookstore !== undefined
+      ? params.bookstore.trim()
+      : book.Bookstore ?? "";
+
   if (
     params.author !== undefined ||
     params.publisher !== undefined ||
-    params.translator !== undefined
+    params.translator !== undefined ||
+    params.bookstore !== undefined
   ) {
     await syncBookCredits({
       actorUserID: params.actorUserID,
@@ -914,6 +927,7 @@ export async function updateBookFields(
       author: nextAuthor,
       translator: nextTranslator,
       publisher: nextPublisher,
+      bookstore: nextBookstore,
     });
   }
 
@@ -1259,6 +1273,7 @@ export type CreateBookInput = {
   acquiredDate?: string;
   purchasePriceAmount?: number | null | string;
   purchasePriceCurrency?: string;
+  bookstore?: string;
   storageLocation?: string;
   physicalCondition?: string;
   personalNote?: string;
@@ -1394,6 +1409,7 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     PurchasePriceCurrency: moneyCurrencyOrDefault(
       input.purchasePriceCurrency ?? DEFAULT_CURRENCY,
     ),
+    Bookstore: (input.bookstore ?? "").trim(),
     StorageLocation: (input.storageLocation ?? "").trim(),
     PhysicalCondition: (input.physicalCondition ?? "").trim(),
     PersonalNote: (input.personalNote ?? "").trim(),
@@ -1463,6 +1479,7 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     author,
     translator: (input.translator ?? "").trim(),
     publisher: (input.publisher ?? "").trim(),
+    bookstore: (input.bookstore ?? "").trim(),
   });
 
   const created = await getOwnedBookForUser(input.actorUserID, bookID);

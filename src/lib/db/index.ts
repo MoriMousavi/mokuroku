@@ -142,6 +142,7 @@ const bookAlters = [
   `ALTER TABLE Books ADD COLUMN AcquiredDate TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE Books ADD COLUMN PurchasePriceAmount INTEGER`,
   `ALTER TABLE Books ADD COLUMN PurchasePriceCurrency TEXT NOT NULL DEFAULT 'IRR'`,
+  `ALTER TABLE Books ADD COLUMN Bookstore TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE Books ADD COLUMN StorageLocation TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE Books ADD COLUMN PhysicalCondition TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE Books ADD COLUMN PersonalNote TEXT NOT NULL DEFAULT ''`,
@@ -345,6 +346,21 @@ sqlite.exec(`
     ModifiedDateTime TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_publishers_owner ON Publishers(OwnerUserID);
+
+  CREATE TABLE IF NOT EXISTS Bookstores (
+    BookstoreID TEXT PRIMARY KEY NOT NULL,
+    OwnerUserID TEXT NOT NULL,
+    Name TEXT NOT NULL,
+    Notes TEXT NOT NULL DEFAULT '',
+    IsBuiltin INTEGER NOT NULL DEFAULT 0,
+    IsActive INTEGER NOT NULL DEFAULT 1,
+    CreatedBy TEXT NOT NULL,
+    CreatedDateTime TEXT NOT NULL,
+    ModifiedBy TEXT NOT NULL,
+    ModifiedDateTime TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_bookstores_owner ON Bookstores(OwnerUserID);
+  CREATE INDEX IF NOT EXISTS idx_bookstores_name ON Bookstores(Name);
 
   CREATE TABLE IF NOT EXISTS BookPeople (
     BookPersonID TEXT PRIMARY KEY NOT NULL,
