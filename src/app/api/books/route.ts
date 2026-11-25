@@ -82,6 +82,8 @@ export async function POST(request: Request) {
       purchasePriceAmount: d.purchasePriceAmount,
       purchasePriceCurrency: d.purchasePriceCurrency,
       bookstore: d.bookstore,
+      isGift: d.isGift,
+      giftFrom: d.giftFrom,
       storageLocation: d.storageLocation,
       physicalCondition: d.physicalCondition,
       personalNote: d.personalNote,

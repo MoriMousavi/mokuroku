@@ -89,6 +89,8 @@ export type BookDetail = {
   PurchasePriceAmount: number | null;
   PurchasePriceCurrency: string;
   Bookstore: string;
+  IsGift: boolean;
+  GiftFrom: string;
   StorageLocation: string;
   PhysicalCondition: string;
   PersonalNote: string;
@@ -523,6 +525,8 @@ export async function getBookDetailForUser(
     PurchasePriceAmount: book.PurchasePriceAmount ?? null,
     PurchasePriceCurrency: moneyCurrencyOrDefault(book.PurchasePriceCurrency),
     Bookstore: book.Bookstore ?? "",
+    IsGift: !!book.IsGift,
+    GiftFrom: book.GiftFrom ?? "",
     StorageLocation: book.StorageLocation ?? "",
     PhysicalCondition: book.PhysicalCondition ?? "",
     PersonalNote: book.PersonalNote ?? "",
@@ -629,6 +633,8 @@ export type UpdateBookFieldsInput = {
   purchasePriceAmount?: number | null | string;
   purchasePriceCurrency?: string;
   bookstore?: string;
+  isGift?: boolean;
+  giftFrom?: string;
   storageLocation?: string;
   physicalCondition?: string;
   personalNote?: string;
@@ -848,18 +854,36 @@ export async function updateBookFields(
         params.acquiredDate !== undefined
           ? params.acquiredDate.trim().slice(0, 10)
           : book.AcquiredDate ?? "",
-      PurchasePriceAmount:
-        params.purchasePriceAmount !== undefined
+      PurchasePriceAmount: (() => {
+        const isGift =
+          params.isGift !== undefined ? params.isGift : !!book.IsGift;
+        if (isGift) return null;
+        return params.purchasePriceAmount !== undefined
           ? parseMoneyAmount(params.purchasePriceAmount)
-          : book.PurchasePriceAmount ?? null,
+          : book.PurchasePriceAmount ?? null;
+      })(),
       PurchasePriceCurrency:
         params.purchasePriceCurrency !== undefined
           ? moneyCurrencyOrDefault(params.purchasePriceCurrency)
           : moneyCurrencyOrDefault(book.PurchasePriceCurrency),
-      Bookstore:
-        params.bookstore !== undefined
+      Bookstore: (() => {
+        const isGift =
+          params.isGift !== undefined ? params.isGift : !!book.IsGift;
+        if (isGift) return "";
+        return params.bookstore !== undefined
           ? params.bookstore.trim()
-          : book.Bookstore ?? "",
+          : book.Bookstore ?? "";
+      })(),
+      IsGift:
+        params.isGift !== undefined ? params.isGift : !!book.IsGift,
+      GiftFrom: (() => {
+        const isGift =
+          params.isGift !== undefined ? params.isGift : !!book.IsGift;
+        if (!isGift) return "";
+        return params.giftFrom !== undefined
+          ? params.giftFrom.trim()
+          : book.GiftFrom ?? "";
+      })(),
       StorageLocation:
         params.storageLocation !== undefined
           ? params.storageLocation.trim()
@@ -910,8 +934,11 @@ export async function updateBookFields(
       ? params.translator.trim()
       : book.Translator;
 
-  const nextBookstore =
-    params.bookstore !== undefined
+  const nextIsGift =
+    params.isGift !== undefined ? params.isGift : !!book.IsGift;
+  const nextBookstore = nextIsGift
+    ? ""
+    : params.bookstore !== undefined
       ? params.bookstore.trim()
       : book.Bookstore ?? "";
 
@@ -919,7 +946,8 @@ export async function updateBookFields(
     params.author !== undefined ||
     params.publisher !== undefined ||
     params.translator !== undefined ||
-    params.bookstore !== undefined
+    params.bookstore !== undefined ||
+    params.isGift !== undefined
   ) {
     await syncBookCredits({
       actorUserID: params.actorUserID,
@@ -1274,6 +1302,8 @@ export type CreateBookInput = {
   purchasePriceAmount?: number | null | string;
   purchasePriceCurrency?: string;
   bookstore?: string;
+  isGift?: boolean;
+  giftFrom?: string;
   storageLocation?: string;
   physicalCondition?: string;
   personalNote?: string;
@@ -1405,11 +1435,15 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     TrimSize: (input.trimSize ?? "").trim(),
     PageCount: parseMoneyAmount(input.pageCount),
     AcquiredDate: (input.acquiredDate ?? "").trim().slice(0, 10),
-    PurchasePriceAmount: parseMoneyAmount(input.purchasePriceAmount),
+    PurchasePriceAmount: input.isGift
+      ? null
+      : parseMoneyAmount(input.purchasePriceAmount),
     PurchasePriceCurrency: moneyCurrencyOrDefault(
       input.purchasePriceCurrency ?? DEFAULT_CURRENCY,
     ),
-    Bookstore: (input.bookstore ?? "").trim(),
+    Bookstore: input.isGift ? "" : (input.bookstore ?? "").trim(),
+    IsGift: !!input.isGift,
+    GiftFrom: input.isGift ? (input.giftFrom ?? "").trim() : "",
     StorageLocation: (input.storageLocation ?? "").trim(),
     PhysicalCondition: (input.physicalCondition ?? "").trim(),
     PersonalNote: (input.personalNote ?? "").trim(),
@@ -1479,7 +1513,7 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     author,
     translator: (input.translator ?? "").trim(),
     publisher: (input.publisher ?? "").trim(),
-    bookstore: (input.bookstore ?? "").trim(),
+    bookstore: input.isGift ? "" : (input.bookstore ?? "").trim(),
   });
 
   const created = await getOwnedBookForUser(input.actorUserID, bookID);

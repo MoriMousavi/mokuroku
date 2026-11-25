@@ -190,6 +190,10 @@ export const books = sqliteTable("Books", {
   PurchasePriceCurrency: text("PurchasePriceCurrency").notNull().default("IRR"),
   /** Bookstore / purchase source name (links to Bookstores by name). */
   Bookstore: text("Bookstore").notNull().default(""),
+  /** True when the book was received as a gift (disables purchase price / bookstore). */
+  IsGift: integer("IsGift", { mode: "boolean" }).notNull().default(false),
+  /** Gift giver name when IsGift is true. */
+  GiftFrom: text("GiftFrom").notNull().default(""),
   StorageLocation: text("StorageLocation").notNull().default(""),
   PhysicalCondition: text("PhysicalCondition").notNull().default(""),
   PersonalNote: text("PersonalNote").notNull().default(""),

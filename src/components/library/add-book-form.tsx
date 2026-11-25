@@ -106,6 +106,8 @@ type FormState = {
   trimSize: string;
   pageCount: string;
   acquiredDate: string;
+  isGift: boolean;
+  giftFrom: string;
   bookstore: string;
   storageLocation: string;
   physicalCondition: string;
@@ -249,6 +251,8 @@ export function AddBookForm({
     trimSize: "",
     pageCount: "",
     acquiredDate: "",
+    isGift: false,
+    giftFrom: "",
     bookstore: "",
     storageLocation: "",
     physicalCondition: "",
@@ -607,13 +611,17 @@ export function AddBookForm({
           volumeNumber: form.volumeNumber,
           totalVolumes: form.totalVolumes,
           coverPriceAmount: parseMoneyAmount(form.coverPriceText),
-          purchasePriceAmount: parseMoneyAmount(form.purchasePriceText),
+          purchasePriceAmount: form.isGift
+            ? null
+            : parseMoneyAmount(form.purchasePriceText),
           bookFormat: form.bookFormat,
           bindingType: form.bindingType,
           trimSize: form.trimSize,
           pageCount: parseMoneyAmount(form.pageCount),
           acquiredDate: form.acquiredDate,
-          bookstore: form.bookstore,
+          bookstore: form.isGift ? "" : form.bookstore,
+          isGift: form.isGift,
+          giftFrom: form.isGift ? form.giftFrom : "",
           storageLocation: form.storageLocation,
           physicalCondition: form.physicalCondition,
           personalNote: form.personalNote,
@@ -727,6 +735,8 @@ export function AddBookForm({
         form.coverPriceText.trim() ||
         form.purchasePriceText.trim() ||
         form.bookstore.trim() ||
+        form.isGift ||
+        form.giftFrom.trim() ||
         form.storageLocation.trim() ||
         form.physicalCondition ||
         form.personalNote.trim(),
@@ -1294,6 +1304,56 @@ export function AddBookForm({
               complete={sectionComplete.acquisition}
             >
               <div className="add-book__grid">
+                <div className="add-book__field add-book__field--wide">
+                  <Label id="book-acq-mode-label">
+                    {messages.bookAcquisitionMode}
+                  </Label>
+                  <div
+                    className="scheme-segment add-book__acq-mode"
+                    role="radiogroup"
+                    aria-labelledby="book-acq-mode-label"
+                  >
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={!form.isGift}
+                      className={
+                        !form.isGift
+                          ? "scheme-segment__item is-active"
+                          : "scheme-segment__item"
+                      }
+                      disabled={busy}
+                      onClick={() =>
+                        patch({
+                          isGift: false,
+                          giftFrom: "",
+                        })
+                      }
+                    >
+                      {messages.bookAcquisitionPurchase}
+                    </button>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={form.isGift}
+                      className={
+                        form.isGift
+                          ? "scheme-segment__item is-active"
+                          : "scheme-segment__item"
+                      }
+                      disabled={busy}
+                      onClick={() =>
+                        patch({
+                          isGift: true,
+                          purchasePriceText: "",
+                          bookstore: "",
+                        })
+                      }
+                    >
+                      {messages.bookAcquisitionGift}
+                    </button>
+                  </div>
+                </div>
                 <div className="add-book__field">
                   <Label htmlFor="book-cover-price">
                     {messages.bookCoverPrice}
@@ -1338,6 +1398,7 @@ export function AddBookForm({
                       value={form.purchasePriceText}
                       inputMode="numeric"
                       dir="ltr"
+                      disabled={busy || form.isGift}
                       onChange={(e) =>
                         patch({ purchasePriceText: e.target.value })
                       }
@@ -1353,16 +1414,18 @@ export function AddBookForm({
                       {messages.bookCurrencyRial}
                     </span>
                   </div>
-                  {(() => {
-                    const hint = formatRialTomanHint(
-                      parseMoneyAmount(form.purchasePriceText),
-                    );
-                    return hint ? (
-                      <p className="add-book__money-hint" dir="rtl">
-                        {hint}
-                      </p>
-                    ) : null;
-                  })()}
+                  {!form.isGift
+                    ? (() => {
+                        const hint = formatRialTomanHint(
+                          parseMoneyAmount(form.purchasePriceText),
+                        );
+                        return hint ? (
+                          <p className="add-book__money-hint" dir="rtl">
+                            {hint}
+                          </p>
+                        ) : null;
+                      })()
+                    : null}
                 </div>
                 <div className="add-book__field">
                   <Label>{messages.bookAcquiredDate}</Label>
@@ -1381,11 +1444,26 @@ export function AddBookForm({
                   <BookstoreSelect
                     id="book-bookstore"
                     value={form.bookstore}
-                    disabled={busy}
+                    disabled={busy || form.isGift}
                     messages={messages}
                     onChange={(bookstore) => patch({ bookstore })}
                   />
                 </div>
+                {form.isGift ? (
+                  <div className="add-book__field">
+                    <Label htmlFor="book-gift-from">
+                      {messages.bookGiftFrom}
+                    </Label>
+                    <Input
+                      id="book-gift-from"
+                      value={form.giftFrom}
+                      maxLength={300}
+                      disabled={busy}
+                      placeholder={messages.bookGiftFromPlaceholder}
+                      onChange={(e) => patch({ giftFrom: e.target.value })}
+                    />
+                  </div>
+                ) : null}
                 <div className="add-book__field">
                   <Label htmlFor="book-storage">
                     {messages.bookStorageLocation}

@@ -3229,6 +3229,16 @@ button.shelf-book.shelf-book--spine {
   gap: 0.4rem;
 }
 
+.add-book__acq-mode {
+  width: 100%;
+  max-width: 22rem;
+}
+
+.add-book__acq-mode .scheme-segment__item {
+  flex: 1;
+  justify-content: center;
+}
+
 .add-book__field--wide {
   grid-column: 1 / -1;
 }

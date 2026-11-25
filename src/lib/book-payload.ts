@@ -39,6 +39,8 @@ export const bookFieldsSchema = z.object({
   purchasePriceAmount: z.union([z.number(), z.string(), z.null()]).optional(),
   purchasePriceCurrency: z.string().max(8).optional(),
   bookstore: z.string().max(300).optional(),
+  isGift: z.boolean().optional(),
+  giftFrom: z.string().max(300).optional(),
   storageLocation: z.string().max(300).optional(),
   physicalCondition: z.string().max(40).optional(),
   personalNote: z.string().max(8000).optional(),

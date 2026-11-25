@@ -61,6 +61,9 @@ export type BookDetailView = {
   AcquiredDate?: string;
   PurchasePriceAmount?: number | null;
   PurchasePriceCurrency?: string;
+  Bookstore?: string;
+  IsGift?: boolean;
+  GiftFrom?: string;
   StorageLocation?: string;
   PhysicalCondition?: string;
   PersonalNote?: string;
