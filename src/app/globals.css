@@ -1158,6 +1158,153 @@ button {
   gap: 1.75rem;
 }
 
+.reading-year {
+  padding: 1rem 1.1rem 1.15rem;
+  border: 1px solid rgba(74, 26, 26, 0.12);
+  border-radius: var(--radius-md);
+  background:
+    linear-gradient(
+      165deg,
+      color-mix(in oklab, var(--color-accent-soft) 55%, transparent),
+      transparent 42%
+    ),
+    var(--color-card);
+}
+
+.reading-year__head {
+  margin-bottom: 0.85rem;
+}
+
+.reading-year__title {
+  margin: 0;
+  font-family: var(--font-literary);
+  font-size: 1.15rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-primary);
+  line-height: 1.35;
+}
+
+.reading-year__subtitle {
+  margin: 0.2rem 0 0;
+  font-size: 0.8rem;
+  color: var(--color-muted-foreground);
+}
+
+.reading-year__metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.55rem 0.75rem;
+  margin: 0 0 1rem;
+}
+
+.reading-year__metric {
+  min-width: 0;
+}
+
+.reading-year__metric dt {
+  margin: 0;
+  font-size: 0.72rem;
+  color: var(--color-muted-foreground);
+}
+
+.reading-year__metric dd {
+  margin: 0.15rem 0 0;
+  font-size: 1.15rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-primary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.reading-year__chart-block,
+.reading-year__years-block {
+  margin-top: 0.35rem;
+}
+
+.reading-year__chart-label {
+  margin: 0 0 0.35rem;
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-muted-foreground);
+}
+
+.reading-year__chart {
+  overflow-x: auto;
+}
+
+.reading-year__bars {
+  display: block;
+  width: 100%;
+  max-width: 22rem;
+  height: 7.25rem;
+}
+
+.reading-year__bar {
+  fill: color-mix(in oklab, var(--color-accent-muted) 45%, transparent);
+}
+
+.reading-year__bar.is-active {
+  fill: var(--color-accent);
+}
+
+.reading-year__tick {
+  fill: var(--color-muted-foreground);
+  font-size: 9px;
+}
+
+.reading-year__years {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.reading-year__year {
+  display: grid;
+  grid-template-columns: 3.2rem 1fr 1.6rem;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+}
+
+.reading-year__year-label {
+  color: var(--color-muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.reading-year__year.is-focus .reading-year__year-label {
+  color: var(--color-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.reading-year__year-track {
+  display: block;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--color-accent-muted) 28%, transparent);
+  overflow: hidden;
+}
+
+.reading-year__year-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-accent);
+}
+
+.reading-year__year-count {
+  text-align: end;
+  color: var(--color-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 720px) {
+  .reading-year__metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .library-hero {
   position: relative;
   z-index: 40;

@@ -7,9 +7,11 @@ import {
 } from "@/lib/books";
 import { ensureDefaultLibrary, listOwnerLibraries } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
+import { getAnnualReadingStats } from "@/lib/reading-stats";
 import { ensureDefaultScheme, listLibrarySchemes } from "@/lib/schemes";
 import { AppShell } from "@/components/layout/app-shell";
 import { QueueBoard } from "@/components/library/queue-board";
+import { AnnualReadingStatsPanel } from "@/components/reading/annual-reading-stats";
 import { redirect } from "next/navigation";
 
 export default async function ReadingPage() {
@@ -41,9 +43,10 @@ export default async function ReadingPage() {
     defaultScheme.ShelfSchemeID,
   );
 
-  const [readingQueue, purchaseQueue] = await Promise.all([
+  const [readingQueue, purchaseQueue, readingStats] = await Promise.all([
     listReadingQueue(defaultLibrary.LibraryID),
     listPurchaseQueue(defaultLibrary.LibraryID),
+    getAnnualReadingStats(session.user.id),
   ]);
 
   return (
@@ -62,6 +65,7 @@ export default async function ReadingPage() {
       </section>
 
       <div className="library-stage">
+        <AnnualReadingStatsPanel stats={readingStats} messages={messages} />
         <QueueBoard
           key={`reading-${readingQueue.map((q) => q.BookID).join(",")}`}
           libraryID={defaultLibrary.LibraryID}
