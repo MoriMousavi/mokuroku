@@ -10,11 +10,14 @@ import {
   type BookReadingStatus,
 } from "@/lib/db/schema";
 import { getOwnedShelfForUser, listSchemeShelves } from "@/lib/schemes";
+import { syncBookCredits } from "@/lib/credits";
 import {
   ensurePlacementOnCreate,
   listPlacementsForBook,
   upsertBookPlacement,
 } from "@/lib/placements";
+import { listBookPeople } from "@/lib/people";
+import { findPublisherByName } from "@/lib/publishers";
 
 export type BookDetail = {
   BookID: string;
@@ -41,6 +44,13 @@ export type BookDetail = {
   QueuePriority: number | null;
   PurchaseQueuePriority: number | null;
   Placements: import("@/lib/placements").BookPlacementView[];
+  People: import("@/lib/people").BookPersonView[];
+  PublisherInfo: {
+    PublisherID: string;
+    Name: string;
+    PhotoPath: string | null;
+    Notes: string;
+  } | null;
 };
 
 const SAMPLE_BOOKS: Array<{
@@ -373,12 +383,17 @@ export async function getBookDetailForUser(
     shelfSchemeID = shelf?.ShelfSchemeID ?? null;
   }
 
+  const publisherName = book.Publisher ?? "";
+  const publisherRow = publisherName
+    ? await findPublisherByName(ownerUserID, publisherName)
+    : null;
+
   return {
     BookID: book.BookID,
     LibraryID: book.LibraryID,
     Title: book.Title,
     Author: book.Author,
-    Publisher: book.Publisher ?? "",
+    Publisher: publisherName,
     Translator: book.Translator ?? "",
     ISBN: book.ISBN ?? "",
     PublishYear: book.PublishYear ?? "",
@@ -398,6 +413,15 @@ export async function getBookDetailForUser(
     QueuePriority: book.QueuePriority ?? null,
     PurchaseQueuePriority: book.PurchaseQueuePriority ?? null,
     Placements: await listPlacementsForBook(book.BookID),
+    People: await listBookPeople(book.BookID),
+    PublisherInfo: publisherRow
+      ? {
+          PublisherID: publisherRow.PublisherID,
+          Name: publisherRow.Name,
+          PhotoPath: publisherRow.PhotoPath ?? null,
+          Notes: publisherRow.Notes ?? "",
+        }
+      : null,
   };
 }
 
@@ -523,6 +547,31 @@ export async function updateBookFields(
       ModifiedDateTime: now,
     })
     .where(eq(books.BookID, params.bookID));
+
+  const nextAuthor =
+    params.author !== undefined ? params.author.trim() : book.Author;
+  const nextPublisher =
+    params.publisher !== undefined
+      ? params.publisher.trim()
+      : book.Publisher;
+  const nextTranslator =
+    params.translator !== undefined
+      ? params.translator.trim()
+      : book.Translator;
+
+  if (
+    params.author !== undefined ||
+    params.publisher !== undefined ||
+    params.translator !== undefined
+  ) {
+    await syncBookCredits({
+      actorUserID: params.actorUserID,
+      bookID: params.bookID,
+      author: nextAuthor,
+      translator: nextTranslator,
+      publisher: nextPublisher,
+    });
+  }
 
   const detail = await getBookDetailForUser(
     params.actorUserID,
@@ -926,6 +975,14 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     libraryID: input.libraryID,
     shelfID: input.shelfID ?? null,
     actorUserID: input.actorUserID,
+  });
+
+  await syncBookCredits({
+    actorUserID: input.actorUserID,
+    bookID,
+    author: (input.author ?? "").trim(),
+    translator: (input.translator ?? "").trim(),
+    publisher: (input.publisher ?? "").trim(),
   });
 
   const created = await getOwnedBookForUser(input.actorUserID, bookID);

@@ -9,6 +9,8 @@ export type PublisherBookLink = {
   Author: string;
 };
 
+export type PublisherDirectoryItem = Publisher & { BookCount: number };
+
 export async function getOwnedPublisher(
   ownerUserID: string,
   publisherID: string,
@@ -63,7 +65,7 @@ export async function listBooksForPublisher(
 export async function listPublishersForUser(
   ownerUserID: string,
   query?: string,
-): Promise<Publisher[]> {
+): Promise<PublisherDirectoryItem[]> {
   const clauses = [
     eq(publishers.OwnerUserID, ownerUserID),
     eq(publishers.IsActive, true),
@@ -71,17 +73,49 @@ export async function listPublishersForUser(
   if (query?.trim()) {
     clauses.push(like(publishers.Name, `%${query.trim()}%`));
   }
-  return db
+  const rows = await db
     .select()
     .from(publishers)
     .where(and(...clauses))
     .orderBy(asc(publishers.Name));
+
+  if (rows.length === 0) return [];
+
+  const bookRows = await db
+    .select({
+      BookID: books.BookID,
+      Publisher: books.Publisher,
+    })
+    .from(books)
+    .innerJoin(libraries, eq(libraries.LibraryID, books.LibraryID))
+    .where(
+      and(
+        eq(books.IsActive, true),
+        eq(libraries.IsActive, true),
+        eq(libraries.OwnerUserID, ownerUserID),
+      ),
+    );
+
+  const byName = new Map(rows.map((r) => [r.Name.trim(), r.PublisherID]));
+  const counts = new Map<string, Set<string>>();
+  for (const row of rows) counts.set(row.PublisherID, new Set());
+  for (const book of bookRows) {
+    const id = byName.get((book.Publisher ?? "").trim());
+    if (id) counts.get(id)?.add(book.BookID);
+  }
+
+  return rows.map((r) => ({
+    ...r,
+    PhotoPath: r.PhotoPath ?? null,
+    BookCount: counts.get(r.PublisherID)?.size ?? 0,
+  }));
 }
 
 export async function createPublisher(params: {
   ownerUserID: string;
   name: string;
   notes?: string;
+  photoPath?: string | null;
 }): Promise<Publisher> {
   const name = params.name.trim();
   if (!name) throw new Error("name_required");
@@ -91,6 +125,7 @@ export async function createPublisher(params: {
     OwnerUserID: params.ownerUserID,
     Name: name,
     Notes: (params.notes ?? "").trim(),
+    PhotoPath: params.photoPath ?? null,
     IsActive: true,
     CreatedBy: params.ownerUserID,
     CreatedDateTime: now,
@@ -101,11 +136,60 @@ export async function createPublisher(params: {
   return row;
 }
 
+export async function ensurePublisherByName(params: {
+  ownerUserID: string;
+  name: string;
+}): Promise<Publisher> {
+  const name = params.name.trim();
+  if (!name) throw new Error("name_required");
+
+  const existing = await db
+    .select()
+    .from(publishers)
+    .where(
+      and(
+        eq(publishers.OwnerUserID, params.ownerUserID),
+        eq(publishers.IsActive, true),
+        eq(publishers.Name, name),
+      ),
+    )
+    .limit(1)
+    .then((rows) => rows[0]);
+
+  if (existing) return existing;
+
+  return createPublisher({
+    ownerUserID: params.ownerUserID,
+    name,
+  });
+}
+
+export async function findPublisherByName(
+  ownerUserID: string,
+  name: string,
+): Promise<Publisher | null> {
+  const trimmed = name.trim();
+  if (!trimmed) return null;
+  return db
+    .select()
+    .from(publishers)
+    .where(
+      and(
+        eq(publishers.OwnerUserID, ownerUserID),
+        eq(publishers.IsActive, true),
+        eq(publishers.Name, trimmed),
+      ),
+    )
+    .limit(1)
+    .then((rows) => rows[0] ?? null);
+}
+
 export async function updatePublisher(params: {
   ownerUserID: string;
   publisherID: string;
   name?: string;
   notes?: string;
+  photoPath?: string | null;
 }): Promise<Publisher> {
   const existing = await db
     .select()
@@ -128,6 +212,10 @@ export async function updatePublisher(params: {
     Name: name,
     Notes:
       params.notes !== undefined ? params.notes.trim() : existing.Notes,
+    PhotoPath:
+      params.photoPath !== undefined
+        ? params.photoPath
+        : existing.PhotoPath,
     ModifiedBy: params.ownerUserID,
     ModifiedDateTime: now,
   };

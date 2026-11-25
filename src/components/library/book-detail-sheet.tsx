@@ -11,6 +11,13 @@ import type { BookPlacementView } from "@/lib/placements";
 import { workKindLabel } from "@/lib/work-kind-labels";
 import { cn } from "@/lib/utils";
 
+export type BookPersonChip = {
+  PersonID: string;
+  Name: string;
+  Role: string;
+  PhotoPath: string | null;
+};
+
 export type BookDetailView = {
   BookID: string;
   LibraryID: string;
@@ -36,6 +43,13 @@ export type BookDetailView = {
   QueuePriority: number | null;
   PurchaseQueuePriority: number | null;
   Placements: BookPlacementView[];
+  People?: BookPersonChip[];
+  PublisherInfo?: {
+    PublisherID: string;
+    Name: string;
+    PhotoPath: string | null;
+    Notes: string;
+  } | null;
 };
 
 type SchemeOption = {
@@ -633,6 +647,77 @@ export function BookDetailSheet({
                 </h2>
                 {book.Author ? (
                   <p className="book-sheet__author">{book.Author}</p>
+                ) : null}
+                {(book.People && book.People.length > 0) ||
+                book.PublisherInfo ? (
+                  <ul className="book-sheet__credits">
+                    {(book.People ?? []).map((person) => {
+                      const photo = person.PhotoPath
+                        ? `/api/covers/${person.PhotoPath}`
+                        : null;
+                      const role =
+                        person.Role === "translator"
+                          ? messages.bookTranslator
+                          : person.Role === "poet"
+                            ? messages.personKindPoet
+                            : messages.bookAuthor;
+                      return (
+                        <li key={`${person.PersonID}:${person.Role}`}>
+                          <span
+                            className={cn(
+                              "book-sheet__credit-avatar",
+                              !photo && "is-initial",
+                            )}
+                            aria-hidden
+                          >
+                            {photo ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={photo} alt="" />
+                            ) : (
+                              person.Name.slice(0, 1)
+                            )}
+                          </span>
+                          <span className="book-sheet__credit-body">
+                            <span className="book-sheet__credit-name">
+                              {person.Name}
+                            </span>
+                            <span className="book-sheet__credit-role">
+                              {role}
+                            </span>
+                          </span>
+                        </li>
+                      );
+                    })}
+                    {book.PublisherInfo ? (
+                      <li>
+                        <span
+                          className={cn(
+                            "book-sheet__credit-avatar",
+                            !book.PublisherInfo.PhotoPath && "is-initial",
+                          )}
+                          aria-hidden
+                        >
+                          {book.PublisherInfo.PhotoPath ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={`/api/covers/${book.PublisherInfo.PhotoPath}`}
+                              alt=""
+                            />
+                          ) : (
+                            book.PublisherInfo.Name.slice(0, 1)
+                          )}
+                        </span>
+                        <span className="book-sheet__credit-body">
+                          <span className="book-sheet__credit-name">
+                            {book.PublisherInfo.Name}
+                          </span>
+                          <span className="book-sheet__credit-role">
+                            {messages.bookPublisher}
+                          </span>
+                        </span>
+                      </li>
+                    ) : null}
+                  </ul>
                 ) : null}
                 <p className="book-sheet__status-pill">
                   {statusLabel(book.ReadingStatus, messages)}

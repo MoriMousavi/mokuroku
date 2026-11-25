@@ -2,30 +2,48 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { BookOpen, Camera, ChevronDown, ChevronUp, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Messages } from "@/lib/i18n";
+import { toPersianDigits } from "@/lib/persian-digits";
+import { cn } from "@/lib/utils";
 
 type PublisherRow = {
   PublisherID: string;
   Name: string;
   Notes: string;
+  PhotoPath?: string | null;
+  BookCount?: number;
 };
 
 type PublisherBook = { BookID: string; Title: string; Author: string };
 
-function PublisherRowItem({
+function PublisherCard({
   publisher,
   messages,
+  onUpdated,
 }: {
   publisher: PublisherRow;
   messages: Messages;
+  onUpdated: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [books, setBooks] = useState<PublisherBook[] | null>(null);
   const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [name, setName] = useState(publisher.Name);
+  const [notes, setNotes] = useState(publisher.Notes);
+  const [photoPath, setPhotoPath] = useState(publisher.PhotoPath ?? null);
+  const [uploading, setUploading] = useState(false);
+
+  useEffect(() => {
+    setName(publisher.Name);
+    setNotes(publisher.Notes);
+    setPhotoPath(publisher.PhotoPath ?? null);
+  }, [publisher]);
 
   async function toggle() {
     const next = !open;
@@ -44,28 +62,166 @@ function PublisherRowItem({
     }
   }
 
+  async function save() {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/publishers/${publisher.PublisherID}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim(),
+          notes: notes.trim(),
+        }),
+      });
+      if (!res.ok) return;
+      setEditing(false);
+      onUpdated();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function uploadPhoto(file: File) {
+    setUploading(true);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const res = await fetch(
+        `/api/publishers/${publisher.PublisherID}/photo`,
+        { method: "POST", body },
+      );
+      const data = (await res.json()) as { photoPath?: string };
+      if (res.ok && data.photoPath) {
+        setPhotoPath(data.photoPath);
+        onUpdated();
+      }
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  const photoUrl = photoPath ? `/api/covers/${photoPath}` : null;
+  const count = publisher.BookCount ?? 0;
+
   return (
-    <li className="people-list__item people-list__item--expandable">
-      <button
-        type="button"
-        className="people-list__toggle"
-        aria-expanded={open}
-        onClick={() => void toggle()}
-      >
-        <strong>{publisher.Name}</strong>
-        {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-      </button>
-      {publisher.Notes.trim() ? (
-        <span className="people-list__notes">{publisher.Notes}</span>
-      ) : null}
+    <article className="directory-card">
+      <div className="directory-card__top">
+        <label className="directory-card__avatar-wrap">
+          <span
+            className={cn(
+              "directory-card__avatar",
+              !photoUrl && "is-initial",
+            )}
+          >
+            {photoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={photoUrl} alt="" />
+            ) : (
+              publisher.Name.slice(0, 1)
+            )}
+          </span>
+          <span className="directory-card__avatar-action">
+            <Camera size={14} strokeWidth={2} aria-hidden />
+            <span>
+              {uploading
+                ? messages.publisherPhotoUploading
+                : messages.publisherPhotoChange}
+            </span>
+          </span>
+          <input
+            type="file"
+            accept="image/*"
+            disabled={uploading}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void uploadPhoto(file);
+              e.target.value = "";
+            }}
+          />
+        </label>
+
+        <div className="directory-card__main">
+          {editing ? (
+            <div className="directory-card__edit">
+              <Input
+                value={name}
+                maxLength={300}
+                onChange={(e) => setName(e.target.value)}
+                aria-label={messages.publisherName}
+              />
+              <Input
+                value={notes}
+                maxLength={2000}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder={messages.publisherNotes}
+              />
+              <div className="directory-card__edit-actions">
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => void save()}
+                >
+                  {messages.publisherSave}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => {
+                    setEditing(false);
+                    setName(publisher.Name);
+                    setNotes(publisher.Notes);
+                  }}
+                >
+                  {messages.cancel}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="directory-card__title-row">
+                <h3 className="directory-card__name">{publisher.Name}</h3>
+              </div>
+              {publisher.Notes.trim() ? (
+                <p className="directory-card__notes">{publisher.Notes}</p>
+              ) : null}
+              <div className="directory-card__meta">
+                <span className="directory-card__count" lang="fa">
+                  <BookOpen size={14} aria-hidden />
+                  {toPersianDigits(count)} {messages.publisherBooksLabel}
+                </span>
+                <button
+                  type="button"
+                  className="directory-card__text-btn"
+                  onClick={() => setEditing(true)}
+                >
+                  {messages.publisherEdit}
+                </button>
+                <button
+                  type="button"
+                  className="directory-card__text-btn"
+                  aria-expanded={open}
+                  onClick={() => void toggle()}
+                >
+                  {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                  {open ? messages.listHideItems : messages.listViewItems}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
       {open ? (
-        <div className="people-list__books">
+        <div className="directory-card__books">
           {loading ? (
-            <p className="people-list__books-status">
+            <p className="directory-card__status">
               {messages.publisherBooksLoading}
             </p>
           ) : books && books.length === 0 ? (
-            <p className="people-list__books-status">
+            <p className="directory-card__status">
               {messages.publisherBooksEmpty}
             </p>
           ) : (
@@ -74,7 +230,7 @@ function PublisherRowItem({
                 <li key={b.BookID}>
                   <Link
                     href={`/?openBook=${encodeURIComponent(b.BookID)}`}
-                    className="people-list__book-link"
+                    className="directory-card__book-link"
                   >
                     {b.Title}
                     {b.Author.trim() ? ` — ${b.Author}` : ""}
@@ -85,22 +241,26 @@ function PublisherRowItem({
           )}
         </div>
       ) : null}
-    </li>
+    </article>
   );
 }
 
 export function PublishersPanel({ messages }: { messages: Messages }) {
+  const [query, setQuery] = useState("");
   const [publishers, setPublishers] = useState<PublisherRow[]>([]);
   const [name, setName] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showCreate, setShowCreate] = useState(false);
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/publishers");
+    const params = new URLSearchParams();
+    if (query.trim()) params.set("q", query.trim());
+    const res = await fetch(`/api/publishers?${params.toString()}`);
     const data = (await res.json()) as { publishers?: PublisherRow[] };
     if (res.ok) setPublishers(data.publishers ?? []);
-  }, []);
+  }, [query]);
 
   useEffect(() => {
     void load();
@@ -125,6 +285,7 @@ export function PublishersPanel({ messages }: { messages: Messages }) {
       }
       setName("");
       setNotes("");
+      setShowCreate(false);
       await load();
     } finally {
       setBusy(false);
@@ -132,45 +293,82 @@ export function PublishersPanel({ messages }: { messages: Messages }) {
   }
 
   return (
-    <div className="tool-panel people-panel">
-      <div className="settings-card people-create">
-        <h2 className="settings-card__title">{messages.publisherCreate}</h2>
-        <div className="people-create__grid">
-          <div>
-            <Label htmlFor="pub-name">{messages.publisherName}</Label>
-            <Input
-              id="pub-name"
-              value={name}
-              maxLength={300}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </div>
-          <div className="people-create__wide">
-            <Label htmlFor="pub-notes">{messages.publisherNotes}</Label>
-            <Input
-              id="pub-notes"
-              value={notes}
-              maxLength={2000}
-              onChange={(e) => setNotes(e.target.value)}
-            />
-          </div>
+    <div className="directory-panel">
+      <p className="directory-panel__hint">{messages.publisherDirectoryHint}</p>
+
+      <div className="directory-toolbar">
+        <div className="directory-toolbar__search">
+          <Search size={16} aria-hidden />
+          <Input
+            value={query}
+            placeholder={messages.searchPlaceholder}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label={messages.searchPlaceholder}
+          />
         </div>
-        {error ? <p className="settings-card__error">{error}</p> : null}
-        <div className="settings-card__actions">
-          <Button type="button" disabled={busy} onClick={() => void create()}>
-            {busy ? messages.publisherCreating : messages.publisherCreate}
-          </Button>
-        </div>
+        <Button
+          type="button"
+          size="sm"
+          onClick={() => setShowCreate((v) => !v)}
+        >
+          <Plus size={16} aria-hidden />
+          {messages.publisherCreate}
+        </Button>
       </div>
 
+      {showCreate ? (
+        <div className="directory-create">
+          <h2 className="directory-create__title">{messages.publisherCreate}</h2>
+          <div className="directory-create__grid">
+            <div>
+              <Label htmlFor="pub-name">{messages.publisherName}</Label>
+              <Input
+                id="pub-name"
+                value={name}
+                maxLength={300}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </div>
+            <div className="directory-create__wide">
+              <Label htmlFor="pub-notes">{messages.publisherNotes}</Label>
+              <Input
+                id="pub-notes"
+                value={notes}
+                maxLength={2000}
+                onChange={(e) => setNotes(e.target.value)}
+              />
+            </div>
+          </div>
+          {error ? <p className="settings-card__error">{error}</p> : null}
+          <div className="directory-create__actions">
+            <Button type="button" disabled={busy} onClick={() => void create()}>
+              {busy ? messages.publisherCreating : messages.publisherCreate}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => setShowCreate(false)}
+            >
+              {messages.cancel}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
       {publishers.length === 0 ? (
-        <p className="explore-empty">{messages.publisherEmpty}</p>
+        <p className="directory-empty">{messages.publisherEmpty}</p>
       ) : (
-        <ul className="people-list">
+        <div className="directory-grid">
           {publishers.map((p) => (
-            <PublisherRowItem key={p.PublisherID} publisher={p} messages={messages} />
+            <PublisherCard
+              key={p.PublisherID}
+              publisher={p}
+              messages={messages}
+              onUpdated={() => void load()}
+            />
           ))}
-        </ul>
+        </div>
       )}
     </div>
   );

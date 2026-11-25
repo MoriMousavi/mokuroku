@@ -2,32 +2,59 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { BookOpen, Camera, ChevronDown, ChevronUp, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PERSON_KINDS, type PersonKind } from "@/lib/db/schema";
 import type { Messages } from "@/lib/i18n";
+import { toPersianDigits } from "@/lib/persian-digits";
+import { cn } from "@/lib/utils";
 
 type PersonRow = {
   PersonID: string;
   Name: string;
   PersonKind: string;
   Notes: string;
+  PhotoPath?: string | null;
+  BookCount?: number;
 };
 
 type PersonBook = { BookID: string; Title: string; Author: string };
 
-function PersonRowItem({
+function personKindLabel(kind: string, messages: Messages) {
+  if (kind === "poet") return messages.personKindPoet;
+  if (kind === "translator") return messages.personKindTranslator;
+  if (kind === "other") return messages.personKindOther;
+  return messages.personKindAuthor;
+}
+
+function PersonCard({
   person,
   messages,
+  onUpdated,
 }: {
   person: PersonRow;
   messages: Messages;
+  onUpdated: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [books, setBooks] = useState<PersonBook[] | null>(null);
   const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [name, setName] = useState(person.Name);
+  const [kind, setKind] = useState(person.PersonKind as PersonKind);
+  const [notes, setNotes] = useState(person.Notes);
+  const [photoPath, setPhotoPath] = useState(person.PhotoPath ?? null);
+  const [uploading, setUploading] = useState(false);
+
+  useEffect(() => {
+    setName(person.Name);
+    setKind(person.PersonKind as PersonKind);
+    setNotes(person.Notes);
+    setPhotoPath(person.PhotoPath ?? null);
+  }, [person]);
 
   async function toggle() {
     const next = !open;
@@ -46,31 +73,185 @@ function PersonRowItem({
     }
   }
 
+  async function save() {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/people/${person.PersonID}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim(),
+          personKind: kind,
+          notes: notes.trim(),
+        }),
+      });
+      if (!res.ok) return;
+      setEditing(false);
+      onUpdated();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function uploadPhoto(file: File) {
+    setUploading(true);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const res = await fetch(`/api/people/${person.PersonID}/photo`, {
+        method: "POST",
+        body,
+      });
+      const data = (await res.json()) as {
+        photoPath?: string;
+        person?: PersonRow;
+      };
+      if (res.ok && data.photoPath) {
+        setPhotoPath(data.photoPath);
+        onUpdated();
+      }
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  const photoUrl = photoPath ? `/api/covers/${photoPath}` : null;
+  const count = person.BookCount ?? 0;
+
   return (
-    <li className="people-list__item people-list__item--expandable">
-      <button
-        type="button"
-        className="people-list__toggle"
-        aria-expanded={open}
-        onClick={() => void toggle()}
-      >
-        <strong>{person.Name}</strong>
-        <span className="people-list__kind">
-          {personKindLabel(person.PersonKind, messages)}
-        </span>
-        {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-      </button>
-      {person.Notes.trim() ? (
-        <span className="people-list__notes">{person.Notes}</span>
-      ) : null}
+    <article className="directory-card">
+      <div className="directory-card__top">
+        <label className="directory-card__avatar-wrap">
+          <span
+            className={cn(
+              "directory-card__avatar",
+              !photoUrl && "is-initial",
+            )}
+          >
+            {photoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={photoUrl} alt="" />
+            ) : (
+              person.Name.slice(0, 1)
+            )}
+          </span>
+          <span className="directory-card__avatar-action">
+            <Camera size={14} strokeWidth={2} aria-hidden />
+            <span>
+              {uploading
+                ? messages.personPhotoUploading
+                : messages.personPhotoChange}
+            </span>
+          </span>
+          <input
+            type="file"
+            accept="image/*"
+            disabled={uploading}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void uploadPhoto(file);
+              e.target.value = "";
+            }}
+          />
+        </label>
+
+        <div className="directory-card__main">
+          {editing ? (
+            <div className="directory-card__edit">
+              <Input
+                value={name}
+                maxLength={300}
+                onChange={(e) => setName(e.target.value)}
+                aria-label={messages.personName}
+              />
+              <select
+                className="scheme-select"
+                value={kind}
+                onChange={(e) => setKind(e.target.value as PersonKind)}
+              >
+                {PERSON_KINDS.map((k) => (
+                  <option key={k} value={k}>
+                    {personKindLabel(k, messages)}
+                  </option>
+                ))}
+              </select>
+              <Input
+                value={notes}
+                maxLength={2000}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder={messages.personNotes}
+              />
+              <div className="directory-card__edit-actions">
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => void save()}
+                >
+                  {messages.personSave}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => {
+                    setEditing(false);
+                    setName(person.Name);
+                    setKind(person.PersonKind as PersonKind);
+                    setNotes(person.Notes);
+                  }}
+                >
+                  {messages.cancel}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="directory-card__title-row">
+                <h3 className="directory-card__name">{person.Name}</h3>
+                <span className="directory-card__badge">
+                  {personKindLabel(person.PersonKind, messages)}
+                </span>
+              </div>
+              {person.Notes.trim() ? (
+                <p className="directory-card__notes">{person.Notes}</p>
+              ) : null}
+              <div className="directory-card__meta">
+                <span className="directory-card__count" lang="fa">
+                  <BookOpen size={14} aria-hidden />
+                  {toPersianDigits(count)} {messages.personBooksLabel}
+                </span>
+                <button
+                  type="button"
+                  className="directory-card__text-btn"
+                  onClick={() => setEditing(true)}
+                >
+                  {messages.personEdit}
+                </button>
+                <button
+                  type="button"
+                  className="directory-card__text-btn"
+                  aria-expanded={open}
+                  onClick={() => void toggle()}
+                >
+                  {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                  {open ? messages.listHideItems : messages.listViewItems}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
       {open ? (
-        <div className="people-list__books">
+        <div className="directory-card__books">
           {loading ? (
-            <p className="people-list__books-status">
+            <p className="directory-card__status">
               {messages.personBooksLoading}
             </p>
           ) : books && books.length === 0 ? (
-            <p className="people-list__books-status">
+            <p className="directory-card__status">
               {messages.personBooksEmpty}
             </p>
           ) : (
@@ -79,7 +260,7 @@ function PersonRowItem({
                 <li key={b.BookID}>
                   <Link
                     href={`/?openBook=${encodeURIComponent(b.BookID)}`}
-                    className="people-list__book-link"
+                    className="directory-card__book-link"
                   >
                     {b.Title}
                     {b.Author.trim() ? ` — ${b.Author}` : ""}
@@ -90,15 +271,8 @@ function PersonRowItem({
           )}
         </div>
       ) : null}
-    </li>
+    </article>
   );
-}
-
-function personKindLabel(kind: string, messages: Messages) {
-  if (kind === "poet") return messages.personKindPoet;
-  if (kind === "translator") return messages.personKindTranslator;
-  if (kind === "other") return messages.personKindOther;
-  return messages.personKindAuthor;
 }
 
 export function PeoplePanel({ messages }: { messages: Messages }) {
@@ -110,6 +284,7 @@ export function PeoplePanel({ messages }: { messages: Messages }) {
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showCreate, setShowCreate] = useState(false);
 
   const load = useCallback(async () => {
     const params = new URLSearchParams();
@@ -144,6 +319,7 @@ export function PeoplePanel({ messages }: { messages: Messages }) {
       }
       setName("");
       setNotes("");
+      setShowCreate(false);
       await load();
     } finally {
       setBusy(false);
@@ -151,84 +327,119 @@ export function PeoplePanel({ messages }: { messages: Messages }) {
   }
 
   return (
-    <div className="tool-panel people-panel">
-      <div className="people-filters">
-        <Input
-          value={query}
-          placeholder={messages.searchPlaceholder}
-          onChange={(e) => setQuery(e.target.value)}
-          aria-label={messages.searchPlaceholder}
-        />
-        <select
-          className="scheme-select"
-          value={kind}
-          onChange={(e) => setKind(e.target.value as "" | PersonKind)}
-        >
-          <option value="">{messages.personFilterAll}</option>
+    <div className="directory-panel">
+      <p className="directory-panel__hint">{messages.personDirectoryHint}</p>
+
+      <div className="directory-toolbar">
+        <div className="directory-toolbar__search">
+          <Search size={16} aria-hidden />
+          <Input
+            value={query}
+            placeholder={messages.searchPlaceholder}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label={messages.searchPlaceholder}
+          />
+        </div>
+        <div className="directory-toolbar__filters" role="group">
+          <button
+            type="button"
+            className={cn(
+              "directory-chip",
+              kind === "" && "is-active",
+            )}
+            onClick={() => setKind("")}
+          >
+            {messages.personFilterAll}
+          </button>
           {PERSON_KINDS.map((k) => (
-            <option key={k} value={k}>
+            <button
+              key={k}
+              type="button"
+              className={cn("directory-chip", kind === k && "is-active")}
+              onClick={() => setKind(k)}
+            >
               {personKindLabel(k, messages)}
-            </option>
+            </button>
           ))}
-        </select>
-        <Button type="button" variant="outline" size="sm" onClick={() => void load()}>
-          {messages.searchOpen}
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          onClick={() => setShowCreate((v) => !v)}
+        >
+          <Plus size={16} aria-hidden />
+          {messages.personCreate}
         </Button>
       </div>
 
-      <div className="settings-card people-create">
-        <h2 className="settings-card__title">{messages.personCreate}</h2>
-        <div className="people-create__grid">
-          <div>
-            <Label htmlFor="person-name">{messages.personName}</Label>
-            <Input
-              id="person-name"
-              value={name}
-              maxLength={300}
-              onChange={(e) => setName(e.target.value)}
-            />
+      {showCreate ? (
+        <div className="directory-create">
+          <h2 className="directory-create__title">{messages.personCreate}</h2>
+          <div className="directory-create__grid">
+            <div>
+              <Label htmlFor="person-name">{messages.personName}</Label>
+              <Input
+                id="person-name"
+                value={name}
+                maxLength={300}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </div>
+            <div>
+              <Label htmlFor="person-kind">{messages.personKind}</Label>
+              <select
+                id="person-kind"
+                className="scheme-select"
+                value={newKind}
+                onChange={(e) => setNewKind(e.target.value as PersonKind)}
+              >
+                {PERSON_KINDS.map((k) => (
+                  <option key={k} value={k}>
+                    {personKindLabel(k, messages)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="directory-create__wide">
+              <Label htmlFor="person-notes">{messages.personNotes}</Label>
+              <Input
+                id="person-notes"
+                value={notes}
+                maxLength={2000}
+                onChange={(e) => setNotes(e.target.value)}
+              />
+            </div>
           </div>
-          <div>
-            <Label htmlFor="person-kind">{messages.personKind}</Label>
-            <select
-              id="person-kind"
-              className="scheme-select"
-              value={newKind}
-              onChange={(e) => setNewKind(e.target.value as PersonKind)}
+          {error ? <p className="settings-card__error">{error}</p> : null}
+          <div className="directory-create__actions">
+            <Button type="button" disabled={busy} onClick={() => void create()}>
+              {busy ? messages.personCreating : messages.personCreate}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => setShowCreate(false)}
             >
-              {PERSON_KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {personKindLabel(k, messages)}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="people-create__wide">
-            <Label htmlFor="person-notes">{messages.personNotes}</Label>
-            <Input
-              id="person-notes"
-              value={notes}
-              maxLength={2000}
-              onChange={(e) => setNotes(e.target.value)}
-            />
+              {messages.cancel}
+            </Button>
           </div>
         </div>
-        {error ? <p className="settings-card__error">{error}</p> : null}
-        <div className="settings-card__actions">
-          <Button type="button" disabled={busy} onClick={() => void create()}>
-            {busy ? messages.personCreating : messages.personCreate}
-          </Button>
-        </div>
-      </div>
+      ) : null}
 
       {people.length === 0 ? (
-        <p className="explore-empty">{messages.personEmpty}</p>
+        <p className="directory-empty">{messages.personEmpty}</p>
       ) : (
-        <ul className="people-list">
+        <div className="directory-grid">
           {people.map((p) => (
-            <PersonRowItem key={p.PersonID} person={p} messages={messages} />
+            <PersonCard
+              key={p.PersonID}
+              person={p}
+              messages={messages}
+              onUpdated={() => void load()}
+            />
           ))}
-        </ul>
+        </div>
       )}
     </div>
   );

@@ -156,6 +156,21 @@ sqlite.exec(`
   }
 }
 
+{
+  const peopleCols = sqlite
+    .prepare(`PRAGMA table_info(People)`)
+    .all() as Array<{ name: string }>;
+  if (!peopleCols.some((c) => c.name === "PhotoPath")) {
+    sqlite.exec(`ALTER TABLE People ADD COLUMN PhotoPath TEXT`);
+  }
+  const pubCols = sqlite
+    .prepare(`PRAGMA table_info(Publishers)`)
+    .all() as Array<{ name: string }>;
+  if (!pubCols.some((c) => c.name === "PhotoPath")) {
+    sqlite.exec(`ALTER TABLE Publishers ADD COLUMN PhotoPath TEXT`);
+  }
+}
+
 /** Backfill placements from legacy Books.ShelfID / LibraryID once. */
 {
   const hasRows = sqlite
@@ -215,6 +230,7 @@ sqlite.exec(`
     Name TEXT NOT NULL,
     PersonKind TEXT NOT NULL DEFAULT 'author',
     Notes TEXT NOT NULL DEFAULT '',
+    PhotoPath TEXT,
     IsActive INTEGER NOT NULL DEFAULT 1,
     CreatedBy TEXT NOT NULL,
     CreatedDateTime TEXT NOT NULL,
@@ -229,6 +245,7 @@ sqlite.exec(`
     OwnerUserID TEXT NOT NULL,
     Name TEXT NOT NULL,
     Notes TEXT NOT NULL DEFAULT '',
+    PhotoPath TEXT,
     IsActive INTEGER NOT NULL DEFAULT 1,
     CreatedBy TEXT NOT NULL,
     CreatedDateTime TEXT NOT NULL,

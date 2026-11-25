@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth";
+import { syncDirectoryFromCatalog } from "@/lib/credits";
 import { t } from "@/lib/i18n";
 import { ensureDefaultLibrary, listOwnerLibraries } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
@@ -14,6 +15,7 @@ export default async function PublishersPage() {
   const messages = t("fa");
   const defaultLibrary = await ensureDefaultLibrary(session.user.id);
   const libraries = await listOwnerLibraries(session.user.id);
+  await syncDirectoryFromCatalog(session.user.id);
 
   return (
     <AppShell
