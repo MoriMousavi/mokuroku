@@ -1,0 +1,261 @@
+"use client";
+
+import { useCallback, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { GripVertical, LayoutGrid, List, ListOrdered } from "lucide-react";
+import type { Messages } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+
+export type QueueItem = {
+  BookID: string;
+  Title: string;
+  Author: string;
+  ReadingStatus: string;
+  QueuePriority: number;
+};
+
+function statusLabel(status: string, messages: Messages) {
+  if (status === "read") return messages.readingStatusRead;
+  if (status === "reading") return messages.readingStatusReading;
+  return messages.readingStatusUnread;
+}
+
+export function QueueBoard({
+  libraryID,
+  kind,
+  initialItems,
+  messages,
+}: {
+  libraryID: string;
+  kind: "reading" | "purchase";
+  initialItems: QueueItem[];
+  messages: Messages;
+}) {
+  const router = useRouter();
+  const [items, setItems] = useState(initialItems);
+  const [view, setView] = useState<"list" | "grid">("list");
+  const [busy, setBusy] = useState(false);
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+
+  const title =
+    kind === "purchase"
+      ? messages.purchaseQueueTitle
+      : messages.readingQueueTitle;
+  const empty =
+    kind === "purchase"
+      ? messages.purchaseQueueEmpty
+      : messages.readingQueueEmpty;
+
+  const refresh = useCallback(async () => {
+    const res = await fetch(
+      `/api/libraries/${libraryID}/queue?kind=${kind}`,
+    );
+    const data = (await res.json()) as { items?: QueueItem[] };
+    if (res.ok && data.items) setItems(data.items);
+  }, [libraryID, kind]);
+
+  async function patch(bookID: string, body: Record<string, unknown>) {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/books/${bookID}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) return;
+      await refresh();
+      if (body.readingStatus !== undefined) router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function reorder(nextOrder: string[]) {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/libraries/${libraryID}/queue`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind, order: nextOrder }),
+      });
+      if (!res.ok) return;
+      await refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function onDrop(targetIndex: number) {
+    if (dragIndex === null || dragIndex === targetIndex) return;
+    const next = [...items];
+    const [moved] = next.splice(dragIndex, 1);
+    if (!moved) return;
+    next.splice(targetIndex, 0, moved);
+    setItems(next);
+    setDragIndex(null);
+    void reorder(next.map((i) => i.BookID));
+  }
+
+  const queueField =
+    kind === "purchase" ? { purchaseQueue: "remove" } : { queue: "remove" };
+
+  return (
+    <section className="queue-board" aria-label={title}>
+      <div className="queue-board__head">
+        <div className="queue-board__title-row">
+          <ListOrdered size={18} strokeWidth={2} aria-hidden />
+          <h2 className="queue-board__title">{title}</h2>
+        </div>
+        <div className="queue-board__view-toggle" role="group">
+          <button
+            type="button"
+            className={cn(
+              "queue-board__view-btn",
+              view === "list" && "is-active",
+            )}
+            aria-pressed={view === "list"}
+            aria-label={messages.queueViewList}
+            onClick={() => setView("list")}
+          >
+            <List size={16} />
+          </button>
+          <button
+            type="button"
+            className={cn(
+              "queue-board__view-btn",
+              view === "grid" && "is-active",
+            )}
+            aria-pressed={view === "grid"}
+            aria-label={messages.queueViewGrid}
+            onClick={() => setView("grid")}
+          >
+            <LayoutGrid size={16} />
+          </button>
+        </div>
+      </div>
+
+      {items.length === 0 ? (
+        <p className="queue-board__empty">{empty}</p>
+      ) : view === "grid" ? (
+        <ul className="queue-board__grid">
+          {items.map((item, index) => (
+            <li
+              key={item.BookID}
+              className={cn(
+                "queue-board__card",
+                dragIndex === index && "is-dragging",
+              )}
+              draggable={!busy}
+              onDragStart={() => setDragIndex(index)}
+              onDragEnd={() => setDragIndex(null)}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={() => onDrop(index)}
+            >
+              <span className="queue-board__rank">{index + 1}</span>
+              <GripVertical size={14} className="queue-board__grip" aria-hidden />
+              <Link
+                href={`/?openBook=${encodeURIComponent(item.BookID)}`}
+                className="queue-board__link"
+              >
+                <span className="queue-board__book">{item.Title}</span>
+                <span className="queue-board__author">{item.Author}</span>
+              </Link>
+              {kind === "reading" ? (
+                <span
+                  className={cn(
+                    "reading-status",
+                    item.ReadingStatus === "read" && "is-read",
+                    item.ReadingStatus === "reading" && "is-reading",
+                  )}
+                >
+                  {statusLabel(item.ReadingStatus, messages)}
+                </span>
+              ) : null}
+              <button
+                type="button"
+                className="shelf-board__action"
+                disabled={busy}
+                onClick={() => void patch(item.BookID, queueField)}
+              >
+                {messages.readingRemoveFromQueue}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <ol className="queue-board__list">
+          {items.map((item, index) => (
+            <li
+              key={item.BookID}
+              className={cn(
+                "queue-board__item",
+                dragIndex === index && "is-dragging",
+              )}
+              draggable={!busy}
+              onDragStart={() => setDragIndex(index)}
+              onDragEnd={() => setDragIndex(null)}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={() => onDrop(index)}
+            >
+              <span className="queue-board__rank">{index + 1}</span>
+              <GripVertical size={14} className="queue-board__grip" aria-hidden />
+              <div className="queue-board__body">
+                <Link
+                  href={`/?openBook=${encodeURIComponent(item.BookID)}`}
+                  className="queue-board__link"
+                >
+                  <p className="queue-board__book">{item.Title}</p>
+                  <p className="queue-board__author">{item.Author}</p>
+                </Link>
+              </div>
+              {kind === "reading" ? (
+                <span
+                  className={cn(
+                    "reading-status",
+                    item.ReadingStatus === "read" && "is-read",
+                    item.ReadingStatus === "reading" && "is-reading",
+                  )}
+                >
+                  {statusLabel(item.ReadingStatus, messages)}
+                </span>
+              ) : null}
+              <div className="queue-board__actions">
+                <button
+                  type="button"
+                  className="shelf-board__action"
+                  disabled={busy}
+                  onClick={() => void patch(item.BookID, queueField)}
+                >
+                  {messages.readingRemoveFromQueue}
+                </button>
+                {kind === "reading" ? (
+                  <select
+                    className="reading-status-select"
+                    value={item.ReadingStatus}
+                    disabled={busy}
+                    aria-label={messages.bookReadingStatus}
+                    onChange={(e) =>
+                      void patch(item.BookID, {
+                        readingStatus: e.target.value,
+                      })
+                    }
+                  >
+                    <option value="unread">
+                      {messages.readingStatusUnread}
+                    </option>
+                    <option value="reading">
+                      {messages.readingStatusReading}
+                    </option>
+                    <option value="read">{messages.readingStatusRead}</option>
+                  </select>
+                ) : null}
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className="queue-board__hint">{messages.queueDragHint}</p>
+    </section>
+  );
+}

@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   BookDetailSheet,
   type BookDetailView,
@@ -23,6 +24,7 @@ export function LibraryView({
   activeSchemeID: initialSchemeID,
   shelves: initialShelves,
   books: initialBooks,
+  ownerLibraries = [],
   messages,
 }: {
   libraryID: string;
@@ -33,8 +35,10 @@ export function LibraryView({
   activeSchemeID: string;
   shelves: SchemePanelShelf[];
   books: ShelfBookVisual[];
+  ownerLibraries?: { LibraryID: string; Name: string }[];
   messages: Messages;
 }) {
+  const searchParams = useSearchParams();
   const [schemes, setSchemes] = useState(initialSchemes);
   const [activeSchemeID, setActiveSchemeID] = useState(initialSchemeID);
   const [shelves, setShelves] = useState(initialShelves);
@@ -43,6 +47,11 @@ export function LibraryView({
   >(() => ({ [initialSchemeID]: initialShelves }));
   const [books, setBooks] = useState(initialBooks);
   const [selectedBookID, setSelectedBookID] = useState<string | null>(null);
+
+  useEffect(() => {
+    const openBook = searchParams.get("openBook");
+    if (openBook) setSelectedBookID(openBook);
+  }, [searchParams]);
 
   const booksByShelf = useMemo(() => {
     const map: Record<string, ShelfBookVisual[]> = {};
@@ -146,6 +155,8 @@ export function LibraryView({
             ShelfID: s.ShelfID,
             Name: s.Name,
           }))}
+          ownerLibraries={ownerLibraries}
+          activeLibraryID={libraryID}
           messages={messages}
           onClose={() => setSelectedBookID(null)}
           onBookChanged={onBookChanged}

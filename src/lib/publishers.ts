@@ -1,7 +1,64 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, like } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { publishers, type Publisher } from "@/lib/db/schema";
+import { books, libraries, publishers, type Publisher } from "@/lib/db/schema";
+
+export type PublisherBookLink = {
+  BookID: string;
+  Title: string;
+  Author: string;
+};
+
+export async function getOwnedPublisher(
+  ownerUserID: string,
+  publisherID: string,
+): Promise<Publisher | null> {
+  return db
+    .select()
+    .from(publishers)
+    .where(
+      and(
+        eq(publishers.PublisherID, publisherID),
+        eq(publishers.OwnerUserID, ownerUserID),
+        eq(publishers.IsActive, true),
+      ),
+    )
+    .limit(1)
+    .then((rows) => rows[0] ?? null);
+}
+
+export async function listBooksForPublisher(
+  ownerUserID: string,
+  publisherID: string,
+): Promise<PublisherBookLink[]> {
+  const pub = await getOwnedPublisher(ownerUserID, publisherID);
+  if (!pub) throw new Error("not_found");
+
+  const name = pub.Name.trim();
+  const rows = await db
+    .select({
+      BookID: books.BookID,
+      Title: books.Title,
+      Author: books.Author,
+    })
+    .from(books)
+    .innerJoin(libraries, eq(libraries.LibraryID, books.LibraryID))
+    .where(
+      and(
+        eq(books.IsActive, true),
+        eq(libraries.IsActive, true),
+        eq(libraries.OwnerUserID, ownerUserID),
+        eq(books.Publisher, name),
+      ),
+    )
+    .orderBy(asc(books.Title));
+
+  return rows.map((r) => ({
+    BookID: r.BookID,
+    Title: r.Title,
+    Author: r.Author ?? "",
+  }));
+}
 
 export async function listPublishersForUser(
   ownerUserID: string,

@@ -3,6 +3,7 @@ import { t } from "@/lib/i18n";
 import {
   ensureLibraryCatalog,
   listLibraryBooks,
+  listPurchaseQueue,
   listReadingQueue,
 } from "@/lib/books";
 import { ensureDefaultLibrary, listOwnerLibraries } from "@/lib/libraries";
@@ -10,7 +11,7 @@ import { appShellLabels } from "@/lib/nav";
 import { ensureDefaultScheme, listLibrarySchemes } from "@/lib/schemes";
 import { AppShell } from "@/components/layout/app-shell";
 import { BookCatalog } from "@/components/library/book-catalog";
-import { ReadingQueue } from "@/components/library/reading-queue";
+import { QueueBoard } from "@/components/library/queue-board";
 import { redirect } from "next/navigation";
 
 export default async function ReadingPage() {
@@ -42,8 +43,9 @@ export default async function ReadingPage() {
     defaultScheme.ShelfSchemeID,
   );
 
-  const [queue, catalog] = await Promise.all([
+  const [readingQueue, purchaseQueue, catalog] = await Promise.all([
     listReadingQueue(defaultLibrary.LibraryID),
+    listPurchaseQueue(defaultLibrary.LibraryID),
     listLibraryBooks(defaultLibrary.LibraryID),
   ]);
 
@@ -59,14 +61,22 @@ export default async function ReadingPage() {
       labels={appShellLabels(messages)}
     >
       <section className="library-hero">
-        <h1 className="library-hero__title">{messages.readingQueueTitle}</h1>
+        <h1 className="library-hero__title">{messages.queuesPageTitle}</h1>
       </section>
 
       <div className="library-stage">
-        <ReadingQueue
-          key={`queue-${queue.map((q) => q.BookID).join(",")}`}
+        <QueueBoard
+          key={`reading-${readingQueue.map((q) => q.BookID).join(",")}`}
           libraryID={defaultLibrary.LibraryID}
-          initialItems={queue}
+          kind="reading"
+          initialItems={readingQueue}
+          messages={messages}
+        />
+        <QueueBoard
+          key={`purchase-${purchaseQueue.map((q) => q.BookID).join(",")}`}
+          libraryID={defaultLibrary.LibraryID}
+          kind="purchase"
+          initialItems={purchaseQueue}
           messages={messages}
         />
         <BookCatalog

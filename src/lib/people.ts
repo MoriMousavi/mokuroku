@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, like } from "drizzle-orm";
+import { and, asc, eq, like, or } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   bookPeople,
+  books,
+  libraries,
   people,
   PERSON_KINDS,
   type BookPersonRole,
@@ -136,6 +138,84 @@ export async function linkPersonToBook(params: {
     CreatedBy: params.actorUserID,
     CreatedDateTime: now,
   });
+}
+
+export type PersonBookLink = {
+  BookID: string;
+  Title: string;
+  Author: string;
+};
+
+export async function getOwnedPerson(
+  ownerUserID: string,
+  personID: string,
+): Promise<Person | null> {
+  return db
+    .select()
+    .from(people)
+    .where(
+      and(
+        eq(people.PersonID, personID),
+        eq(people.OwnerUserID, ownerUserID),
+        eq(people.IsActive, true),
+      ),
+    )
+    .limit(1)
+    .then((rows) => rows[0] ?? null);
+}
+
+export async function listBooksForPerson(
+  ownerUserID: string,
+  personID: string,
+): Promise<PersonBookLink[]> {
+  const person = await getOwnedPerson(ownerUserID, personID);
+  if (!person) throw new Error("not_found");
+
+  const name = person.Name.trim();
+  const ownerLibs = eq(libraries.OwnerUserID, ownerUserID);
+  const activeBook = and(eq(books.IsActive, true), eq(libraries.IsActive, true));
+
+  const linked = await db
+    .select({
+      BookID: books.BookID,
+      Title: books.Title,
+      Author: books.Author,
+    })
+    .from(bookPeople)
+    .innerJoin(books, eq(books.BookID, bookPeople.BookID))
+    .innerJoin(libraries, eq(libraries.LibraryID, books.LibraryID))
+    .where(and(eq(bookPeople.PersonID, personID), activeBook, ownerLibs))
+    .orderBy(asc(books.Title));
+
+  const matched = await db
+    .select({
+      BookID: books.BookID,
+      Title: books.Title,
+      Author: books.Author,
+    })
+    .from(books)
+    .innerJoin(libraries, eq(libraries.LibraryID, books.LibraryID))
+    .where(
+      and(
+        activeBook,
+        ownerLibs,
+        or(eq(books.Author, name), eq(books.Translator, name)),
+      ),
+    )
+    .orderBy(asc(books.Title));
+
+  const seen = new Set<string>();
+  const out: PersonBookLink[] = [];
+  for (const row of [...linked, ...matched]) {
+    if (seen.has(row.BookID)) continue;
+    seen.add(row.BookID);
+    out.push({
+      BookID: row.BookID,
+      Title: row.Title,
+      Author: row.Author ?? "",
+    });
+  }
+  return out;
 }
 
 export async function listBookPeople(bookID: string) {

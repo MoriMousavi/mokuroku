@@ -115,12 +115,72 @@ const bookAlters = [
   `ALTER TABLE Books ADD COLUMN Characters TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE Books ADD COLUMN PlotSummary TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE Books ADD COLUMN ReaderTakeaways TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN PurchaseQueuePriority INTEGER`,
 ];
 for (const stmt of bookAlters) {
   try {
     sqlite.exec(stmt);
   } catch {
     /* column exists */
+  }
+}
+
+sqlite.exec(`
+  CREATE TABLE IF NOT EXISTS BookPlacements (
+    BookPlacementID TEXT PRIMARY KEY NOT NULL,
+    BookID TEXT NOT NULL,
+    LibraryID TEXT NOT NULL,
+    ShelfID TEXT,
+    CreatedBy TEXT NOT NULL,
+    CreatedDateTime TEXT NOT NULL,
+    ModifiedBy TEXT NOT NULL,
+    ModifiedDateTime TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_bookplacements_book_library
+    ON BookPlacements(BookID, LibraryID);
+  CREATE INDEX IF NOT EXISTS idx_bookplacements_library_shelf
+    ON BookPlacements(LibraryID, ShelfID);
+  CREATE INDEX IF NOT EXISTS idx_books_purchase_queue
+    ON Books(LibraryID, PurchaseQueuePriority);
+`);
+
+/** Backfill placements from legacy Books.ShelfID / LibraryID once. */
+{
+  const hasRows = sqlite
+    .prepare(`SELECT 1 FROM BookPlacements LIMIT 1`)
+    .get();
+  if (!hasRows) {
+    const now = new Date().toISOString();
+    const rows = sqlite
+      .prepare(
+        `SELECT BookID, LibraryID, ShelfID, CreatedBy, ModifiedBy
+         FROM Books WHERE IsActive = 1`,
+      )
+      .all() as Array<{
+      BookID: string;
+      LibraryID: string;
+      ShelfID: string | null;
+      CreatedBy: string;
+      ModifiedBy: string;
+    }>;
+    const insert = sqlite.prepare(`
+      INSERT OR IGNORE INTO BookPlacements (
+        BookPlacementID, BookID, LibraryID, ShelfID,
+        CreatedBy, CreatedDateTime, ModifiedBy, ModifiedDateTime
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    for (const row of rows) {
+      insert.run(
+        randomUUID(),
+        row.BookID,
+        row.LibraryID,
+        row.ShelfID,
+        row.CreatedBy || "migrate",
+        now,
+        row.ModifiedBy || row.CreatedBy || "migrate",
+        now,
+      );
+    }
   }
 }
 

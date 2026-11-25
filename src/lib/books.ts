@@ -10,6 +10,11 @@ import {
   type BookReadingStatus,
 } from "@/lib/db/schema";
 import { getOwnedShelfForUser, listSchemeShelves } from "@/lib/schemes";
+import {
+  ensurePlacementOnCreate,
+  listPlacementsForBook,
+  upsertBookPlacement,
+} from "@/lib/placements";
 
 export type BookDetail = {
   BookID: string;
@@ -34,6 +39,8 @@ export type BookDetail = {
   ShelfSchemeID: string | null;
   ReadingStatus: string;
   QueuePriority: number | null;
+  PurchaseQueuePriority: number | null;
+  Placements: import("@/lib/placements").BookPlacementView[];
 };
 
 const SAMPLE_BOOKS: Array<{
@@ -389,6 +396,8 @@ export async function getBookDetailForUser(
     ShelfSchemeID: shelfSchemeID,
     ReadingStatus: book.ReadingStatus ?? "unread",
     QueuePriority: book.QueuePriority ?? null,
+    PurchaseQueuePriority: book.PurchaseQueuePriority ?? null,
+    Placements: await listPlacementsForBook(book.BookID),
   };
 }
 
@@ -412,15 +421,12 @@ export async function updateBookShelf(params: {
     nextShelfID = owned.shelf.ShelfID;
   }
 
-  const now = new Date().toISOString();
-  await db
-    .update(books)
-    .set({
-      ShelfID: nextShelfID,
-      ModifiedBy: params.actorUserID,
-      ModifiedDateTime: now,
-    })
-    .where(eq(books.BookID, params.bookID));
+  await upsertBookPlacement({
+    actorUserID: params.actorUserID,
+    bookID: params.bookID,
+    libraryID: book.LibraryID,
+    shelfID: nextShelfID,
+  });
 
   const detail = await getBookDetailForUser(
     params.actorUserID,
@@ -840,6 +846,7 @@ export type CreateBookInput = {
   shelfID?: string | null;
   readingStatus?: BookReadingStatus;
   addToQueue?: boolean;
+  addToPurchaseQueue?: boolean;
 };
 
 export async function createBook(input: CreateBookInput): Promise<Book> {
@@ -865,6 +872,24 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     queuePriority = max + 1;
   }
 
+  let purchaseQueuePriority: number | null = null;
+  if (input.addToPurchaseQueue) {
+    const max = await db
+      .select({
+        max: sql<number>`coalesce(max(${books.PurchaseQueuePriority}), -1)`,
+      })
+      .from(books)
+      .where(
+        and(
+          eq(books.LibraryID, input.libraryID),
+          eq(books.IsActive, true),
+          isNotNull(books.PurchaseQueuePriority),
+        ),
+      )
+      .then((rows) => Number(rows[0]?.max ?? -1));
+    purchaseQueuePriority = max + 1;
+  }
+
   const bookID = randomUUID();
   const readingStatus = input.readingStatus ?? "unread";
   await db.insert(books).values({
@@ -888,11 +913,19 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     ShelfID: input.shelfID ?? null,
     ReadingStatus: readingStatus,
     QueuePriority: queuePriority,
+    PurchaseQueuePriority: purchaseQueuePriority,
     IsActive: true,
     CreatedBy: input.actorUserID,
     CreatedDateTime: now,
     ModifiedBy: input.actorUserID,
     ModifiedDateTime: now,
+  });
+
+  await ensurePlacementOnCreate({
+    bookID,
+    libraryID: input.libraryID,
+    shelfID: input.shelfID ?? null,
+    actorUserID: input.actorUserID,
   });
 
   const created = await getOwnedBookForUser(input.actorUserID, bookID);
@@ -934,5 +967,146 @@ export async function ensureLibraryCatalog(
         ModifiedDateTime: now,
       })
       .where(eq(books.BookID, unassigned[i]!.BookID));
+  }
+}
+
+
+export async function listPurchaseQueue(libraryID: string): Promise<QueueBook[]> {
+  const rows = await db
+    .select({
+      BookID: books.BookID,
+      Title: books.Title,
+      Author: books.Author,
+      ReadingStatus: books.ReadingStatus,
+      QueuePriority: books.PurchaseQueuePriority,
+    })
+    .from(books)
+    .where(
+      and(
+        eq(books.LibraryID, libraryID),
+        eq(books.IsActive, true),
+        isNotNull(books.PurchaseQueuePriority),
+      ),
+    )
+    .orderBy(asc(books.PurchaseQueuePriority), asc(books.Title));
+
+  return rows
+    .filter((r) => r.QueuePriority !== null)
+    .map((r) => ({
+      BookID: r.BookID,
+      Title: r.Title,
+      Author: r.Author,
+      ReadingStatus: r.ReadingStatus ?? "unread",
+      QueuePriority: r.QueuePriority as number,
+    }));
+}
+
+export async function updateBookPurchaseQueue(params: {
+  bookID: string;
+  actorUserID: string;
+  queue: "add" | "remove" | "up" | "down";
+}): Promise<Book> {
+  const book = await getOwnedBookForUser(params.actorUserID, params.bookID);
+  if (!book) throw new Error("not_found");
+  const now = new Date().toISOString();
+  let purchasePriority = book.PurchaseQueuePriority ?? null;
+
+  if (params.queue === "remove") {
+    purchasePriority = null;
+  } else if (params.queue === "add") {
+    if (purchasePriority === null || purchasePriority === undefined) {
+      const max = await db
+        .select({
+          max: sql<number>`coalesce(max(${books.PurchaseQueuePriority}), -1)`,
+        })
+        .from(books)
+        .where(
+          and(
+            eq(books.LibraryID, book.LibraryID),
+            eq(books.IsActive, true),
+            isNotNull(books.PurchaseQueuePriority),
+          ),
+        )
+        .then((rows) => Number(rows[0]?.max ?? -1));
+      purchasePriority = max + 1;
+    }
+  } else if (params.queue === "up" || params.queue === "down") {
+    const queue = await listPurchaseQueue(book.LibraryID);
+    const index = queue.findIndex((b) => b.BookID === book.BookID);
+    if (index >= 0) {
+      const swapWith = params.queue === "up" ? index - 1 : index + 1;
+      if (swapWith >= 0 && swapWith < queue.length) {
+        const a = queue[index]!;
+        const b = queue[swapWith]!;
+        await db
+          .update(books)
+          .set({
+            PurchaseQueuePriority: b.QueuePriority,
+            ModifiedBy: params.actorUserID,
+            ModifiedDateTime: now,
+          })
+          .where(eq(books.BookID, a.BookID));
+        await db
+          .update(books)
+          .set({
+            PurchaseQueuePriority: a.QueuePriority,
+            ModifiedBy: params.actorUserID,
+            ModifiedDateTime: now,
+          })
+          .where(eq(books.BookID, b.BookID));
+        const refreshed = await getOwnedBookForUser(
+          params.actorUserID,
+          params.bookID,
+        );
+        if (!refreshed) throw new Error("not_found");
+        return refreshed;
+      }
+    }
+  }
+
+  await db
+    .update(books)
+    .set({
+      PurchaseQueuePriority: purchasePriority,
+      ModifiedBy: params.actorUserID,
+      ModifiedDateTime: now,
+    })
+    .where(eq(books.BookID, params.bookID));
+
+  return { ...book, PurchaseQueuePriority: purchasePriority };
+}
+
+export async function reorderQueue(params: {
+  libraryID: string;
+  actorUserID: string;
+  kind: "reading" | "purchase";
+  orderedBookIDs: string[];
+}): Promise<void> {
+  const now = new Date().toISOString();
+  const field =
+    params.kind === "purchase" ? "PurchaseQueuePriority" : "QueuePriority";
+  for (let i = 0; i < params.orderedBookIDs.length; i++) {
+    const bookID = params.orderedBookIDs[i]!;
+    const owned = await getOwnedBookForUser(params.actorUserID, bookID);
+    if (!owned || owned.LibraryID !== params.libraryID) continue;
+    if (field === "PurchaseQueuePriority") {
+      await db
+        .update(books)
+        .set({
+          PurchaseQueuePriority: i,
+          ModifiedBy: params.actorUserID,
+          ModifiedDateTime: now,
+        })
+        .where(eq(books.BookID, bookID));
+    } else {
+      await db
+        .update(books)
+        .set({
+          QueuePriority: i,
+          ModifiedBy: params.actorUserID,
+          ModifiedDateTime: now,
+        })
+        .where(eq(books.BookID, bookID));
+    }
   }
 }

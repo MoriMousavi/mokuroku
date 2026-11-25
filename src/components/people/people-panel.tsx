@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,6 +15,84 @@ type PersonRow = {
   PersonKind: string;
   Notes: string;
 };
+
+type PersonBook = { BookID: string; Title: string; Author: string };
+
+function PersonRowItem({
+  person,
+  messages,
+}: {
+  person: PersonRow;
+  messages: Messages;
+}) {
+  const [open, setOpen] = useState(false);
+  const [books, setBooks] = useState<PersonBook[] | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  async function toggle() {
+    const next = !open;
+    setOpen(next);
+    if (next && books === null) {
+      setLoading(true);
+      try {
+        const res = await fetch(
+          `/api/people/${encodeURIComponent(person.PersonID)}/books`,
+        );
+        const data = (await res.json()) as { books?: PersonBook[] };
+        if (res.ok) setBooks(data.books ?? []);
+      } finally {
+        setLoading(false);
+      }
+    }
+  }
+
+  return (
+    <li className="people-list__item people-list__item--expandable">
+      <button
+        type="button"
+        className="people-list__toggle"
+        aria-expanded={open}
+        onClick={() => void toggle()}
+      >
+        <strong>{person.Name}</strong>
+        <span className="people-list__kind">
+          {personKindLabel(person.PersonKind, messages)}
+        </span>
+        {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+      </button>
+      {person.Notes.trim() ? (
+        <span className="people-list__notes">{person.Notes}</span>
+      ) : null}
+      {open ? (
+        <div className="people-list__books">
+          {loading ? (
+            <p className="people-list__books-status">
+              {messages.personBooksLoading}
+            </p>
+          ) : books && books.length === 0 ? (
+            <p className="people-list__books-status">
+              {messages.personBooksEmpty}
+            </p>
+          ) : (
+            <ul>
+              {books?.map((b) => (
+                <li key={b.BookID}>
+                  <Link
+                    href={`/?openBook=${encodeURIComponent(b.BookID)}`}
+                    className="people-list__book-link"
+                  >
+                    {b.Title}
+                    {b.Author.trim() ? ` — ${b.Author}` : ""}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : null}
+    </li>
+  );
+}
 
 function personKindLabel(kind: string, messages: Messages) {
   if (kind === "poet") return messages.personKindPoet;
@@ -146,15 +226,7 @@ export function PeoplePanel({ messages }: { messages: Messages }) {
       ) : (
         <ul className="people-list">
           {people.map((p) => (
-            <li key={p.PersonID} className="people-list__item">
-              <strong>{p.Name}</strong>
-              <span className="people-list__kind">
-                {personKindLabel(p.PersonKind, messages)}
-              </span>
-              {p.Notes.trim() ? (
-                <span className="people-list__notes">{p.Notes}</span>
-              ) : null}
-            </li>
+            <PersonRowItem key={p.PersonID} person={p} messages={messages} />
           ))}
         </ul>
       )}

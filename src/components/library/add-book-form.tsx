@@ -65,6 +65,7 @@ type FormState = {
   readerTakeaways: string;
   readingStatus: "unread" | "reading" | "read";
   addToQueue: boolean;
+  addToPurchaseQueue: boolean;
   coverPath: string;
   enrichmentSource: string;
 };
@@ -119,6 +120,7 @@ export function AddBookForm({
     readerTakeaways: "",
     readingStatus: "unread",
     addToQueue: false,
+    addToPurchaseQueue: false,
     coverPath: "",
     enrichmentSource: "",
   });
@@ -345,6 +347,7 @@ export function AddBookForm({
           shelfID: shelfID || null,
           readingStatus: form.readingStatus,
           addToQueue: form.addToQueue,
+          addToPurchaseQueue: form.addToPurchaseQueue,
         }),
       });
       if (!res.ok) {
@@ -666,6 +669,16 @@ export function AddBookForm({
             onChange={(e) => patch({ addToQueue: e.target.checked })}
           />
           {messages.bookAddToQueue}
+        </label>
+        <label className="add-book__check">
+          <input
+            type="checkbox"
+            checked={form.addToPurchaseQueue}
+            onChange={(e) =>
+              patch({ addToPurchaseQueue: e.target.checked })
+            }
+          />
+          {messages.bookAddToPurchaseQueue}
         </label>
         <p className="add-book__queue-hint">{messages.bookQueueNoShelfHint}</p>
 

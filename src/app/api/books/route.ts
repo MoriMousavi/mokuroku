@@ -26,6 +26,7 @@ const bodySchema = z.object({
   shelfID: z.string().uuid().nullable().optional(),
   readingStatus: z.enum(BOOK_READING_STATUSES).optional(),
   addToQueue: z.boolean().optional(),
+  addToPurchaseQueue: z.boolean().optional(),
 });
 
 export async function POST(request: Request) {
@@ -88,6 +89,7 @@ export async function POST(request: Request) {
       shelfID: parsed.data.shelfID,
       readingStatus: parsed.data.readingStatus ?? "unread",
       addToQueue: parsed.data.addToQueue ?? false,
+      addToPurchaseQueue: parsed.data.addToPurchaseQueue ?? false,
     });
 
     return NextResponse.json({

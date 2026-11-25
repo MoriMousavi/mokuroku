@@ -3,8 +3,8 @@ import { t } from "@/lib/i18n";
 import {
   countBooksByShelfIDs,
   ensureLibraryCatalog,
-  listLibraryBooks,
 } from "@/lib/books";
+import { listShelfBooksForLibrary } from "@/lib/placements";
 import {
   ensureDefaultLibrary,
   listOwnerLibraries,
@@ -18,6 +18,7 @@ import {
 import { AppShell } from "@/components/layout/app-shell";
 import { LibraryView } from "@/components/library/library-view";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 
 export default async function HomePage() {
   const session = await auth();
@@ -53,7 +54,7 @@ export default async function HomePage() {
 
   const shelfRows = await listSchemeShelves(defaultScheme.ShelfSchemeID);
   const counts = await countBooksByShelfIDs(shelfRows.map((s) => s.ShelfID));
-  const books = await listLibraryBooks(defaultLibrary.LibraryID);
+  const books = await listShelfBooksForLibrary(defaultLibrary.LibraryID);
 
   return (
     <AppShell
@@ -66,6 +67,7 @@ export default async function HomePage() {
       activeLibraryID={defaultLibrary.LibraryID}
       labels={appShellLabels(messages)}
     >
+      <Suspense fallback={null}>
       <LibraryView
         libraryID={defaultLibrary.LibraryID}
         name={defaultLibrary.Name}
@@ -86,8 +88,13 @@ export default async function HomePage() {
           BookCount: counts[s.ShelfID] ?? 0,
         }))}
         books={books}
+        ownerLibraries={libraries.map((lib) => ({
+          LibraryID: lib.LibraryID,
+          Name: lib.Name,
+        }))}
         messages={messages}
       />
+      </Suspense>
     </AppShell>
   );
 }

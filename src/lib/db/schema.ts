@@ -118,8 +118,30 @@ export const books = sqliteTable("Books", {
   EnrichmentSource: text("EnrichmentSource").notNull().default(""),
   ShelfID: text("ShelfID"),
   ReadingStatus: text("ReadingStatus").notNull().default("unread"),
+  /** Reading queue priority; null = not in reading queue. */
   QueuePriority: integer("QueuePriority"),
+  /** Purchase queue priority; null = not in purchase queue. */
+  PurchaseQueuePriority: integer("PurchaseQueuePriority"),
   IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
+/**
+ * Per-library shelf placement for a book.
+ * A book owned in one library can appear on shelves of other libraries the owner controls.
+ */
+export const bookPlacements = sqliteTable("BookPlacements", {
+  BookPlacementID: text("BookPlacementID").primaryKey(),
+  BookID: text("BookID")
+    .notNull()
+    .references(() => books.BookID),
+  LibraryID: text("LibraryID")
+    .notNull()
+    .references(() => libraries.LibraryID),
+  ShelfID: text("ShelfID"),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
   ModifiedBy: text("ModifiedBy").notNull(),

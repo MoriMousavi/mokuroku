@@ -5,18 +5,33 @@ import {
   getBookDetailForUser,
   getOwnedBookForUser,
   updateBookFields,
+  updateBookPurchaseQueue,
   updateBookReading,
   updateBookShelf,
 } from "@/lib/books";
 import { BOOK_READING_STATUSES, BOOK_WORK_KINDS } from "@/lib/db/schema";
+import {
+  removeBookPlacement,
+  upsertBookPlacement,
+} from "@/lib/placements";
 
 type RouteContext = { params: Promise<{ bookId: string }> };
+
+const queueAction = z.enum(["add", "remove", "up", "down"]);
 
 const bodySchema = z
   .object({
     readingStatus: z.enum(BOOK_READING_STATUSES).optional(),
-    queue: z.enum(["add", "remove", "up", "down"]).optional(),
+    queue: queueAction.optional(),
+    purchaseQueue: queueAction.optional(),
     shelfID: z.union([z.string().uuid(), z.null()]).optional(),
+    placement: z
+      .object({
+        libraryID: z.string().uuid(),
+        shelfID: z.union([z.string().uuid(), z.null()]),
+      })
+      .optional(),
+    removePlacementLibraryID: z.string().uuid().optional(),
     title: z.string().min(1).max(300).optional(),
     author: z.string().max(300).optional(),
     publisher: z.string().max(300).optional(),
@@ -35,7 +50,10 @@ const bodySchema = z
     (v) =>
       v.readingStatus !== undefined ||
       v.queue !== undefined ||
+      v.purchaseQueue !== undefined ||
       v.shelfID !== undefined ||
+      v.placement !== undefined ||
+      v.removePlacementLibraryID !== undefined ||
       v.title !== undefined ||
       v.author !== undefined ||
       v.publisher !== undefined ||
@@ -94,12 +112,52 @@ export async function PATCH(request: Request, context: RouteContext) {
   try {
     const data = parsed.data;
 
+    if (data.removePlacementLibraryID !== undefined) {
+      await removeBookPlacement({
+        actorUserID: session.user.id,
+        bookID: bookId,
+        libraryID: data.removePlacementLibraryID,
+      });
+      const book = await getBookDetailForUser(session.user.id, bookId);
+      if (!book) {
+        return NextResponse.json({ error: "not_found" }, { status: 404 });
+      }
+      return NextResponse.json({ ok: true, book });
+    }
+
+    if (data.placement !== undefined) {
+      await upsertBookPlacement({
+        actorUserID: session.user.id,
+        bookID: bookId,
+        libraryID: data.placement.libraryID,
+        shelfID: data.placement.shelfID,
+      });
+      const book = await getBookDetailForUser(session.user.id, bookId);
+      if (!book) {
+        return NextResponse.json({ error: "not_found" }, { status: 404 });
+      }
+      return NextResponse.json({ ok: true, book });
+    }
+
     if (data.shelfID !== undefined) {
       const book = await updateBookShelf({
         bookID: bookId,
         actorUserID: session.user.id,
         shelfID: data.shelfID,
       });
+      return NextResponse.json({ ok: true, book });
+    }
+
+    if (data.purchaseQueue !== undefined) {
+      await updateBookPurchaseQueue({
+        bookID: bookId,
+        actorUserID: session.user.id,
+        queue: data.purchaseQueue,
+      });
+      const book = await getBookDetailForUser(session.user.id, bookId);
+      if (!book) {
+        return NextResponse.json({ error: "not_found" }, { status: 404 });
+      }
       return NextResponse.json({ ok: true, book });
     }
 
@@ -141,29 +199,23 @@ export async function PATCH(request: Request, context: RouteContext) {
       return NextResponse.json({ ok: true, book });
     }
 
-    const book = await updateBookReading({
+    await updateBookReading({
       bookID: bookId,
       actorUserID: session.user.id,
       readingStatus: data.readingStatus,
       queue: data.queue,
     });
-    return NextResponse.json({
-      ok: true,
-      book: {
-        BookID: book.BookID,
-        Title: book.Title,
-        Author: book.Author,
-        ReadingStatus: book.ReadingStatus,
-        QueuePriority: book.QueuePriority,
-        ShelfID: book.ShelfID,
-      },
-    });
+    const book = await getBookDetailForUser(session.user.id, bookId);
+    if (!book) {
+      return NextResponse.json({ error: "not_found" }, { status: 404 });
+    }
+    return NextResponse.json({ ok: true, book });
   } catch (err) {
     const message = err instanceof Error ? err.message : "update_failed";
     if (message === "not_found") {
       return NextResponse.json({ error: message }, { status: 404 });
     }
-    if (message === "invalid_shelf") {
+    if (message === "invalid_shelf" || message === "invalid_library") {
       return NextResponse.json({ error: message }, { status: 400 });
     }
     if (message === "title_required") {
