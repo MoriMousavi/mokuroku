@@ -7,6 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BookLanguageFields } from "@/components/library/book-language-fields";
 import { BookstoreSelect } from "@/components/library/bookstore-select";
+import { CoverColorPicker } from "@/components/ui/cover-color-picker";
+import { ImageSlot } from "@/components/ui/image-slot";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { JalaliDatePicker } from "@/components/ui/jalali-date-picker";
 import { MultiChipSelect } from "@/components/ui/multi-chip-select";
@@ -126,6 +128,7 @@ type FormState = {
   addToQueue: boolean;
   addToPurchaseQueue: boolean;
   coverPath: string;
+  coverColor: string;
   enrichmentSource: string;
 };
 
@@ -271,6 +274,7 @@ export function AddBookForm({
     addToQueue: false,
     addToPurchaseQueue: false,
     coverPath: "",
+    coverColor: "",
     enrichmentSource: "",
   });
   const [open, setOpen] = useState<OpenSections>({
@@ -638,6 +642,7 @@ export function AddBookForm({
           quotes: form.quotes,
           userRating: normalizeRating(form.userRating),
           coverPath: form.coverPath || null,
+          coverColor: form.coverColor,
           enrichmentSource: form.enrichmentSource,
           shelfID: (() => {
             const home = placements[libraryID];
@@ -947,23 +952,28 @@ export function AddBookForm({
 
                 <div className="add-book__cover-slot">
                   <Label>{messages.bookCoverUpload}</Label>
-                  <label className="add-book__cover-drop">
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,image/gif"
-                      className="sr-only"
-                      disabled={detecting || busy}
-                      onChange={(e) =>
-                        void onCoverSelected(e.target.files?.[0] ?? null)
-                      }
-                    />
-                    {coverPreview ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={coverPreview} alt="" />
-                    ) : (
-                      <span>{messages.addBookCoverPlaceholder}</span>
-                    )}
-                  </label>
+                  <ImageSlot
+                    className="add-book__cover-drop"
+                    src={coverPreview}
+                    disabled={detecting || busy}
+                    busy={detecting}
+                    busyLabel={messages.bookCoverDetecting}
+                    emptyLabel={messages.bookCoverEmpty}
+                    changeLabel={
+                      form.coverPath
+                        ? messages.bookCoverChange
+                        : messages.bookCoverEmpty
+                    }
+                    onFile={(file) => void onCoverSelected(file)}
+                  />
+                  <CoverColorPicker
+                    className="add-book__cover-colors"
+                    value={form.coverColor}
+                    disabled={busy}
+                    label={messages.bookCoverColor}
+                    clearLabel={messages.bookCoverColorClear}
+                    onChange={(coverColor) => patch({ coverColor })}
+                  />
                   {form.coverPath ? (
                     <span className="add-book__cover-saved">
                       {messages.bookCoverSaved}

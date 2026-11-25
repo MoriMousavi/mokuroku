@@ -3,6 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { BookCountBadge } from "@/components/library/book-count-badge";
+import {
+  coverInkClass,
+  getCoverColor,
+  hashCoverTone,
+} from "@/lib/catalogs/cover-colors";
 import type { Messages } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -12,6 +17,8 @@ export type CatalogItem = {
   Author: string;
   ReadingStatus: string;
   QueuePriority: number | null;
+  CoverPath?: string | null;
+  CoverColor?: string | null;
 };
 
 function statusLabel(status: string, messages: Messages) {
@@ -19,15 +26,6 @@ function statusLabel(status: string, messages: Messages) {
   if (status === "reading") return messages.readingStatusReading;
   if (status === "abandoned") return messages.readingStatusAbandoned;
   return messages.readingStatusUnread;
-}
-
-function coverTone(title: string) {
-  let hash = 0;
-  for (let i = 0; i < title.length; i++) {
-    hash = (hash * 31 + title.charCodeAt(i)) | 0;
-  }
-  const tones = ["tone-a", "tone-b", "tone-c", "tone-d"] as const;
-  return tones[Math.abs(hash) % tones.length];
 }
 
 export function BookCatalog({
@@ -99,13 +97,40 @@ export function BookCatalog({
         {items.map((book) => {
           const inQueue = book.QueuePriority !== null;
           const busy = busyID === book.BookID;
+          const coverUrl = book.CoverPath
+            ? `/api/covers/${book.CoverPath}`
+            : null;
+          const palette = getCoverColor(book.CoverColor);
+          const tone = palette
+            ? {
+                className: `cover-swatch-${palette.id}`,
+                luminance: palette.luminance,
+              }
+            : hashCoverTone(book.Title);
           return (
             <li key={book.BookID} className="book-spine">
               <div
-                className={cn("book-cover", coverTone(book.Title))}
+                className={cn(
+                  "book-cover",
+                  !coverUrl && tone.className,
+                  !coverUrl && coverInkClass(tone.luminance),
+                  coverUrl && "has-photo",
+                )}
+                style={
+                  coverUrl
+                    ? undefined
+                    : palette
+                      ? { backgroundColor: palette.hex }
+                      : undefined
+                }
                 aria-hidden
               >
-                <span className="book-cover__mark" />
+                {coverUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={coverUrl} alt="" />
+                ) : (
+                  <span className="book-cover__mark" />
+                )}
               </div>
               <div className="book-spine__body">
                 <p className="book-spine__title">{book.Title}</p>

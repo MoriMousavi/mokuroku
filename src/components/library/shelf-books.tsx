@@ -1,6 +1,11 @@
 "use client";
 
 import { useRef, type CSSProperties, type DragEvent } from "react";
+import {
+  coverInkClass,
+  getCoverColor,
+  hashCoverTone,
+} from "@/lib/catalogs/cover-colors";
 import { cn } from "@/lib/utils";
 
 export type ShelfBookVisual = {
@@ -9,6 +14,7 @@ export type ShelfBookVisual = {
   Author: string;
   ShelfID?: string | null;
   CoverPath?: string | null;
+  CoverColor?: string | null;
   SortOrder?: number;
 };
 
@@ -19,32 +25,6 @@ export type BookDragPayload = {
   bookID: string;
   shelfID: string;
 };
-
-type CoverTone = {
-  className: string;
-  luminance: number;
-};
-
-const TONES: CoverTone[] = [
-  { className: "tone-a", luminance: 0.18 },
-  { className: "tone-b", luminance: 0.12 },
-  { className: "tone-c", luminance: 0.42 },
-  { className: "tone-d", luminance: 0.22 },
-  { className: "tone-e", luminance: 0.55 },
-  { className: "tone-f", luminance: 0.28 },
-];
-
-function coverTone(title: string): CoverTone {
-  let hash = 0;
-  for (let i = 0; i < title.length; i++) {
-    hash = (hash * 31 + title.charCodeAt(i)) | 0;
-  }
-  return TONES[Math.abs(hash) % TONES.length]!;
-}
-
-function inkClass(luminance: number) {
-  return luminance >= 0.38 ? "ink-dark" : "ink-light";
-}
 
 function fitTitle(title: string, maxChars: number) {
   const t = title.trim().replace(/\s+/g, " ");
@@ -159,11 +139,15 @@ export function ShelfBooks({
       )}
     >
       {books.map((book, index) => {
-        const tone = coverTone(book.Title);
+        const palette = getCoverColor(book.CoverColor);
+        const tone = palette
+          ? { className: `cover-swatch-${palette.id}`, luminance: palette.luminance }
+          : hashCoverTone(book.Title);
         const label = `${book.Title}${book.Author ? ` — ${book.Author}` : ""}`;
         const coverUrl = book.CoverPath
           ? `/api/covers/${book.CoverPath}`
           : null;
+        const showTitle = dense || !coverUrl;
         return (
           <li
             key={book.BookID}
@@ -194,7 +178,7 @@ export function ShelfBooks({
                 "shelf-book",
                 dense ? "shelf-book--spine" : "shelf-book--cover",
                 !coverUrl && tone.className,
-                !coverUrl && inkClass(tone.luminance),
+                !coverUrl && coverInkClass(tone.luminance),
                 coverUrl && "has-photo",
                 coverUrl && "ink-light",
                 onSelectBook && "is-interactive",
@@ -212,11 +196,13 @@ export function ShelfBooks({
                 onSelectBook?.(book.BookID);
               }}
               style={
-                coverUrl
-                  ? ({
-                      ["--shelf-cover"]: `url("${coverUrl}")`,
-                    } as CSSProperties)
-                  : undefined
+                {
+                  ...(coverUrl
+                    ? { ["--shelf-cover"]: `url("${coverUrl}")` }
+                    : palette
+                      ? { backgroundColor: palette.hex }
+                      : {}),
+                } as CSSProperties
               }
             >
               {coverUrl && !dense ? (
@@ -228,15 +214,17 @@ export function ShelfBooks({
                   draggable={false}
                 />
               ) : null}
-              {dense ? (
-                <span className="shelf-book__spine-title" lang="fa">
-                  {fitTitle(book.Title, 32)}
-                </span>
-              ) : (
-                <span className="shelf-book__cover-title" lang="fa">
-                  {fitTitle(book.Title, 20)}
-                </span>
-              )}
+              {showTitle ? (
+                dense ? (
+                  <span className="shelf-book__spine-title" lang="fa">
+                    {fitTitle(book.Title, 32)}
+                  </span>
+                ) : (
+                  <span className="shelf-book__cover-title" lang="fa">
+                    {fitTitle(book.Title, 20)}
+                  </span>
+                )
+              ) : null}
             </div>
           </li>
         );

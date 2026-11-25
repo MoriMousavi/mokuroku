@@ -6,9 +6,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BookRating } from "@/components/ui/book-rating";
+import { CoverColorPicker } from "@/components/ui/cover-color-picker";
 import { BookLanguageFields } from "@/components/library/book-language-fields";
 import { JalaliDatePicker } from "@/components/ui/jalali-date-picker";
 import { BOOK_TYPES, READING_STATUSES } from "@/lib/catalogs/book-catalogs";
+import {
+  coverInkClass,
+  getCoverColor,
+  hashCoverTone,
+} from "@/lib/catalogs/cover-colors";
 import { compareIsoDates } from "@/lib/dates/jalali";
 import type { Messages } from "@/lib/i18n";
 import { DEFAULT_LANGUAGE_CODE } from "@/lib/languages";
@@ -76,6 +82,7 @@ export type BookDetailView = {
   PlotSummary: string;
   ReaderTakeaways: string;
   CoverPath: string | null;
+  CoverColor?: string;
   EnrichmentSource: string;
   ShelfID: string | null;
   ShelfName: string | null;
@@ -123,6 +130,7 @@ type BibForm = {
   description: string;
   workKind: string;
   enrichmentSource: string;
+  coverColor: string;
 };
 
 type ReadingForm = {
@@ -146,20 +154,13 @@ function statusLabel(status: string, messages: Messages) {
   return messages.readingStatusUnread;
 }
 
-function coverTone(title: string) {
-  let hash = 0;
-  for (let i = 0; i < title.length; i++) {
-    hash = (hash * 31 + title.charCodeAt(i)) | 0;
+function coverFallbackClass(book: BookDetailView) {
+  const palette = getCoverColor(book.CoverColor);
+  if (palette) {
+    return cn(`cover-swatch-${palette.id}`, coverInkClass(palette.luminance));
   }
-  const tones = [
-    "tone-a",
-    "tone-b",
-    "tone-c",
-    "tone-d",
-    "tone-e",
-    "tone-f",
-  ] as const;
-  return tones[Math.abs(hash) % tones.length];
+  const tone = hashCoverTone(book.Title);
+  return cn(tone.className, coverInkClass(tone.luminance));
 }
 
 function toBibForm(book: BookDetailView): BibForm {
@@ -182,6 +183,7 @@ function toBibForm(book: BookDetailView): BibForm {
     description: book.Description,
     workKind: book.WorkKind || "other",
     enrichmentSource: book.EnrichmentSource,
+    coverColor: book.CoverColor || "",
   };
 }
 
@@ -560,6 +562,7 @@ export function BookDetailSheet({
           editionNote: bibForm.editionNote,
           description: bibForm.description,
           workKind: bibForm.workKind,
+          coverColor: bibForm.coverColor,
         }),
       });
       const data = (await res.json()) as {
@@ -737,8 +740,17 @@ export function BookDetailSheet({
               <div
                 className={cn(
                   "book-sheet__cover",
-                  !coverUrl && coverTone(book.Title),
+                  !coverUrl && coverFallbackClass(book),
                 )}
+                style={
+                  !coverUrl && getCoverColor(book.CoverColor ?? bibForm.coverColor)
+                    ? {
+                        backgroundColor: getCoverColor(
+                          book.CoverColor ?? bibForm.coverColor,
+                        )!.hex,
+                      }
+                    : undefined
+                }
               >
                 {coverUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -764,6 +776,16 @@ export function BookDetailSheet({
                   />
                 </label>
               </div>
+              <CoverColorPicker
+                className="book-sheet__cover-colors"
+                value={bibForm.coverColor}
+                disabled={savingBib}
+                label={messages.bookCoverColor}
+                clearLabel={messages.bookCoverColorClear}
+                onChange={(coverColor) =>
+                  setBibForm((f) => (f ? { ...f, coverColor } : f))
+                }
+              />
               {coverError ? (
                 <p className="book-sheet__inline-error">{coverError}</p>
               ) : null}

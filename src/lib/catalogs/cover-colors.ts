@@ -1,0 +1,130 @@
+/**
+ * Standard book-cover palette ordered by frequency in real cover design.
+ * Persist the `id` on Books.CoverColor.
+ */
+export type CoverColorDef = {
+  id: string;
+  hex: string;
+  /** Relative luminance 0–1 for ink contrast. */
+  luminance: number;
+  labelFa: string;
+  labelEn: string;
+};
+
+export const COVER_COLORS: readonly CoverColorDef[] = [
+  {
+    id: "white",
+    hex: "#F7F5F0",
+    luminance: 0.92,
+    labelFa: "سفید",
+    labelEn: "White",
+  },
+  {
+    id: "black",
+    hex: "#1A1816",
+    luminance: 0.08,
+    labelFa: "مشکی",
+    labelEn: "Black",
+  },
+  {
+    id: "cream",
+    hex: "#E8DCC8",
+    luminance: 0.72,
+    labelFa: "کرم",
+    labelEn: "Cream",
+  },
+  {
+    id: "red",
+    hex: "#B3262A",
+    luminance: 0.2,
+    labelFa: "قرمز",
+    labelEn: "Red",
+  },
+  {
+    id: "navy",
+    hex: "#1E2A44",
+    luminance: 0.12,
+    labelFa: "سرمه‌ای",
+    labelEn: "Navy",
+  },
+  {
+    id: "forest",
+    hex: "#2F4A3C",
+    luminance: 0.16,
+    labelFa: "سبز جنگلی",
+    labelEn: "Forest",
+  },
+  {
+    id: "burgundy",
+    hex: "#6B2430",
+    luminance: 0.14,
+    labelFa: "زرشکی",
+    labelEn: "Burgundy",
+  },
+  {
+    id: "ochre",
+    hex: "#C4A04A",
+    luminance: 0.48,
+    labelFa: "اخرایی",
+    labelEn: "Ochre",
+  },
+  {
+    id: "teal",
+    hex: "#3A6B6E",
+    luminance: 0.28,
+    labelFa: "فیروزه‌ای تیره",
+    labelEn: "Teal",
+  },
+  {
+    id: "charcoal",
+    hex: "#4A4743",
+    luminance: 0.18,
+    labelFa: "ذغالی",
+    labelEn: "Charcoal",
+  },
+  {
+    id: "orange",
+    hex: "#C45A1A",
+    luminance: 0.32,
+    labelFa: "نارنجی",
+    labelEn: "Orange",
+  },
+  {
+    id: "purple",
+    hex: "#5A3A62",
+    luminance: 0.16,
+    labelFa: "بنفش",
+    labelEn: "Purple",
+  },
+] as const;
+
+export const COVER_COLOR_IDS = COVER_COLORS.map((c) => c.id);
+
+export function getCoverColor(id: string | null | undefined): CoverColorDef | null {
+  if (!id) return null;
+  return COVER_COLORS.find((c) => c.id === id) ?? null;
+}
+
+export function coverInkClass(luminance: number): "ink-dark" | "ink-light" {
+  return luminance >= 0.38 ? "ink-dark" : "ink-light";
+}
+
+/** Hash fallback when no CoverColor is set (legacy shelves). */
+export function hashCoverTone(title: string): {
+  className: string;
+  luminance: number;
+} {
+  const tones = [
+    { className: "tone-a", luminance: 0.18 },
+    { className: "tone-b", luminance: 0.12 },
+    { className: "tone-c", luminance: 0.42 },
+    { className: "tone-d", luminance: 0.22 },
+    { className: "tone-e", luminance: 0.55 },
+    { className: "tone-f", luminance: 0.28 },
+  ];
+  let hash = 0;
+  for (let i = 0; i < title.length; i++) {
+    hash = (hash * 31 + title.charCodeAt(i)) | 0;
+  }
+  return tones[Math.abs(hash) % tones.length]!;
+}

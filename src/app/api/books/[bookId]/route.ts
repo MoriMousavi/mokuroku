@@ -186,6 +186,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       "readingStatus",
       "userRating",
       "workID",
+      "coverColor",
     ] as const;
 
     const hasFields = fieldKeys.some((k) => data[k] !== undefined);
@@ -244,6 +245,7 @@ export async function PATCH(request: Request, context: RouteContext) {
         readingStatus: data.readingStatus,
         userRating: data.userRating,
         workID: data.workID,
+        coverColor: data.coverColor,
       });
       return NextResponse.json({ ok: true, book });
     }

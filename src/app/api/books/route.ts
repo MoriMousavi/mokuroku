@@ -96,6 +96,7 @@ export async function POST(request: Request) {
       plotSummary: d.plotSummary,
       readerTakeaways: d.readerTakeaways,
       coverPath: d.coverPath,
+      coverColor: d.coverColor,
       enrichmentSource: d.enrichmentSource,
       shelfID: d.shelfID,
       readingStatus: d.readingStatus ?? "unread",

@@ -207,6 +207,8 @@ export const books = sqliteTable("Books", {
   PlotSummary: text("PlotSummary").notNull().default(""),
   ReaderTakeaways: text("ReaderTakeaways").notNull().default(""),
   CoverPath: text("CoverPath"),
+  /** Palette id from cover-colors catalog; spine/face fallback when no photo. */
+  CoverColor: text("CoverColor").notNull().default(""),
   EnrichmentSource: text("EnrichmentSource").notNull().default(""),
   ShelfID: text("ShelfID"),
   ReadingStatus: text("ReadingStatus").notNull().default("unread"),
@@ -335,6 +337,7 @@ export const bookstores = sqliteTable("Bookstores", {
     .references(() => users.UserID),
   Name: text("Name").notNull(),
   Notes: text("Notes").notNull().default(""),
+  PhotoPath: text("PhotoPath"),
   IsBuiltin: integer("IsBuiltin", { mode: "boolean" }).notNull().default(false),
   IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
   CreatedBy: text("CreatedBy").notNull(),

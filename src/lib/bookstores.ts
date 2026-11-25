@@ -29,6 +29,7 @@ export async function ensureBuiltinBookstores(
       OwnerUserID: ownerUserID,
       Name: name,
       Notes: "",
+      PhotoPath: null,
       IsBuiltin: true,
       IsActive: true,
       CreatedBy: ownerUserID,
@@ -84,6 +85,7 @@ export async function createBookstore(params: {
     OwnerUserID: params.ownerUserID,
     Name: name,
     Notes: (params.notes ?? "").trim(),
+    PhotoPath: null,
     IsBuiltin: params.isBuiltin ?? false,
     IsActive: true,
     CreatedBy: params.ownerUserID,
@@ -93,6 +95,44 @@ export async function createBookstore(params: {
   };
   await db.insert(bookstores).values(row);
   return row;
+}
+
+export async function getOwnedBookstore(
+  ownerUserID: string,
+  bookstoreID: string,
+): Promise<Bookstore | null> {
+  const row = await db
+    .select()
+    .from(bookstores)
+    .where(
+      and(
+        eq(bookstores.BookstoreID, bookstoreID),
+        eq(bookstores.OwnerUserID, ownerUserID),
+        eq(bookstores.IsActive, true),
+      ),
+    )
+    .limit(1)
+    .then((rows) => rows[0]);
+  return row ?? null;
+}
+
+export async function updateBookstorePhoto(params: {
+  ownerUserID: string;
+  bookstoreID: string;
+  photoPath: string;
+}): Promise<Bookstore> {
+  const owned = await getOwnedBookstore(params.ownerUserID, params.bookstoreID);
+  if (!owned) throw new Error("not_found");
+  const now = new Date().toISOString();
+  await db
+    .update(bookstores)
+    .set({
+      PhotoPath: params.photoPath,
+      ModifiedBy: params.ownerUserID,
+      ModifiedDateTime: now,
+    })
+    .where(eq(bookstores.BookstoreID, params.bookstoreID));
+  return { ...owned, PhotoPath: params.photoPath, ModifiedDateTime: now };
 }
 
 export async function ensureBookstoreByName(params: {

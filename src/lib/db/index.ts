@@ -110,6 +110,7 @@ const bookAlters = [
   `ALTER TABLE Books ADD COLUMN EditionNote TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE Books ADD COLUMN Description TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE Books ADD COLUMN CoverPath TEXT`,
+  `ALTER TABLE Books ADD COLUMN CoverColor TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE Books ADD COLUMN EnrichmentSource TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE Books ADD COLUMN WorkKind TEXT NOT NULL DEFAULT 'other'`,
   `ALTER TABLE Books ADD COLUMN Characters TEXT NOT NULL DEFAULT ''`,
@@ -294,6 +295,11 @@ sqlite.exec(`
   } catch {
     /* exists */
   }
+  try {
+    sqlite.exec(`ALTER TABLE Bookstores ADD COLUMN PhotoPath TEXT`);
+  } catch {
+    /* exists */
+  }
 }
 
 /** Backfill placements from legacy Books.ShelfID / LibraryID once. */
@@ -384,6 +390,7 @@ sqlite.exec(`
     OwnerUserID TEXT NOT NULL,
     Name TEXT NOT NULL,
     Notes TEXT NOT NULL DEFAULT '',
+    PhotoPath TEXT,
     IsBuiltin INTEGER NOT NULL DEFAULT 0,
     IsActive INTEGER NOT NULL DEFAULT 1,
     CreatedBy TEXT NOT NULL,

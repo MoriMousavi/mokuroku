@@ -103,6 +103,7 @@ export type BookDetail = {
   PlotSummary: string;
   ReaderTakeaways: string;
   CoverPath: string | null;
+  CoverColor: string;
   EnrichmentSource: string;
   ShelfID: string | null;
   ShelfName: string | null;
@@ -197,6 +198,7 @@ export async function ensureSampleBooks(
       EditionNote: "",
       Description: "",
       CoverPath: null as string | null,
+      CoverColor: "",
       EnrichmentSource: "sample",
       ShelfID: shelfID,
       ReadingStatus: b.ReadingStatus ?? "unread",
@@ -345,6 +347,8 @@ export type QueueBook = {
   Author: string;
   ReadingStatus: string;
   QueuePriority: number;
+  CoverPath: string | null;
+  CoverColor: string;
 };
 
 export type CatalogBook = {
@@ -355,6 +359,7 @@ export type CatalogBook = {
   QueuePriority: number | null;
   ShelfID: string | null;
   CoverPath: string | null;
+  CoverColor: string;
 };
 
 export async function listLibraryBooks(
@@ -369,6 +374,7 @@ export async function listLibraryBooks(
       QueuePriority: books.QueuePriority,
       ShelfID: books.ShelfID,
       CoverPath: books.CoverPath,
+      CoverColor: books.CoverColor,
     })
     .from(books)
     .where(and(eq(books.LibraryID, libraryID), eq(books.IsActive, true)))
@@ -382,6 +388,7 @@ export async function listLibraryBooks(
     QueuePriority: r.QueuePriority,
     ShelfID: r.ShelfID,
     CoverPath: r.CoverPath ?? null,
+    CoverColor: r.CoverColor ?? "",
   }));
 }
 
@@ -408,6 +415,8 @@ export async function listReadingQueue(
       Author: books.Author,
       ReadingStatus: books.ReadingStatus,
       QueuePriority: books.QueuePriority,
+      CoverPath: books.CoverPath,
+      CoverColor: books.CoverColor,
     })
     .from(books)
     .where(
@@ -427,6 +436,8 @@ export async function listReadingQueue(
       Author: r.Author,
       ReadingStatus: r.ReadingStatus ?? "unread",
       QueuePriority: r.QueuePriority as number,
+      CoverPath: r.CoverPath ?? null,
+      CoverColor: r.CoverColor ?? "",
     }));
 }
 
@@ -539,6 +550,7 @@ export async function getBookDetailForUser(
     PlotSummary: book.PlotSummary ?? "",
     ReaderTakeaways: book.ReaderTakeaways ?? "",
     CoverPath: book.CoverPath ?? null,
+    CoverColor: book.CoverColor ?? "",
     EnrichmentSource: book.EnrichmentSource ?? "",
     ShelfID: book.ShelfID ?? null,
     ShelfName: shelfName,
@@ -649,6 +661,7 @@ export type UpdateBookFieldsInput = {
   readingStatus?: BookReadingStatus;
   userRating?: number | null;
   workID?: string;
+  coverColor?: string;
 };
 
 export async function updateBookFields(
@@ -896,6 +909,10 @@ export async function updateBookFields(
         params.personalNote !== undefined
           ? params.personalNote.trim()
           : book.PersonalNote ?? "",
+      CoverColor:
+        params.coverColor !== undefined
+          ? params.coverColor.trim()
+          : book.CoverColor ?? "",
       Characters:
         params.characters !== undefined
           ? params.characters.trim()
@@ -1316,6 +1333,7 @@ export type CreateBookInput = {
   plotSummary?: string;
   readerTakeaways?: string;
   coverPath?: string | null;
+  coverColor?: string;
   enrichmentSource?: string;
   shelfID?: string | null;
   readingStatus?: BookReadingStatus;
@@ -1451,6 +1469,7 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     PlotSummary: (input.plotSummary ?? "").trim(),
     ReaderTakeaways: (input.readerTakeaways ?? "").trim(),
     CoverPath: input.coverPath ?? null,
+    CoverColor: (input.coverColor ?? "").trim(),
     EnrichmentSource: (input.enrichmentSource ?? "").trim(),
     ShelfID: input.shelfID ?? null,
     ReadingStatus: input.readingStatus ?? "unread",
@@ -1567,6 +1586,8 @@ export async function listPurchaseQueue(libraryID: string): Promise<QueueBook[]>
       Author: books.Author,
       ReadingStatus: books.ReadingStatus,
       QueuePriority: books.PurchaseQueuePriority,
+      CoverPath: books.CoverPath,
+      CoverColor: books.CoverColor,
     })
     .from(books)
     .where(
@@ -1586,6 +1607,8 @@ export async function listPurchaseQueue(libraryID: string): Promise<QueueBook[]>
       Author: r.Author,
       ReadingStatus: r.ReadingStatus ?? "unread",
       QueuePriority: r.QueuePriority as number,
+      CoverPath: r.CoverPath ?? null,
+      CoverColor: r.CoverColor ?? "",
     }));
 }
 

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { GripVertical, LayoutGrid, List, ListOrdered } from "lucide-react";
 import type { Messages } from "@/lib/i18n";
 import { BookCountBadge } from "@/components/library/book-count-badge";
+import { getCoverColor, hashCoverTone } from "@/lib/catalogs/cover-colors";
 import { cn } from "@/lib/utils";
 
 export type QueueItem = {
@@ -14,7 +15,41 @@ export type QueueItem = {
   Author: string;
   ReadingStatus: string;
   QueuePriority: number;
+  CoverPath?: string | null;
+  CoverColor?: string | null;
 };
+
+function QueueThumb({ item }: { item: QueueItem }) {
+  const coverUrl = item.CoverPath
+    ? `/api/covers/${item.CoverPath}`
+    : null;
+  const palette = getCoverColor(item.CoverColor);
+  const hash = hashCoverTone(item.Title);
+  return (
+    <span
+      className={cn(
+        "queue-board__thumb",
+        coverUrl && "has-photo",
+        !coverUrl && !palette && hash.className,
+      )}
+      style={
+        coverUrl
+          ? undefined
+          : palette
+            ? { backgroundColor: palette.hex }
+            : undefined
+      }
+      aria-hidden
+    >
+      {coverUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={coverUrl} alt="" />
+      ) : (
+        item.Title.slice(0, 1)
+      )}
+    </span>
+  );
+}
 
 function statusLabel(status: string, messages: Messages) {
   if (status === "read") return messages.readingStatusRead;
@@ -249,6 +284,7 @@ export function QueueBoard({
                   <GripVertical size={14} aria-hidden />
                 </button>
               </div>
+              <QueueThumb item={item} />
               <Link
                 href={`/?openBook=${encodeURIComponent(item.BookID)}`}
                 className="queue-board__link"
@@ -291,6 +327,7 @@ export function QueueBoard({
               >
                 <GripVertical size={14} aria-hidden />
               </button>
+              <QueueThumb item={item} />
               <div className="queue-board__body">
                 <Link
                   href={`/?openBook=${encodeURIComponent(item.BookID)}`}

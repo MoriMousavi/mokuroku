@@ -113,6 +113,7 @@ export function LibraryView({
               Author: book.Author,
               ShelfID: book.ShelfID,
               CoverPath: book.CoverPath,
+              CoverColor: book.CoverColor,
             }
           : b,
       ),

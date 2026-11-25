@@ -5,12 +5,14 @@ import {
   CreatableSearchSelect,
   type CreatableSelectOption,
 } from "@/components/ui/creatable-search-select";
+import { ImageSlot } from "@/components/ui/image-slot";
 import { BUILTIN_BOOKSTORE_NAMES } from "@/lib/catalogs/bookstores";
 import type { Messages } from "@/lib/i18n";
 
 type BookstoreRow = {
   BookstoreID: string;
   Name: string;
+  PhotoPath?: string | null;
   IsBuiltin?: boolean;
 };
 
@@ -30,19 +32,21 @@ export function BookstoreSelect({
   const [options, setOptions] = useState<CreatableSelectOption[]>(() =>
     BUILTIN_BOOKSTORE_NAMES.map((name) => ({ value: name, label: name })),
   );
+  const [rows, setRows] = useState<BookstoreRow[]>([]);
+  const [uploading, setUploading] = useState(false);
 
   const load = useCallback(async () => {
     try {
       const res = await fetch("/api/bookstores");
       const data = (await res.json()) as { bookstores?: BookstoreRow[] };
       if (!res.ok) return;
-      const rows = data.bookstores ?? [];
-      const mapped = rows.map((r) => ({
+      const list = data.bookstores ?? [];
+      setRows(list);
+      const mapped = list.map((r) => ({
         value: r.Name,
         label: r.Name,
         meta: r.IsBuiltin ? messages.defaultBadge : undefined,
       }));
-      // Ensure builtins even if API lags.
       const have = new Set(mapped.map((m) => m.value));
       for (const name of BUILTIN_BOOKSTORE_NAMES) {
         if (!have.has(name)) {
@@ -63,22 +67,60 @@ export function BookstoreSelect({
     void load();
   }, [load]);
 
+  const selected = rows.find((r) => r.Name === value) ?? null;
+  const photoUrl = selected?.PhotoPath
+    ? `/api/covers/${selected.PhotoPath}`
+    : null;
+
+  async function uploadPhoto(file: File) {
+    if (!selected) return;
+    setUploading(true);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const res = await fetch(
+        `/api/bookstores/${encodeURIComponent(selected.BookstoreID)}/photo`,
+        { method: "POST", body },
+      );
+      if (res.ok) await load();
+    } finally {
+      setUploading(false);
+    }
+  }
+
   return (
-    <CreatableSearchSelect
-      id={id}
-      value={value}
-      options={options}
-      disabled={disabled}
-      placeholder={messages.bookBookstorePlaceholder}
-      searchPlaceholder={messages.bookBookstoreSearch}
-      emptyLabel={messages.bookBookstoreEmpty}
-      addLabel={(q) => `${messages.bookBookstoreAdd} «${q}»`}
-      onChange={(next) => {
-        onChange(next);
-        if (next && !options.some((o) => o.value === next)) {
-          setOptions((prev) => [{ value: next, label: next }, ...prev]);
-        }
-      }}
-    />
+    <div className="bookstore-select">
+      <CreatableSearchSelect
+        id={id}
+        value={value}
+        options={options}
+        disabled={disabled}
+        placeholder={messages.bookBookstorePlaceholder}
+        searchPlaceholder={messages.bookBookstoreSearch}
+        emptyLabel={messages.bookBookstoreEmpty}
+        addLabel={(q) => `${messages.bookBookstoreAdd} «${q}»`}
+        onChange={(next) => {
+          onChange(next);
+          if (next && !options.some((o) => o.value === next)) {
+            setOptions((prev) => [{ value: next, label: next }, ...prev]);
+          }
+        }}
+      />
+      {selected ? (
+        <div className="bookstore-select__photo">
+          <ImageSlot
+            shape="avatar"
+            src={photoUrl}
+            initial={selected.Name}
+            disabled={disabled}
+            busy={uploading}
+            busyLabel={messages.bookBookstorePhotoUploading}
+            changeLabel={messages.bookBookstorePhotoChange}
+            emptyLabel={messages.bookBookstorePhoto}
+            onFile={(file) => void uploadPhoto(file)}
+          />
+        </div>
+      ) : null}
+    </div>
   );
 }

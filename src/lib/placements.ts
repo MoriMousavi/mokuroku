@@ -215,6 +215,7 @@ export async function listShelfBooksForLibrary(libraryID: string) {
       Title: books.Title,
       Author: books.Author,
       CoverPath: books.CoverPath,
+      CoverColor: books.CoverColor,
       ShelfID: bookPlacements.ShelfID,
       SortOrder: bookPlacements.SortOrder,
     })
@@ -231,6 +232,7 @@ export async function listShelfBooksForLibrary(libraryID: string) {
       Title: r.Title,
       Author: r.Author,
       CoverPath: r.CoverPath ?? null,
+      CoverColor: r.CoverColor ?? "",
       ShelfID: r.ShelfID ?? null,
       SortOrder: r.SortOrder ?? 0,
     }));
@@ -242,6 +244,7 @@ export async function listShelfBooksForLibrary(libraryID: string) {
       Title: books.Title,
       Author: books.Author,
       CoverPath: books.CoverPath,
+      CoverColor: books.CoverColor,
       ShelfID: books.ShelfID,
     })
     .from(books)
@@ -253,6 +256,7 @@ export async function listShelfBooksForLibrary(libraryID: string) {
     Title: r.Title,
     Author: r.Author,
     CoverPath: r.CoverPath ?? null,
+    CoverColor: r.CoverColor ?? "",
     ShelfID: r.ShelfID ?? null,
     SortOrder: index,
   }));
