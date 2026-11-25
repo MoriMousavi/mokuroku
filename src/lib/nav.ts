@@ -5,9 +5,14 @@ export function appShellLabels(messages: Messages) {
     openMenu: messages.openMenu,
     closeMenu: messages.closeMenu,
     libraries: messages.navLibraries,
+    myLibraries: messages.navMyLibraries,
     addLibrary: messages.navAddLibrary,
     logout: messages.logout,
     tools: messages.navTools,
+    sectionLibrary: messages.navSectionLibrary,
+    sectionReading: messages.navSectionReading,
+    sectionManage: messages.navSectionManage,
+    collection: messages.navCollection,
     search: messages.navSearch,
     readingQueue: messages.navReadingQueue,
     lent: messages.navLent,
@@ -24,6 +29,7 @@ export function appShellLabels(messages: Messages) {
     searchEmpty: messages.searchEmpty,
     searchMatchTitle: messages.searchMatchTitle,
     searchMatchAuthor: messages.searchMatchAuthor,
+    defaultBadge: messages.defaultBadge,
   };
 }
 

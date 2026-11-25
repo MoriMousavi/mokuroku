@@ -382,6 +382,19 @@ export async function listLibraryBooks(
   }));
 }
 
+export async function countActiveBooksInLibrary(
+  libraryID: string,
+): Promise<number> {
+  const row = await db
+    .select({
+      count: sql<number>`count(*)`,
+    })
+    .from(books)
+    .where(and(eq(books.LibraryID, libraryID), eq(books.IsActive, true)))
+    .then((rows) => rows[0]);
+  return Number(row?.count ?? 0);
+}
+
 export async function listReadingQueue(
   libraryID: string,
 ): Promise<QueueBook[]> {

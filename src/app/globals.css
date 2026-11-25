@@ -241,38 +241,70 @@ button {
   width: var(--shell-sidebar-width);
   flex: 0 0 var(--shell-sidebar-width);
   flex-direction: column;
-  gap: 1.25rem;
-  padding: 1.35rem 1.1rem 1.25rem;
-  border-inline-end: 1px solid var(--color-border);
-  background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(14px);
+  gap: 0;
+  min-height: 0;
+  height: 100dvh;
+  position: sticky;
+  top: 0;
+  padding: 1.15rem 0.7rem 0.85rem;
+  border-inline-end: 1px solid color-mix(in oklab, var(--color-border) 85%, transparent);
+  background: color-mix(in oklab, #fffaf5 92%, #ffffff);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 }
 
 .app-sidebar__brand {
   display: flex;
   align-items: center;
-  gap: 0.7rem;
-  padding: 0.15rem 0.35rem;
+  gap: 0.65rem;
+  flex: 0 0 auto;
+  padding: 0.2rem 0.55rem 0.95rem;
 }
 
 .app-sidebar__title {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 1.02rem;
   font-weight: var(--font-weight-bold);
+  letter-spacing: -0.02em;
   color: var(--color-primary);
 }
 
 .app-sidebar__sub {
-  margin: 0.1rem 0 0;
-  font-size: 0.72rem;
+  margin: 0.12rem 0 0;
+  font-size: 0.68rem;
   color: var(--color-muted-foreground);
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .app-sidebar__nav {
   flex: 1 1 auto;
   min-height: 0;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  padding: 0 0.2rem 0.35rem;
+}
+
+.app-sidebar__nav:hover,
+.app-sidebar__nav:focus-within {
+  scrollbar-color: color-mix(in oklab, var(--color-accent) 28%, transparent) transparent;
+}
+
+.app-sidebar__nav::-webkit-scrollbar {
+  width: 4px;
+}
+
+.app-sidebar__nav::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 999px;
+}
+
+.app-sidebar__nav:hover::-webkit-scrollbar-thumb,
+.app-sidebar__nav:focus-within::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--color-accent) 28%, transparent);
 }
 
 .app-frame {
@@ -500,10 +532,10 @@ button {
   position: fixed;
   inset: 0;
   z-index: 40;
-  background: rgba(21, 32, 51, 0.35);
+  background: rgba(40, 40, 36, 0.28);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 220ms ease;
+  transition: opacity 240ms ease;
 }
 
 .app-drawer-backdrop.is-open {
@@ -517,22 +549,22 @@ button {
   bottom: 0;
   inset-inline-start: 0;
   z-index: 50;
-  width: min(88vw, 20rem);
+  width: min(88vw, 19.5rem);
   display: flex;
   flex-direction: column;
-  background: var(--color-surface-solid);
-  border-inline-end: 1px solid var(--color-border);
-  box-shadow: 12px 0 40px rgba(26, 39, 68, 0.12);
-  /* LTR: docked left, hide off-left */
+  min-height: 0;
+  background: #fffaf7;
+  border-inline-end: 1px solid color-mix(in oklab, var(--color-border) 90%, transparent);
+  box-shadow: 12px 0 36px rgba(40, 40, 36, 0.1);
   transform: translateX(-100%);
-  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
-  padding: 1rem 0.85rem 1.25rem;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  padding: 0.85rem 0.65rem 0.75rem;
+  overflow: hidden;
 }
 
-/* RTL: docked at inline-start (right), hide off-right */
 [dir="rtl"] .app-drawer {
   transform: translateX(100%);
-  box-shadow: -12px 0 40px rgba(26, 39, 68, 0.12);
+  box-shadow: -12px 0 36px rgba(40, 40, 36, 0.1);
 }
 
 .app-drawer.is-open,
@@ -544,66 +576,180 @@ button {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.25rem 0.25rem 1rem;
-  border-bottom: 1px solid var(--color-border);
+  gap: 0.65rem;
+  flex: 0 0 auto;
+  padding: 0.2rem 0.35rem 0.85rem;
+  border-bottom: 1px solid color-mix(in oklab, var(--color-border) 80%, transparent);
 }
 
 .app-drawer__brand {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.65rem;
+  min-width: 0;
 }
 
 .app-drawer__brand img {
-  border-radius: 12px;
+  border-radius: 11px;
 }
 
 .app-drawer__title {
   margin: 0;
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: -0.02em;
   color: var(--color-primary);
 }
 
 .app-drawer__sub {
-  margin: 0.15rem 0 0;
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
+  margin: 0.12rem 0 0;
+  font-size: 0.68rem;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--color-sand-deep);
   font-weight: var(--font-weight-medium);
 }
 
-.app-drawer__add {
-  margin-top: 0.65rem;
+.app-drawer__libs {
+  margin-bottom: 0.35rem;
+}
+
+.app-drawer__lib-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid color-mix(in oklab, var(--color-border) 90%, transparent);
+  border-radius: 0.65rem;
+  background: color-mix(in oklab, #ffffff 78%, var(--color-accent-soft));
+  color: var(--color-foreground);
+  cursor: pointer;
+  text-align: start;
+  transition:
+    background 180ms ease,
+    border-color 180ms ease;
+}
+
+.app-drawer__lib-trigger:hover,
+.app-drawer__lib-trigger.is-open {
+  background: #ffffff;
+  border-color: color-mix(in oklab, var(--color-accent) 28%, var(--color-border));
+}
+
+.app-drawer__lib-trigger-main {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  width: 100%;
-  padding: 0.7rem 0.8rem;
-  border-radius: 0.7rem;
-  border: 1px dashed var(--color-border);
-  color: var(--color-accent);
+  gap: 0.5rem;
+  min-width: 0;
+  color: var(--color-primary);
   font-weight: var(--font-weight-semibold);
-  font-size: 0.92rem;
-  transition: background 160ms ease;
+  font-size: 0.88rem;
+}
+
+.app-drawer__lib-trigger-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: 0 0 auto;
+}
+
+.app-drawer__chevron {
+  color: var(--color-muted-foreground);
+  transition: transform 200ms ease;
+}
+
+.app-drawer__chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.app-drawer__lib-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  margin-top: 0;
+  pointer-events: none;
+  transition:
+    grid-template-rows 220ms ease,
+    opacity 180ms ease,
+    margin-top 220ms ease;
+}
+
+.app-drawer__lib-panel.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  margin-top: 0.45rem;
+  pointer-events: auto;
+}
+
+.app-drawer__lib-panel > * {
+  overflow: hidden;
+}
+
+.app-drawer__add {
+  margin-top: 0.35rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  border-radius: 0.55rem;
+  border: 0;
+  background: transparent;
+  color: var(--color-muted-foreground);
+  font-weight: var(--font-weight-medium);
+  font-size: 0.82rem;
+  transition:
+    background 160ms ease,
+    color 160ms ease;
 }
 
 .app-drawer__add:hover {
-  background: var(--color-accent-soft);
+  background: color-mix(in oklab, var(--color-accent-soft) 70%, transparent);
+  color: var(--color-accent);
 }
 
 .app-drawer__nav {
-  flex: 1;
-  overflow: auto;
-  padding: 1rem 0.25rem;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  padding: 0.75rem 0.15rem 0.45rem;
+}
+
+.app-drawer__nav:hover,
+.app-drawer__nav:focus-within {
+  scrollbar-color: color-mix(in oklab, var(--color-accent) 28%, transparent) transparent;
+}
+
+.app-drawer__nav::-webkit-scrollbar {
+  width: 4px;
+}
+
+.app-drawer__nav::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 999px;
+}
+
+.app-drawer__nav:hover::-webkit-scrollbar-thumb,
+.app-drawer__nav:focus-within::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--color-accent) 28%, transparent);
+}
+
+.app-drawer__group + .app-drawer__group {
+  margin-top: 0.85rem;
 }
 
 .app-drawer__section {
-  margin: 0.85rem 0 0.45rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--color-muted-foreground);
+  margin: 0 0 0.35rem;
+  padding-inline: 0.55rem;
+  font-size: 0.68rem;
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.04em;
+  color: color-mix(in oklab, var(--color-muted-foreground) 92%, var(--color-accent));
 }
 
 .app-drawer__list {
@@ -612,65 +758,158 @@ button {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.12rem;
+}
+
+.app-drawer__list--libs {
+  gap: 0.08rem;
 }
 
 .app-drawer__link {
+  position: relative;
   width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.7rem 0.8rem;
+  gap: 0.45rem;
+  padding: 0.52rem 0.65rem;
   border: 0;
-  border-radius: 0.7rem;
+  border-radius: 0.55rem;
   background: transparent;
-  color: var(--color-foreground);
+  color: color-mix(in oklab, var(--color-foreground) 88%, transparent);
   text-align: start;
   cursor: pointer;
-  transition: background 160ms ease;
+  font-size: 0.9rem;
+  font-weight: var(--font-weight-medium);
+  transition:
+    background 170ms ease,
+    color 170ms ease;
 }
 
 .app-drawer__link:hover:not(.is-disabled) {
-  background: var(--color-muted);
+  background: color-mix(in oklab, var(--color-muted) 72%, transparent);
+  color: var(--color-primary);
+}
+
+.app-drawer__link:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--color-accent) 55%, transparent);
+  outline-offset: 1px;
 }
 
 .app-drawer__link.is-active {
-  background: var(--color-accent-soft);
-  color: var(--color-primary);
-  font-weight: 600;
+  background: color-mix(in oklab, var(--color-accent-soft) 82%, #ffffff);
+  color: var(--color-accent);
+  font-weight: var(--font-weight-semibold);
+}
+
+.app-drawer__link.is-active::before {
+  content: "";
+  position: absolute;
+  inset-block: 0.35rem;
+  inset-inline-end: 0;
+  width: 2px;
+  border-radius: 999px;
+  background: var(--color-accent);
 }
 
 .app-drawer__link.is-disabled {
-  opacity: 0.55;
+  opacity: 0.5;
   cursor: not-allowed;
+}
+
+.app-drawer__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-drawer__count {
+  flex: 0 0 auto;
+  min-width: 1.25rem;
+  padding: 0.05rem 0.38rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--color-muted) 85%, transparent);
+  color: var(--color-muted-foreground);
+  font-size: 0.68rem;
+  font-weight: var(--font-weight-medium);
+  line-height: 1.35;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.app-drawer__link.is-active .app-drawer__count {
+  background: color-mix(in oklab, var(--color-accent) 12%, #ffffff);
+  color: var(--color-accent);
 }
 
 .app-drawer__badge,
 .app-drawer__soon {
-  font-size: 0.7rem;
+  font-size: 0.66rem;
   color: var(--color-muted-foreground);
   white-space: nowrap;
 }
 
 .app-drawer__foot {
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--color-border);
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.7rem 0.25rem 0.15rem;
+  margin-top: 0.15rem;
+  border-top: 1px solid color-mix(in oklab, var(--color-border) 85%, transparent);
+  background: inherit;
+}
+
+.app-drawer__user {
+  padding: 0.15rem 0.55rem 0.1rem;
+  min-width: 0;
+}
+
+.app-drawer__user-name {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-drawer__user-email {
+  margin: 0.12rem 0 0;
+  font-size: 0.7rem;
+  color: var(--color-muted-foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .app-drawer__logout {
   width: 100%;
-  padding: 0.75rem 0.85rem;
-  border: 1px solid var(--color-border);
-  border-radius: 0.7rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.65rem;
+  border: 0;
+  border-radius: 0.55rem;
   background: transparent;
-  color: var(--color-primary);
+  color: var(--color-muted-foreground);
   cursor: pointer;
-  transition: background 160ms ease;
+  font-weight: var(--font-weight-medium);
+  font-size: 0.88rem;
+  transition:
+    background 160ms ease,
+    color 160ms ease;
 }
 
 .app-drawer__logout:hover {
-  background: var(--color-muted);
+  background: color-mix(in oklab, var(--color-muted) 80%, transparent);
+  color: var(--color-primary);
+}
+
+.app-drawer__logout:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--color-accent) 55%, transparent);
+  outline-offset: 1px;
 }
 
 .app-main {
@@ -772,7 +1011,7 @@ button {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 12rem;
+  max-width: 11.5rem;
 }
 
 .app-drawer__tool {
@@ -780,6 +1019,23 @@ button {
   align-items: center;
   gap: 0.55rem;
   min-width: 0;
+}
+
+.app-sidebar .app-drawer__foot {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-drawer,
+  .app-drawer-backdrop,
+  .app-drawer__link,
+  .app-drawer__lib-trigger,
+  .app-drawer__lib-panel,
+  .app-drawer__chevron,
+  .app-drawer__logout,
+  .app-drawer__add {
+    transition: none !important;
+  }
 }
 
 .tool-panel {
