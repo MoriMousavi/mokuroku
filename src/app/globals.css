@@ -1031,13 +1031,38 @@ button {
   align-items: stretch;
 }
 
+.shelf-grid--cols-3 {
+  gap: 0.65rem;
+}
+
+.shelf-grid--cols-4,
+.shelf-grid--cols-5 {
+  gap: 0.5rem;
+}
+
+.shelf-grid--cols-6 {
+  gap: 0.4rem;
+}
+
 .shelf-board {
+  --shelf-pad-x: 0.85rem;
+  --shelf-pad-y: 0.85rem;
+  --shelf-name-size: 1.05rem;
+  --shelf-cover-w: 3.15rem;
+  --shelf-cover-h: 4.55rem;
+  --shelf-spine-w: 0.95rem;
+  --shelf-cover-title: 0.48rem;
+  --shelf-spine-title: 0.46rem;
+  --shelf-count-size: 1.85rem;
+  --shelf-books-min-h: 5.25rem;
+  --shelf-icon: 1.7rem;
   position: relative;
   z-index: 1;
+  min-width: 0;
   min-height: 8.5rem;
   display: flex;
   flex-direction: column;
-  padding: 0.85rem 0.85rem 0.75rem;
+  padding: var(--shelf-pad-y) var(--shelf-pad-x) 0.75rem;
   border-radius: 0.9rem;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.55)),
@@ -1046,6 +1071,8 @@ button {
   overflow: visible;
   transition: opacity 180ms ease, box-shadow 180ms ease;
   cursor: default;
+  container-type: inline-size;
+  container-name: shelf;
 }
 
 .shelf-board.is-pending {
@@ -1059,7 +1086,7 @@ button {
 
 .shelf-board__ledge {
   position: absolute;
-  inset-inline: 0.85rem;
+  inset-inline: var(--shelf-pad-x);
   bottom: 0.45rem;
   height: 3px;
   border-radius: 999px;
@@ -1073,18 +1100,20 @@ button {
 
 .shelf-board__row {
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0.35rem;
   padding-bottom: 0.45rem;
+  min-width: 0;
 }
 
 .shelf-board__grip {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.7rem;
-  height: 1.7rem;
+  width: var(--shelf-icon);
+  height: var(--shelf-icon);
   padding: 0;
   border: none;
   border-radius: 0.4rem;
@@ -1126,16 +1155,17 @@ button {
 
 .shelf-board__title-row {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 0.4rem 0.55rem;
+  gap: 0.3rem 0.4rem;
   min-width: 0;
   width: 100%;
 }
 
 .shelf-board__title-row .book-count-mark {
-  width: 1.85rem;
-  height: 1.85rem;
+  width: var(--shelf-count-size);
+  height: var(--shelf-count-size);
+  flex: 0 0 auto;
 }
 
 .shelf-board__title-row .book-count-mark__pill {
@@ -1146,10 +1176,16 @@ button {
 
 .shelf-board__name {
   margin: 0;
-  font-size: 1.05rem;
+  min-width: 0;
+  flex: 1 1 auto;
+  font-size: var(--shelf-name-size);
   font-weight: var(--font-weight-semibold);
   color: var(--color-primary);
   letter-spacing: -0.02em;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .shelf-board__menu {
@@ -1372,7 +1408,9 @@ button {
   display: flex;
   align-items: flex-end;
   gap: 0.4rem;
-  min-height: 5.25rem;
+  min-height: var(--shelf-books-min-h);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .shelf-book-item {
@@ -1466,8 +1504,8 @@ button.shelf-book.is-interactive:focus-visible {
 }
 
 .shelf-book--cover {
-  width: 3.15rem;
-  height: 4.55rem;
+  width: var(--shelf-cover-w);
+  height: var(--shelf-cover-h);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -1530,7 +1568,7 @@ button.shelf-book.shelf-book--spine {
   max-height: 100%;
   margin: 0;
   text-align: center;
-  font-size: 0.48rem;
+  font-size: var(--shelf-cover-title);
   font-weight: var(--font-weight-semibold);
   line-height: 1.28;
   color: var(--shelf-ink);
@@ -1538,11 +1576,12 @@ button.shelf-book.shelf-book--spine {
   word-break: break-word;
   overflow-wrap: anywhere;
   white-space: normal;
+  hyphens: auto;
 }
 
 .shelf-book--spine {
-  width: 0.95rem;
-  height: 4.55rem;
+  width: var(--shelf-spine-w);
+  height: var(--shelf-cover-h);
   border-radius: 0.14rem;
   display: flex;
   align-items: center;
@@ -1560,7 +1599,7 @@ button.shelf-book.shelf-book--spine {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.46rem;
+  font-size: var(--shelf-spine-title);
   font-weight: var(--font-weight-semibold);
   letter-spacing: 0.01em;
   line-height: 1;
@@ -1568,6 +1607,192 @@ button.shelf-book.shelf-book--spine {
   text-shadow: var(--shelf-ink-shadow);
   padding: 0;
   margin: 0;
+}
+
+/* Dense cells: shrink chrome/type; never let labels wrap into a mess. */
+@container shelf (max-width: 280px) {
+  .shelf-board__name {
+    font-size: 0.86rem;
+  }
+
+  .shelf-board__grip,
+  .shelf-board__row .scheme-icon-btn {
+    width: 1.45rem;
+    height: 1.45rem;
+  }
+
+  .shelf-board__title-row .book-count-mark {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  .shelf-board__title-row .book-count-mark__pill {
+    font-size: 0.55rem;
+    min-width: 1rem;
+    padding: 0.06rem 0.24rem;
+  }
+
+  .shelf-books {
+    margin-top: 0.35rem;
+    gap: 0.28rem;
+    min-height: 4.35rem;
+  }
+
+  .shelf-book--cover {
+    width: 2.65rem;
+    height: 3.85rem;
+    padding: 0.32rem 0.22rem 0.36rem;
+  }
+
+  .shelf-book--spine {
+    width: 0.82rem;
+    height: 3.85rem;
+  }
+
+  .shelf-book__cover-title {
+    font-size: 0.4rem;
+  }
+
+  .shelf-book--spine .shelf-book__spine-title {
+    font-size: 0.4rem;
+  }
+}
+
+@container shelf (max-width: 200px) {
+  .shelf-board__name {
+    font-size: 0.72rem;
+  }
+
+  .shelf-board__grip,
+  .shelf-board__row .scheme-icon-btn {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .shelf-board__title-row .book-count-mark {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .shelf-books {
+    min-height: 3.55rem;
+    gap: 0.22rem;
+  }
+
+  .shelf-books--covers {
+    gap: 0.22rem;
+  }
+
+  .shelf-book--cover {
+    width: 2.2rem;
+    height: 3.2rem;
+    padding: 0.26rem 0.16rem 0.3rem;
+  }
+
+  .shelf-book--spine {
+    width: 0.72rem;
+    height: 3.2rem;
+  }
+
+  .shelf-book__cover-title {
+    font-size: 0.34rem;
+    -webkit-line-clamp: 4;
+  }
+
+  .shelf-book--spine .shelf-book__spine-title {
+    font-size: 0.34rem;
+  }
+}
+
+@container shelf (max-width: 150px) {
+  .shelf-board__name {
+    font-size: 0.64rem;
+  }
+
+  .shelf-board__grip,
+  .shelf-board__row .scheme-icon-btn {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+
+  .shelf-board__title-row .book-count-mark {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+
+  .shelf-board__title-row .book-count-mark__pill {
+    font-size: 0.48rem;
+    inset-inline-end: -0.3rem;
+  }
+
+  .shelf-books {
+    min-height: 3.1rem;
+  }
+
+  .shelf-book--cover {
+    width: 1.9rem;
+    height: 2.75rem;
+  }
+
+  .shelf-book--spine {
+    width: 0.62rem;
+    height: 2.75rem;
+  }
+
+  .shelf-book__cover-title {
+    font-size: 0.3rem;
+  }
+
+  .shelf-book--spine .shelf-book__spine-title {
+    font-size: 0.3rem;
+  }
+}
+
+/* Column-count fallback (also helps when container queries are off). */
+.shelf-grid--cols-3 .shelf-board {
+  --shelf-pad-x: 0.7rem;
+  --shelf-pad-y: 0.7rem;
+  --shelf-name-size: 0.95rem;
+}
+
+.shelf-grid--cols-4 .shelf-board,
+.shelf-grid--cols-5 .shelf-board {
+  --shelf-pad-x: 0.55rem;
+  --shelf-pad-y: 0.55rem;
+  --shelf-name-size: 0.86rem;
+  --shelf-cover-w: 2.65rem;
+  --shelf-cover-h: 3.85rem;
+  --shelf-spine-w: 0.82rem;
+  --shelf-cover-title: 0.4rem;
+  --shelf-spine-title: 0.4rem;
+  --shelf-count-size: 1.5rem;
+  --shelf-books-min-h: 4.35rem;
+  --shelf-icon: 1.45rem;
+  min-height: 7rem;
+  border-radius: 0.75rem;
+}
+
+.shelf-grid--cols-6 .shelf-board {
+  --shelf-pad-x: 0.4rem;
+  --shelf-pad-y: 0.42rem;
+  --shelf-name-size: 0.72rem;
+  --shelf-cover-w: 2.2rem;
+  --shelf-cover-h: 3.2rem;
+  --shelf-spine-w: 0.72rem;
+  --shelf-cover-title: 0.34rem;
+  --shelf-spine-title: 0.34rem;
+  --shelf-count-size: 1.25rem;
+  --shelf-books-min-h: 3.55rem;
+  --shelf-icon: 1.25rem;
+  min-height: 6rem;
+  border-radius: 0.65rem;
+}
+
+.shelf-grid--cols-4 .shelf-board__row .scheme-icon-btn,
+.shelf-grid--cols-5 .shelf-board__row .scheme-icon-btn,
+.shelf-grid--cols-6 .shelf-board__row .scheme-icon-btn {
+  width: var(--shelf-icon);
+  height: var(--shelf-icon);
 }
 
 .shelf-book--cover:hover,

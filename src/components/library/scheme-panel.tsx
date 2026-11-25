@@ -306,7 +306,8 @@ export function SchemePanel({
   return (
     <section className="shelf-rail" aria-label={messages.shelvesLabel}>
       <div
-        className="shelf-grid"
+        className={cn("shelf-grid", `shelf-grid--cols-${gridColumns}`)}
+        data-cols={gridColumns}
         style={{
           gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))`,
           ...(gridRows > 0
