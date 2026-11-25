@@ -1,4 +1,7 @@
 @import "tailwindcss";
+/* Keep SQLite WAL/SHM out of Tailwind/Turbopack file walks (avoids os error 33 panics). */
+@source not "../../data";
+@source not "../../.next";
 
 :root {
   /* Modern Digital Library — warm ivory + muted burgundy */
