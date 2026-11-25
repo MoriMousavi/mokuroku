@@ -276,6 +276,8 @@ export function AddBookForm({
   const [detecting, setDetecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hint, setHint] = useState<string | null>(null);
+  const [importMode, setImportMode] = useState<"web" | "cover">("web");
+  const [activeNav, setActiveNav] = useState("main");
 
   const selectedLibrary = libraries.find((l) => l.LibraryID === libraryID);
   const returnHref = libraryReturnHref(selectedLibrary);
@@ -684,12 +686,130 @@ export function AddBookForm({
     (form.publisher.trim() || form.isbn.trim() ? 1 : 0);
   const progressPct = Math.round(((essentialsDone + enrichDone) / 5) * 100);
 
+  const sectionComplete = {
+    language:
+      form.isTranslation ||
+      form.originalLanguage !== DEFAULT_LANGUAGE_CODE ||
+      Boolean(form.sourceLanguage.trim()),
+    category:
+      Boolean(form.primaryCategory) ||
+      form.genres.length > 0 ||
+      form.topics.length > 0 ||
+      form.keywords.length > 0,
+    publish: Boolean(
+      form.publisher.trim() ||
+        form.publishYear.trim() ||
+        form.isbn.trim() ||
+        form.translator.trim() ||
+        form.printRun.trim() ||
+        form.editionNumber.trim() ||
+        form.editionNote.trim() ||
+        form.volumeNumber.trim() ||
+        form.totalVolumes.trim(),
+    ),
+    physical: Boolean(
+      form.pageCount.trim() ||
+        form.trimSize ||
+        form.bookFormat !== "print" ||
+        form.bindingType !== "paperback",
+    ),
+    acquisition: Boolean(
+      form.acquiredDate ||
+        form.coverPriceText.trim() ||
+        form.purchasePriceText.trim() ||
+        form.storageLocation.trim() ||
+        form.physicalCondition ||
+        form.personalNote.trim(),
+    ),
+    reading:
+      form.readingStatus !== "unread" ||
+      Boolean(
+        form.readingNotes.trim() ||
+          form.quotes.trim() ||
+          form.plotSummary.trim() ||
+          form.readerTakeaways.trim() ||
+          form.userRating != null,
+      ),
+  };
+
+  const workKinds = BOOK_TYPES.filter(
+    (o) => !["poetry", "play", "screenplay", "essay"].includes(o.value),
+  );
+
+  const navItems = [
+    { id: "main", label: messages.sectionMain },
+    { id: "language", label: messages.sectionLanguage },
+    { id: "category", label: messages.sectionCategory },
+    { id: "publish", label: messages.sectionPublish },
+    { id: "physical", label: messages.sectionPhysical },
+    { id: "acquisition", label: messages.sectionAcquisition },
+    { id: "reading", label: messages.sectionReading },
+    { id: "placement", label: messages.bookPlacementTitle },
+  ] as const;
+
+  function scrollToSection(id: string) {
+    setActiveNav(id);
+    const el = document.getElementById(`sec-${id}`);
+    el?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (
+      id === "language" ||
+      id === "category" ||
+      id === "publish" ||
+      id === "physical" ||
+      id === "acquisition" ||
+      id === "reading"
+    ) {
+      setOpen((prev) => ({ ...prev, [id]: true }));
+    }
+  }
+
+  const previewTitle = form.title.trim() || messages.addBookPreviewEmpty;
+  const previewWorkKind = workKindLabel(form.workKind, messages);
+
   return (
     <div className="add-book">
-      <div className="add-book__workspace">
-        <aside className="add-book__assist surface-panel">
-          <p className="type-meta add-book__assist-label">کمک‌یار فهرست‌نویسی</p>
-          <div className="add-book__toolbar" role="tablist" aria-label="ابزار پیشنهاد">
+      <section className="add-book__import surface-panel" aria-label={messages.addBookImportLabel}>
+        <div className="add-book__import-head">
+          <p className="type-meta add-book__assist-label">
+            {messages.addBookAssistLabel}
+          </p>
+          <div
+            className="add-book__segment"
+            role="tablist"
+            aria-label={messages.addBookImportLabel}
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={importMode === "web"}
+              className={cn(
+                "add-book__segment-btn",
+                importMode === "web" && "is-active",
+              )}
+              onClick={() => setImportMode("web")}
+            >
+              {messages.bookLookup}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={importMode === "cover"}
+              className={cn(
+                "add-book__segment-btn",
+                importMode === "cover" && "is-active",
+              )}
+              onClick={() => setImportMode("cover")}
+            >
+              {messages.bookCoverDetect}
+            </button>
+          </div>
+        </div>
+
+        {importMode === "web" ? (
+          <div className="add-book__import-body">
+            <p className="type-secondary add-book__import-hint">
+              عنوان، نویسنده یا شابک را در فرم وارد کنید؛ سپس پیشنهاد بگیرید.
+            </p>
             <Button
               type="button"
               variant="outline"
@@ -699,10 +819,17 @@ export function AddBookForm({
             >
               {lookingUp ? messages.bookLookingUp : messages.bookLookup}
             </Button>
+          </div>
+        ) : (
+          <div className="add-book__import-body">
+            <p className="type-secondary add-book__import-hint">
+              تصویر جلد را بارگذاری کنید تا اطلاعات موجود استخراج شود.
+            </p>
             <label className="add-book__cover-btn">
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/gif"
+                capture="environment"
                 className="sr-only"
                 disabled={detecting || busy}
                 onChange={(e) =>
@@ -712,36 +839,32 @@ export function AddBookForm({
               <span>
                 {detecting
                   ? messages.bookCoverDetecting
-                  : messages.bookCoverDetect}
+                  : messages.bookCoverUpload}
               </span>
             </label>
           </div>
+        )}
 
-          {hint ? <p className="add-book__hint">{hint}</p> : null}
+        {hint ? <p className="add-book__hint">{hint}</p> : null}
 
-          <div className="add-book__cover-stage">
-            {coverPreview ? (
-              <div className="add-book__cover-preview">
-                {/* eslint-disable-next-line @next/next/no-img-element -- local authenticated cover file */}
-                <img src={coverPreview} alt="" />
-                <span>{messages.bookCoverSaved}</span>
-              </div>
-            ) : (
-              <div className="add-book__cover-empty" aria-hidden>
-                <span>جلد</span>
-              </div>
-            )}
-          </div>
-
-          {suggestions.length > 0 ? (
-            <div className="add-book__suggestions">
-              {suggestions.map((item, index) => (
-                <button
-                  key={`${item.Source}-${item.Title}-${index}`}
-                  type="button"
-                  className="add-book__suggestion"
-                  onClick={() => applySuggestion(item)}
-                >
+        {suggestions.length > 0 ? (
+          <div className="add-book__suggestions">
+            {suggestions.map((item, index) => (
+              <button
+                key={`${item.Source}-${item.Title}-${index}`}
+                type="button"
+                className="add-book__suggestion"
+                onClick={() => applySuggestion(item)}
+              >
+                <span className="add-book__suggestion-cover" aria-hidden>
+                  {item.CoverURL ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={item.CoverURL} alt="" />
+                  ) : (
+                    <span>{messages.addBookCoverPlaceholder}</span>
+                  )}
+                </span>
+                <span className="add-book__suggestion-copy">
                   <span className="add-book__suggestion-title type-book-title">
                     {item.Title}
                   </span>
@@ -753,19 +876,953 @@ export function AddBookForm({
                   <span className="add-book__suggestion-source">
                     {messages.bookLookupSource}: {item.Source}
                   </span>
-                  <span className="add-book__suggestion-apply">
-                    {messages.bookLookupApply}
-                  </span>
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </aside>
+                </span>
+                <span className="add-book__suggestion-apply">
+                  {messages.bookLookupApply}
+                </span>
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </section>
 
-        <section className="add-book__panel surface-panel">
+      <div className="add-book__workspace">
+        <div className="add-book__main">
+          <nav
+            className="add-book__nav"
+            aria-label={messages.addBookNavLabel}
+          >
+            {navItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={cn(
+                  "add-book__nav-btn",
+                  activeNav === item.id && "is-active",
+                )}
+                onClick={() => scrollToSection(item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+
+          <section className="add-book__panel surface-panel">
+            {similar.length > 0 ? (
+              <div className="add-book__similar" role="status">
+                <p className="add-book__similar-title">
+                  {messages.bookSimilarTitle}
+                </p>
+                <p className="add-book__similar-hint">
+                  {messages.bookSimilarHint}
+                </p>
+                <ul className="add-book__similar-list">
+                  {similar.map((item) => (
+                    <li key={item.BookID}>
+                      <strong className="type-book-title">{item.Title}</strong>
+                      <span>
+                        {[
+                          item.Author,
+                          item.Publisher,
+                          item.EditionNote,
+                          item.ISBN,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setAckSimilar(true)}
+                >
+                  {messages.bookSimilarContinue}
+                </Button>
+              </div>
+            ) : null}
+
+            <div id="sec-main" className="add-book__block">
+              <div className="add-book__block-head">
+                <h2 className="add-book__section-title type-section">
+                  {messages.sectionMain}
+                </h2>
+                <span className="add-book__required-tag">
+                  {messages.addBookRequired}
+                </span>
+              </div>
+
+              <div className="add-book__hero-fields">
+                <div className="add-book__field add-book__field--title">
+                  <Label htmlFor="book-title-fa">{messages.bookTitleFa}</Label>
+                  <Input
+                    id="book-title-fa"
+                    className="add-book__title-input"
+                    value={form.title}
+                    maxLength={300}
+                    onChange={(e) => patch({ title: e.target.value })}
+                    autoFocus
+                  />
+                </div>
+
+                <div className="add-book__cover-slot">
+                  <Label>{messages.bookCoverUpload}</Label>
+                  <label className="add-book__cover-drop">
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      className="sr-only"
+                      disabled={detecting || busy}
+                      onChange={(e) =>
+                        void onCoverSelected(e.target.files?.[0] ?? null)
+                      }
+                    />
+                    {coverPreview ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={coverPreview} alt="" />
+                    ) : (
+                      <span>{messages.addBookCoverPlaceholder}</span>
+                    )}
+                  </label>
+                  {form.coverPath ? (
+                    <span className="add-book__cover-saved">
+                      {messages.bookCoverSaved}
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+
+              <div className="add-book__grid">
+                <div className="add-book__field">
+                  <Label htmlFor="book-title-en">{messages.bookTitleEn}</Label>
+                  <Input
+                    id="book-title-en"
+                    value={form.titleEn}
+                    maxLength={300}
+                    onChange={(e) => patch({ titleEn: e.target.value })}
+                    dir="ltr"
+                  />
+                </div>
+                <div className="add-book__field">
+                  <Label htmlFor="book-title-original">
+                    {messages.bookTitleOriginal}
+                  </Label>
+                  <Input
+                    id="book-title-original"
+                    value={form.titleOriginal}
+                    maxLength={300}
+                    onChange={(e) =>
+                      patch({ titleOriginal: e.target.value })
+                    }
+                  />
+                </div>
+                <div className="add-book__field">
+                  <Label htmlFor="book-author">{messages.bookAuthor}</Label>
+                  <Input
+                    id="book-author"
+                    value={form.author}
+                    maxLength={300}
+                    onChange={(e) => patch({ author: e.target.value })}
+                  />
+                </div>
+                <div className="add-book__field">
+                  <Label htmlFor="book-work-kind">{messages.bookWorkKind}</Label>
+                  <select
+                    id="book-work-kind"
+                    className="scheme-select"
+                    value={form.workKind}
+                    onChange={(e) => patch({ workKind: e.target.value })}
+                  >
+                    {workKinds.map((kind) => (
+                      <option key={kind.value} value={kind.value}>
+                        {workKindLabel(kind.value, messages)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="add-book__field add-book__field--wide">
+                  <Label htmlFor="book-description">
+                    {messages.bookDescription}
+                  </Label>
+                  <textarea
+                    id="book-description"
+                    className="add-book__textarea"
+                    rows={3}
+                    value={form.description}
+                    maxLength={4000}
+                    onChange={(e) => patch({ description: e.target.value })}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <CollapsibleSection
+              id="sec-language"
+              title={messages.sectionLanguage}
+              open={open.language}
+              onToggle={() => toggleSection("language")}
+              complete={sectionComplete.language}
+              meta={messages.addBookOptional}
+            >
+              <BookLanguageFields
+                messages={messages}
+                disabled={busy}
+                values={{
+                  isTranslation: form.isTranslation,
+                  originalLanguage: form.originalLanguage,
+                  sourceLanguage: form.sourceLanguage,
+                  contentLanguage: form.contentLanguage,
+                }}
+                onChange={(next) => patch(next)}
+              />
+            </CollapsibleSection>
+
+            <CollapsibleSection
+              id="sec-category"
+              title={messages.sectionCategory}
+              open={open.category}
+              onToggle={() => toggleSection("category")}
+              complete={sectionComplete.category}
+              meta={messages.addBookOptional}
+            >
+              <div className="add-book__grid">
+                <div className="add-book__field">
+                  <Label htmlFor="book-primary-cat">
+                    {messages.bookPrimaryCategory}
+                  </Label>
+                  <select
+                    id="book-primary-cat"
+                    className="scheme-select"
+                    value={form.primaryCategory}
+                    onChange={(e) =>
+                      patch({ primaryCategory: e.target.value })
+                    }
+                  >
+                    <option value="">—</option>
+                    {PRIMARY_CATEGORIES.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.labelFa}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="add-book__field add-book__field--wide">
+                  <Label>{messages.bookGenres}</Label>
+                  <MultiChipSelect
+                    options={GENRES}
+                    values={form.genres}
+                    onChange={(genres) => patch({ genres })}
+                    disabled={busy}
+                  />
+                </div>
+                <div className="add-book__field add-book__field--wide">
+                  <Label>{messages.bookTopics}</Label>
+                  <TagInput
+                    values={form.topics}
+                    onChange={(topics) => patch({ topics })}
+                    placeholder={messages.bookTopicsHint}
+                    disabled={busy}
+                  />
+                </div>
+                <div className="add-book__field add-book__field--wide">
+                  <Label>{messages.bookKeywords}</Label>
+                  <TagInput
+                    values={form.keywords}
+                    onChange={(keywords) => patch({ keywords })}
+                    placeholder={messages.bookKeywordsHint}
+                    disabled={busy}
+                  />
+                </div>
+              </div>
+            </CollapsibleSection>
+
+            <CollapsibleSection
+              id="sec-publish"
+              title={messages.sectionPublish}
+              open={open.publish}
+              onToggle={() => toggleSection("publish")}
+              complete={sectionComplete.publish}
+              meta={messages.addBookOptional}
+            >
+              <div className="add-book__grid">
+                <div className="add-book__field">
+                  <Label htmlFor="book-publisher">
+                    {messages.bookPublisher}
+                  </Label>
+                  <Input
+                    id="book-publisher"
+                    value={form.publisher}
+                    maxLength={300}
+                    onChange={(e) => patch({ publisher: e.target.value })}
+                  />
+                </div>
+                <div className="add-book__field">
+                  <Label htmlFor="book-year">{messages.bookYear}</Label>
+                  <Input
+                    id="book-year"
+                    value={form.publishYear}
+                    maxLength={12}
+                    onChange={(e) => patch({ publishYear: e.target.value })}
+                  />
+                </div>
+                <div className="add-book__field">
+                  <Label htmlFor="book-print-run">
+                    {messages.bookPrintRun}
+                  </Label>
+                  <Input
+                    id="book-print-run"
+                    value={form.printRun}
+                    maxLength={40}
+                    onChange={(e) => patch({ printRun: e.target.value })}
+                  />
+                </div>
+                <div className="add-book__field">
+                  <Label htmlFor="book-edition-num">
+                    {messages.bookEditionNumber}
+                  </Label>
+                  <Input
+                    id="book-edition-num"
+                    value={form.editionNumber}
+                    maxLength={40}
+                    onChange={(e) =>
+                      patch({ editionNumber: e.target.value })
+                    }
+                  />
+                </div>
+                <div className="add-book__field">
+                  <Label htmlFor="book-isbn">{messages.bookIsbn}</Label>
+                  <Input
+                    id="book-isbn"
+                    value={form.isbn}
+                    maxLength={32}
+                    onChange={(e) => patch({ isbn: e.target.value })}
+                  />
+                </div>
+                {form.isTranslation ? (
+                  <div className="add-book__field">
+                    <Label htmlFor="book-translator">
+                      {messages.bookTranslator}
+                    </Label>
+                    <Input
+                      id="book-translator"
+                      value={form.translator}
+                      maxLength={300}
+                      onChange={(e) =>
+                        patch({ translator: e.target.value })
+                      }
+                    />
+                  </div>
+                ) : null}
+                <div className="add-book__field">
+                  <Label htmlFor="book-vol">
+                    {messages.bookVolumeNumber}
+                  </Label>
+                  <Input
+                    id="book-vol"
+                    value={form.volumeNumber}
+                    maxLength={40}
+                    onChange={(e) => patch({ volumeNumber: e.target.value })}
+                  />
+                </div>
+                <div className="add-book__field">
+                  <Label htmlFor="book-vols">
+                    {messages.bookTotalVolumes}
+                  </Label>
+                  <Input
+                    id="book-vols"
+                    value={form.totalVolumes}
+                    maxLength={40}
+                    onChange={(e) => patch({ totalVolumes: e.target.value })}
+                  />
+                </div>
+                <div className="add-book__field add-book__field--wide">
+                  <Label htmlFor="book-edition">{messages.bookEdition}</Label>
+                  <Input
+                    id="book-edition"
+                    value={form.editionNote}
+                    maxLength={300}
+                    onChange={(e) => patch({ editionNote: e.target.value })}
+                  />
+                </div>
+              </div>
+            </CollapsibleSection>
+
+            <CollapsibleSection
+              id="sec-physical"
+              title={messages.sectionPhysical}
+              open={open.physical}
+              onToggle={() => toggleSection("physical")}
+              complete={sectionComplete.physical}
+              meta={messages.addBookOptional}
+            >
+              <div className="add-book__grid">
+                <div className="add-book__field">
+                  <Label htmlFor="book-format">{messages.bookFormat}</Label>
+                  <select
+                    id="book-format"
+                    className="scheme-select"
+                    value={form.bookFormat}
+                    onChange={(e) => patch({ bookFormat: e.target.value })}
+                  >
+                    {BOOK_FORMATS.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.labelFa}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="add-book__field">
+                  <Label htmlFor="book-binding">{messages.bookBinding}</Label>
+                  <select
+                    id="book-binding"
+                    className="scheme-select"
+                    value={form.bindingType}
+                    onChange={(e) => patch({ bindingType: e.target.value })}
+                  >
+                    {BINDING_TYPES.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.labelFa}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="add-book__field">
+                  <Label htmlFor="book-trim">{messages.bookTrimSize}</Label>
+                  <select
+                    id="book-trim"
+                    className="scheme-select"
+                    value={form.trimSize}
+                    onChange={(e) => patch({ trimSize: e.target.value })}
+                  >
+                    <option value="">—</option>
+                    {TRIM_SIZES.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.labelFa}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="add-book__field">
+                  <Label htmlFor="book-pages">{messages.bookPageCount}</Label>
+                  <Input
+                    id="book-pages"
+                    value={form.pageCount}
+                    inputMode="numeric"
+                    dir="ltr"
+                    onChange={(e) => patch({ pageCount: e.target.value })}
+                  />
+                </div>
+              </div>
+            </CollapsibleSection>
+
+            <CollapsibleSection
+              id="sec-acquisition"
+              title={messages.sectionAcquisition}
+              open={open.acquisition}
+              onToggle={() => toggleSection("acquisition")}
+              complete={sectionComplete.acquisition}
+              meta={messages.addBookOptional}
+            >
+              <div className="add-book__grid">
+                <div className="add-book__field">
+                  <Label htmlFor="book-cover-price">
+                    {messages.bookCoverPrice}
+                  </Label>
+                  <Input
+                    id="book-cover-price"
+                    value={form.coverPriceText}
+                    inputMode="numeric"
+                    dir="ltr"
+                    onChange={(e) =>
+                      patch({ coverPriceText: e.target.value })
+                    }
+                    onBlur={() =>
+                      patch({
+                        coverPriceText: moneyDisplay(form.coverPriceText),
+                      })
+                    }
+                  />
+                </div>
+                <div className="add-book__field">
+                  <Label htmlFor="book-buy-price">
+                    {messages.bookPurchasePrice}
+                  </Label>
+                  <Input
+                    id="book-buy-price"
+                    value={form.purchasePriceText}
+                    inputMode="numeric"
+                    dir="ltr"
+                    onChange={(e) =>
+                      patch({ purchasePriceText: e.target.value })
+                    }
+                    onBlur={() =>
+                      patch({
+                        purchasePriceText: moneyDisplay(
+                          form.purchasePriceText,
+                        ),
+                      })
+                    }
+                  />
+                </div>
+                <div className="add-book__field">
+                  <Label>{messages.bookAcquiredDate}</Label>
+                  <JalaliDatePicker
+                    value={form.acquiredDate}
+                    onChange={(acquiredDate) => patch({ acquiredDate })}
+                    disabled={busy}
+                    placeholder={messages.bookDatePlaceholder}
+                    clearLabel={messages.bookDateClear}
+                  />
+                </div>
+                <div className="add-book__field">
+                  <Label htmlFor="book-storage">
+                    {messages.bookStorageLocation}
+                  </Label>
+                  <Input
+                    id="book-storage"
+                    value={form.storageLocation}
+                    maxLength={300}
+                    onChange={(e) =>
+                      patch({ storageLocation: e.target.value })
+                    }
+                  />
+                </div>
+                <div className="add-book__field">
+                  <Label htmlFor="book-condition">
+                    {messages.bookPhysicalCondition}
+                  </Label>
+                  <select
+                    id="book-condition"
+                    className="scheme-select"
+                    value={form.physicalCondition}
+                    onChange={(e) =>
+                      patch({ physicalCondition: e.target.value })
+                    }
+                  >
+                    <option value="">—</option>
+                    {PHYSICAL_CONDITIONS.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.labelFa}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="add-book__field add-book__field--wide">
+                  <Label htmlFor="book-personal-note">
+                    {messages.bookPersonalNote}
+                  </Label>
+                  <textarea
+                    id="book-personal-note"
+                    className="add-book__textarea"
+                    rows={3}
+                    value={form.personalNote}
+                    maxLength={8000}
+                    onChange={(e) =>
+                      patch({ personalNote: e.target.value })
+                    }
+                  />
+                </div>
+              </div>
+            </CollapsibleSection>
+
+            <CollapsibleSection
+              id="sec-reading"
+              title={messages.sectionReading}
+              open={open.reading}
+              onToggle={() => toggleSection("reading")}
+              complete={sectionComplete.reading}
+              meta={messages.addBookOptional}
+            >
+              <div className="add-book__grid">
+                <div className="add-book__field">
+                  <Label htmlFor="book-status">
+                    {messages.bookReadingStatus}
+                  </Label>
+                  <select
+                    id="book-status"
+                    className="scheme-select"
+                    value={form.readingStatus}
+                    onChange={(e) =>
+                      setReadingStatus(e.target.value as ReadingStatusValue)
+                    }
+                  >
+                    {READING_STATUSES.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.labelFa}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="add-book__field">
+                  <Label htmlFor="book-progress">
+                    {messages.bookReadingProgress}
+                  </Label>
+                  <Input
+                    id="book-progress"
+                    type="number"
+                    min={0}
+                    max={100}
+                    dir="ltr"
+                    value={form.readingProgressPercent}
+                    disabled={form.readingStatus === "unread"}
+                    onChange={(e) =>
+                      patch({
+                        readingProgressPercent: Math.max(
+                          0,
+                          Math.min(100, Number(e.target.value) || 0),
+                        ),
+                      })
+                    }
+                  />
+                </div>
+                {showStartDate ? (
+                  <div className="add-book__field">
+                    <Label>{messages.bookReadingStartedAt}</Label>
+                    <JalaliDatePicker
+                      value={form.readingStartedAt}
+                      onChange={(readingStartedAt) =>
+                        patch({ readingStartedAt })
+                      }
+                      disabled={busy}
+                      placeholder={messages.bookDatePlaceholder}
+                      clearLabel={messages.bookDateClear}
+                    />
+                  </div>
+                ) : null}
+                {showEndDate || form.readingStatus === "reading" ? (
+                  <div className="add-book__field">
+                    <Label>{messages.bookReadingFinishedAt}</Label>
+                    <JalaliDatePicker
+                      value={form.readingFinishedAt}
+                      onChange={setFinishedDate}
+                      disabled={busy || form.readingStatus === "unread"}
+                      placeholder={messages.bookDatePlaceholder}
+                      clearLabel={messages.bookDateClear}
+                    />
+                  </div>
+                ) : null}
+                <div className="add-book__field">
+                  <Label htmlFor="book-rating">
+                    {messages.bookUserRating}
+                  </Label>
+                  <select
+                    id="book-rating"
+                    className="scheme-select"
+                    value={form.userRating ?? ""}
+                    onChange={(e) =>
+                      patch({
+                        userRating: e.target.value
+                          ? Number(e.target.value)
+                          : null,
+                      })
+                    }
+                  >
+                    <option value="">{messages.bookUserRatingClear}</option>
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <option key={n} value={n}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="add-book__field add-book__field--wide">
+                  <Label htmlFor="book-reading-notes">
+                    {messages.bookReadingNotes}
+                  </Label>
+                  <textarea
+                    id="book-reading-notes"
+                    className="add-book__textarea"
+                    rows={3}
+                    value={form.readingNotes}
+                    maxLength={8000}
+                    onChange={(e) =>
+                      patch({ readingNotes: e.target.value })
+                    }
+                  />
+                </div>
+                <div className="add-book__field add-book__field--wide">
+                  <Label htmlFor="book-quotes">{messages.bookQuotes}</Label>
+                  <textarea
+                    id="book-quotes"
+                    className="add-book__textarea"
+                    rows={3}
+                    value={form.quotes}
+                    maxLength={8000}
+                    onChange={(e) => patch({ quotes: e.target.value })}
+                  />
+                </div>
+                <div className="add-book__field add-book__field--wide">
+                  <label className="add-book__check">
+                    <input
+                      type="checkbox"
+                      checked={form.charactersEnabled}
+                      onChange={(e) =>
+                        patch({
+                          charactersEnabled: e.target.checked,
+                          characters: e.target.checked
+                            ? form.characters
+                            : "",
+                        })
+                      }
+                    />
+                    {messages.bookCharactersEnable}
+                  </label>
+                  {form.charactersEnabled ? (
+                    <>
+                      <Label htmlFor="book-characters">
+                        {messages.bookCharacters}
+                      </Label>
+                      <textarea
+                        id="book-characters"
+                        className="add-book__textarea"
+                        rows={2}
+                        placeholder={messages.bookCharactersHint}
+                        value={form.characters}
+                        maxLength={8000}
+                        onChange={(e) =>
+                          patch({ characters: e.target.value })
+                        }
+                      />
+                    </>
+                  ) : null}
+                </div>
+                <div className="add-book__field add-book__field--wide">
+                  <Label htmlFor="book-plot">{messages.bookPlotSummary}</Label>
+                  <textarea
+                    id="book-plot"
+                    className="add-book__textarea"
+                    rows={3}
+                    value={form.plotSummary}
+                    maxLength={8000}
+                    onChange={(e) => patch({ plotSummary: e.target.value })}
+                  />
+                </div>
+                <div className="add-book__field add-book__field--wide">
+                  <Label htmlFor="book-takeaways">
+                    {messages.bookReaderTakeaways}
+                  </Label>
+                  <textarea
+                    id="book-takeaways"
+                    className="add-book__textarea"
+                    rows={3}
+                    value={form.readerTakeaways}
+                    maxLength={8000}
+                    onChange={(e) =>
+                      patch({ readerTakeaways: e.target.value })
+                    }
+                  />
+                </div>
+              </div>
+            </CollapsibleSection>
+
+            <div id="sec-placement" className="add-book__placement">
+              <p className="add-book__placement-title">
+                {messages.bookPlacementTitle}
+              </p>
+              <p className="add-book__placement-hint">
+                {messages.bookPlacementHint}
+              </p>
+
+              <ul className="add-book__lib-list">
+                {libraries.map((lib) => {
+                  const row = placements[lib.LibraryID];
+                  const schemes = row?.schemes ?? [];
+                  const loading = row?.loading ?? false;
+                  return (
+                    <li key={lib.LibraryID} className="add-book__lib-row">
+                      <p className="add-book__lib-name">
+                        {lib.Name}
+                        {lib.IsDefault
+                          ? ` (${messages.defaultBadge})`
+                          : ""}
+                      </p>
+                      {loading && schemes.length === 0 ? (
+                        <p className="add-book__placement-loading">…</p>
+                      ) : null}
+                      <ul className="add-book__scheme-list">
+                        {schemes.map((scheme) => (
+                          <li
+                            key={scheme.schemeID}
+                            className={cn(
+                              "add-book__scheme-row",
+                              scheme.enabled && "is-enabled",
+                            )}
+                          >
+                            <label className="add-book__scheme-check">
+                              <input
+                                type="checkbox"
+                                checked={scheme.enabled}
+                                disabled={busy}
+                                onChange={(e) => {
+                                  const enabled = e.target.checked;
+                                  patchScheme(
+                                    lib.LibraryID,
+                                    scheme.schemeID,
+                                    { enabled },
+                                  );
+                                  if (
+                                    enabled &&
+                                    scheme.shelves.length === 0 &&
+                                    !scheme.loadingShelves
+                                  ) {
+                                    void loadShelvesForScheme(
+                                      lib.LibraryID,
+                                      scheme.schemeID,
+                                    );
+                                  }
+                                }}
+                              />
+                              <span>
+                                {scheme.name}
+                                {scheme.isDefault
+                                  ? ` (${messages.defaultBadge})`
+                                  : ""}
+                              </span>
+                            </label>
+                            <div className="add-book__field">
+                              <Label
+                                htmlFor={`shelf-${lib.LibraryID}-${scheme.schemeID}`}
+                                className="sr-only"
+                              >
+                                {messages.bookShelf}
+                              </Label>
+                              <select
+                                id={`shelf-${lib.LibraryID}-${scheme.schemeID}`}
+                                className="scheme-select"
+                                value={
+                                  scheme.shelfID ||
+                                  scheme.shelves[0]?.ShelfID ||
+                                  ""
+                                }
+                                disabled={
+                                  busy ||
+                                  !scheme.enabled ||
+                                  scheme.loadingShelves ||
+                                  scheme.shelves.length === 0
+                                }
+                                onFocus={() => {
+                                  if (scheme.shelves.length === 0) {
+                                    void loadShelvesForScheme(
+                                      lib.LibraryID,
+                                      scheme.schemeID,
+                                    );
+                                  }
+                                }}
+                                onChange={(e) =>
+                                  patchScheme(
+                                    lib.LibraryID,
+                                    scheme.schemeID,
+                                    { shelfID: e.target.value },
+                                  )
+                                }
+                              >
+                                {scheme.shelves.length === 0 ? (
+                                  <option value="">
+                                    {scheme.loadingShelves
+                                      ? "…"
+                                      : messages.bookSchemeEmpty}
+                                  </option>
+                                ) : (
+                                  scheme.shelves.map((shelf, index) => (
+                                    <option
+                                      key={shelf.ShelfID}
+                                      value={shelf.ShelfID}
+                                    >
+                                      {shelf.Name}
+                                      {index === 0
+                                        ? ` (${messages.defaultBadge})`
+                                        : ""}
+                                    </option>
+                                  ))
+                                )}
+                              </select>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+
+            <div className="add-book__queues">
+              <label className="add-book__check">
+                <input
+                  type="checkbox"
+                  checked={form.addToQueue}
+                  onChange={(e) => patch({ addToQueue: e.target.checked })}
+                />
+                {messages.bookAddToQueue}
+              </label>
+              <label className="add-book__check">
+                <input
+                  type="checkbox"
+                  checked={form.addToPurchaseQueue}
+                  onChange={(e) =>
+                    patch({ addToPurchaseQueue: e.target.checked })
+                  }
+                />
+                {messages.bookAddToPurchaseQueue}
+              </label>
+              <p className="add-book__queue-hint">
+                {messages.bookQueueNoShelfHint}
+              </p>
+            </div>
+          </section>
+        </div>
+
+        <aside className="add-book__preview surface-panel" aria-live="polite">
+          <p className="type-meta add-book__assist-label">
+            {messages.addBookPreviewLabel}
+          </p>
+          <div className="add-book__preview-stage">
+            {coverPreview ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                className="add-book__preview-cover"
+                src={coverPreview}
+                alt=""
+              />
+            ) : (
+              <div className="add-book__preview-cover is-empty" aria-hidden>
+                <span>{messages.addBookCoverPlaceholder}</span>
+              </div>
+            )}
+            <div className="add-book__preview-meta">
+              <p
+                className={cn(
+                  "add-book__preview-title type-book-title",
+                  !form.title.trim() && "is-placeholder",
+                )}
+              >
+                {previewTitle}
+              </p>
+              {form.titleOriginal.trim() ? (
+                <p className="add-book__preview-original">
+                  {form.titleOriginal}
+                </p>
+              ) : null}
+              {form.author.trim() ? (
+                <p className="add-book__preview-author">{form.author}</p>
+              ) : null}
+              <p className="add-book__preview-line">
+                {[
+                  form.publisher.trim() || null,
+                  form.publishYear.trim() || null,
+                  previewWorkKind,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            </div>
+          </div>
+
           <div className="add-book__progress" aria-live="polite">
             <div className="add-book__progress-head">
-              <p className="type-meta">وضعیت تکمیل فرم</p>
+              <p className="type-meta">تکمیل</p>
               <span className="type-tabular type-meta">{progressPct}٪</span>
             </div>
             <div
@@ -781,758 +1838,18 @@ export function AddBookForm({
               />
             </div>
             <p className="type-secondary add-book__progress-hint">
-              عنوان و نویسنده برای ثبت کافی‌اند؛ بقیه اختیاری‌اند.
+              {messages.addBookProgressHint}
             </p>
           </div>
+        </aside>
+      </div>
 
-          {similar.length > 0 ? (
-            <div className="add-book__similar" role="status">
-              <p className="add-book__similar-title">{messages.bookSimilarTitle}</p>
-              <p className="add-book__similar-hint">{messages.bookSimilarHint}</p>
-              <ul className="add-book__similar-list">
-                {similar.map((item) => (
-                  <li key={item.BookID}>
-                    <strong className="type-book-title">{item.Title}</strong>
-                    <span>
-                      {[
-                        item.Author,
-                        item.Publisher,
-                        item.EditionNote,
-                        item.ISBN,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setAckSimilar(true)}
-              >
-                {messages.bookSimilarContinue}
-              </Button>
-            </div>
-          ) : null}
-
-          <h2 className="add-book__section-title type-section">
-            {messages.sectionMain}
-          </h2>
-        <div className="add-book__grid">
-          <div className="add-book__field">
-            <Label htmlFor="book-title-fa">{messages.bookTitleFa}</Label>
-            <Input
-              id="book-title-fa"
-              value={form.title}
-              maxLength={300}
-              onChange={(e) => patch({ title: e.target.value })}
-              autoFocus
-            />
-          </div>
-          <div className="add-book__field">
-            <Label htmlFor="book-title-en">{messages.bookTitleEn}</Label>
-            <Input
-              id="book-title-en"
-              value={form.titleEn}
-              maxLength={300}
-              onChange={(e) => patch({ titleEn: e.target.value })}
-              dir="ltr"
-            />
-          </div>
-          <div className="add-book__field add-book__field--wide">
-            <Label htmlFor="book-title-original">
-              {messages.bookTitleOriginal}
-            </Label>
-            <Input
-              id="book-title-original"
-              value={form.titleOriginal}
-              maxLength={300}
-              onChange={(e) => patch({ titleOriginal: e.target.value })}
-            />
-          </div>
-          <div className="add-book__field">
-            <Label htmlFor="book-author">{messages.bookAuthor}</Label>
-            <Input
-              id="book-author"
-              value={form.author}
-              maxLength={300}
-              onChange={(e) => patch({ author: e.target.value })}
-            />
-          </div>
-          <div className="add-book__field">
-            <Label htmlFor="book-work-kind">{messages.bookWorkKind}</Label>
-            <select
-              id="book-work-kind"
-              className="scheme-select"
-              value={form.workKind}
-              onChange={(e) => patch({ workKind: e.target.value })}
-            >
-              {BOOK_TYPES.filter(
-                (o) =>
-                  ![
-                    "poetry",
-                    "play",
-                    "screenplay",
-                    "essay",
-                  ].includes(o.value),
-              ).map((kind) => (
-                <option key={kind.value} value={kind.value}>
-                  {workKindLabel(kind.value, messages)}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="add-book__field add-book__field--wide">
-            <Label htmlFor="book-description">{messages.bookDescription}</Label>
-            <textarea
-              id="book-description"
-              className="add-book__textarea"
-              rows={3}
-              value={form.description}
-              maxLength={4000}
-              onChange={(e) => patch({ description: e.target.value })}
-            />
-          </div>
-        </div>
-
-        <CollapsibleSection
-          title={messages.sectionLanguage}
-          open={open.language}
-          onToggle={() => toggleSection("language")}
-        >
-          <BookLanguageFields
-            messages={messages}
-            disabled={busy}
-            values={{
-              isTranslation: form.isTranslation,
-              originalLanguage: form.originalLanguage,
-              sourceLanguage: form.sourceLanguage,
-              contentLanguage: form.contentLanguage,
-            }}
-            onChange={(next) => patch(next)}
-          />
-        </CollapsibleSection>
-
-        <CollapsibleSection
-          title={messages.sectionCategory}
-          open={open.category}
-          onToggle={() => toggleSection("category")}
-        >
-          <div className="add-book__grid">
-            <div className="add-book__field">
-              <Label htmlFor="book-primary-cat">
-                {messages.bookPrimaryCategory}
-              </Label>
-              <select
-                id="book-primary-cat"
-                className="scheme-select"
-                value={form.primaryCategory}
-                onChange={(e) => patch({ primaryCategory: e.target.value })}
-              >
-                <option value="">—</option>
-                {PRIMARY_CATEGORIES.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.labelFa}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="add-book__field add-book__field--wide">
-              <Label>{messages.bookGenres}</Label>
-              <MultiChipSelect
-                options={GENRES}
-                values={form.genres}
-                onChange={(genres) => patch({ genres })}
-                disabled={busy}
-              />
-            </div>
-            <div className="add-book__field add-book__field--wide">
-              <Label>{messages.bookTopics}</Label>
-              <TagInput
-                values={form.topics}
-                onChange={(topics) => patch({ topics })}
-                placeholder={messages.bookTopicsHint}
-                disabled={busy}
-              />
-            </div>
-            <div className="add-book__field add-book__field--wide">
-              <Label>{messages.bookKeywords}</Label>
-              <TagInput
-                values={form.keywords}
-                onChange={(keywords) => patch({ keywords })}
-                placeholder={messages.bookKeywordsHint}
-                disabled={busy}
-              />
-            </div>
-          </div>
-        </CollapsibleSection>
-
-        <CollapsibleSection
-          title={messages.sectionPublish}
-          open={open.publish}
-          onToggle={() => toggleSection("publish")}
-        >
-          <div className="add-book__grid">
-            <div className="add-book__field">
-              <Label htmlFor="book-publisher">{messages.bookPublisher}</Label>
-              <Input
-                id="book-publisher"
-                value={form.publisher}
-                maxLength={300}
-                onChange={(e) => patch({ publisher: e.target.value })}
-              />
-            </div>
-            <div className="add-book__field">
-              <Label htmlFor="book-year">{messages.bookYear}</Label>
-              <Input
-                id="book-year"
-                value={form.publishYear}
-                maxLength={12}
-                onChange={(e) => patch({ publishYear: e.target.value })}
-              />
-            </div>
-            <div className="add-book__field">
-              <Label htmlFor="book-print-run">{messages.bookPrintRun}</Label>
-              <Input
-                id="book-print-run"
-                value={form.printRun}
-                maxLength={40}
-                onChange={(e) => patch({ printRun: e.target.value })}
-              />
-            </div>
-            <div className="add-book__field">
-              <Label htmlFor="book-edition-num">
-                {messages.bookEditionNumber}
-              </Label>
-              <Input
-                id="book-edition-num"
-                value={form.editionNumber}
-                maxLength={40}
-                onChange={(e) => patch({ editionNumber: e.target.value })}
-              />
-            </div>
-            <div className="add-book__field">
-              <Label htmlFor="book-isbn">{messages.bookIsbn}</Label>
-              <Input
-                id="book-isbn"
-                value={form.isbn}
-                maxLength={32}
-                onChange={(e) => patch({ isbn: e.target.value })}
-              />
-            </div>
-            {form.isTranslation ? (
-              <div className="add-book__field">
-                <Label htmlFor="book-translator">{messages.bookTranslator}</Label>
-                <Input
-                  id="book-translator"
-                  value={form.translator}
-                  maxLength={300}
-                  onChange={(e) => patch({ translator: e.target.value })}
-                />
-              </div>
-            ) : null}
-            <div className="add-book__field">
-              <Label htmlFor="book-vol">{messages.bookVolumeNumber}</Label>
-              <Input
-                id="book-vol"
-                value={form.volumeNumber}
-                maxLength={40}
-                onChange={(e) => patch({ volumeNumber: e.target.value })}
-              />
-            </div>
-            <div className="add-book__field">
-              <Label htmlFor="book-vols">{messages.bookTotalVolumes}</Label>
-              <Input
-                id="book-vols"
-                value={form.totalVolumes}
-                maxLength={40}
-                onChange={(e) => patch({ totalVolumes: e.target.value })}
-              />
-            </div>
-            <div className="add-book__field">
-              <Label htmlFor="book-cover-price">{messages.bookCoverPrice}</Label>
-              <Input
-                id="book-cover-price"
-                value={form.coverPriceText}
-                inputMode="numeric"
-                dir="ltr"
-                onChange={(e) => patch({ coverPriceText: e.target.value })}
-                onBlur={() =>
-                  patch({ coverPriceText: moneyDisplay(form.coverPriceText) })
-                }
-              />
-            </div>
-            <div className="add-book__field">
-              <Label htmlFor="book-edition">{messages.bookEdition}</Label>
-              <Input
-                id="book-edition"
-                value={form.editionNote}
-                maxLength={300}
-                onChange={(e) => patch({ editionNote: e.target.value })}
-              />
-            </div>
-          </div>
-        </CollapsibleSection>
-
-        <CollapsibleSection
-          title={messages.sectionPhysical}
-          open={open.physical}
-          onToggle={() => toggleSection("physical")}
-        >
-          <div className="add-book__grid">
-            <div className="add-book__field">
-              <Label htmlFor="book-format">{messages.bookFormat}</Label>
-              <select
-                id="book-format"
-                className="scheme-select"
-                value={form.bookFormat}
-                onChange={(e) => patch({ bookFormat: e.target.value })}
-              >
-                {BOOK_FORMATS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.labelFa}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="add-book__field">
-              <Label htmlFor="book-binding">{messages.bookBinding}</Label>
-              <select
-                id="book-binding"
-                className="scheme-select"
-                value={form.bindingType}
-                onChange={(e) => patch({ bindingType: e.target.value })}
-              >
-                {BINDING_TYPES.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.labelFa}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="add-book__field">
-              <Label htmlFor="book-trim">{messages.bookTrimSize}</Label>
-              <select
-                id="book-trim"
-                className="scheme-select"
-                value={form.trimSize}
-                onChange={(e) => patch({ trimSize: e.target.value })}
-              >
-                <option value="">—</option>
-                {TRIM_SIZES.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.labelFa}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="add-book__field">
-              <Label htmlFor="book-pages">{messages.bookPageCount}</Label>
-              <Input
-                id="book-pages"
-                value={form.pageCount}
-                inputMode="numeric"
-                dir="ltr"
-                onChange={(e) => patch({ pageCount: e.target.value })}
-              />
-            </div>
-          </div>
-        </CollapsibleSection>
-
-        <CollapsibleSection
-          title={messages.sectionAcquisition}
-          open={open.acquisition}
-          onToggle={() => toggleSection("acquisition")}
-        >
-          <div className="add-book__grid">
-            <div className="add-book__field">
-              <Label>{messages.bookAcquiredDate}</Label>
-              <JalaliDatePicker
-                value={form.acquiredDate}
-                onChange={(acquiredDate) => patch({ acquiredDate })}
-                disabled={busy}
-                placeholder={messages.bookDatePlaceholder}
-                clearLabel={messages.bookDateClear}
-              />
-            </div>
-            <div className="add-book__field">
-              <Label htmlFor="book-buy-price">{messages.bookPurchasePrice}</Label>
-              <Input
-                id="book-buy-price"
-                value={form.purchasePriceText}
-                inputMode="numeric"
-                dir="ltr"
-                onChange={(e) => patch({ purchasePriceText: e.target.value })}
-                onBlur={() =>
-                  patch({
-                    purchasePriceText: moneyDisplay(form.purchasePriceText),
-                  })
-                }
-              />
-            </div>
-            <div className="add-book__field">
-              <Label htmlFor="book-storage">{messages.bookStorageLocation}</Label>
-              <Input
-                id="book-storage"
-                value={form.storageLocation}
-                maxLength={300}
-                onChange={(e) => patch({ storageLocation: e.target.value })}
-              />
-            </div>
-            <div className="add-book__field">
-              <Label htmlFor="book-condition">
-                {messages.bookPhysicalCondition}
-              </Label>
-              <select
-                id="book-condition"
-                className="scheme-select"
-                value={form.physicalCondition}
-                onChange={(e) => patch({ physicalCondition: e.target.value })}
-              >
-                <option value="">—</option>
-                {PHYSICAL_CONDITIONS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.labelFa}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="add-book__field add-book__field--wide">
-              <Label htmlFor="book-personal-note">
-                {messages.bookPersonalNote}
-              </Label>
-              <textarea
-                id="book-personal-note"
-                className="add-book__textarea"
-                rows={3}
-                value={form.personalNote}
-                maxLength={8000}
-                onChange={(e) => patch({ personalNote: e.target.value })}
-              />
-            </div>
-          </div>
-        </CollapsibleSection>
-
-        <CollapsibleSection
-          title={messages.sectionReading}
-          open={open.reading}
-          onToggle={() => toggleSection("reading")}
-        >
-          <div className="add-book__grid">
-            <div className="add-book__field">
-              <Label htmlFor="book-status">{messages.bookReadingStatus}</Label>
-              <select
-                id="book-status"
-                className="scheme-select"
-                value={form.readingStatus}
-                onChange={(e) =>
-                  setReadingStatus(e.target.value as ReadingStatusValue)
-                }
-              >
-                {READING_STATUSES.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.labelFa}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="add-book__field">
-              <Label htmlFor="book-progress">{messages.bookReadingProgress}</Label>
-              <Input
-                id="book-progress"
-                type="number"
-                min={0}
-                max={100}
-                dir="ltr"
-                value={form.readingProgressPercent}
-                disabled={form.readingStatus === "unread"}
-                onChange={(e) =>
-                  patch({
-                    readingProgressPercent: Math.max(
-                      0,
-                      Math.min(100, Number(e.target.value) || 0),
-                    ),
-                  })
-                }
-              />
-            </div>
-            {showStartDate ? (
-              <div className="add-book__field">
-                <Label>{messages.bookReadingStartedAt}</Label>
-                <JalaliDatePicker
-                  value={form.readingStartedAt}
-                  onChange={(readingStartedAt) => patch({ readingStartedAt })}
-                  disabled={busy}
-                  placeholder={messages.bookDatePlaceholder}
-                  clearLabel={messages.bookDateClear}
-                />
-              </div>
-            ) : null}
-            {showEndDate || form.readingStatus === "reading" ? (
-              <div className="add-book__field">
-                <Label>{messages.bookReadingFinishedAt}</Label>
-                <JalaliDatePicker
-                  value={form.readingFinishedAt}
-                  onChange={setFinishedDate}
-                  disabled={busy || form.readingStatus === "unread"}
-                  placeholder={messages.bookDatePlaceholder}
-                  clearLabel={messages.bookDateClear}
-                />
-              </div>
-            ) : null}
-            <div className="add-book__field">
-              <Label htmlFor="book-rating">{messages.bookUserRating}</Label>
-              <select
-                id="book-rating"
-                className="scheme-select"
-                value={form.userRating ?? ""}
-                onChange={(e) =>
-                  patch({
-                    userRating: e.target.value
-                      ? Number(e.target.value)
-                      : null,
-                  })
-                }
-              >
-                <option value="">{messages.bookUserRatingClear}</option>
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="add-book__field add-book__field--wide">
-              <Label htmlFor="book-reading-notes">
-                {messages.bookReadingNotes}
-              </Label>
-              <textarea
-                id="book-reading-notes"
-                className="add-book__textarea"
-                rows={3}
-                value={form.readingNotes}
-                maxLength={8000}
-                onChange={(e) => patch({ readingNotes: e.target.value })}
-              />
-            </div>
-            <div className="add-book__field add-book__field--wide">
-              <Label htmlFor="book-quotes">{messages.bookQuotes}</Label>
-              <textarea
-                id="book-quotes"
-                className="add-book__textarea"
-                rows={3}
-                value={form.quotes}
-                maxLength={8000}
-                onChange={(e) => patch({ quotes: e.target.value })}
-              />
-            </div>
-            <div className="add-book__field add-book__field--wide">
-              <label className="add-book__check">
-                <input
-                  type="checkbox"
-                  checked={form.charactersEnabled}
-                  onChange={(e) =>
-                    patch({
-                      charactersEnabled: e.target.checked,
-                      characters: e.target.checked ? form.characters : "",
-                    })
-                  }
-                />
-                {messages.bookCharactersEnable}
-              </label>
-              {form.charactersEnabled ? (
-                <>
-                  <Label htmlFor="book-characters">
-                    {messages.bookCharacters}
-                  </Label>
-                  <textarea
-                    id="book-characters"
-                    className="add-book__textarea"
-                    rows={2}
-                    placeholder={messages.bookCharactersHint}
-                    value={form.characters}
-                    maxLength={8000}
-                    onChange={(e) => patch({ characters: e.target.value })}
-                  />
-                </>
-              ) : null}
-            </div>
-            <div className="add-book__field add-book__field--wide">
-              <Label htmlFor="book-plot">{messages.bookPlotSummary}</Label>
-              <textarea
-                id="book-plot"
-                className="add-book__textarea"
-                rows={3}
-                value={form.plotSummary}
-                maxLength={8000}
-                onChange={(e) => patch({ plotSummary: e.target.value })}
-              />
-            </div>
-            <div className="add-book__field add-book__field--wide">
-              <Label htmlFor="book-takeaways">
-                {messages.bookReaderTakeaways}
-              </Label>
-              <textarea
-                id="book-takeaways"
-                className="add-book__textarea"
-                rows={3}
-                value={form.readerTakeaways}
-                maxLength={8000}
-                onChange={(e) => patch({ readerTakeaways: e.target.value })}
-              />
-            </div>
-          </div>
-        </CollapsibleSection>
-
-        <div className="add-book__placement">
-          <p className="add-book__placement-title">{messages.bookPlacementTitle}</p>
-          <p className="add-book__placement-hint">{messages.bookPlacementHint}</p>
-
-          <ul className="add-book__lib-list">
-            {libraries.map((lib) => {
-              const row = placements[lib.LibraryID];
-              const schemes = row?.schemes ?? [];
-              const loading = row?.loading ?? false;
-              return (
-                <li key={lib.LibraryID} className="add-book__lib-row">
-                  <p className="add-book__lib-name">
-                    {lib.Name}
-                    {lib.IsDefault ? ` (${messages.defaultBadge})` : ""}
-                  </p>
-                  {loading && schemes.length === 0 ? (
-                    <p className="add-book__placement-loading">…</p>
-                  ) : null}
-                  <ul className="add-book__scheme-list">
-                    {schemes.map((scheme) => (
-                      <li
-                        key={scheme.schemeID}
-                        className={cn(
-                          "add-book__scheme-row",
-                          scheme.enabled && "is-enabled",
-                        )}
-                      >
-                        <label className="add-book__scheme-check">
-                          <input
-                            type="checkbox"
-                            checked={scheme.enabled}
-                            disabled={busy}
-                            onChange={(e) => {
-                              const enabled = e.target.checked;
-                              patchScheme(lib.LibraryID, scheme.schemeID, {
-                                enabled,
-                              });
-                              if (
-                                enabled &&
-                                scheme.shelves.length === 0 &&
-                                !scheme.loadingShelves
-                              ) {
-                                void loadShelvesForScheme(
-                                  lib.LibraryID,
-                                  scheme.schemeID,
-                                );
-                              }
-                            }}
-                          />
-                          <span>
-                            {scheme.name}
-                            {scheme.isDefault
-                              ? ` (${messages.defaultBadge})`
-                              : ""}
-                          </span>
-                        </label>
-                        <div className="add-book__field">
-                          <Label
-                            htmlFor={`shelf-${lib.LibraryID}-${scheme.schemeID}`}
-                            className="sr-only"
-                          >
-                            {messages.bookShelf}
-                          </Label>
-                          <select
-                            id={`shelf-${lib.LibraryID}-${scheme.schemeID}`}
-                            className="scheme-select"
-                            value={
-                              scheme.shelfID ||
-                              scheme.shelves[0]?.ShelfID ||
-                              ""
-                            }
-                            disabled={
-                              busy ||
-                              !scheme.enabled ||
-                              scheme.loadingShelves ||
-                              scheme.shelves.length === 0
-                            }
-                            onFocus={() => {
-                              if (scheme.shelves.length === 0) {
-                                void loadShelvesForScheme(
-                                  lib.LibraryID,
-                                  scheme.schemeID,
-                                );
-                              }
-                            }}
-                            onChange={(e) =>
-                              patchScheme(lib.LibraryID, scheme.schemeID, {
-                                shelfID: e.target.value,
-                              })
-                            }
-                          >
-                            {scheme.shelves.length === 0 ? (
-                              <option value="">
-                                {scheme.loadingShelves
-                                  ? "…"
-                                  : messages.bookSchemeEmpty}
-                              </option>
-                            ) : (
-                              scheme.shelves.map((shelf, index) => (
-                                <option
-                                  key={shelf.ShelfID}
-                                  value={shelf.ShelfID}
-                                >
-                                  {shelf.Name}
-                                  {index === 0
-                                    ? ` (${messages.defaultBadge})`
-                                    : ""}
-                                </option>
-                              ))
-                            )}
-                          </select>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-
-        <label className="add-book__check">
-          <input
-            type="checkbox"
-            checked={form.addToQueue}
-            onChange={(e) => patch({ addToQueue: e.target.checked })}
-          />
-          {messages.bookAddToQueue}
-        </label>
-        <label className="add-book__check">
-          <input
-            type="checkbox"
-            checked={form.addToPurchaseQueue}
-            onChange={(e) =>
-              patch({ addToPurchaseQueue: e.target.checked })
-            }
-          />
-          {messages.bookAddToPurchaseQueue}
-        </label>
-        <p className="add-book__queue-hint">{messages.bookQueueNoShelfHint}</p>
-
+      <footer className="add-book__footer">
         {error ? (
-          <p className="scheme-error" role="alert">
+          <p className="scheme-error add-book__footer-error" role="alert">
             {error}
           </p>
         ) : null}
-
         <div className="add-book__actions">
           <Button
             type="button"
@@ -1551,8 +1868,7 @@ export function AddBookForm({
             {messages.cancel}
           </Button>
         </div>
-      </section>
-      </div>
+      </footer>
     </div>
   );
 }
