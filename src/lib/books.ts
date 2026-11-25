@@ -18,6 +18,10 @@ import {
 } from "@/lib/placements";
 import { listBookPeople } from "@/lib/people";
 import { findPublisherByName } from "@/lib/publishers";
+import {
+  DEFAULT_LANGUAGE_CODE,
+  normalizeLanguageCode,
+} from "@/lib/languages";
 
 function resolveBookTitles(input: {
   title?: string;
@@ -49,7 +53,13 @@ export type BookDetail = {
   Translator: string;
   ISBN: string;
   PublishYear: string;
+  /** Edition content language (ISO 639-1). */
   Language: string;
+  /** Work original language (ISO 639-1). */
+  OriginalLanguage: string;
+  /** Translator source language (ISO 639-1); empty if not translation. */
+  SourceLanguage: string;
+  IsTranslation: boolean;
   EditionNote: string;
   Description: string;
   WorkKind: string;
@@ -430,7 +440,18 @@ export async function getBookDetailForUser(
     Translator: book.Translator ?? "",
     ISBN: book.ISBN ?? "",
     PublishYear: book.PublishYear ?? "",
-    Language: book.Language ?? "",
+    Language: normalizeLanguageCode(
+      book.Language || book.OriginalLanguage,
+      DEFAULT_LANGUAGE_CODE,
+    ),
+    OriginalLanguage: normalizeLanguageCode(
+      book.OriginalLanguage || book.Language,
+      DEFAULT_LANGUAGE_CODE,
+    ),
+    SourceLanguage: book.SourceLanguage
+      ? normalizeLanguageCode(book.SourceLanguage, "")
+      : "",
+    IsTranslation: !!book.IsTranslation,
     EditionNote: book.EditionNote ?? "",
     Description: book.Description ?? "",
     WorkKind: book.WorkKind ?? "other",
@@ -508,6 +529,9 @@ export type UpdateBookFieldsInput = {
   isbn?: string;
   publishYear?: string;
   language?: string;
+  originalLanguage?: string;
+  sourceLanguage?: string;
+  isTranslation?: boolean;
   editionNote?: string;
   description?: string;
   workKind?: string;
@@ -589,8 +613,25 @@ export async function updateBookFields(
           : book.PublishYear,
       Language:
         params.language !== undefined
-          ? params.language.trim() || "fa"
+          ? normalizeLanguageCode(params.language, DEFAULT_LANGUAGE_CODE)
           : book.Language,
+      OriginalLanguage:
+        params.originalLanguage !== undefined
+          ? normalizeLanguageCode(
+              params.originalLanguage,
+              DEFAULT_LANGUAGE_CODE,
+            )
+          : (book.OriginalLanguage ?? book.Language ?? DEFAULT_LANGUAGE_CODE),
+      SourceLanguage:
+        params.sourceLanguage !== undefined
+          ? params.sourceLanguage.trim()
+            ? normalizeLanguageCode(params.sourceLanguage, DEFAULT_LANGUAGE_CODE)
+            : ""
+          : (book.SourceLanguage ?? ""),
+      IsTranslation:
+        params.isTranslation !== undefined
+          ? !!params.isTranslation
+          : !!book.IsTranslation,
       EditionNote:
         params.editionNote !== undefined
           ? params.editionNote.trim()
@@ -967,6 +1008,9 @@ export type CreateBookInput = {
   isbn?: string;
   publishYear?: string;
   language?: string;
+  originalLanguage?: string;
+  sourceLanguage?: string;
+  isTranslation?: boolean;
   editionNote?: string;
   description?: string;
   workKind?: string;
@@ -1030,6 +1074,28 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
 
   const bookID = randomUUID();
   const readingStatus = input.readingStatus ?? "unread";
+  const isTranslation = !!input.isTranslation;
+  const originalLanguage = normalizeLanguageCode(
+    input.originalLanguage ?? DEFAULT_LANGUAGE_CODE,
+  );
+  const contentLanguage = isTranslation
+    ? normalizeLanguageCode(
+        input.language ?? DEFAULT_LANGUAGE_CODE,
+        DEFAULT_LANGUAGE_CODE,
+      )
+    : normalizeLanguageCode(
+        input.language ?? originalLanguage,
+        originalLanguage,
+      );
+  const sourceLanguage = isTranslation
+    ? normalizeLanguageCode(
+        input.sourceLanguage || originalLanguage,
+        originalLanguage,
+      )
+    : input.sourceLanguage
+      ? normalizeLanguageCode(input.sourceLanguage, originalLanguage)
+      : "";
+
   await db.insert(books).values({
     BookID: bookID,
     LibraryID: input.libraryID,
@@ -1042,7 +1108,10 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     Translator: (input.translator ?? "").trim(),
     ISBN: (input.isbn ?? "").replace(/\s+/g, "").trim(),
     PublishYear: (input.publishYear ?? "").trim(),
-    Language: (input.language ?? "fa").trim() || "fa",
+    Language: contentLanguage,
+    OriginalLanguage: originalLanguage,
+    SourceLanguage: sourceLanguage,
+    IsTranslation: isTranslation,
     EditionNote: (input.editionNote ?? "").trim(),
     Description: (input.description ?? "").trim(),
     WorkKind: (input.workKind ?? "other").trim() || "other",

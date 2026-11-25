@@ -121,6 +121,9 @@ const bookAlters = [
   `ALTER TABLE Books ADD COLUMN TitleOriginal TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE Books ADD COLUMN UserRating INTEGER`,
   `ALTER TABLE Books ADD COLUMN PurchasedDateTime TEXT`,
+  `ALTER TABLE Books ADD COLUMN OriginalLanguage TEXT NOT NULL DEFAULT 'fa'`,
+  `ALTER TABLE Books ADD COLUMN SourceLanguage TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN IsTranslation INTEGER NOT NULL DEFAULT 0`,
 ];
 for (const stmt of bookAlters) {
   try {

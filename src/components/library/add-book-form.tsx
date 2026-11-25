@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { BookLanguageFields } from "@/components/library/book-language-fields";
 import { BOOK_WORK_KINDS } from "@/lib/db/schema";
 import type { Messages } from "@/lib/i18n";
+import { DEFAULT_LANGUAGE_CODE } from "@/lib/languages";
 import { workKindLabel } from "@/lib/work-kind-labels";
 import { cn } from "@/lib/utils";
 
@@ -58,7 +60,10 @@ type FormState = {
   translator: string;
   isbn: string;
   publishYear: string;
-  language: string;
+  isTranslation: boolean;
+  originalLanguage: string;
+  sourceLanguage: string;
+  contentLanguage: string;
   editionNote: string;
   description: string;
   workKind: string;
@@ -160,7 +165,10 @@ export function AddBookForm({
     translator: "",
     isbn: "",
     publishYear: "",
-    language: "fa",
+    isTranslation: false,
+    originalLanguage: DEFAULT_LANGUAGE_CODE,
+    sourceLanguage: "",
+    contentLanguage: DEFAULT_LANGUAGE_CODE,
     editionNote: "",
     description: "",
     workKind: "other",
@@ -366,7 +374,7 @@ export function AddBookForm({
       translator: item.Translator || prev.translator,
       isbn: item.ISBN || prev.isbn,
       publishYear: item.PublishYear || prev.publishYear,
-      language: item.Language || prev.language || "fa",
+      contentLanguage: item.Language || prev.contentLanguage || DEFAULT_LANGUAGE_CODE,
       description: item.Description || prev.description,
       enrichmentSource: item.Source,
     }));
@@ -435,7 +443,12 @@ export function AddBookForm({
           translator: form.translator,
           isbn: form.isbn,
           publishYear: form.publishYear,
-          language: form.language,
+          language: form.isTranslation
+            ? form.contentLanguage
+            : form.originalLanguage,
+          originalLanguage: form.originalLanguage,
+          sourceLanguage: form.sourceLanguage,
+          isTranslation: form.isTranslation,
           editionNote: form.editionNote,
           description: form.description,
           workKind: form.workKind,
@@ -660,13 +673,17 @@ export function AddBookForm({
               onChange={(e) => patch({ publishYear: e.target.value })}
             />
           </div>
-          <div className="add-book__field">
-            <Label htmlFor="book-language">{messages.bookLanguage}</Label>
-            <Input
-              id="book-language"
-              value={form.language}
-              maxLength={16}
-              onChange={(e) => patch({ language: e.target.value })}
+          <div className="add-book__field add-book__field--wide">
+            <BookLanguageFields
+              messages={messages}
+              disabled={busy}
+              values={{
+                isTranslation: form.isTranslation,
+                originalLanguage: form.originalLanguage,
+                sourceLanguage: form.sourceLanguage,
+                contentLanguage: form.contentLanguage,
+              }}
+              onChange={(next) => patch(next)}
             />
           </div>
           <div className="add-book__field">

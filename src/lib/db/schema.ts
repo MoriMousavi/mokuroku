@@ -112,7 +112,19 @@ export const books = sqliteTable("Books", {
   Translator: text("Translator").notNull().default(""),
   ISBN: text("ISBN").notNull().default(""),
   PublishYear: text("PublishYear").notNull().default(""),
+  /**
+   * Content language of this edition (ISO 639-1).
+   * Kept as `Language` for backward compatibility with earlier rows.
+   */
   Language: text("Language").notNull().default("fa"),
+  /** Original language of the work (ISO 639-1). */
+  OriginalLanguage: text("OriginalLanguage").notNull().default("fa"),
+  /** Language the translator worked from (ISO 639-1); empty when not a translation. */
+  SourceLanguage: text("SourceLanguage").notNull().default(""),
+  /** Whether this edition is a translation of the work. */
+  IsTranslation: integer("IsTranslation", { mode: "boolean" })
+    .notNull()
+    .default(false),
   EditionNote: text("EditionNote").notNull().default(""),
   Description: text("Description").notNull().default(""),
   WorkKind: text("WorkKind").notNull().default("other"),

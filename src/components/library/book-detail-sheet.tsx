@@ -5,8 +5,10 @@ import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { BookLanguageFields } from "@/components/library/book-language-fields";
 import { BOOK_WORK_KINDS } from "@/lib/db/schema";
 import type { Messages } from "@/lib/i18n";
+import { DEFAULT_LANGUAGE_CODE } from "@/lib/languages";
 import type { BookPlacementView } from "@/lib/placements";
 import { workKindLabel } from "@/lib/work-kind-labels";
 import { cn } from "@/lib/utils";
@@ -31,6 +33,9 @@ export type BookDetailView = {
   ISBN: string;
   PublishYear: string;
   Language: string;
+  OriginalLanguage?: string;
+  SourceLanguage?: string;
+  IsTranslation?: boolean;
   EditionNote: string;
   Description: string;
   WorkKind: string;
@@ -77,6 +82,10 @@ type BibForm = {
   publishYear: string;
   isbn: string;
   language: string;
+  isTranslation: boolean;
+  originalLanguage: string;
+  sourceLanguage: string;
+  contentLanguage: string;
   editionNote: string;
   description: string;
   workKind: string;
@@ -125,6 +134,11 @@ function toBibForm(book: BookDetailView): BibForm {
     publishYear: book.PublishYear,
     isbn: book.ISBN,
     language: book.Language,
+    isTranslation: !!book.IsTranslation,
+    originalLanguage:
+      book.OriginalLanguage || book.Language || DEFAULT_LANGUAGE_CODE,
+    sourceLanguage: book.SourceLanguage || "",
+    contentLanguage: book.Language || DEFAULT_LANGUAGE_CODE,
     editionNote: book.EditionNote,
     description: book.Description,
     workKind: book.WorkKind || "other",
@@ -483,9 +497,14 @@ export function BookDetailSheet({
           author: bibForm.author,
           translator: bibForm.translator,
           publisher: bibForm.publisher,
+          language: bibForm.isTranslation
+            ? bibForm.contentLanguage
+            : bibForm.originalLanguage,
+          originalLanguage: bibForm.originalLanguage,
+          sourceLanguage: bibForm.sourceLanguage,
+          isTranslation: bibForm.isTranslation,
           publishYear: bibForm.publishYear,
           isbn: bibForm.isbn,
-          language: bibForm.language,
           editionNote: bibForm.editionNote,
           description: bibForm.description,
           workKind: bibForm.workKind,
@@ -852,14 +871,18 @@ export function BookDetailSheet({
                         }
                       />
                     </div>
-                    <div className="book-sheet__edit-row">
-                      <Label>{messages.bookLanguage}</Label>
-                      <Input
-                        value={bibForm.language}
-                        onChange={(e) =>
-                          setBibForm((f) =>
-                            f ? { ...f, language: e.target.value } : f,
-                          )
+                    <div className="book-sheet__edit-row book-sheet__edit-row--wide">
+                      <BookLanguageFields
+                        messages={messages}
+                        disabled={savingBib}
+                        values={{
+                          isTranslation: bibForm.isTranslation,
+                          originalLanguage: bibForm.originalLanguage,
+                          sourceLanguage: bibForm.sourceLanguage,
+                          contentLanguage: bibForm.contentLanguage,
+                        }}
+                        onChange={(next) =>
+                          setBibForm((f) => (f ? { ...f, ...next } : f))
                         }
                       />
                     </div>

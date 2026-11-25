@@ -44,6 +44,9 @@ const bodySchema = z
     isbn: z.string().max(40).optional(),
     publishYear: z.string().max(20).optional(),
     language: z.string().max(20).optional(),
+    originalLanguage: z.string().max(20).optional(),
+    sourceLanguage: z.string().max(20).optional(),
+    isTranslation: z.boolean().optional(),
     editionNote: z.string().max(300).optional(),
     description: z.string().max(8000).optional(),
     workKind: z.enum(BOOK_WORK_KINDS).optional(),
@@ -69,6 +72,9 @@ const bodySchema = z
       v.isbn !== undefined ||
       v.publishYear !== undefined ||
       v.language !== undefined ||
+      v.originalLanguage !== undefined ||
+      v.sourceLanguage !== undefined ||
+      v.isTranslation !== undefined ||
       v.editionNote !== undefined ||
       v.description !== undefined ||
       v.workKind !== undefined ||
@@ -181,6 +187,9 @@ export async function PATCH(request: Request, context: RouteContext) {
       data.isbn !== undefined ||
       data.publishYear !== undefined ||
       data.language !== undefined ||
+      data.originalLanguage !== undefined ||
+      data.sourceLanguage !== undefined ||
+      data.isTranslation !== undefined ||
       data.editionNote !== undefined ||
       data.description !== undefined ||
       data.workKind !== undefined ||
@@ -204,6 +213,9 @@ export async function PATCH(request: Request, context: RouteContext) {
         isbn: data.isbn,
         publishYear: data.publishYear,
         language: data.language,
+        originalLanguage: data.originalLanguage,
+        sourceLanguage: data.sourceLanguage,
+        isTranslation: data.isTranslation,
         editionNote: data.editionNote,
         description: data.description,
         workKind: data.workKind,
