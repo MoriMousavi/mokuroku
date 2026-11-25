@@ -4540,6 +4540,44 @@ button.shelf-book.shelf-book--spine {
   margin-bottom: 0.75rem;
 }
 
+.lending-section {
+  margin-top: 1.25rem;
+}
+
+.lending-section:first-of-type {
+  margin-top: 0.25rem;
+}
+
+.lending-section__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.65rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid rgba(74, 26, 26, 0.12);
+}
+
+.lending-section__title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-primary);
+  letter-spacing: 0.01em;
+}
+
+.lending-section__count {
+  font-size: 0.78rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-muted-foreground);
+  min-inline-size: 1.5rem;
+  text-align: center;
+}
+
+.lending-section__empty {
+  margin: 0.35rem 0 0;
+}
+
 .users-table-wrap {
   overflow-x: auto;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { Messages } from "@/lib/i18n";
 
@@ -25,6 +25,22 @@ function statusLabel(status: string, messages: Messages) {
   if (status === "returned") return messages.lendingStatusReturned;
   if (status === "cancelled") return messages.lendingStatusCancelled;
   return messages.lendingStatusRequested;
+}
+
+function isQueueStatus(status: string) {
+  return (
+    status === "requested" ||
+    status === "rejected" ||
+    status === "cancelled"
+  );
+}
+
+function isConfirmedStatus(status: string) {
+  return status === "approved" || status === "returned";
+}
+
+function sortByRequestedAtDesc(a: LendingView, b: LendingView) {
+  return b.RequestedAt.localeCompare(a.RequestedAt);
 }
 
 export function LendingPanel({
@@ -74,8 +90,121 @@ export function LendingPanel({
     }
   }
 
+  const queue = useMemo(
+    () => requests.filter((r) => isQueueStatus(r.Status)).sort(sortByRequestedAtDesc),
+    [requests],
+  );
+  const confirmed = useMemo(
+    () =>
+      requests
+        .filter((r) => isConfirmedStatus(r.Status))
+        .sort(sortByRequestedAtDesc),
+    [requests],
+  );
+
+  const confirmedTitle =
+    direction === "out"
+      ? messages.lendingSectionOutConfirmed
+      : messages.lendingSectionInConfirmed;
+
   if (loading) {
     return <p className="book-sheet__status">{messages.bookDetailLoading}</p>;
+  }
+
+  function renderCard(req: LendingView) {
+    return (
+      <li key={req.LendingRequestID} className="lending-card">
+        <p className="lending-card__title">{req.Title}</p>
+        {req.Author ? (
+          <p className="lending-card__meta">{req.Author}</p>
+        ) : null}
+        <p className="lending-card__meta">{req.LibraryName}</p>
+        <p className="lending-card__status">
+          {statusLabel(req.Status, messages)}
+        </p>
+        {direction === "out" ? (
+          <p className="lending-card__meta">
+            {messages.lendingBorrower}: {req.BorrowerDisplayName}
+          </p>
+        ) : (
+          <p className="lending-card__meta">
+            {messages.lendingOwner}: {req.OwnerDisplayName}
+          </p>
+        )}
+        {req.Message.trim() ? (
+          <p className="lending-card__message">{req.Message}</p>
+        ) : null}
+        <p className="lending-card__date">
+          {messages.lendingRequestedAt}:{" "}
+          <time dateTime={req.RequestedAt}>{req.RequestedAt}</time>
+        </p>
+        <div className="lending-card__actions">
+          {direction === "out" && req.Status === "requested" ? (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                disabled={busyId === req.LendingRequestID}
+                onClick={() => void decide(req.LendingRequestID, "approved")}
+              >
+                {messages.lendingApprove}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={busyId === req.LendingRequestID}
+                onClick={() => void decide(req.LendingRequestID, "rejected")}
+              >
+                {messages.lendingReject}
+              </Button>
+            </>
+          ) : null}
+          {direction === "out" && req.Status === "approved" ? (
+            <Button
+              type="button"
+              size="sm"
+              disabled={busyId === req.LendingRequestID}
+              onClick={() => void decide(req.LendingRequestID, "returned")}
+            >
+              {messages.lendingReturn}
+            </Button>
+          ) : null}
+          {direction === "in" &&
+          (req.Status === "requested" || req.Status === "approved") ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={busyId === req.LendingRequestID}
+              onClick={() => void decide(req.LendingRequestID, "cancelled")}
+            >
+              {messages.lendingCancel}
+            </Button>
+          ) : null}
+        </div>
+      </li>
+    );
+  }
+
+  function renderSection(
+    title: string,
+    items: LendingView[],
+    emptyLabel: string,
+  ) {
+    return (
+      <section className="lending-section">
+        <header className="lending-section__header">
+          <h2 className="lending-section__title">{title}</h2>
+          <span className="lending-section__count">{items.length}</span>
+        </header>
+        {items.length === 0 ? (
+          <p className="explore-empty lending-section__empty">{emptyLabel}</p>
+        ) : (
+          <ul className="lending-cards">{items.map(renderCard)}</ul>
+        )}
+      </section>
+    );
   }
 
   return (
@@ -86,85 +215,12 @@ export function LendingPanel({
           {messages.lendingReload}
         </Button>
       </div>
-      {requests.length === 0 ? (
-        <p className="explore-empty">{messages.lendingEmpty}</p>
-      ) : (
-        <ul className="lending-cards">
-          {requests.map((req) => (
-            <li key={req.LendingRequestID} className="lending-card">
-              <p className="lending-card__title">{req.Title}</p>
-              {req.Author ? (
-                <p className="lending-card__meta">{req.Author}</p>
-              ) : null}
-              <p className="lending-card__meta">{req.LibraryName}</p>
-              <p className="lending-card__status">
-                {statusLabel(req.Status, messages)}
-              </p>
-              {direction === "out" ? (
-                <p className="lending-card__meta">
-                  {messages.lendingBorrower}: {req.BorrowerDisplayName}
-                </p>
-              ) : (
-                <p className="lending-card__meta">
-                  {messages.lendingOwner}: {req.OwnerDisplayName}
-                </p>
-              )}
-              {req.Message.trim() ? (
-                <p className="lending-card__message">{req.Message}</p>
-              ) : null}
-              <p className="lending-card__date">
-                {messages.lendingRequestedAt}:{" "}
-                <time dateTime={req.RequestedAt}>{req.RequestedAt}</time>
-              </p>
-              <div className="lending-card__actions">
-                {direction === "out" && req.Status === "requested" ? (
-                  <>
-                    <Button
-                      type="button"
-                      size="sm"
-                      disabled={busyId === req.LendingRequestID}
-                      onClick={() => void decide(req.LendingRequestID, "approved")}
-                    >
-                      {messages.lendingApprove}
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      disabled={busyId === req.LendingRequestID}
-                      onClick={() => void decide(req.LendingRequestID, "rejected")}
-                    >
-                      {messages.lendingReject}
-                    </Button>
-                  </>
-                ) : null}
-                {direction === "out" && req.Status === "approved" ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={busyId === req.LendingRequestID}
-                    onClick={() => void decide(req.LendingRequestID, "returned")}
-                  >
-                    {messages.lendingReturn}
-                  </Button>
-                ) : null}
-                {direction === "in" &&
-                (req.Status === "requested" || req.Status === "approved") ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    disabled={busyId === req.LendingRequestID}
-                    onClick={() => void decide(req.LendingRequestID, "cancelled")}
-                  >
-                    {messages.lendingCancel}
-                  </Button>
-                ) : null}
-              </div>
-            </li>
-          ))}
-        </ul>
+      {renderSection(
+        messages.lendingSectionQueue,
+        queue,
+        messages.lendingQueueEmpty,
       )}
+      {renderSection(confirmedTitle, confirmed, messages.lendingConfirmedEmpty)}
     </div>
   );
 }
