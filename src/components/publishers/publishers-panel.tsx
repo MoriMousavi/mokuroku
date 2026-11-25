@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Camera, ChevronDown, ChevronUp, Plus, Search } from "lucide-react";
 import { BookCountBadge } from "@/components/library/book-count-badge";
+import { BookRating } from "@/components/ui/book-rating";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Messages } from "@/lib/i18n";
+import { normalizeRating } from "@/lib/rating";
 import { cn } from "@/lib/utils";
 
 type PublisherRow = {
@@ -15,6 +17,7 @@ type PublisherRow = {
   Name: string;
   Notes: string;
   PhotoPath?: string | null;
+  UserRating?: number | null;
   BookCount?: number;
 };
 
@@ -36,12 +39,16 @@ function PublisherCard({
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState(publisher.Name);
   const [notes, setNotes] = useState(publisher.Notes);
+  const [rating, setRating] = useState<number | null>(
+    publisher.UserRating ?? null,
+  );
   const [photoPath, setPhotoPath] = useState(publisher.PhotoPath ?? null);
   const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
     setName(publisher.Name);
     setNotes(publisher.Notes);
+    setRating(publisher.UserRating ?? null);
     setPhotoPath(publisher.PhotoPath ?? null);
   }, [publisher]);
 
@@ -71,6 +78,7 @@ function PublisherCard({
         body: JSON.stringify({
           name: name.trim(),
           notes: notes.trim(),
+          userRating: normalizeRating(rating),
         }),
       });
       if (!res.ok) return;
@@ -79,6 +87,16 @@ function PublisherCard({
     } finally {
       setBusy(false);
     }
+  }
+
+  async function saveRating(userRating: number | null) {
+    setRating(userRating);
+    const res = await fetch(`/api/publishers/${publisher.PublisherID}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userRating: normalizeRating(userRating) }),
+    });
+    if (res.ok) onUpdated();
   }
 
   async function uploadPhoto(file: File) {
@@ -173,6 +191,7 @@ function PublisherCard({
                     setEditing(false);
                     setName(publisher.Name);
                     setNotes(publisher.Notes);
+                    setRating(publisher.UserRating ?? null);
                   }}
                 >
                   {messages.cancel}
@@ -187,6 +206,13 @@ function PublisherCard({
               {publisher.Notes.trim() ? (
                 <p className="directory-card__notes">{publisher.Notes}</p>
               ) : null}
+              <div className="directory-card__rating">
+                <BookRating
+                  value={publisher.UserRating ?? null}
+                  clearLabel={messages.entityRatingClear}
+                  onChange={(next) => void saveRating(next)}
+                />
+              </div>
               <div className="directory-card__meta">
                 <BookCountBadge
                   count={count}

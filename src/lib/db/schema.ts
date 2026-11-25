@@ -307,6 +307,8 @@ export const people = sqliteTable("People", {
   Residence: text("Residence").notNull().default(""),
   Notes: text("Notes").notNull().default(""),
   PhotoPath: text("PhotoPath"),
+  /** User rating 0–10 in 0.5 steps; null = unrated. */
+  UserRating: real("UserRating"),
   IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
@@ -322,6 +324,8 @@ export const publishers = sqliteTable("Publishers", {
   Name: text("Name").notNull(),
   Notes: text("Notes").notNull().default(""),
   PhotoPath: text("PhotoPath"),
+  /** User rating 0–10 in 0.5 steps; null = unrated. */
+  UserRating: real("UserRating"),
   IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
@@ -338,6 +342,8 @@ export const bookstores = sqliteTable("Bookstores", {
   Name: text("Name").notNull(),
   Notes: text("Notes").notNull().default(""),
   PhotoPath: text("PhotoPath"),
+  /** User rating 0–10 in 0.5 steps; null = unrated. */
+  UserRating: real("UserRating"),
   IsBuiltin: integer("IsBuiltin", { mode: "boolean" }).notNull().default(false),
   IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
   CreatedBy: text("CreatedBy").notNull(),

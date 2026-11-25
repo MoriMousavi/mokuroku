@@ -25,6 +25,7 @@ const patchSchema = z
     birthYearJalali: z.number().int().nullable().optional(),
     residence: z.string().max(300).optional(),
     notes: z.string().max(2000).optional(),
+    userRating: z.number().min(0).max(10).nullable().optional(),
   })
   .refine(
     (v) =>
@@ -38,7 +39,8 @@ const patchSchema = z
       v.birthYearGregorian !== undefined ||
       v.birthYearJalali !== undefined ||
       v.residence !== undefined ||
-      v.notes !== undefined,
+      v.notes !== undefined ||
+      v.userRating !== undefined,
     { message: "empty" },
   )
   .superRefine((v, ctx) => {
@@ -126,6 +128,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       birthYearJalali: parsed.data.birthYearJalali,
       residence: parsed.data.residence,
       notes: parsed.data.notes,
+      userRating: parsed.data.userRating,
     });
     return NextResponse.json({ ok: true, person });
   } catch (err) {

@@ -34,7 +34,12 @@ import {
 import { normalizeRating } from "@/lib/rating";
 import { workKindLabel } from "@/lib/work-kind-labels";
 import { cn } from "@/lib/utils";
+import { BookCharactersEditor } from "@/components/library/book-characters-editor";
 import { BookRating } from "@/components/ui/book-rating";
+import {
+  serializeBookCharacters,
+  type BookCharacter,
+} from "@/lib/catalogs/book-characters";
 
 type LibraryOption = {
   LibraryID: string;
@@ -115,7 +120,7 @@ type FormState = {
   physicalCondition: string;
   personalNote: string;
   charactersEnabled: boolean;
-  characters: string;
+  charactersList: BookCharacter[];
   plotSummary: string;
   readerTakeaways: string;
   readingStatus: ReadingStatusValue;
@@ -261,7 +266,7 @@ export function AddBookForm({
     physicalCondition: "",
     personalNote: "",
     charactersEnabled: false,
-    characters: "",
+    charactersList: [],
     plotSummary: "",
     readerTakeaways: "",
     readingStatus: "unread",
@@ -629,7 +634,9 @@ export function AddBookForm({
           storageLocation: form.storageLocation,
           physicalCondition: form.physicalCondition,
           personalNote: form.personalNote,
-          characters: form.charactersEnabled ? form.characters : "",
+          characters: form.charactersEnabled
+            ? serializeBookCharacters(form.charactersList)
+            : "",
           plotSummary: form.plotSummary,
           readerTakeaways: form.readerTakeaways,
           readingStatus: form.readingStatus,
@@ -1643,31 +1650,23 @@ export function AddBookForm({
                       onChange={(e) =>
                         patch({
                           charactersEnabled: e.target.checked,
-                          characters: e.target.checked
-                            ? form.characters
-                            : "",
+                          charactersList: e.target.checked
+                            ? form.charactersList
+                            : [],
                         })
                       }
                     />
                     {messages.bookCharactersEnable}
                   </label>
                   {form.charactersEnabled ? (
-                    <>
-                      <Label htmlFor="book-characters">
-                        {messages.bookCharacters}
-                      </Label>
-                      <textarea
-                        id="book-characters"
-                        className="add-book__textarea"
-                        rows={2}
-                        placeholder={messages.bookCharactersHint}
-                        value={form.characters}
-                        maxLength={8000}
-                        onChange={(e) =>
-                          patch({ characters: e.target.value })
-                        }
-                      />
-                    </>
+                    <BookCharactersEditor
+                      value={form.charactersList}
+                      messages={messages}
+                      disabled={busy}
+                      onChange={(charactersList) =>
+                        patch({ charactersList })
+                      }
+                    />
                   ) : null}
                 </div>
                 <div className="add-book__field add-book__field--wide">

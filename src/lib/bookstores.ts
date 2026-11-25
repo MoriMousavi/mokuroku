@@ -30,6 +30,7 @@ export async function ensureBuiltinBookstores(
       Name: name,
       Notes: "",
       PhotoPath: null,
+      UserRating: null,
       IsBuiltin: true,
       IsActive: true,
       CreatedBy: ownerUserID,
@@ -86,6 +87,7 @@ export async function createBookstore(params: {
     Name: name,
     Notes: (params.notes ?? "").trim(),
     PhotoPath: null,
+    UserRating: null,
     IsBuiltin: params.isBuiltin ?? false,
     IsActive: true,
     CreatedBy: params.ownerUserID,
@@ -167,4 +169,34 @@ export async function ensureBookstoreByName(params: {
     name,
     isBuiltin,
   });
+}
+
+
+export async function updateBookstoreFields(params: {
+  ownerUserID: string;
+  bookstoreID: string;
+  notes?: string;
+  userRating?: number | null;
+  photoPath?: string | null;
+}): Promise<Bookstore> {
+  const owned = await getOwnedBookstore(params.ownerUserID, params.bookstoreID);
+  if (!owned) throw new Error("not_found");
+  const now = new Date().toISOString();
+  const next = {
+    Notes:
+      params.notes !== undefined ? params.notes.trim() : owned.Notes,
+    UserRating:
+      params.userRating !== undefined
+        ? params.userRating
+        : owned.UserRating,
+    PhotoPath:
+      params.photoPath !== undefined ? params.photoPath : owned.PhotoPath,
+    ModifiedBy: params.ownerUserID,
+    ModifiedDateTime: now,
+  };
+  await db
+    .update(bookstores)
+    .set(next)
+    .where(eq(bookstores.BookstoreID, params.bookstoreID));
+  return { ...owned, ...next };
 }

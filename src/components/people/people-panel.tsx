@@ -11,8 +11,10 @@ import {
   type PersonFormValues,
   validatePersonForm,
 } from "@/components/people/person-form-fields";
+import { BookRating } from "@/components/ui/book-rating";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { normalizeRating } from "@/lib/rating";
 import { PERSON_KINDS, type PersonKind } from "@/lib/db/schema";
 import { countryLabel, DEFAULT_NATIONALITY } from "@/lib/catalogs/countries";
 import { rolesFromPerson } from "@/lib/catalogs/person-roles";
@@ -33,6 +35,7 @@ type PersonRow = {
   Residence?: string;
   Notes: string;
   PhotoPath?: string | null;
+  UserRating?: number | null;
   BookCount?: number;
 };
 
@@ -62,6 +65,7 @@ function formFromPerson(person: PersonRow): PersonFormValues {
     residence: person.Residence || "",
     roles: rolesFromPerson(person),
     notes: person.Notes || "",
+    userRating: person.UserRating ?? null,
   };
 }
 
@@ -79,6 +83,7 @@ function payloadFromForm(values: PersonFormValues) {
     birthYearJalali: jy,
     residence: values.residence.trim(),
     notes: values.notes.trim(),
+    userRating: values.userRating,
   };
 }
 
@@ -297,6 +302,27 @@ function PersonCard({
                   {person.NameEn}
                 </p>
               ) : null}
+              <div className="directory-card__rating">
+                <BookRating
+                  value={person.UserRating ?? null}
+                  clearLabel={messages.entityRatingClear}
+                  onChange={(userRating) => {
+                    void (async () => {
+                      const res = await fetch(
+                        `/api/people/${person.PersonID}`,
+                        {
+                          method: "PATCH",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            userRating: normalizeRating(userRating),
+                          }),
+                        },
+                      );
+                      if (res.ok) onUpdated();
+                    })();
+                  }}
+                />
+              </div>
               <p className="directory-card__meta-line">
                 {[
                   countryLabel(person.Nationality || DEFAULT_NATIONALITY),

@@ -5,14 +5,17 @@ import {
   CreatableSearchSelect,
   type CreatableSelectOption,
 } from "@/components/ui/creatable-search-select";
+import { BookRating } from "@/components/ui/book-rating";
 import { ImageSlot } from "@/components/ui/image-slot";
 import { BUILTIN_BOOKSTORE_NAMES } from "@/lib/catalogs/bookstores";
 import type { Messages } from "@/lib/i18n";
+import { normalizeRating } from "@/lib/rating";
 
 type BookstoreRow = {
   BookstoreID: string;
   Name: string;
   PhotoPath?: string | null;
+  UserRating?: number | null;
   IsBuiltin?: boolean;
 };
 
@@ -88,36 +91,61 @@ export function BookstoreSelect({
     }
   }
 
+  async function saveRating(userRating: number | null) {
+    if (!selected) return;
+    const res = await fetch(
+      `/api/bookstores/${encodeURIComponent(selected.BookstoreID)}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userRating: normalizeRating(userRating) }),
+      },
+    );
+    if (res.ok) await load();
+  }
+
   return (
     <div className="bookstore-select">
-      <CreatableSearchSelect
-        id={id}
-        value={value}
-        options={options}
-        disabled={disabled}
-        placeholder={messages.bookBookstorePlaceholder}
-        searchPlaceholder={messages.bookBookstoreSearch}
-        emptyLabel={messages.bookBookstoreEmpty}
-        addLabel={(q) => `${messages.bookBookstoreAdd} «${q}»`}
-        onChange={(next) => {
-          onChange(next);
-          if (next && !options.some((o) => o.value === next)) {
-            setOptions((prev) => [{ value: next, label: next }, ...prev]);
-          }
-        }}
-      />
+      <div className="bookstore-select__row">
+        <CreatableSearchSelect
+          id={id}
+          value={value}
+          options={options}
+          disabled={disabled}
+          placeholder={messages.bookBookstorePlaceholder}
+          searchPlaceholder={messages.bookBookstoreSearch}
+          emptyLabel={messages.bookBookstoreEmpty}
+          addLabel={(q) => `${messages.bookBookstoreAdd} «${q}»`}
+          onChange={(next) => {
+            onChange(next);
+            if (next && !options.some((o) => o.value === next)) {
+              setOptions((prev) => [{ value: next, label: next }, ...prev]);
+            }
+          }}
+        />
+        {selected ? (
+          <div className="bookstore-select__photo">
+            <ImageSlot
+              shape="avatar"
+              src={photoUrl}
+              initial={selected.Name}
+              disabled={disabled}
+              busy={uploading}
+              busyLabel={messages.bookBookstorePhotoUploading}
+              changeLabel={messages.bookBookstorePhotoChange}
+              emptyLabel={messages.bookBookstorePhoto}
+              onFile={(file) => void uploadPhoto(file)}
+            />
+          </div>
+        ) : null}
+      </div>
       {selected ? (
-        <div className="bookstore-select__photo">
-          <ImageSlot
-            shape="avatar"
-            src={photoUrl}
-            initial={selected.Name}
+        <div className="bookstore-select__rating">
+          <BookRating
+            value={selected.UserRating ?? null}
             disabled={disabled}
-            busy={uploading}
-            busyLabel={messages.bookBookstorePhotoUploading}
-            changeLabel={messages.bookBookstorePhotoChange}
-            emptyLabel={messages.bookBookstorePhoto}
-            onFile={(file) => void uploadPhoto(file)}
+            clearLabel={messages.entityRatingClear}
+            onChange={(next) => void saveRating(next)}
           />
         </div>
       ) : null}

@@ -5,7 +5,13 @@ import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { BookCharactersEditor } from "@/components/library/book-characters-editor";
 import { BookRating } from "@/components/ui/book-rating";
+import {
+  parseBookCharacters,
+  serializeBookCharacters,
+  type BookCharacter,
+} from "@/lib/catalogs/book-characters";
 import { CoverColorPicker } from "@/components/ui/cover-color-picker";
 import { BookLanguageFields } from "@/components/library/book-language-fields";
 import { JalaliDatePicker } from "@/components/ui/jalali-date-picker";
@@ -142,7 +148,7 @@ type ReadingForm = {
   quotes: string;
   userRating: number | null;
   charactersEnabled: boolean;
-  characters: string;
+  charactersList: BookCharacter[];
   plotSummary: string;
   readerTakeaways: string;
 };
@@ -194,7 +200,7 @@ function toReadingForm(book: BookDetailView): ReadingForm {
     book.ReadingStatus === "abandoned"
       ? book.ReadingStatus
       : "unread";
-  const characters = book.Characters ?? "";
+  const charactersList = parseBookCharacters(book.Characters);
   return {
     readingStatus: status,
     readingStartedAt: book.ReadingStartedAt ?? "",
@@ -203,8 +209,8 @@ function toReadingForm(book: BookDetailView): ReadingForm {
     readingNotes: book.ReadingNotes ?? "",
     quotes: book.Quotes ?? "",
     userRating: book.UserRating ?? null,
-    charactersEnabled: characters.trim().length > 0,
-    characters,
+    charactersEnabled: charactersList.length > 0,
+    charactersList,
     plotSummary: book.PlotSummary,
     readerTakeaways: book.ReaderTakeaways,
   };
@@ -620,7 +626,7 @@ export function BookDetailSheet({
           quotes: readingForm.quotes,
           userRating: normalizeRating(readingForm.userRating),
           characters: readingForm.charactersEnabled
-            ? readingForm.characters
+            ? serializeBookCharacters(readingForm.charactersList)
             : "",
           plotSummary: readingForm.plotSummary,
           readerTakeaways: readingForm.readerTakeaways,
@@ -1244,9 +1250,9 @@ export function BookDetailSheet({
                             ? {
                                 ...f,
                                 charactersEnabled: e.target.checked,
-                                characters: e.target.checked
-                                  ? f.characters
-                                  : "",
+                                charactersList: e.target.checked
+                                  ? f.charactersList
+                                  : [],
                               }
                             : f,
                         )
@@ -1257,14 +1263,13 @@ export function BookDetailSheet({
                   {readingForm.charactersEnabled ? (
                     <div className="book-sheet__edit-row">
                       <Label>{messages.bookCharacters}</Label>
-                      <textarea
-                        className="book-sheet__textarea"
-                        rows={3}
-                        placeholder={messages.bookCharactersHint}
-                        value={readingForm.characters}
-                        onChange={(e) =>
+                      <BookCharactersEditor
+                        value={readingForm.charactersList}
+                        messages={messages}
+                        disabled={savingReading}
+                        onChange={(charactersList) =>
                           setReadingForm((f) =>
-                            f ? { ...f, characters: e.target.value } : f,
+                            f ? { ...f, charactersList } : f,
                           )
                         }
                       />

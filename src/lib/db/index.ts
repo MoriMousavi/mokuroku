@@ -271,6 +271,7 @@ sqlite.exec(`
     `ALTER TABLE People ADD COLUMN BirthYearGregorian INTEGER`,
     `ALTER TABLE People ADD COLUMN BirthYearJalali INTEGER`,
     `ALTER TABLE People ADD COLUMN Residence TEXT NOT NULL DEFAULT ''`,
+    `ALTER TABLE People ADD COLUMN UserRating REAL`,
   ];
   for (const stmt of peopleAlters) {
     try {
@@ -296,7 +297,17 @@ sqlite.exec(`
     /* exists */
   }
   try {
+    sqlite.exec(`ALTER TABLE Publishers ADD COLUMN UserRating REAL`);
+  } catch {
+    /* exists */
+  }
+  try {
     sqlite.exec(`ALTER TABLE Bookstores ADD COLUMN PhotoPath TEXT`);
+  } catch {
+    /* exists */
+  }
+  try {
+    sqlite.exec(`ALTER TABLE Bookstores ADD COLUMN UserRating REAL`);
   } catch {
     /* exists */
   }

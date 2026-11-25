@@ -207,6 +207,7 @@ export async function createPerson(params: {
   residence?: string;
   notes?: string;
   photoPath?: string | null;
+  userRating?: number | null;
 }): Promise<Person> {
   const names = resolvePersonNames(params);
   if (!names.name) throw new Error("name_required");
@@ -249,6 +250,7 @@ export async function createPerson(params: {
     Residence: (params.residence ?? "").trim(),
     Notes: (params.notes ?? "").trim(),
     PhotoPath: params.photoPath ?? null,
+    UserRating: params.userRating ?? null,
     IsActive: true,
     CreatedBy: params.ownerUserID,
     CreatedDateTime: now,
@@ -418,6 +420,7 @@ export async function updatePerson(params: {
   residence?: string;
   notes?: string;
   photoPath?: string | null;
+  userRating?: number | null;
 }): Promise<Person> {
   const existing = await db
     .select()
@@ -523,6 +526,10 @@ export async function updatePerson(params: {
       params.photoPath !== undefined
         ? params.photoPath
         : existing.PhotoPath,
+    UserRating:
+      params.userRating !== undefined
+        ? params.userRating
+        : existing.UserRating,
     ModifiedBy: params.ownerUserID,
     ModifiedDateTime: now,
   };

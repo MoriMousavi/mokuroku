@@ -12,10 +12,15 @@ const patchSchema = z
   .object({
     name: z.string().min(1).max(300).optional(),
     notes: z.string().max(2000).optional(),
+    userRating: z.number().min(0).max(10).nullable().optional(),
   })
-  .refine((v) => v.name !== undefined || v.notes !== undefined, {
-    message: "empty",
-  });
+  .refine(
+    (v) =>
+      v.name !== undefined ||
+      v.notes !== undefined ||
+      v.userRating !== undefined,
+    { message: "empty" },
+  );
 
 export async function PATCH(request: Request, context: RouteContext) {
   const session = await auth();
@@ -43,6 +48,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       publisherID: publisherId,
       name: parsed.data.name,
       notes: parsed.data.notes,
+      userRating: parsed.data.userRating,
     });
     return NextResponse.json({ ok: true, publisher });
   } catch (err) {

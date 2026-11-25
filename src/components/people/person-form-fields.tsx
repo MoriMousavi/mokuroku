@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { BookRating } from "@/components/ui/book-rating";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MultiChipSelect } from "@/components/ui/multi-chip-select";
@@ -33,6 +34,7 @@ export type PersonFormValues = {
   residence: string;
   roles: string[];
   notes: string;
+  userRating: number | null;
 };
 
 export function emptyPersonFormValues(): PersonFormValues {
@@ -45,6 +47,7 @@ export function emptyPersonFormValues(): PersonFormValues {
     residence: "",
     roles: ["author"],
     notes: "",
+    userRating: null,
   };
 }
 
@@ -258,6 +261,16 @@ export function PersonFormFields({
           {photoSlot}
         </div>
       ) : null}
+
+      <div className="person-form__field">
+        <Label>{messages.entityRating}</Label>
+        <BookRating
+          value={values.userRating}
+          disabled={disabled}
+          clearLabel={messages.entityRatingClear}
+          onChange={(userRating) => onChange({ userRating })}
+        />
+      </div>
 
       <div className="person-form__field">
         <Label htmlFor="person-notes">{messages.personNotes}</Label>

@@ -140,6 +140,7 @@ export async function createPublisher(params: {
   name: string;
   notes?: string;
   photoPath?: string | null;
+  userRating?: number | null;
 }): Promise<Publisher> {
   const name = params.name.trim();
   if (!name) throw new Error("name_required");
@@ -150,6 +151,7 @@ export async function createPublisher(params: {
     Name: name,
     Notes: (params.notes ?? "").trim(),
     PhotoPath: params.photoPath ?? null,
+    UserRating: params.userRating ?? null,
     IsActive: true,
     CreatedBy: params.ownerUserID,
     CreatedDateTime: now,
@@ -214,6 +216,7 @@ export async function updatePublisher(params: {
   name?: string;
   notes?: string;
   photoPath?: string | null;
+  userRating?: number | null;
 }): Promise<Publisher> {
   const existing = await db
     .select()
@@ -240,6 +243,10 @@ export async function updatePublisher(params: {
       params.photoPath !== undefined
         ? params.photoPath
         : existing.PhotoPath,
+    UserRating:
+      params.userRating !== undefined
+        ? params.userRating
+        : existing.UserRating,
     ModifiedBy: params.ownerUserID,
     ModifiedDateTime: now,
   };
