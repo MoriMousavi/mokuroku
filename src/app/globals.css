@@ -2800,59 +2800,14 @@ button.shelf-book.shelf-book--spine {
   animation: rise-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.add-book__import-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin-bottom: var(--space-3);
-}
-
 .add-book__assist-label {
-  margin: 0;
+  margin: 0 0 var(--space-3);
 }
 
-.add-book__segment {
-  display: inline-flex;
-  padding: 0.2rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: color-mix(in oklab, var(--color-muted) 55%, transparent);
-  gap: 0.15rem;
-}
-
-.add-book__segment-btn {
-  border: 0;
-  background: transparent;
-  color: var(--color-muted-foreground);
-  font: inherit;
-  font-size: var(--text-secondary);
-  font-weight: var(--font-weight-medium);
-  padding: 0.45rem 0.85rem;
-  border-radius: calc(var(--radius) - 0.1rem);
-  cursor: pointer;
-  transition:
-    background 160ms ease,
-    color 160ms ease;
-}
-
-.add-book__segment-btn.is-active {
-  background: var(--color-surface-solid);
-  color: var(--color-accent);
-  box-shadow: var(--shadow-soft);
-}
-
-.add-book__import-body {
+.add-book__toolbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.add-book__import-hint {
-  margin: 0;
-  flex: 1 1 14rem;
+  gap: 0.45rem;
 }
 
 .add-book__cover-btn {
@@ -3047,10 +3002,10 @@ button.shelf-book.shelf-book--spine {
   color: var(--color-primary);
 }
 
-.add-book__required-tag {
-  font-size: var(--text-meta);
+.add-book__req {
+  margin-inline-start: 0.2rem;
   color: var(--color-accent);
-  font-weight: var(--font-weight-medium);
+  font-weight: var(--font-weight-semibold);
 }
 
 .add-book__hero-fields {

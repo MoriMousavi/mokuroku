@@ -11,7 +11,6 @@ export function CollapsibleSection({
   children,
   className,
   complete = false,
-  meta,
 }: {
   id?: string;
   title: string;
@@ -21,8 +20,6 @@ export function CollapsibleSection({
   className?: string;
   /** Subtle completion indicator when section has real values. */
   complete?: boolean;
-  /** Optional short meta on the right (e.g. "اختیاری"). */
-  meta?: string;
 }) {
   return (
     <section
@@ -49,7 +46,6 @@ export function CollapsibleSection({
             <span className="form-section__dot" aria-hidden />
           )}
           <span>{title}</span>
-          {meta ? <span className="form-section__meta">{meta}</span> : null}
         </span>
         {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
       </button>

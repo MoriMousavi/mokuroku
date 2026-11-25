@@ -276,7 +276,6 @@ export function AddBookForm({
   const [detecting, setDetecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hint, setHint] = useState<string | null>(null);
-  const [importMode, setImportMode] = useState<"web" | "cover">("web");
   const [activeNav, setActiveNav] = useState("main");
 
   const selectedLibrary = libraries.find((l) => l.LibraryID === libraryID);
@@ -768,82 +767,38 @@ export function AddBookForm({
 
   return (
     <div className="add-book">
-      <section className="add-book__import surface-panel" aria-label={messages.addBookImportLabel}>
-        <div className="add-book__import-head">
-          <p className="type-meta add-book__assist-label">
-            {messages.addBookAssistLabel}
-          </p>
-          <div
-            className="add-book__segment"
-            role="tablist"
-            aria-label={messages.addBookImportLabel}
+      <section
+        className="add-book__import surface-panel"
+        aria-label={messages.addBookImportLabel}
+      >
+        <div className="add-book__toolbar" role="group">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={lookingUp || busy}
+            onClick={() => void runLookup()}
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={importMode === "web"}
-              className={cn(
-                "add-book__segment-btn",
-                importMode === "web" && "is-active",
-              )}
-              onClick={() => setImportMode("web")}
-            >
-              {messages.bookLookup}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={importMode === "cover"}
-              className={cn(
-                "add-book__segment-btn",
-                importMode === "cover" && "is-active",
-              )}
-              onClick={() => setImportMode("cover")}
-            >
-              {messages.bookCoverDetect}
-            </button>
-          </div>
+            {lookingUp ? messages.bookLookingUp : messages.bookLookup}
+          </Button>
+          <label className="add-book__cover-btn">
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              capture="environment"
+              className="sr-only"
+              disabled={detecting || busy}
+              onChange={(e) =>
+                void onCoverSelected(e.target.files?.[0] ?? null)
+              }
+            />
+            <span>
+              {detecting
+                ? messages.bookCoverDetecting
+                : messages.bookCoverDetect}
+            </span>
+          </label>
         </div>
-
-        {importMode === "web" ? (
-          <div className="add-book__import-body">
-            <p className="type-secondary add-book__import-hint">
-              عنوان، نویسنده یا شابک را در فرم وارد کنید؛ سپس پیشنهاد بگیرید.
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={lookingUp || busy}
-              onClick={() => void runLookup()}
-            >
-              {lookingUp ? messages.bookLookingUp : messages.bookLookup}
-            </Button>
-          </div>
-        ) : (
-          <div className="add-book__import-body">
-            <p className="type-secondary add-book__import-hint">
-              تصویر جلد را بارگذاری کنید تا اطلاعات موجود استخراج شود.
-            </p>
-            <label className="add-book__cover-btn">
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
-                capture="environment"
-                className="sr-only"
-                disabled={detecting || busy}
-                onChange={(e) =>
-                  void onCoverSelected(e.target.files?.[0] ?? null)
-                }
-              />
-              <span>
-                {detecting
-                  ? messages.bookCoverDetecting
-                  : messages.bookCoverUpload}
-              </span>
-            </label>
-          </div>
-        )}
 
         {hint ? <p className="add-book__hint">{hint}</p> : null}
 
@@ -949,14 +904,16 @@ export function AddBookForm({
                 <h2 className="add-book__section-title type-section">
                   {messages.sectionMain}
                 </h2>
-                <span className="add-book__required-tag">
-                  {messages.addBookRequired}
-                </span>
               </div>
 
               <div className="add-book__hero-fields">
                 <div className="add-book__field add-book__field--title">
-                  <Label htmlFor="book-title-fa">{messages.bookTitleFa}</Label>
+                  <Label htmlFor="book-title-fa">
+                    {messages.bookTitleFa}
+                    <span className="add-book__req" aria-hidden>
+                      *
+                    </span>
+                  </Label>
                   <Input
                     id="book-title-fa"
                     className="add-book__title-input"
@@ -1019,7 +976,12 @@ export function AddBookForm({
                   />
                 </div>
                 <div className="add-book__field">
-                  <Label htmlFor="book-author">{messages.bookAuthor}</Label>
+                  <Label htmlFor="book-author">
+                    {messages.bookAuthor}
+                    <span className="add-book__req" aria-hidden>
+                      *
+                    </span>
+                  </Label>
                   <Input
                     id="book-author"
                     value={form.author}
@@ -1064,7 +1026,6 @@ export function AddBookForm({
               open={open.language}
               onToggle={() => toggleSection("language")}
               complete={sectionComplete.language}
-              meta={messages.addBookOptional}
             >
               <BookLanguageFields
                 messages={messages}
@@ -1085,7 +1046,6 @@ export function AddBookForm({
               open={open.category}
               onToggle={() => toggleSection("category")}
               complete={sectionComplete.category}
-              meta={messages.addBookOptional}
             >
               <div className="add-book__grid">
                 <div className="add-book__field">
@@ -1144,7 +1104,6 @@ export function AddBookForm({
               open={open.publish}
               onToggle={() => toggleSection("publish")}
               complete={sectionComplete.publish}
-              meta={messages.addBookOptional}
             >
               <div className="add-book__grid">
                 <div className="add-book__field">
@@ -1255,7 +1214,6 @@ export function AddBookForm({
               open={open.physical}
               onToggle={() => toggleSection("physical")}
               complete={sectionComplete.physical}
-              meta={messages.addBookOptional}
             >
               <div className="add-book__grid">
                 <div className="add-book__field">
@@ -1323,7 +1281,6 @@ export function AddBookForm({
               open={open.acquisition}
               onToggle={() => toggleSection("acquisition")}
               complete={sectionComplete.acquisition}
-              meta={messages.addBookOptional}
             >
               <div className="add-book__grid">
                 <div className="add-book__field">
@@ -1433,7 +1390,6 @@ export function AddBookForm({
               open={open.reading}
               onToggle={() => toggleSection("reading")}
               complete={sectionComplete.reading}
-              meta={messages.addBookOptional}
             >
               <div className="add-book__grid">
                 <div className="add-book__field">
@@ -1767,9 +1723,6 @@ export function AddBookForm({
                 />
                 {messages.bookAddToPurchaseQueue}
               </label>
-              <p className="add-book__queue-hint">
-                {messages.bookQueueNoShelfHint}
-              </p>
             </div>
           </section>
         </div>
