@@ -484,42 +484,11 @@ sqlite
 }
 
 /**
- * If default is still the generic seed name but the owner already created
- * a personal library (e.g. «کای ران»), promote that personal library.
+ * NOTE: Do NOT auto-promote a personal library over «کتابخانه من».
+ * A previous one-shot heal re-ran on every db module load and kept
+ * flipping the user's chosen default back (e.g. to «کای ران»).
+ * Default is exclusively controlled by setDefaultLibrary / user action.
  */
-{
-  const owners = sqlite
-    .prepare(
-      `SELECT DISTINCT OwnerUserID FROM Libraries WHERE IsActive = 1`,
-    )
-    .all() as Array<{ OwnerUserID: string }>;
-  for (const { OwnerUserID } of owners) {
-    const def = sqlite
-      .prepare(
-        `SELECT LibraryID, Name FROM Libraries
-         WHERE OwnerUserID = ? AND IsActive = 1 AND IsDefault = 1
-         LIMIT 1`,
-      )
-      .get(OwnerUserID) as { LibraryID: string; Name: string } | undefined;
-    if (!def || def.Name !== "کتابخانه من") continue;
-    const personal = sqlite
-      .prepare(
-        `SELECT LibraryID FROM Libraries
-         WHERE OwnerUserID = ? AND IsActive = 1 AND IsDefault = 0
-           AND Name != 'کتابخانه من'
-         ORDER BY CreatedDateTime DESC
-         LIMIT 1`,
-      )
-      .get(OwnerUserID) as { LibraryID: string } | undefined;
-    if (!personal) continue;
-    sqlite
-      .prepare(`UPDATE Libraries SET IsDefault = 0 WHERE LibraryID = ?`)
-      .run(def.LibraryID);
-    sqlite
-      .prepare(`UPDATE Libraries SET IsDefault = 1 WHERE LibraryID = ?`)
-      .run(personal.LibraryID);
-  }
-}
 
 /** Soft-hide shelves that reuse a layout/scheme title (legacy confusion). */
 sqlite.exec(`
