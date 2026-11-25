@@ -5,6 +5,7 @@ import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { BookRating } from "@/components/ui/book-rating";
 import { BookLanguageFields } from "@/components/library/book-language-fields";
 import { JalaliDatePicker } from "@/components/ui/jalali-date-picker";
 import { BOOK_TYPES, READING_STATUSES } from "@/lib/catalogs/book-catalogs";
@@ -12,6 +13,7 @@ import { compareIsoDates } from "@/lib/dates/jalali";
 import type { Messages } from "@/lib/i18n";
 import { DEFAULT_LANGUAGE_CODE } from "@/lib/languages";
 import type { BookPlacementView } from "@/lib/placements";
+import { normalizeRating } from "@/lib/rating";
 import { workKindLabel } from "@/lib/work-kind-labels";
 import { cn } from "@/lib/utils";
 
@@ -610,7 +612,7 @@ export function BookDetailSheet({
           readingProgressPercent: readingForm.readingProgressPercent,
           readingNotes: readingForm.readingNotes,
           quotes: readingForm.quotes,
-          userRating: readingForm.userRating,
+          userRating: normalizeRating(readingForm.userRating),
           characters: readingForm.charactersEnabled
             ? readingForm.characters
             : "",
@@ -1195,48 +1197,17 @@ export function BookDetailSheet({
                     />
                     {messages.bookDetailInPurchaseQueue}
                   </label>
-                  <div className="book-sheet__edit-row">
+                  <div className="book-sheet__edit-row book-sheet__edit-row--rating">
                     <Label>{messages.bookUserRating}</Label>
-                    <div className="book-sheet__rating" role="group">
-                      {[1, 2, 3, 4, 5].map((star) => (
-                        <button
-                          key={star}
-                          type="button"
-                          className={cn(
-                            "book-sheet__star",
-                            readingForm.userRating !== null &&
-                              star <= readingForm.userRating &&
-                              "is-active",
-                          )}
-                          aria-label={`${star}`}
-                          aria-pressed={readingForm.userRating === star}
-                          onClick={() =>
-                            setReadingForm((f) =>
-                              f
-                                ? {
-                                    ...f,
-                                    userRating:
-                                      f.userRating === star ? null : star,
-                                  }
-                                : f,
-                            )
-                          }
-                        >
-                          ★
-                        </button>
-                      ))}
-                      <button
-                        type="button"
-                        className="shelf-board__action"
-                        onClick={() =>
-                          setReadingForm((f) =>
-                            f ? { ...f, userRating: null } : f,
-                          )
-                        }
-                      >
-                        {messages.bookUserRatingClear}
-                      </button>
-                    </div>
+                    <BookRating
+                      value={readingForm.userRating}
+                      clearLabel={messages.bookUserRatingClear}
+                      onChange={(userRating) =>
+                        setReadingForm((f) =>
+                          f ? { ...f, userRating } : f,
+                        )
+                      }
+                    />
                   </div>
                   <label className="book-sheet__queue-toggle">
                     <input

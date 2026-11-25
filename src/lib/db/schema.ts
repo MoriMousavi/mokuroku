@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, real } from "drizzle-orm/sqlite-core";
 
 /**
  * Auth + libraries + shelf schemes + shelves + catalog + lending.
@@ -206,8 +206,8 @@ export const books = sqliteTable("Books", {
   EnrichmentSource: text("EnrichmentSource").notNull().default(""),
   ShelfID: text("ShelfID"),
   ReadingStatus: text("ReadingStatus").notNull().default("unread"),
-  /** User star rating 1–5; null = unrated. */
-  UserRating: integer("UserRating"),
+  /** User rating 0–10 in 0.5 steps; null = unrated. */
+  UserRating: real("UserRating"),
   /** Reading queue priority; null = not in reading queue. */
   QueuePriority: integer("QueuePriority"),
   /** Purchase queue priority; null = not in purchase queue. */
@@ -234,7 +234,8 @@ export const readingRecords = sqliteTable("ReadingRecords", {
   StartedAt: text("StartedAt").notNull().default(""),
   FinishedAt: text("FinishedAt").notNull().default(""),
   ProgressPercent: integer("ProgressPercent").notNull().default(0),
-  Rating: integer("Rating"),
+  /** 0–10 in 0.5 steps; null = unrated. */
+  Rating: real("Rating"),
   Notes: text("Notes").notNull().default(""),
   Quotes: text("Quotes").notNull().default(""),
   IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),

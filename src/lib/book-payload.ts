@@ -51,7 +51,18 @@ export const bookFieldsSchema = z.object({
   plotSummary: z.string().max(8000).optional(),
   readerTakeaways: z.string().max(8000).optional(),
   readingStatus: z.enum(BOOK_READING_STATUSES).optional(),
-  userRating: z.union([z.number().int().min(1).max(5), z.null()]).optional(),
+  userRating: z
+    .union([
+      z
+        .number()
+        .min(0)
+        .max(10)
+        .refine((n) => Math.abs(n * 2 - Math.round(n * 2)) < 1e-9, {
+          message: "rating_step",
+        }),
+      z.null(),
+    ])
+    .optional(),
   workID: z.string().max(64).optional(),
   coverPath: z.string().max(200).nullable().optional(),
   enrichmentSource: z.string().max(120).optional(),

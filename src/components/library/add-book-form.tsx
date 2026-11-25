@@ -29,8 +29,10 @@ import {
   formatRialTomanHint,
   parseMoneyAmount,
 } from "@/lib/money";
+import { normalizeRating } from "@/lib/rating";
 import { workKindLabel } from "@/lib/work-kind-labels";
 import { cn } from "@/lib/utils";
+import { BookRating } from "@/components/ui/book-rating";
 
 type LibraryOption = {
   LibraryID: string;
@@ -626,7 +628,7 @@ export function AddBookForm({
           readingProgressPercent: form.readingProgressPercent,
           readingNotes: form.readingNotes,
           quotes: form.quotes,
-          userRating: form.userRating,
+          userRating: normalizeRating(form.userRating),
           coverPath: form.coverPath || null,
           enrichmentSource: form.enrichmentSource,
           shelfID: (() => {
@@ -1510,29 +1512,14 @@ export function AddBookForm({
                     />
                   </div>
                 ) : null}
-                <div className="add-book__field">
-                  <Label htmlFor="book-rating">
-                    {messages.bookUserRating}
-                  </Label>
-                  <select
-                    id="book-rating"
-                    className="scheme-select"
-                    value={form.userRating ?? ""}
-                    onChange={(e) =>
-                      patch({
-                        userRating: e.target.value
-                          ? Number(e.target.value)
-                          : null,
-                      })
-                    }
-                  >
-                    <option value="">{messages.bookUserRatingClear}</option>
-                    {[1, 2, 3, 4, 5].map((n) => (
-                      <option key={n} value={n}>
-                        {n}
-                      </option>
-                    ))}
-                  </select>
+                <div className="add-book__field add-book__field--wide">
+                  <Label>{messages.bookUserRating}</Label>
+                  <BookRating
+                    value={form.userRating}
+                    disabled={busy}
+                    clearLabel={messages.bookUserRatingClear}
+                    onChange={(userRating) => patch({ userRating })}
+                  />
                 </div>
                 <div className="add-book__field add-book__field--wide">
                   <Label htmlFor="book-reading-notes">

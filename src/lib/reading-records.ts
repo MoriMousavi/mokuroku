@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { readingRecords } from "@/lib/db/schema";
 import { compareIsoDates } from "@/lib/dates/jalali";
+import { normalizeRating } from "@/lib/rating";
 
 export type ActiveReadingInput = {
   bookID: string;
@@ -69,8 +70,7 @@ export async function upsertActiveReadingRecord(
   let rating: number | null = null;
   if (input.rating === null) rating = null;
   else if (input.rating !== undefined) {
-    const n = Math.round(input.rating);
-    rating = n >= 1 && n <= 5 ? n : null;
+    rating = normalizeRating(input.rating);
   }
 
   const notes = (input.notes ?? "").trim();

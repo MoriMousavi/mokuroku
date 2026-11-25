@@ -119,7 +119,7 @@ const bookAlters = [
   `ALTER TABLE Books ADD COLUMN TitleFa TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE Books ADD COLUMN TitleEn TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE Books ADD COLUMN TitleOriginal TEXT NOT NULL DEFAULT ''`,
-  `ALTER TABLE Books ADD COLUMN UserRating INTEGER`,
+  `ALTER TABLE Books ADD COLUMN UserRating REAL`,
   `ALTER TABLE Books ADD COLUMN PurchasedDateTime TEXT`,
   `ALTER TABLE Books ADD COLUMN OriginalLanguage TEXT NOT NULL DEFAULT 'fa'`,
   `ALTER TABLE Books ADD COLUMN SourceLanguage TEXT NOT NULL DEFAULT ''`,
@@ -181,7 +181,7 @@ sqlite.exec(`
     StartedAt TEXT NOT NULL DEFAULT '',
     FinishedAt TEXT NOT NULL DEFAULT '',
     ProgressPercent INTEGER NOT NULL DEFAULT 0,
-    Rating INTEGER,
+    Rating REAL,
     Notes TEXT NOT NULL DEFAULT '',
     Quotes TEXT NOT NULL DEFAULT '',
     IsActive INTEGER NOT NULL DEFAULT 1,
@@ -195,6 +195,36 @@ sqlite.exec(`
   CREATE INDEX IF NOT EXISTS idx_readingrecords_active
     ON ReadingRecords(BookID, IsActive);
 `);
+
+/** One-time: legacy 1–5 star ratings → 0–10 book scale (×2). */
+{
+  sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS AppMeta (
+      Key TEXT PRIMARY KEY NOT NULL,
+      Value TEXT NOT NULL DEFAULT ''
+    )
+  `);
+  const done = sqlite
+    .prepare(`SELECT Value FROM AppMeta WHERE Key = 'rating_scale_v2'`)
+    .get() as { Value?: string } | undefined;
+  if (!done) {
+    sqlite.exec(`
+      UPDATE Books
+      SET UserRating = UserRating * 2.0
+      WHERE UserRating IS NOT NULL AND UserRating >= 1 AND UserRating <= 5
+    `);
+    sqlite.exec(`
+      UPDATE ReadingRecords
+      SET Rating = Rating * 2.0
+      WHERE Rating IS NOT NULL AND Rating >= 1 AND Rating <= 5
+    `);
+    sqlite
+      .prepare(
+        `INSERT OR REPLACE INTO AppMeta (Key, Value) VALUES ('rating_scale_v2', '1')`,
+      )
+      .run();
+  }
+}
 
 sqlite.exec(`
   CREATE TABLE IF NOT EXISTS BookPlacements (
