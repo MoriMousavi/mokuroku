@@ -29,6 +29,25 @@ const naskh = Noto_Naskh_Arabic({
 export const metadata: Metadata = {
   title: `${brand.APP_NAME} · ${brand.APP_NAME_EN}`,
   description: brand.APP_TAGLINE_FA,
+  applicationName: brand.APP_NAME_EN,
+  appleWebApp: {
+    capable: true,
+    title: brand.APP_NAME,
+    statusBarStyle: "default",
+  },
+  formatDetection: {
+    telephone: false,
+  },
+  other: {
+    "mobile-web-app-capable": "yes",
+  },
+};
+
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover" as const,
+  themeColor: "#7d3b40",
 };
 
 export default function RootLayout({

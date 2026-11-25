@@ -5,6 +5,8 @@ import type { NextAuthConfig } from "next-auth";
  * Used by middleware. Full Credentials authorize lives in auth.ts.
  */
 export const authConfig = {
+  // Allow phone / LAN / tunnel hosts (Auth.js derives URL from request Host).
+  trustHost: true,
   pages: {
     signIn: "/login",
   },

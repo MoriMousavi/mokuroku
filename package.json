@@ -1,12 +1,16 @@
 {
   "name": "mokuroku",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "private": true,
   "scripts": {
     "dev": "next dev --webpack",
     "dev:turbo": "next dev",
     "build": "next build",
     "start": "next start",
+    "start:lan": "next start -H 0.0.0.0 -p 3000",
+    "mobile:login": "tsx scripts/ensure-mobile-login.ts",
+    "mobile:start": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/start-mobile.ps1",
+    "mobile:tunnel": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/start-mobile-tunnel.ps1",
     "lint": "eslint .",
     "db:push": "drizzle-kit push",
     "db:seed": "tsx scripts/seed.ts",
