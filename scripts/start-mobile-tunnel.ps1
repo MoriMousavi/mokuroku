@@ -35,4 +35,5 @@ Write-Host "Starting Cloudflare quick tunnel → http://127.0.0.1:$port"
 Write-Host "Keep this window open while using the phone."
 Write-Host ""
 
-& cloudflared tunnel --url "http://127.0.0.1:$port" --no-autoupdate
+# Prefer HTTP/2 when UDP/QUIC (port 7844) is blocked on the network.
+& cloudflared tunnel --url "http://127.0.0.1:$port" --protocol http2 --no-autoupdate
