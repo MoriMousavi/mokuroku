@@ -6,6 +6,9 @@ import { createPerson, isPersonKind, listPeopleForUser } from "@/lib/people";
 
 const createSchema = z.object({
   name: z.string().min(1).max(300),
+  nameFa: z.string().max(300).optional(),
+  nameEn: z.string().max(300).optional(),
+  nameOriginal: z.string().max(300).optional(),
   personKind: z.enum(PERSON_KINDS).optional(),
   notes: z.string().max(2000).optional(),
 });
@@ -54,6 +57,9 @@ export async function POST(request: Request) {
     const person = await createPerson({
       ownerUserID: session.user.id,
       name: parsed.data.name,
+      nameFa: parsed.data.nameFa,
+      nameEn: parsed.data.nameEn,
+      nameOriginal: parsed.data.nameOriginal,
       personKind: parsed.data.personKind,
       notes: parsed.data.notes,
     });

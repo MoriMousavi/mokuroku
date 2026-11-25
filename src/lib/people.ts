@@ -11,6 +11,7 @@ import {
   type Person,
   type PersonKind,
 } from "@/lib/db/schema";
+import { workIdentityKey } from "@/lib/work-identity";
 
 export function isPersonKind(value: string): value is PersonKind {
   return (PERSON_KINDS as readonly string[]).includes(value);
@@ -46,6 +47,9 @@ export async function listPeopleForUser(
     .select({
       PersonID: bookPeople.PersonID,
       BookID: books.BookID,
+      Title: books.Title,
+      Author: books.Author,
+      ISBN: books.ISBN,
     })
     .from(bookPeople)
     .innerJoin(books, eq(books.BookID, bookPeople.BookID))
@@ -55,8 +59,10 @@ export async function listPeopleForUser(
   const textMatched = await db
     .select({
       BookID: books.BookID,
+      Title: books.Title,
       Author: books.Author,
       Translator: books.Translator,
+      ISBN: books.ISBN,
     })
     .from(books)
     .innerJoin(libraries, eq(libraries.LibraryID, books.LibraryID))
@@ -65,15 +71,34 @@ export async function listPeopleForUser(
   const counts = new Map<string, Set<string>>();
   for (const row of rows) counts.set(row.PersonID, new Set());
 
-  for (const link of linked) {
-    counts.get(link.PersonID)?.add(link.BookID);
+  function addWork(
+    personID: string,
+    book: { Title: string; Author: string; ISBN: string | null },
+  ) {
+    counts.get(personID)?.add(
+      workIdentityKey({
+        title: book.Title,
+        author: book.Author,
+        isbn: book.ISBN,
+      }),
+    );
   }
 
-  const byName = new Map(rows.map((r) => [r.Name.trim(), r.PersonID]));
+  for (const link of linked) {
+    addWork(link.PersonID, link);
+  }
+
+  const nameIndex = new Map<string, string>();
+  for (const r of rows) {
+    for (const n of [r.Name, r.NameFa, r.NameEn, r.NameOriginal]) {
+      const key = (n ?? "").trim();
+      if (key) nameIndex.set(key, r.PersonID);
+    }
+  }
   for (const book of textMatched) {
     for (const name of [book.Author, book.Translator]) {
-      const id = byName.get((name ?? "").trim());
-      if (id) counts.get(id)?.add(book.BookID);
+      const id = nameIndex.get((name ?? "").trim());
+      if (id) addWork(id, book);
     }
   }
 
@@ -84,20 +109,44 @@ export async function listPeopleForUser(
   }));
 }
 
+function resolvePersonNames(input: {
+  name?: string;
+  nameFa?: string;
+  nameEn?: string;
+  nameOriginal?: string;
+}) {
+  const nameFa = (input.nameFa ?? input.name ?? "").trim();
+  const nameEn = (input.nameEn ?? "").trim();
+  const nameOriginal = (input.nameOriginal ?? "").trim();
+  const name = nameFa || nameEn || nameOriginal;
+  return {
+    name,
+    nameFa: nameFa || name,
+    nameEn,
+    nameOriginal,
+  };
+}
+
 export async function createPerson(params: {
   ownerUserID: string;
   name: string;
+  nameFa?: string;
+  nameEn?: string;
+  nameOriginal?: string;
   personKind?: PersonKind;
   notes?: string;
   photoPath?: string | null;
 }): Promise<Person> {
-  const name = params.name.trim();
-  if (!name) throw new Error("name_required");
+  const names = resolvePersonNames(params);
+  if (!names.name) throw new Error("name_required");
   const now = new Date().toISOString();
   const row: Person = {
     PersonID: randomUUID(),
     OwnerUserID: params.ownerUserID,
-    Name: name,
+    Name: names.name,
+    NameFa: names.nameFa,
+    NameEn: names.nameEn,
+    NameOriginal: names.nameOriginal,
     PersonKind: params.personKind ?? "author",
     Notes: (params.notes ?? "").trim(),
     PhotoPath: params.photoPath ?? null,
@@ -111,7 +160,7 @@ export async function createPerson(params: {
   return row;
 }
 
-/** Find by exact trimmed name for owner, or create. */
+/** Find by exact trimmed name (any script field) for owner, or create. */
 export async function ensurePersonByName(params: {
   ownerUserID: string;
   name: string;
@@ -127,7 +176,12 @@ export async function ensurePersonByName(params: {
       and(
         eq(people.OwnerUserID, params.ownerUserID),
         eq(people.IsActive, true),
-        eq(people.Name, name),
+        or(
+          eq(people.Name, name),
+          eq(people.NameFa, name),
+          eq(people.NameEn, name),
+          eq(people.NameOriginal, name),
+        ),
       ),
     )
     .limit(1)
@@ -146,6 +200,9 @@ export async function updatePerson(params: {
   ownerUserID: string;
   personID: string;
   name?: string;
+  nameFa?: string;
+  nameEn?: string;
+  nameOriginal?: string;
   personKind?: PersonKind;
   notes?: string;
   photoPath?: string | null;
@@ -164,12 +221,35 @@ export async function updatePerson(params: {
     .then((rows) => rows[0]);
   if (!existing) throw new Error("not_found");
 
-  const name =
-    params.name !== undefined ? params.name.trim() : existing.Name;
-  if (!name) throw new Error("name_required");
+  const names = resolvePersonNames({
+    name:
+      params.name !== undefined
+        ? params.name
+        : params.nameFa !== undefined ||
+            params.nameEn !== undefined ||
+            params.nameOriginal !== undefined
+          ? undefined
+          : existing.Name,
+    nameFa:
+      params.nameFa !== undefined
+        ? params.nameFa
+        : params.name !== undefined
+          ? params.name
+          : existing.NameFa || existing.Name,
+    nameEn:
+      params.nameEn !== undefined ? params.nameEn : existing.NameEn,
+    nameOriginal:
+      params.nameOriginal !== undefined
+        ? params.nameOriginal
+        : existing.NameOriginal,
+  });
+  if (!names.name) throw new Error("name_required");
   const now = new Date().toISOString();
   const next = {
-    Name: name,
+    Name: names.name,
+    NameFa: names.nameFa,
+    NameEn: names.nameEn,
+    NameOriginal: names.nameOriginal,
     PersonKind: params.personKind ?? existing.PersonKind,
     Notes:
       params.notes !== undefined ? params.notes.trim() : existing.Notes,
@@ -276,11 +356,16 @@ export async function listBooksForPerson(
   const ownerLibs = eq(libraries.OwnerUserID, ownerUserID);
   const activeBook = and(eq(books.IsActive, true), eq(libraries.IsActive, true));
 
+  const nameKeys = [person.Name, person.NameFa, person.NameEn, person.NameOriginal]
+    .map((n) => (n ?? "").trim())
+    .filter(Boolean);
+
   const linked = await db
     .select({
       BookID: books.BookID,
       Title: books.Title,
       Author: books.Author,
+      ISBN: books.ISBN,
     })
     .from(bookPeople)
     .innerJoin(books, eq(books.BookID, bookPeople.BookID))
@@ -293,6 +378,7 @@ export async function listBooksForPerson(
       BookID: books.BookID,
       Title: books.Title,
       Author: books.Author,
+      ISBN: books.ISBN,
     })
     .from(books)
     .innerJoin(libraries, eq(libraries.LibraryID, books.LibraryID))
@@ -300,7 +386,14 @@ export async function listBooksForPerson(
       and(
         activeBook,
         ownerLibs,
-        or(eq(books.Author, name), eq(books.Translator, name)),
+        or(
+          ...nameKeys.flatMap((n) => [
+            eq(books.Author, n),
+            eq(books.Translator, n),
+          ]),
+          eq(books.Author, name),
+          eq(books.Translator, name),
+        ),
       ),
     )
     .orderBy(asc(books.Title));
@@ -308,8 +401,13 @@ export async function listBooksForPerson(
   const seen = new Set<string>();
   const out: PersonBookLink[] = [];
   for (const row of [...linked, ...matched]) {
-    if (seen.has(row.BookID)) continue;
-    seen.add(row.BookID);
+    const key = workIdentityKey({
+      title: row.Title,
+      author: row.Author,
+      isbn: row.ISBN,
+    });
+    if (seen.has(key)) continue;
+    seen.add(key);
     out.push({
       BookID: row.BookID,
       Title: row.Title,
@@ -324,6 +422,9 @@ export type BookPersonView = {
   Role: string;
   PersonID: string;
   Name: string;
+  NameFa: string;
+  NameEn: string;
+  NameOriginal: string;
   PersonKind: string;
   PhotoPath: string | null;
   Notes: string;
@@ -336,6 +437,9 @@ export async function listBookPeople(bookID: string): Promise<BookPersonView[]> 
       Role: bookPeople.Role,
       PersonID: people.PersonID,
       Name: people.Name,
+      NameFa: people.NameFa,
+      NameEn: people.NameEn,
+      NameOriginal: people.NameOriginal,
       PersonKind: people.PersonKind,
       PhotoPath: people.PhotoPath,
       Notes: people.Notes,
@@ -350,6 +454,9 @@ export async function listBookPeople(bookID: string): Promise<BookPersonView[]> 
     Role: r.Role,
     PersonID: r.PersonID,
     Name: r.Name,
+    NameFa: r.NameFa ?? "",
+    NameEn: r.NameEn ?? "",
+    NameOriginal: r.NameOriginal ?? "",
     PersonKind: r.PersonKind,
     PhotoPath: r.PhotoPath ?? null,
     Notes: r.Notes ?? "",

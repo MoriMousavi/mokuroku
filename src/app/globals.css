@@ -1149,31 +1149,58 @@ button {
   font-weight: var(--font-weight-medium);
 }
 
-.book-count-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.28rem;
+.book-count-mark {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 1.85rem;
+  height: 2.2rem;
   flex: 0 0 auto;
-  height: 1.55rem;
-  padding: 0 0.45rem 0 0.35rem;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(40, 40, 36, 0.1);
   color: var(--color-accent);
 }
 
-.book-count-badge__icon {
-  flex: 0 0 auto;
-  opacity: 0.95;
+.book-count-mark__svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
-.book-count-badge__num {
-  font-size: 0.78rem;
+.book-count-mark__cover {
+  fill: rgba(255, 252, 248, 0.95);
+  stroke: rgba(135, 63, 69, 0.55);
+  stroke-width: 1.4;
+}
+
+.book-count-mark__spine {
+  fill: none;
+  stroke: rgba(135, 63, 69, 0.4);
+  stroke-width: 1.2;
+}
+
+.book-count-mark__edge {
+  fill: none;
+  stroke: rgba(135, 63, 69, 0.28);
+  stroke-width: 1;
+}
+
+.book-count-mark__num {
+  position: relative;
+  z-index: 1;
+  font-size: 0.72rem;
   font-weight: var(--font-weight-bold);
   color: var(--color-primary);
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0;
+  margin-top: 0.12rem;
+}
+
+.directory-card__alt-names {
+  margin: 0.2rem 0 0;
+  font-size: 0.78rem;
+  color: var(--color-muted-foreground);
+  direction: ltr;
+  text-align: start;
 }
 
 .library-hero__title-wrap {

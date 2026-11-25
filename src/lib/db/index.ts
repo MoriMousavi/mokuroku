@@ -116,6 +116,9 @@ const bookAlters = [
   `ALTER TABLE Books ADD COLUMN PlotSummary TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE Books ADD COLUMN ReaderTakeaways TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE Books ADD COLUMN PurchaseQueuePriority INTEGER`,
+  `ALTER TABLE Books ADD COLUMN TitleFa TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN TitleEn TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN TitleOriginal TEXT NOT NULL DEFAULT ''`,
 ];
 for (const stmt of bookAlters) {
   try {
@@ -124,6 +127,12 @@ for (const stmt of bookAlters) {
     /* column exists */
   }
 }
+
+sqlite.exec(`
+  UPDATE Books
+  SET TitleFa = Title
+  WHERE (TitleFa IS NULL OR TitleFa = '') AND Title IS NOT NULL AND Title != ''
+`);
 
 sqlite.exec(`
   CREATE TABLE IF NOT EXISTS BookPlacements (
@@ -157,17 +166,28 @@ sqlite.exec(`
 }
 
 {
-  const peopleCols = sqlite
-    .prepare(`PRAGMA table_info(People)`)
-    .all() as Array<{ name: string }>;
-  if (!peopleCols.some((c) => c.name === "PhotoPath")) {
-    sqlite.exec(`ALTER TABLE People ADD COLUMN PhotoPath TEXT`);
+  const peopleAlters = [
+    `ALTER TABLE People ADD COLUMN PhotoPath TEXT`,
+    `ALTER TABLE People ADD COLUMN NameFa TEXT NOT NULL DEFAULT ''`,
+    `ALTER TABLE People ADD COLUMN NameEn TEXT NOT NULL DEFAULT ''`,
+    `ALTER TABLE People ADD COLUMN NameOriginal TEXT NOT NULL DEFAULT ''`,
+  ];
+  for (const stmt of peopleAlters) {
+    try {
+      sqlite.exec(stmt);
+    } catch {
+      /* column exists */
+    }
   }
-  const pubCols = sqlite
-    .prepare(`PRAGMA table_info(Publishers)`)
-    .all() as Array<{ name: string }>;
-  if (!pubCols.some((c) => c.name === "PhotoPath")) {
+  sqlite.exec(`
+    UPDATE People
+    SET NameFa = Name
+    WHERE (NameFa IS NULL OR NameFa = '') AND Name IS NOT NULL AND Name != ''
+  `);
+  try {
     sqlite.exec(`ALTER TABLE Publishers ADD COLUMN PhotoPath TEXT`);
+  } catch {
+    /* exists */
   }
 }
 

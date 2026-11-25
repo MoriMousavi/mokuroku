@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, eq, like } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { books, libraries, publishers, type Publisher } from "@/lib/db/schema";
+import { workIdentityKey } from "@/lib/work-identity";
 
 export type PublisherBookLink = {
   BookID: string;
@@ -42,6 +43,7 @@ export async function listBooksForPublisher(
       BookID: books.BookID,
       Title: books.Title,
       Author: books.Author,
+      ISBN: books.ISBN,
     })
     .from(books)
     .innerJoin(libraries, eq(libraries.LibraryID, books.LibraryID))
@@ -55,11 +57,23 @@ export async function listBooksForPublisher(
     )
     .orderBy(asc(books.Title));
 
-  return rows.map((r) => ({
-    BookID: r.BookID,
-    Title: r.Title,
-    Author: r.Author ?? "",
-  }));
+  const seen = new Set<string>();
+  const out: PublisherBookLink[] = [];
+  for (const r of rows) {
+    const key = workIdentityKey({
+      title: r.Title,
+      author: r.Author,
+      isbn: r.ISBN,
+    });
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({
+      BookID: r.BookID,
+      Title: r.Title,
+      Author: r.Author ?? "",
+    });
+  }
+  return out;
 }
 
 export async function listPublishersForUser(
@@ -84,6 +98,9 @@ export async function listPublishersForUser(
   const bookRows = await db
     .select({
       BookID: books.BookID,
+      Title: books.Title,
+      Author: books.Author,
+      ISBN: books.ISBN,
       Publisher: books.Publisher,
     })
     .from(books)
@@ -101,7 +118,14 @@ export async function listPublishersForUser(
   for (const row of rows) counts.set(row.PublisherID, new Set());
   for (const book of bookRows) {
     const id = byName.get((book.Publisher ?? "").trim());
-    if (id) counts.get(id)?.add(book.BookID);
+    if (!id) continue;
+    counts.get(id)?.add(
+      workIdentityKey({
+        title: book.Title,
+        author: book.Author,
+        isbn: book.ISBN,
+      }),
+    );
   }
 
   return rows.map((r) => ({

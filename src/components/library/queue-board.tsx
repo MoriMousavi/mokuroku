@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { GripVertical, LayoutGrid, List, ListOrdered } from "lucide-react";
 import type { Messages } from "@/lib/i18n";
-import { toPersianDigits } from "@/lib/persian-digits";
+import { BookCountBadge } from "@/components/library/book-count-badge";
 import { cn } from "@/lib/utils";
 
 export type QueueItem = {
@@ -107,9 +107,10 @@ export function QueueBoard({
         <div className="queue-board__title-row">
           <ListOrdered size={18} strokeWidth={2} aria-hidden />
           <h2 className="queue-board__title">{title}</h2>
-          <span className="queue-board__count" lang="fa">
-            {toPersianDigits(items.length)} {messages.shelfBookCount}
-          </span>
+          <BookCountBadge
+            count={items.length}
+            label={messages.shelfBookCount}
+          />
         </div>
         <div className="queue-board__view-toggle" role="group">
           <button

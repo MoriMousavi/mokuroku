@@ -2,18 +2,21 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { BookOpen, Camera, ChevronDown, ChevronUp, Plus, Search } from "lucide-react";
+import { Camera, ChevronDown, ChevronUp, Plus, Search } from "lucide-react";
+import { BookCountBadge } from "@/components/library/book-count-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PERSON_KINDS, type PersonKind } from "@/lib/db/schema";
 import type { Messages } from "@/lib/i18n";
-import { toPersianDigits } from "@/lib/persian-digits";
 import { cn } from "@/lib/utils";
 
 type PersonRow = {
   PersonID: string;
   Name: string;
+  NameFa?: string;
+  NameEn?: string;
+  NameOriginal?: string;
   PersonKind: string;
   Notes: string;
   PhotoPath?: string | null;
@@ -43,14 +46,18 @@ function PersonCard({
   const [books, setBooks] = useState<PersonBook[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [name, setName] = useState(person.Name);
+  const [name, setName] = useState(person.NameFa || person.Name);
+  const [nameEn, setNameEn] = useState(person.NameEn || "");
+  const [nameOriginal, setNameOriginal] = useState(person.NameOriginal || "");
   const [kind, setKind] = useState(person.PersonKind as PersonKind);
   const [notes, setNotes] = useState(person.Notes);
   const [photoPath, setPhotoPath] = useState(person.PhotoPath ?? null);
   const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
-    setName(person.Name);
+    setName(person.NameFa || person.Name);
+    setNameEn(person.NameEn || "");
+    setNameOriginal(person.NameOriginal || "");
     setKind(person.PersonKind as PersonKind);
     setNotes(person.Notes);
     setPhotoPath(person.PhotoPath ?? null);
@@ -81,6 +88,9 @@ function PersonCard({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: name.trim(),
+          nameFa: name.trim(),
+          nameEn: nameEn.trim(),
+          nameOriginal: nameOriginal.trim(),
           personKind: kind,
           notes: notes.trim(),
         }),
@@ -162,7 +172,23 @@ function PersonCard({
                 value={name}
                 maxLength={300}
                 onChange={(e) => setName(e.target.value)}
-                aria-label={messages.personName}
+                aria-label={messages.personNameFa}
+                placeholder={messages.personNameFa}
+              />
+              <Input
+                value={nameEn}
+                maxLength={300}
+                dir="ltr"
+                onChange={(e) => setNameEn(e.target.value)}
+                aria-label={messages.personNameEn}
+                placeholder={messages.personNameEn}
+              />
+              <Input
+                value={nameOriginal}
+                maxLength={300}
+                onChange={(e) => setNameOriginal(e.target.value)}
+                aria-label={messages.personNameOriginal}
+                placeholder={messages.personNameOriginal}
               />
               <select
                 className="scheme-select"
@@ -197,7 +223,9 @@ function PersonCard({
                   disabled={busy}
                   onClick={() => {
                     setEditing(false);
-                    setName(person.Name);
+                    setName(person.NameFa || person.Name);
+                    setNameEn(person.NameEn || "");
+                    setNameOriginal(person.NameOriginal || "");
                     setKind(person.PersonKind as PersonKind);
                     setNotes(person.Notes);
                   }}
@@ -214,14 +242,21 @@ function PersonCard({
                   {personKindLabel(person.PersonKind, messages)}
                 </span>
               </div>
+              {(person.NameEn || person.NameOriginal) ? (
+                <p className="directory-card__alt-names">
+                  {[person.NameOriginal, person.NameEn]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              ) : null}
               {person.Notes.trim() ? (
                 <p className="directory-card__notes">{person.Notes}</p>
               ) : null}
               <div className="directory-card__meta">
-                <span className="directory-card__count" lang="fa">
-                  <BookOpen size={14} aria-hidden />
-                  {toPersianDigits(count)} {messages.personBooksLabel}
-                </span>
+                <BookCountBadge
+                  count={count}
+                  label={messages.personBooksLabel}
+                />
                 <button
                   type="button"
                   className="directory-card__text-btn"
@@ -280,6 +315,8 @@ export function PeoplePanel({ messages }: { messages: Messages }) {
   const [query, setQuery] = useState("");
   const [people, setPeople] = useState<PersonRow[]>([]);
   const [name, setName] = useState("");
+  const [nameEn, setNameEn] = useState("");
+  const [nameOriginal, setNameOriginal] = useState("");
   const [newKind, setNewKind] = useState<PersonKind>("author");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
@@ -309,6 +346,9 @@ export function PeoplePanel({ messages }: { messages: Messages }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: name.trim(),
+          nameFa: name.trim(),
+          nameEn: nameEn.trim() || undefined,
+          nameOriginal: nameOriginal.trim() || undefined,
           personKind: newKind,
           notes: notes.trim() || undefined,
         }),
@@ -318,6 +358,8 @@ export function PeoplePanel({ messages }: { messages: Messages }) {
         return;
       }
       setName("");
+      setNameEn("");
+      setNameOriginal("");
       setNotes("");
       setShowCreate(false);
       await load();
@@ -377,12 +419,33 @@ export function PeoplePanel({ messages }: { messages: Messages }) {
           <h2 className="directory-create__title">{messages.personCreate}</h2>
           <div className="directory-create__grid">
             <div>
-              <Label htmlFor="person-name">{messages.personName}</Label>
+              <Label htmlFor="person-name">{messages.personNameFa}</Label>
               <Input
                 id="person-name"
                 value={name}
                 maxLength={300}
                 onChange={(e) => setName(e.target.value)}
+              />
+            </div>
+            <div>
+              <Label htmlFor="person-name-en">{messages.personNameEn}</Label>
+              <Input
+                id="person-name-en"
+                value={nameEn}
+                maxLength={300}
+                dir="ltr"
+                onChange={(e) => setNameEn(e.target.value)}
+              />
+            </div>
+            <div>
+              <Label htmlFor="person-name-original">
+                {messages.personNameOriginal}
+              </Label>
+              <Input
+                id="person-name-original"
+                value={nameOriginal}
+                maxLength={300}
+                onChange={(e) => setNameOriginal(e.target.value)}
               />
             </div>
             <div>

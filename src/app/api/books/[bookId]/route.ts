@@ -33,6 +33,9 @@ const bodySchema = z
       .optional(),
     removePlacementLibraryID: z.string().uuid().optional(),
     title: z.string().min(1).max(300).optional(),
+    titleFa: z.string().max(300).optional(),
+    titleEn: z.string().max(300).optional(),
+    titleOriginal: z.string().max(300).optional(),
     author: z.string().max(300).optional(),
     publisher: z.string().max(300).optional(),
     translator: z.string().max(300).optional(),
@@ -55,6 +58,9 @@ const bodySchema = z
       v.placement !== undefined ||
       v.removePlacementLibraryID !== undefined ||
       v.title !== undefined ||
+      v.titleFa !== undefined ||
+      v.titleEn !== undefined ||
+      v.titleOriginal !== undefined ||
       v.author !== undefined ||
       v.publisher !== undefined ||
       v.translator !== undefined ||
@@ -166,6 +172,9 @@ export async function PATCH(request: Request, context: RouteContext) {
       data.author !== undefined ||
       data.publisher !== undefined ||
       data.translator !== undefined ||
+      data.titleFa !== undefined ||
+      data.titleEn !== undefined ||
+      data.titleOriginal !== undefined ||
       data.isbn !== undefined ||
       data.publishYear !== undefined ||
       data.language !== undefined ||
@@ -182,6 +191,9 @@ export async function PATCH(request: Request, context: RouteContext) {
         bookID: bookId,
         actorUserID: session.user.id,
         title: data.title,
+        titleFa: data.titleFa,
+        titleEn: data.titleEn,
+        titleOriginal: data.titleOriginal,
         author: data.author,
         publisher: data.publisher,
         translator: data.translator,

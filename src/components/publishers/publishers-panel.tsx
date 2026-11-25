@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { BookOpen, Camera, ChevronDown, ChevronUp, Plus, Search } from "lucide-react";
+import { Camera, ChevronDown, ChevronUp, Plus, Search } from "lucide-react";
+import { BookCountBadge } from "@/components/library/book-count-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Messages } from "@/lib/i18n";
-import { toPersianDigits } from "@/lib/persian-digits";
 import { cn } from "@/lib/utils";
 
 type PublisherRow = {
@@ -188,10 +188,10 @@ function PublisherCard({
                 <p className="directory-card__notes">{publisher.Notes}</p>
               ) : null}
               <div className="directory-card__meta">
-                <span className="directory-card__count" lang="fa">
-                  <BookOpen size={14} aria-hidden />
-                  {toPersianDigits(count)} {messages.publisherBooksLabel}
-                </span>
+                <BookCountBadge
+                  count={count}
+                  label={messages.publisherBooksLabel}
+                />
                 <button
                   type="button"
                   className="directory-card__text-btn"

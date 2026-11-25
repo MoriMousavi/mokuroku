@@ -102,6 +102,11 @@ export const books = sqliteTable("Books", {
     .notNull()
     .references(() => libraries.LibraryID),
   Title: text("Title").notNull(),
+  /** Persian display title (mirrors Title when set). */
+  TitleFa: text("TitleFa").notNull().default(""),
+  TitleEn: text("TitleEn").notNull().default(""),
+  /** Original-language title (e.g. Russian). */
+  TitleOriginal: text("TitleOriginal").notNull().default(""),
   Author: text("Author").notNull().default(""),
   Publisher: text("Publisher").notNull().default(""),
   Translator: text("Translator").notNull().default(""),
@@ -164,6 +169,11 @@ export const people = sqliteTable("People", {
     .notNull()
     .references(() => users.UserID),
   Name: text("Name").notNull(),
+  /** Persian writing (mirrors Name when set). */
+  NameFa: text("NameFa").notNull().default(""),
+  NameEn: text("NameEn").notNull().default(""),
+  /** Original-script name. */
+  NameOriginal: text("NameOriginal").notNull().default(""),
   PersonKind: text("PersonKind").notNull().default("author"),
   Notes: text("Notes").notNull().default(""),
   PhotoPath: text("PhotoPath"),

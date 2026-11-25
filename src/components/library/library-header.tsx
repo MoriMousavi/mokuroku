@@ -15,7 +15,7 @@ import {
 } from "@/lib/db/schema";
 import type { Messages } from "@/lib/i18n";
 import { DEFAULT_SHELF_NAME } from "@/lib/library-defaults";
-import { toPersianDigits } from "@/lib/persian-digits";
+import { BookCountBadge } from "@/components/library/book-count-badge";
 import { schemeKindLabel } from "@/lib/scheme-labels";
 import { cn } from "@/lib/utils";
 import type { SchemePanelScheme } from "@/components/library/scheme-panel";
@@ -235,9 +235,10 @@ export function LibraryHeader({
           <div className="library-hero__title-wrap">
             <h1 className="library-hero__title">{name}</h1>
             <p className="library-hero__meta-line">
-              <span className="library-hero__count" lang="fa">
-                {toPersianDigits(bookCount)} {messages.libraryBookCount}
-              </span>
+              <BookCountBadge
+                count={bookCount}
+                label={messages.libraryBookCount}
+              />
               {activeScheme ? (
                 <span className="library-hero__scheme">{activeScheme.Name}</span>
               ) : null}

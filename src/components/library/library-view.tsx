@@ -14,6 +14,7 @@ import {
 } from "@/components/library/scheme-panel";
 import type { ShelfBookVisual } from "@/components/library/shelf-books";
 import type { Messages } from "@/lib/i18n";
+import { workIdentityKey } from "@/lib/work-identity";
 
 export function LibraryView({
   libraryID,
@@ -145,7 +146,13 @@ export function LibraryView({
         name={name}
         accessLevel={accessLevel}
         isDefault={isDefault}
-        bookCount={books.length}
+        bookCount={
+          new Set(
+            books.map((b) =>
+              workIdentityKey({ title: b.Title, author: b.Author }),
+            ),
+          ).size
+        }
         schemes={schemes}
         activeSchemeID={activeSchemeID}
         onSelectScheme={(id) => void selectScheme(id)}

@@ -22,6 +22,9 @@ export type BookDetailView = {
   BookID: string;
   LibraryID: string;
   Title: string;
+  TitleFa?: string;
+  TitleEn?: string;
+  TitleOriginal?: string;
   Author: string;
   Publisher: string;
   Translator: string;
@@ -64,6 +67,8 @@ type OwnerLibrary = { LibraryID: string; Name: string };
 
 type BibForm = {
   title: string;
+  titleEn: string;
+  titleOriginal: string;
   author: string;
   translator: string;
   publisher: string;
@@ -107,7 +112,9 @@ function coverTone(title: string) {
 
 function toBibForm(book: BookDetailView): BibForm {
   return {
-    title: book.Title,
+    title: book.TitleFa || book.Title,
+    titleEn: book.TitleEn || "",
+    titleOriginal: book.TitleOriginal || "",
     author: book.Author,
     translator: book.Translator,
     publisher: book.Publisher,
@@ -463,6 +470,9 @@ export function BookDetailSheet({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title: bibForm.title,
+          titleFa: bibForm.title,
+          titleEn: bibForm.titleEn,
+          titleOriginal: bibForm.titleOriginal,
           author: bibForm.author,
           translator: bibForm.translator,
           publisher: bibForm.publisher,
@@ -736,13 +746,38 @@ export function BookDetailSheet({
               />
               {bibOpen ? (
                 <div className="book-sheet__section-body">
+                  <div className="book-sheet__edit-grid">
+                    <div className="book-sheet__edit-row">
+                      <Label>{messages.bookTitleFa}</Label>
+                      <Input
+                        value={bibForm.title}
+                        onChange={(e) =>
+                          setBibForm((f) =>
+                            f ? { ...f, title: e.target.value } : f,
+                          )
+                        }
+                      />
+                    </div>
+                    <div className="book-sheet__edit-row">
+                      <Label>{messages.bookTitleEn}</Label>
+                      <Input
+                        value={bibForm.titleEn}
+                        dir="ltr"
+                        onChange={(e) =>
+                          setBibForm((f) =>
+                            f ? { ...f, titleEn: e.target.value } : f,
+                          )
+                        }
+                      />
+                    </div>
+                  </div>
                   <div className="book-sheet__edit-row">
-                    <Label>{messages.bookTitle}</Label>
+                    <Label>{messages.bookTitleOriginal}</Label>
                     <Input
-                      value={bibForm.title}
+                      value={bibForm.titleOriginal}
                       onChange={(e) =>
                         setBibForm((f) =>
-                          f ? { ...f, title: e.target.value } : f,
+                          f ? { ...f, titleOriginal: e.target.value } : f,
                         )
                       }
                     />

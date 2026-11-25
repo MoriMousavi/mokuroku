@@ -19,10 +19,31 @@ import {
 import { listBookPeople } from "@/lib/people";
 import { findPublisherByName } from "@/lib/publishers";
 
+function resolveBookTitles(input: {
+  title?: string;
+  titleFa?: string;
+  titleEn?: string;
+  titleOriginal?: string;
+}) {
+  const titleFa = (input.titleFa ?? input.title ?? "").trim();
+  const titleEn = (input.titleEn ?? "").trim();
+  const titleOriginal = (input.titleOriginal ?? "").trim();
+  const title = titleFa || titleEn || titleOriginal;
+  return {
+    title,
+    titleFa: titleFa || title,
+    titleEn,
+    titleOriginal,
+  };
+}
+
 export type BookDetail = {
   BookID: string;
   LibraryID: string;
   Title: string;
+  TitleFa: string;
+  TitleEn: string;
+  TitleOriginal: string;
   Author: string;
   Publisher: string;
   Translator: string;
@@ -399,6 +420,9 @@ export async function getBookDetailForUser(
     BookID: book.BookID,
     LibraryID: book.LibraryID,
     Title: book.Title,
+    TitleFa: book.TitleFa || book.Title || "",
+    TitleEn: book.TitleEn ?? "",
+    TitleOriginal: book.TitleOriginal ?? "",
     Author: book.Author,
     Publisher: publisherName,
     Translator: book.Translator ?? "",
@@ -471,6 +495,9 @@ export type UpdateBookFieldsInput = {
   bookID: string;
   actorUserID: string;
   title?: string;
+  titleFa?: string;
+  titleEn?: string;
+  titleOriginal?: string;
   author?: string;
   publisher?: string;
   translator?: string;
@@ -492,15 +519,38 @@ export async function updateBookFields(
   const book = await getOwnedBookForUser(params.actorUserID, params.bookID);
   if (!book) throw new Error("not_found");
 
-  const title =
-    params.title !== undefined ? params.title.trim() : book.Title;
-  if (!title) throw new Error("title_required");
+  const titles = resolveBookTitles({
+    title:
+      params.title !== undefined
+        ? params.title
+        : params.titleFa !== undefined ||
+            params.titleEn !== undefined ||
+            params.titleOriginal !== undefined
+          ? undefined
+          : book.Title,
+    titleFa:
+      params.titleFa !== undefined
+        ? params.titleFa
+        : params.title !== undefined
+          ? params.title
+          : book.TitleFa || book.Title,
+    titleEn:
+      params.titleEn !== undefined ? params.titleEn : book.TitleEn,
+    titleOriginal:
+      params.titleOriginal !== undefined
+        ? params.titleOriginal
+        : book.TitleOriginal,
+  });
+  if (!titles.title) throw new Error("title_required");
 
   const now = new Date().toISOString();
   await db
     .update(books)
     .set({
-      Title: title,
+      Title: titles.title,
+      TitleFa: titles.titleFa,
+      TitleEn: titles.titleEn,
+      TitleOriginal: titles.titleOriginal,
       Author:
         params.author !== undefined
           ? params.author.trim()
@@ -885,6 +935,9 @@ export type CreateBookInput = {
   libraryID: string;
   actorUserID: string;
   title: string;
+  titleFa?: string;
+  titleEn?: string;
+  titleOriginal?: string;
   author?: string;
   publisher?: string;
   translator?: string;
@@ -906,8 +959,8 @@ export type CreateBookInput = {
 };
 
 export async function createBook(input: CreateBookInput): Promise<Book> {
-  const title = input.title.trim();
-  if (!title) throw new Error("title_required");
+  const titles = resolveBookTitles(input);
+  if (!titles.title) throw new Error("title_required");
 
   const now = new Date().toISOString();
   let queuePriority: number | null = null;
@@ -951,7 +1004,10 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
   await db.insert(books).values({
     BookID: bookID,
     LibraryID: input.libraryID,
-    Title: title,
+    Title: titles.title,
+    TitleFa: titles.titleFa,
+    TitleEn: titles.titleEn,
+    TitleOriginal: titles.titleOriginal,
     Author: (input.author ?? "").trim(),
     Publisher: (input.publisher ?? "").trim(),
     Translator: (input.translator ?? "").trim(),

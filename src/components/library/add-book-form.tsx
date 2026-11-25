@@ -51,6 +51,8 @@ type SimilarItem = {
 
 type FormState = {
   title: string;
+  titleEn: string;
+  titleOriginal: string;
   author: string;
   publisher: string;
   translator: string;
@@ -106,6 +108,8 @@ export function AddBookForm({
   const [loadingPlacement, setLoadingPlacement] = useState(false);
   const [form, setForm] = useState<FormState>({
     title: "",
+    titleEn: "",
+    titleOriginal: "",
     author: "",
     publisher: "",
     translator: "",
@@ -330,6 +334,9 @@ export function AddBookForm({
         body: JSON.stringify({
           libraryID,
           title: form.title,
+          titleFa: form.title,
+          titleEn: form.titleEn,
+          titleOriginal: form.titleOriginal,
           author: form.author,
           publisher: form.publisher,
           translator: form.translator,
@@ -455,14 +462,35 @@ export function AddBookForm({
         ) : null}
 
         <div className="add-book__grid">
-          <div className="add-book__field add-book__field--wide">
-            <Label htmlFor="book-title">{messages.bookTitle}</Label>
+          <div className="add-book__field">
+            <Label htmlFor="book-title-fa">{messages.bookTitleFa}</Label>
             <Input
-              id="book-title"
+              id="book-title-fa"
               value={form.title}
               maxLength={300}
               onChange={(e) => patch({ title: e.target.value })}
               autoFocus
+            />
+          </div>
+          <div className="add-book__field">
+            <Label htmlFor="book-title-en">{messages.bookTitleEn}</Label>
+            <Input
+              id="book-title-en"
+              value={form.titleEn}
+              maxLength={300}
+              onChange={(e) => patch({ titleEn: e.target.value })}
+              dir="ltr"
+            />
+          </div>
+          <div className="add-book__field add-book__field--wide">
+            <Label htmlFor="book-title-original">
+              {messages.bookTitleOriginal}
+            </Label>
+            <Input
+              id="book-title-original"
+              value={form.titleOriginal}
+              maxLength={300}
+              onChange={(e) => patch({ titleOriginal: e.target.value })}
             />
           </div>
           <div className="add-book__field">

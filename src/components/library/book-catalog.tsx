@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { BookCountBadge } from "@/components/library/book-count-badge";
 import type { Messages } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -90,9 +91,7 @@ export function BookCatalog({
     <section className="book-catalog" aria-label={messages.catalogTitle}>
       <div className="book-catalog__head">
         <h2 className="book-catalog__title">{messages.catalogTitle}</h2>
-        <span className="shelf-count-tag">
-          {items.length} {messages.shelfBookCount}
-        </span>
+        <BookCountBadge count={items.length} label={messages.shelfBookCount} />
       </div>
 
       <ul className="book-grid">

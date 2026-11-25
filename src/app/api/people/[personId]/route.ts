@@ -9,12 +9,18 @@ type RouteContext = { params: Promise<{ personId: string }> };
 const patchSchema = z
   .object({
     name: z.string().min(1).max(300).optional(),
+    nameFa: z.string().max(300).optional(),
+    nameEn: z.string().max(300).optional(),
+    nameOriginal: z.string().max(300).optional(),
     personKind: z.enum(PERSON_KINDS).optional(),
     notes: z.string().max(2000).optional(),
   })
   .refine(
     (v) =>
       v.name !== undefined ||
+      v.nameFa !== undefined ||
+      v.nameEn !== undefined ||
+      v.nameOriginal !== undefined ||
       v.personKind !== undefined ||
       v.notes !== undefined,
     { message: "empty" },
@@ -45,6 +51,9 @@ export async function PATCH(request: Request, context: RouteContext) {
       ownerUserID: session.user.id,
       personID: personId,
       name: parsed.data.name,
+      nameFa: parsed.data.nameFa,
+      nameEn: parsed.data.nameEn,
+      nameOriginal: parsed.data.nameOriginal,
       personKind: parsed.data.personKind,
       notes: parsed.data.notes,
     });
