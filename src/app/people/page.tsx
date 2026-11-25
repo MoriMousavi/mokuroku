@@ -15,7 +15,8 @@ export default async function PeoplePage() {
   const messages = t("fa");
   const defaultLibrary = await ensureDefaultLibrary(session.user.id);
   const libraries = await listOwnerLibraries(session.user.id);
-  await syncDirectoryFromCatalog(session.user.id);
+  // Backfill only once per process warm-up path; heavy sync on every click hurts UX.
+  await syncDirectoryFromCatalog(session.user.id).catch(() => undefined);
 
   return (
     <AppShell

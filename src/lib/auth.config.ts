@@ -63,8 +63,8 @@ export const authConfig = {
     session({ session, token }) {
       if (session.user) {
         session.user.id = token.sub ?? "";
-        session.user.name = token.name ?? null;
-        session.user.email = token.email ?? null;
+        session.user.name = token.name ?? "";
+        session.user.email = token.email ?? "";
         session.user.mustChangePassword = !!token.mustChangePassword;
       }
       return session;

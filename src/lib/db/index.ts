@@ -14,9 +14,9 @@ function resolveSqlitePath() {
   if (fromEnv && fromEnv.trim().length > 0) {
     return path.isAbsolute(fromEnv)
       ? fromEnv
-      : path.join(process.cwd(), fromEnv);
+      : path.join(/*turbopackIgnore: true*/ process.cwd(), fromEnv);
   }
-  return path.join(process.cwd(), "data", "soroush.dev.sqlite");
+  return path.join(/*turbopackIgnore: true*/ process.cwd(), "data", "soroush.dev.sqlite");
 }
 
 const sqlitePath = resolveSqlitePath();
