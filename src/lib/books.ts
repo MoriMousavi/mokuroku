@@ -107,39 +107,46 @@ export async function ensureSampleBooks(
 
   const now = new Date().toISOString();
   let queueRank = 0;
-  await db.insert(books).values(
-    SAMPLE_BOOKS.map((b, index) => {
-      const shelfID =
-        preferredShelfIDs.length > 0
-          ? preferredShelfIDs[index % preferredShelfIDs.length]!
-          : null;
-      const inQueue = !!b.InQueue;
-      const row = {
-        BookID: randomUUID(),
-        LibraryID: libraryID,
-        Title: b.Title,
-        Author: b.Author,
-        Publisher: "",
-        Translator: "",
-        ISBN: "",
-        PublishYear: "",
-        Language: "fa",
-        EditionNote: "",
-        Description: "",
-        CoverPath: null as string | null,
-        EnrichmentSource: "sample",
-        ShelfID: shelfID,
-        ReadingStatus: b.ReadingStatus ?? "unread",
-        QueuePriority: inQueue ? queueRank++ : null,
-        IsActive: true,
-        CreatedBy: actorUserID,
-        CreatedDateTime: now,
-        ModifiedBy: actorUserID,
-        ModifiedDateTime: now,
-      };
-      return row;
-    }),
-  );
+  const sampleRows = SAMPLE_BOOKS.map((b, index) => {
+    const shelfID =
+      preferredShelfIDs.length > 0
+        ? preferredShelfIDs[index % preferredShelfIDs.length]!
+        : null;
+    const inQueue = !!b.InQueue;
+    return {
+      BookID: randomUUID(),
+      LibraryID: libraryID,
+      Title: b.Title,
+      Author: b.Author,
+      Publisher: "",
+      Translator: "",
+      ISBN: "",
+      PublishYear: "",
+      Language: "fa",
+      EditionNote: "",
+      Description: "",
+      CoverPath: null as string | null,
+      EnrichmentSource: "sample",
+      ShelfID: shelfID,
+      ReadingStatus: b.ReadingStatus ?? "unread",
+      QueuePriority: inQueue ? queueRank++ : null,
+      IsActive: true,
+      CreatedBy: actorUserID,
+      CreatedDateTime: now,
+      ModifiedBy: actorUserID,
+      ModifiedDateTime: now,
+    };
+  });
+  await db.insert(books).values(sampleRows);
+  for (const row of sampleRows) {
+    await syncBookCredits({
+      actorUserID,
+      bookID: row.BookID,
+      author: row.Author,
+      translator: row.Translator,
+      publisher: row.Publisher,
+    });
+  }
 }
 
 export type BookSearchHit = {
