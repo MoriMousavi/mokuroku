@@ -222,6 +222,8 @@ export const en = {
   bookCoverPrice: "Cover price",
   bookPurchasePrice: "Purchase price",
   bookCurrency: "Currency",
+  bookCurrencyRial: "rial",
+  bookCurrencyToman: "toman",
   bookFormat: "Format",
   bookBinding: "Binding",
   bookTrimSize: "Trim size",

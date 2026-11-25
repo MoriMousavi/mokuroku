@@ -3233,6 +3233,31 @@ button.shelf-book.shelf-book--spine {
   grid-column: 1 / -1;
 }
 
+.add-book__money-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.add-book__money-row .ui-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.add-book__money-unit {
+  flex: 0 0 auto;
+  font-size: var(--text-secondary);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-muted-foreground);
+}
+
+.add-book__money-hint {
+  margin: 0.15rem 0 0;
+  font-size: 0.78rem;
+  line-height: 1.55;
+  color: var(--color-muted-foreground);
+}
+
 .add-book__textarea {
   width: 100%;
   border-radius: var(--radius);

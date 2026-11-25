@@ -222,6 +222,8 @@ export const fa = {
   bookCoverPrice: "قیمت روی جلد",
   bookPurchasePrice: "قیمت خرید",
   bookCurrency: "واحد پول",
+  bookCurrencyRial: "ریال",
+  bookCurrencyToman: "تومان",
   bookFormat: "قالب کتاب",
   bookBinding: "نوع جلد",
   bookTrimSize: "قطع کتاب",

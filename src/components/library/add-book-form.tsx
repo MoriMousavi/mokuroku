@@ -24,7 +24,11 @@ import {
 import { compareIsoDates } from "@/lib/dates/jalali";
 import type { Messages } from "@/lib/i18n";
 import { DEFAULT_LANGUAGE_CODE } from "@/lib/languages";
-import { formatMoneyAmount, parseMoneyAmount } from "@/lib/money";
+import {
+  formatMoneyAmount,
+  formatRialTomanHint,
+  parseMoneyAmount,
+} from "@/lib/money";
 import { workKindLabel } from "@/lib/work-kind-labels";
 import { cn } from "@/lib/utils";
 
@@ -1292,41 +1296,71 @@ export function AddBookForm({
                   <Label htmlFor="book-cover-price">
                     {messages.bookCoverPrice}
                   </Label>
-                  <Input
-                    id="book-cover-price"
-                    value={form.coverPriceText}
-                    inputMode="numeric"
-                    dir="ltr"
-                    onChange={(e) =>
-                      patch({ coverPriceText: e.target.value })
-                    }
-                    onBlur={() =>
-                      patch({
-                        coverPriceText: moneyDisplay(form.coverPriceText),
-                      })
-                    }
-                  />
+                  <div className="add-book__money-row">
+                    <Input
+                      id="book-cover-price"
+                      value={form.coverPriceText}
+                      inputMode="numeric"
+                      dir="ltr"
+                      onChange={(e) =>
+                        patch({ coverPriceText: e.target.value })
+                      }
+                      onBlur={() =>
+                        patch({
+                          coverPriceText: moneyDisplay(form.coverPriceText),
+                        })
+                      }
+                    />
+                    <span className="add-book__money-unit" aria-hidden>
+                      {messages.bookCurrencyRial}
+                    </span>
+                  </div>
+                  {(() => {
+                    const hint = formatRialTomanHint(
+                      parseMoneyAmount(form.coverPriceText),
+                    );
+                    return hint ? (
+                      <p className="add-book__money-hint" dir="rtl">
+                        {hint}
+                      </p>
+                    ) : null;
+                  })()}
                 </div>
                 <div className="add-book__field">
                   <Label htmlFor="book-buy-price">
                     {messages.bookPurchasePrice}
                   </Label>
-                  <Input
-                    id="book-buy-price"
-                    value={form.purchasePriceText}
-                    inputMode="numeric"
-                    dir="ltr"
-                    onChange={(e) =>
-                      patch({ purchasePriceText: e.target.value })
-                    }
-                    onBlur={() =>
-                      patch({
-                        purchasePriceText: moneyDisplay(
-                          form.purchasePriceText,
-                        ),
-                      })
-                    }
-                  />
+                  <div className="add-book__money-row">
+                    <Input
+                      id="book-buy-price"
+                      value={form.purchasePriceText}
+                      inputMode="numeric"
+                      dir="ltr"
+                      onChange={(e) =>
+                        patch({ purchasePriceText: e.target.value })
+                      }
+                      onBlur={() =>
+                        patch({
+                          purchasePriceText: moneyDisplay(
+                            form.purchasePriceText,
+                          ),
+                        })
+                      }
+                    />
+                    <span className="add-book__money-unit" aria-hidden>
+                      {messages.bookCurrencyRial}
+                    </span>
+                  </div>
+                  {(() => {
+                    const hint = formatRialTomanHint(
+                      parseMoneyAmount(form.purchasePriceText),
+                    );
+                    return hint ? (
+                      <p className="add-book__money-hint" dir="rtl">
+                        {hint}
+                      </p>
+                    ) : null;
+                  })()}
                 </div>
                 <div className="add-book__field">
                   <Label>{messages.bookAcquiredDate}</Label>
