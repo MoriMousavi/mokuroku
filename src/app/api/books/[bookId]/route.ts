@@ -9,7 +9,8 @@ import {
   updateBookReading,
   updateBookShelf,
 } from "@/lib/books";
-import { BOOK_READING_STATUSES, BOOK_WORK_KINDS } from "@/lib/db/schema";
+import { bookFieldsSchema } from "@/lib/book-payload";
+import { BOOK_READING_STATUSES } from "@/lib/db/schema";
 import {
   removeBookPlacement,
   upsertBookPlacement,
@@ -20,12 +21,11 @@ type RouteContext = { params: Promise<{ bookId: string }> };
 const queueAction = z.enum(["add", "remove", "up", "down"]);
 const purchaseQueueAction = z.enum(["add", "remove", "up", "down", "bought"]);
 
-const bodySchema = z
-  .object({
+const bodySchema = bookFieldsSchema
+  .extend({
     readingStatus: z.enum(BOOK_READING_STATUSES).optional(),
     queue: queueAction.optional(),
     purchaseQueue: purchaseQueueAction.optional(),
-    userRating: z.union([z.number().int().min(1).max(5), z.null()]).optional(),
     shelfID: z.union([z.string().uuid(), z.null()]).optional(),
     placement: z
       .object({
@@ -34,54 +34,13 @@ const bodySchema = z
       })
       .optional(),
     removePlacementLibraryID: z.string().uuid().optional(),
-    title: z.string().min(1).max(300).optional(),
-    titleFa: z.string().max(300).optional(),
-    titleEn: z.string().max(300).optional(),
-    titleOriginal: z.string().max(300).optional(),
-    author: z.string().max(300).optional(),
-    publisher: z.string().max(300).optional(),
-    translator: z.string().max(300).optional(),
-    isbn: z.string().max(40).optional(),
-    publishYear: z.string().max(20).optional(),
-    language: z.string().max(20).optional(),
-    originalLanguage: z.string().max(20).optional(),
-    sourceLanguage: z.string().max(20).optional(),
-    isTranslation: z.boolean().optional(),
-    editionNote: z.string().max(300).optional(),
-    description: z.string().max(8000).optional(),
-    workKind: z.enum(BOOK_WORK_KINDS).optional(),
-    characters: z.string().max(8000).optional(),
-    plotSummary: z.string().max(8000).optional(),
-    readerTakeaways: z.string().max(8000).optional(),
   })
   .refine(
     (v) =>
-      v.readingStatus !== undefined ||
-      v.queue !== undefined ||
-      v.purchaseQueue !== undefined ||
-      v.shelfID !== undefined ||
-      v.placement !== undefined ||
-      v.removePlacementLibraryID !== undefined ||
-      v.title !== undefined ||
-      v.titleFa !== undefined ||
-      v.titleEn !== undefined ||
-      v.titleOriginal !== undefined ||
-      v.author !== undefined ||
-      v.publisher !== undefined ||
-      v.translator !== undefined ||
-      v.isbn !== undefined ||
-      v.publishYear !== undefined ||
-      v.language !== undefined ||
-      v.originalLanguage !== undefined ||
-      v.sourceLanguage !== undefined ||
-      v.isTranslation !== undefined ||
-      v.editionNote !== undefined ||
-      v.description !== undefined ||
-      v.workKind !== undefined ||
-      v.characters !== undefined ||
-      v.plotSummary !== undefined ||
-      v.readerTakeaways !== undefined ||
-      v.userRating !== undefined,
+      Object.entries(v).some(
+        ([key, val]) =>
+          key !== undefined && val !== undefined && key.length > 0,
+      ),
     { message: "empty" },
   );
 
@@ -176,28 +135,57 @@ export async function PATCH(request: Request, context: RouteContext) {
       return NextResponse.json({ ok: true, book });
     }
 
-    const hasFields =
-      data.title !== undefined ||
-      data.author !== undefined ||
-      data.publisher !== undefined ||
-      data.translator !== undefined ||
-      data.titleFa !== undefined ||
-      data.titleEn !== undefined ||
-      data.titleOriginal !== undefined ||
-      data.isbn !== undefined ||
-      data.publishYear !== undefined ||
-      data.language !== undefined ||
-      data.originalLanguage !== undefined ||
-      data.sourceLanguage !== undefined ||
-      data.isTranslation !== undefined ||
-      data.editionNote !== undefined ||
-      data.description !== undefined ||
-      data.workKind !== undefined ||
-      data.characters !== undefined ||
-      data.plotSummary !== undefined ||
-      data.readerTakeaways !== undefined ||
-      data.readingStatus !== undefined ||
-      data.userRating !== undefined;
+    const fieldKeys = [
+      "title",
+      "titleFa",
+      "titleEn",
+      "titleOriginal",
+      "author",
+      "publisher",
+      "translator",
+      "isbn",
+      "publishYear",
+      "language",
+      "originalLanguage",
+      "sourceLanguage",
+      "isTranslation",
+      "editionNote",
+      "description",
+      "workKind",
+      "primaryCategory",
+      "genres",
+      "topics",
+      "keywords",
+      "printRun",
+      "editionNumber",
+      "volumeNumber",
+      "totalVolumes",
+      "coverPriceAmount",
+      "coverPriceCurrency",
+      "bookFormat",
+      "bindingType",
+      "trimSize",
+      "pageCount",
+      "acquiredDate",
+      "purchasePriceAmount",
+      "purchasePriceCurrency",
+      "storageLocation",
+      "physicalCondition",
+      "personalNote",
+      "readingStartedAt",
+      "readingFinishedAt",
+      "readingProgressPercent",
+      "readingNotes",
+      "quotes",
+      "characters",
+      "plotSummary",
+      "readerTakeaways",
+      "readingStatus",
+      "userRating",
+      "workID",
+    ] as const;
+
+    const hasFields = fieldKeys.some((k) => data[k] !== undefined);
 
     if (hasFields && data.queue === undefined) {
       const book = await updateBookFields({
@@ -219,11 +207,37 @@ export async function PATCH(request: Request, context: RouteContext) {
         editionNote: data.editionNote,
         description: data.description,
         workKind: data.workKind,
+        primaryCategory: data.primaryCategory,
+        genres: data.genres,
+        topics: data.topics,
+        keywords: data.keywords,
+        printRun: data.printRun,
+        editionNumber: data.editionNumber,
+        volumeNumber: data.volumeNumber,
+        totalVolumes: data.totalVolumes,
+        coverPriceAmount: data.coverPriceAmount,
+        coverPriceCurrency: data.coverPriceCurrency,
+        bookFormat: data.bookFormat,
+        bindingType: data.bindingType,
+        trimSize: data.trimSize,
+        pageCount: data.pageCount,
+        acquiredDate: data.acquiredDate,
+        purchasePriceAmount: data.purchasePriceAmount,
+        purchasePriceCurrency: data.purchasePriceCurrency,
+        storageLocation: data.storageLocation,
+        physicalCondition: data.physicalCondition,
+        personalNote: data.personalNote,
+        readingStartedAt: data.readingStartedAt,
+        readingFinishedAt: data.readingFinishedAt,
+        readingProgressPercent: data.readingProgressPercent,
+        readingNotes: data.readingNotes,
+        quotes: data.quotes,
         characters: data.characters,
         plotSummary: data.plotSummary,
         readerTakeaways: data.readerTakeaways,
         readingStatus: data.readingStatus,
         userRating: data.userRating,
+        workID: data.workID,
       });
       return NextResponse.json({ ok: true, book });
     }
@@ -247,7 +261,11 @@ export async function PATCH(request: Request, context: RouteContext) {
     if (message === "invalid_shelf" || message === "invalid_library") {
       return NextResponse.json({ error: message }, { status: 400 });
     }
-    if (message === "title_required") {
+    if (
+      message === "title_required" ||
+      message === "author_required" ||
+      message === "invalid_reading_dates"
+    ) {
       return NextResponse.json({ error: message }, { status: 400 });
     }
     console.error(err);

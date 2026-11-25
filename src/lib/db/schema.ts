@@ -82,30 +82,63 @@ export const shelves = sqliteTable("Shelves", {
   ModifiedDateTime: text("ModifiedDateTime").notNull(),
 });
 
-export const BOOK_READING_STATUSES = ["unread", "reading", "read"] as const;
+/**
+ * Reading status values — keep in sync with READING_STATUSES in book-catalogs.
+ * `abandoned` = نیمه‌تمام.
+ */
+export const BOOK_READING_STATUSES = [
+  "unread",
+  "reading",
+  "read",
+  "abandoned",
+] as const;
 export type BookReadingStatus = (typeof BOOK_READING_STATUSES)[number];
 
+/**
+ * Book type / WorkKind values — keep in sync with BOOK_TYPES in book-catalogs.
+ * Legacy poetry/play/screenplay/essay retained for older rows.
+ */
 export const BOOK_WORK_KINDS = [
+  "general",
   "novel",
+  "short_stories",
+  "poetry_divan",
+  "reference",
+  "textbook",
+  "specialized",
+  "fine",
+  "manuscript",
+  "other",
   "poetry",
   "play",
   "screenplay",
   "essay",
-  "other",
 ] as const;
 export type BookWorkKind = (typeof BOOK_WORK_KINDS)[number];
 
-/** Lightweight book catalog (Edition/Copy split later). */
+/**
+ * Books row = owned edition (UserBook) with denormalized Work + Edition fields.
+ * Logical layers:
+ * - Work: Title*, Author, TitleOriginal, WorkKind, OriginalLanguage, PrimaryCategory, Genres/Topics/Keywords
+ * - Edition: Publisher, Translator, ISBN, PublishYear, languages, format/physical, cover price
+ * - UserBook: acquisition, purchase price, storage, condition, personal note
+ * - Reading: denormalized active record; full history in ReadingRecords
+ */
 export const books = sqliteTable("Books", {
   BookID: text("BookID").primaryKey(),
   LibraryID: text("LibraryID")
     .notNull()
     .references(() => libraries.LibraryID),
+  /**
+   * Shared identity for multiple editions of the same work.
+   * Defaults to BookID when the book is the first/only edition.
+   */
+  WorkID: text("WorkID").notNull().default(""),
   Title: text("Title").notNull(),
   /** Persian display title (mirrors Title when set). */
   TitleFa: text("TitleFa").notNull().default(""),
   TitleEn: text("TitleEn").notNull().default(""),
-  /** Original-language title (e.g. Russian). */
+  /** Original-language title of the work (عنوان اصلی اثر). */
   TitleOriginal: text("TitleOriginal").notNull().default(""),
   Author: text("Author").notNull().default(""),
   Publisher: text("Publisher").notNull().default(""),
@@ -127,7 +160,43 @@ export const books = sqliteTable("Books", {
     .default(false),
   EditionNote: text("EditionNote").notNull().default(""),
   Description: text("Description").notNull().default(""),
-  WorkKind: text("WorkKind").notNull().default("other"),
+  WorkKind: text("WorkKind").notNull().default("general"),
+  /** Primary category (دسته‌بندی اصلی). */
+  PrimaryCategory: text("PrimaryCategory").notNull().default(""),
+  /** JSON string array of genre values. */
+  GenresJson: text("GenresJson").notNull().default("[]"),
+  /** JSON string array of free-form topics. */
+  TopicsJson: text("TopicsJson").notNull().default("[]"),
+  /** JSON string array of free-form keywords. */
+  KeywordsJson: text("KeywordsJson").notNull().default("[]"),
+  /** Print run / نوبت چاپ. */
+  PrintRun: text("PrintRun").notNull().default(""),
+  /** Edition number / شماره ویرایش. */
+  EditionNumber: text("EditionNumber").notNull().default(""),
+  VolumeNumber: text("VolumeNumber").notNull().default(""),
+  TotalVolumes: text("TotalVolumes").notNull().default(""),
+  /** Cover list price (numeric minor units / whole IRR). */
+  CoverPriceAmount: integer("CoverPriceAmount"),
+  CoverPriceCurrency: text("CoverPriceCurrency").notNull().default("IRR"),
+  /** Format: print | ebook | audiobook. */
+  BookFormat: text("BookFormat").notNull().default("print"),
+  /** Binding: paperback | hardcover. */
+  BindingType: text("BindingType").notNull().default("paperback"),
+  TrimSize: text("TrimSize").notNull().default(""),
+  PageCount: integer("PageCount"),
+  /** Acquisition date ISO `YYYY-MM-DD`. */
+  AcquiredDate: text("AcquiredDate").notNull().default(""),
+  PurchasePriceAmount: integer("PurchasePriceAmount"),
+  PurchasePriceCurrency: text("PurchasePriceCurrency").notNull().default("IRR"),
+  StorageLocation: text("StorageLocation").notNull().default(""),
+  PhysicalCondition: text("PhysicalCondition").notNull().default(""),
+  PersonalNote: text("PersonalNote").notNull().default(""),
+  /** Active reading window — ISO dates, independent of CreatedDateTime. */
+  ReadingStartedAt: text("ReadingStartedAt").notNull().default(""),
+  ReadingFinishedAt: text("ReadingFinishedAt").notNull().default(""),
+  ReadingProgressPercent: integer("ReadingProgressPercent").notNull().default(0),
+  ReadingNotes: text("ReadingNotes").notNull().default(""),
+  Quotes: text("Quotes").notNull().default(""),
   Characters: text("Characters").notNull().default(""),
   PlotSummary: text("PlotSummary").notNull().default(""),
   ReaderTakeaways: text("ReaderTakeaways").notNull().default(""),
@@ -143,6 +212,29 @@ export const books = sqliteTable("Books", {
   PurchaseQueuePriority: integer("PurchaseQueuePriority"),
   /** When set, book left the purchase queue as bought. */
   PurchasedDateTime: text("PurchasedDateTime"),
+  IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
+/**
+ * Historical reading sessions for a book.
+ * UI currently edits the active (IsActive=1) row; multiple rows are supported.
+ */
+export const readingRecords = sqliteTable("ReadingRecords", {
+  ReadingRecordID: text("ReadingRecordID").primaryKey(),
+  BookID: text("BookID")
+    .notNull()
+    .references(() => books.BookID),
+  Status: text("Status").notNull().default("unread"),
+  StartedAt: text("StartedAt").notNull().default(""),
+  FinishedAt: text("FinishedAt").notNull().default(""),
+  ProgressPercent: integer("ProgressPercent").notNull().default(0),
+  Rating: integer("Rating"),
+  Notes: text("Notes").notNull().default(""),
+  Quotes: text("Quotes").notNull().default(""),
   IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
@@ -310,6 +402,8 @@ export type Shelf = typeof shelves.$inferSelect;
 export type NewShelf = typeof shelves.$inferInsert;
 export type Book = typeof books.$inferSelect;
 export type NewBook = typeof books.$inferInsert;
+export type ReadingRecord = typeof readingRecords.$inferSelect;
+export type NewReadingRecord = typeof readingRecords.$inferInsert;
 export type Person = typeof people.$inferSelect;
 export type Publisher = typeof publishers.$inferSelect;
 export type BookList = typeof bookLists.$inferSelect;

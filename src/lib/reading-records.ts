@@ -1,0 +1,147 @@
+import { randomUUID } from "node:crypto";
+import { and, eq } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { readingRecords } from "@/lib/db/schema";
+import { compareIsoDates } from "@/lib/dates/jalali";
+
+export type ActiveReadingInput = {
+  bookID: string;
+  actorUserID: string;
+  status: string;
+  startedAt?: string;
+  finishedAt?: string;
+  progressPercent?: number;
+  rating?: number | null;
+  notes?: string;
+  quotes?: string;
+};
+
+function normalizeProgress(value: number | undefined): number {
+  if (value === undefined || !Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(100, Math.round(value)));
+}
+
+/** Validate start/end ISO dates; throws `invalid_reading_dates` if end < start. */
+export function assertReadingDates(
+  startedAt: string,
+  finishedAt: string,
+): void {
+  if (startedAt && finishedAt && compareIsoDates(finishedAt, startedAt) < 0) {
+    throw new Error("invalid_reading_dates");
+  }
+}
+
+/**
+ * Upsert the active ReadingRecord for a book and return the payload
+ * that should be mirrored onto the Books denormalized columns.
+ */
+export async function upsertActiveReadingRecord(
+  input: ActiveReadingInput,
+): Promise<{
+  ReadingStatus: string;
+  ReadingStartedAt: string;
+  ReadingFinishedAt: string;
+  ReadingProgressPercent: number;
+  UserRating: number | null;
+  ReadingNotes: string;
+  Quotes: string;
+}> {
+  const startedAt = (input.startedAt ?? "").trim().slice(0, 10);
+  const finishedAt = (input.finishedAt ?? "").trim().slice(0, 10);
+  assertReadingDates(startedAt, finishedAt);
+
+  let status = input.status || "unread";
+  if (status === "unread") {
+    // Keep dates empty for unread unless user somehow sent them — clear.
+  }
+  // Auto-mark read when a finish date is present (user can override status later).
+  if (finishedAt && status !== "abandoned" && status !== "read") {
+    status = "read";
+  }
+
+  const progress =
+    status === "read"
+      ? 100
+      : status === "unread"
+        ? 0
+        : normalizeProgress(input.progressPercent);
+
+  let rating: number | null = null;
+  if (input.rating === null) rating = null;
+  else if (input.rating !== undefined) {
+    const n = Math.round(input.rating);
+    rating = n >= 1 && n <= 5 ? n : null;
+  }
+
+  const notes = (input.notes ?? "").trim();
+  const quotes = (input.quotes ?? "").trim();
+  const now = new Date().toISOString();
+
+  const existing = await db
+    .select()
+    .from(readingRecords)
+    .where(
+      and(
+        eq(readingRecords.BookID, input.bookID),
+        eq(readingRecords.IsActive, true),
+      ),
+    )
+    .limit(1)
+    .then((rows) => rows[0]);
+
+  if (existing) {
+    await db
+      .update(readingRecords)
+      .set({
+        Status: status,
+        StartedAt: status === "unread" ? "" : startedAt,
+        FinishedAt:
+          status === "unread" || status === "reading" ? (finishedAt || "") : finishedAt,
+        ProgressPercent: progress,
+        Rating: rating !== undefined ? rating : existing.Rating,
+        Notes: notes,
+        Quotes: quotes,
+        ModifiedBy: input.actorUserID,
+        ModifiedDateTime: now,
+      })
+      .where(eq(readingRecords.ReadingRecordID, existing.ReadingRecordID));
+  } else {
+    await db.insert(readingRecords).values({
+      ReadingRecordID: randomUUID(),
+      BookID: input.bookID,
+      Status: status,
+      StartedAt: status === "unread" ? "" : startedAt,
+      FinishedAt:
+        status === "unread" || status === "reading"
+          ? finishedAt || ""
+          : finishedAt,
+      ProgressPercent: progress,
+      Rating: rating,
+      Notes: notes,
+      Quotes: quotes,
+      IsActive: true,
+      CreatedBy: input.actorUserID,
+      CreatedDateTime: now,
+      ModifiedBy: input.actorUserID,
+      ModifiedDateTime: now,
+    });
+  }
+
+  const startedOut = status === "unread" ? "" : startedAt;
+  const finishedOut =
+    status === "unread"
+      ? ""
+      : status === "reading"
+        ? finishedAt || ""
+        : finishedAt;
+
+  return {
+    ReadingStatus: status,
+    ReadingStartedAt: startedOut,
+    ReadingFinishedAt: finishedOut,
+    ReadingProgressPercent: progress,
+    UserRating: rating,
+    ReadingNotes: notes,
+    Quotes: quotes,
+  };
+}

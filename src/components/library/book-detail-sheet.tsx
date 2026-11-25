@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BookLanguageFields } from "@/components/library/book-language-fields";
-import { BOOK_WORK_KINDS } from "@/lib/db/schema";
+import { JalaliDatePicker } from "@/components/ui/jalali-date-picker";
+import { BOOK_TYPES, READING_STATUSES } from "@/lib/catalogs/book-catalogs";
+import { compareIsoDates } from "@/lib/dates/jalali";
 import type { Messages } from "@/lib/i18n";
 import { DEFAULT_LANGUAGE_CODE } from "@/lib/languages";
 import type { BookPlacementView } from "@/lib/placements";
@@ -23,6 +25,7 @@ export type BookPersonChip = {
 export type BookDetailView = {
   BookID: string;
   LibraryID: string;
+  WorkID?: string;
   Title: string;
   TitleFa?: string;
   TitleEn?: string;
@@ -39,6 +42,31 @@ export type BookDetailView = {
   EditionNote: string;
   Description: string;
   WorkKind: string;
+  PrimaryCategory?: string;
+  Genres?: string[];
+  Topics?: string[];
+  Keywords?: string[];
+  PrintRun?: string;
+  EditionNumber?: string;
+  VolumeNumber?: string;
+  TotalVolumes?: string;
+  CoverPriceAmount?: number | null;
+  CoverPriceCurrency?: string;
+  BookFormat?: string;
+  BindingType?: string;
+  TrimSize?: string;
+  PageCount?: number | null;
+  AcquiredDate?: string;
+  PurchasePriceAmount?: number | null;
+  PurchasePriceCurrency?: string;
+  StorageLocation?: string;
+  PhysicalCondition?: string;
+  PersonalNote?: string;
+  ReadingStartedAt?: string;
+  ReadingFinishedAt?: string;
+  ReadingProgressPercent?: number;
+  ReadingNotes?: string;
+  Quotes?: string;
   Characters: string;
   PlotSummary: string;
   ReaderTakeaways: string;
@@ -93,7 +121,12 @@ type BibForm = {
 };
 
 type ReadingForm = {
-  readingStatus: "unread" | "reading" | "read";
+  readingStatus: "unread" | "reading" | "read" | "abandoned";
+  readingStartedAt: string;
+  readingFinishedAt: string;
+  readingProgressPercent: number;
+  readingNotes: string;
+  quotes: string;
   userRating: number | null;
   charactersEnabled: boolean;
   characters: string;
@@ -104,6 +137,7 @@ type ReadingForm = {
 function statusLabel(status: string, messages: Messages) {
   if (status === "read") return messages.readingStatusRead;
   if (status === "reading") return messages.readingStatusReading;
+  if (status === "abandoned") return messages.readingStatusAbandoned;
   return messages.readingStatusUnread;
 }
 
@@ -148,12 +182,19 @@ function toBibForm(book: BookDetailView): BibForm {
 
 function toReadingForm(book: BookDetailView): ReadingForm {
   const status =
-    book.ReadingStatus === "read" || book.ReadingStatus === "reading"
+    book.ReadingStatus === "read" ||
+    book.ReadingStatus === "reading" ||
+    book.ReadingStatus === "abandoned"
       ? book.ReadingStatus
       : "unread";
   const characters = book.Characters ?? "";
   return {
     readingStatus: status,
+    readingStartedAt: book.ReadingStartedAt ?? "",
+    readingFinishedAt: book.ReadingFinishedAt ?? "",
+    readingProgressPercent: book.ReadingProgressPercent ?? 0,
+    readingNotes: book.ReadingNotes ?? "",
+    quotes: book.Quotes ?? "",
     userRating: book.UserRating ?? null,
     charactersEnabled: characters.trim().length > 0,
     characters,
@@ -483,6 +524,10 @@ export function BookDetailSheet({
       setBibError(messages.bookTitleRequired);
       return;
     }
+    if (!bibForm.author.trim()) {
+      setBibError(messages.bookAuthorRequired);
+      return;
+    }
     setSavingBib(true);
     setBibError(null);
     try {
@@ -501,7 +546,9 @@ export function BookDetailSheet({
             ? bibForm.contentLanguage
             : bibForm.originalLanguage,
           originalLanguage: bibForm.originalLanguage,
-          sourceLanguage: bibForm.sourceLanguage,
+          sourceLanguage: bibForm.isTranslation
+            ? bibForm.sourceLanguage
+            : "",
           isTranslation: bibForm.isTranslation,
           publishYear: bibForm.publishYear,
           isbn: bibForm.isbn,
@@ -515,7 +562,11 @@ export function BookDetailSheet({
         error?: string;
       };
       if (!res.ok || !data.book) {
-        setBibError(messages.bookEditError);
+        setBibError(
+          data.error === "author_required"
+            ? messages.bookAuthorRequired
+            : messages.bookEditError,
+        );
         return;
       }
       applyBook(data.book);
@@ -528,6 +579,17 @@ export function BookDetailSheet({
 
   async function saveReading() {
     if (!book || !readingForm) return;
+    if (
+      readingForm.readingStartedAt &&
+      readingForm.readingFinishedAt &&
+      compareIsoDates(
+        readingForm.readingFinishedAt,
+        readingForm.readingStartedAt,
+      ) < 0
+    ) {
+      setReadingError(messages.bookDatesInvalid);
+      return;
+    }
     setSavingReading(true);
     setReadingError(null);
     try {
@@ -536,6 +598,17 @@ export function BookDetailSheet({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           readingStatus: readingForm.readingStatus,
+          readingStartedAt:
+            readingForm.readingStatus === "unread"
+              ? ""
+              : readingForm.readingStartedAt,
+          readingFinishedAt:
+            readingForm.readingStatus === "unread"
+              ? ""
+              : readingForm.readingFinishedAt,
+          readingProgressPercent: readingForm.readingProgressPercent,
+          readingNotes: readingForm.readingNotes,
+          quotes: readingForm.quotes,
           userRating: readingForm.userRating,
           characters: readingForm.charactersEnabled
             ? readingForm.characters
@@ -544,9 +617,16 @@ export function BookDetailSheet({
           readerTakeaways: readingForm.readerTakeaways,
         }),
       });
-      const data = (await res.json()) as { book?: BookDetailView };
+      const data = (await res.json()) as {
+        book?: BookDetailView;
+        error?: string;
+      };
       if (!res.ok || !data.book) {
-        setReadingError(messages.bookEditError);
+        setReadingError(
+          data.error === "invalid_reading_dates"
+            ? messages.bookDatesInvalid
+            : messages.bookEditError,
+        );
         return;
       }
       applyBook(data.book);
@@ -909,9 +989,17 @@ export function BookDetailSheet({
                         )
                       }
                     >
-                      {BOOK_WORK_KINDS.map((kind) => (
-                        <option key={kind} value={kind}>
-                          {workKindLabel(kind, messages)}
+                      {BOOK_TYPES.filter(
+                        (o) =>
+                          ![
+                            "poetry",
+                            "play",
+                            "screenplay",
+                            "essay",
+                          ].includes(o.value),
+                      ).map((kind) => (
+                        <option key={kind.value} value={kind.value}>
+                          {workKindLabel(kind.value, messages)}
                         </option>
                       ))}
                     </select>
@@ -974,14 +1062,109 @@ export function BookDetailSheet({
                         )
                       }
                     >
-                      <option value="unread">
-                        {messages.readingStatusUnread}
-                      </option>
-                      <option value="reading">
-                        {messages.readingStatusReading}
-                      </option>
-                      <option value="read">{messages.readingStatusRead}</option>
+                      {READING_STATUSES.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.labelFa}
+                        </option>
+                      ))}
                     </select>
+                  </div>
+                  {readingForm.readingStatus !== "unread" ? (
+                    <div className="book-sheet__edit-row">
+                      <Label>{messages.bookReadingStartedAt}</Label>
+                      <JalaliDatePicker
+                        value={readingForm.readingStartedAt}
+                        onChange={(readingStartedAt) =>
+                          setReadingForm((f) =>
+                            f ? { ...f, readingStartedAt } : f,
+                          )
+                        }
+                        placeholder={messages.bookDatePlaceholder}
+                        clearLabel={messages.bookDateClear}
+                      />
+                    </div>
+                  ) : null}
+                  {readingForm.readingStatus === "read" ||
+                  readingForm.readingStatus === "abandoned" ||
+                  readingForm.readingStatus === "reading" ? (
+                    <div className="book-sheet__edit-row">
+                      <Label>{messages.bookReadingFinishedAt}</Label>
+                      <JalaliDatePicker
+                        value={readingForm.readingFinishedAt}
+                        onChange={(readingFinishedAt) =>
+                          setReadingForm((f) =>
+                            f
+                              ? {
+                                  ...f,
+                                  readingFinishedAt,
+                                  readingStatus:
+                                    readingFinishedAt &&
+                                    f.readingStatus !== "abandoned"
+                                      ? "read"
+                                      : f.readingStatus,
+                                  readingProgressPercent:
+                                    readingFinishedAt &&
+                                    f.readingStatus !== "abandoned"
+                                      ? 100
+                                      : f.readingProgressPercent,
+                                }
+                              : f,
+                          )
+                        }
+                        placeholder={messages.bookDatePlaceholder}
+                        clearLabel={messages.bookDateClear}
+                      />
+                    </div>
+                  ) : null}
+                  <div className="book-sheet__edit-row">
+                    <Label>{messages.bookReadingProgress}</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={100}
+                      dir="ltr"
+                      value={readingForm.readingProgressPercent}
+                      disabled={readingForm.readingStatus === "unread"}
+                      onChange={(e) =>
+                        setReadingForm((f) =>
+                          f
+                            ? {
+                                ...f,
+                                readingProgressPercent: Math.max(
+                                  0,
+                                  Math.min(100, Number(e.target.value) || 0),
+                                ),
+                              }
+                            : f,
+                        )
+                      }
+                    />
+                  </div>
+                  <div className="book-sheet__edit-row">
+                    <Label>{messages.bookReadingNotes}</Label>
+                    <textarea
+                      className="book-sheet__textarea"
+                      rows={3}
+                      value={readingForm.readingNotes}
+                      onChange={(e) =>
+                        setReadingForm((f) =>
+                          f ? { ...f, readingNotes: e.target.value } : f,
+                        )
+                      }
+                    />
+                  </div>
+                  <div className="book-sheet__edit-row">
+                    <Label>{messages.bookQuotes}</Label>
+                    <textarea
+                      className="book-sheet__textarea"
+                      rows={3}
+                      value={readingForm.quotes}
+                      onChange={(e) =>
+                        setReadingForm((f) =>
+                          f ? { ...f, quotes: e.target.value } : f,
+                        )
+                      }
+                    />
                   </div>
                   <label className="book-sheet__queue-toggle">
                     <input

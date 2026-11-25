@@ -19,6 +19,7 @@ export type QueueItem = {
 function statusLabel(status: string, messages: Messages) {
   if (status === "read") return messages.readingStatusRead;
   if (status === "reading") return messages.readingStatusReading;
+  if (status === "abandoned") return messages.readingStatusAbandoned;
   return messages.readingStatusUnread;
 }
 

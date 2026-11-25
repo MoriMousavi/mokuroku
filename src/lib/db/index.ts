@@ -124,6 +124,32 @@ const bookAlters = [
   `ALTER TABLE Books ADD COLUMN OriginalLanguage TEXT NOT NULL DEFAULT 'fa'`,
   `ALTER TABLE Books ADD COLUMN SourceLanguage TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE Books ADD COLUMN IsTranslation INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE Books ADD COLUMN WorkID TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN PrimaryCategory TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN GenresJson TEXT NOT NULL DEFAULT '[]'`,
+  `ALTER TABLE Books ADD COLUMN TopicsJson TEXT NOT NULL DEFAULT '[]'`,
+  `ALTER TABLE Books ADD COLUMN KeywordsJson TEXT NOT NULL DEFAULT '[]'`,
+  `ALTER TABLE Books ADD COLUMN PrintRun TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN EditionNumber TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN VolumeNumber TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN TotalVolumes TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN CoverPriceAmount INTEGER`,
+  `ALTER TABLE Books ADD COLUMN CoverPriceCurrency TEXT NOT NULL DEFAULT 'IRR'`,
+  `ALTER TABLE Books ADD COLUMN BookFormat TEXT NOT NULL DEFAULT 'print'`,
+  `ALTER TABLE Books ADD COLUMN BindingType TEXT NOT NULL DEFAULT 'paperback'`,
+  `ALTER TABLE Books ADD COLUMN TrimSize TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN PageCount INTEGER`,
+  `ALTER TABLE Books ADD COLUMN AcquiredDate TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN PurchasePriceAmount INTEGER`,
+  `ALTER TABLE Books ADD COLUMN PurchasePriceCurrency TEXT NOT NULL DEFAULT 'IRR'`,
+  `ALTER TABLE Books ADD COLUMN StorageLocation TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN PhysicalCondition TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN PersonalNote TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN ReadingStartedAt TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN ReadingFinishedAt TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN ReadingProgressPercent INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE Books ADD COLUMN ReadingNotes TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN Quotes TEXT NOT NULL DEFAULT ''`,
 ];
 for (const stmt of bookAlters) {
   try {
@@ -137,6 +163,36 @@ sqlite.exec(`
   UPDATE Books
   SET TitleFa = Title
   WHERE (TitleFa IS NULL OR TitleFa = '') AND Title IS NOT NULL AND Title != ''
+`);
+
+/** Backfill WorkID so each existing book is its own work identity. */
+sqlite.exec(`
+  UPDATE Books
+  SET WorkID = BookID
+  WHERE WorkID IS NULL OR WorkID = ''
+`);
+
+sqlite.exec(`
+  CREATE TABLE IF NOT EXISTS ReadingRecords (
+    ReadingRecordID TEXT PRIMARY KEY NOT NULL,
+    BookID TEXT NOT NULL,
+    Status TEXT NOT NULL DEFAULT 'unread',
+    StartedAt TEXT NOT NULL DEFAULT '',
+    FinishedAt TEXT NOT NULL DEFAULT '',
+    ProgressPercent INTEGER NOT NULL DEFAULT 0,
+    Rating INTEGER,
+    Notes TEXT NOT NULL DEFAULT '',
+    Quotes TEXT NOT NULL DEFAULT '',
+    IsActive INTEGER NOT NULL DEFAULT 1,
+    CreatedBy TEXT NOT NULL,
+    CreatedDateTime TEXT NOT NULL,
+    ModifiedBy TEXT NOT NULL,
+    ModifiedDateTime TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_readingrecords_book
+    ON ReadingRecords(BookID);
+  CREATE INDEX IF NOT EXISTS idx_readingrecords_active
+    ON ReadingRecords(BookID, IsActive);
 `);
 
 sqlite.exec(`

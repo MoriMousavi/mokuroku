@@ -3948,6 +3948,161 @@ button.shelf-book.shelf-book--spine {
   color: var(--color-muted-foreground);
 }
 
+.add-book__section-title {
+  margin: 1.15rem 0 0.65rem;
+  font-size: 0.95rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-primary);
+}
+
+.form-section {
+  margin-top: 0.85rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.65rem;
+  background: color-mix(in oklab, var(--color-surface-solid) 88%, transparent);
+  overflow: hidden;
+}
+
+.form-section__toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  border: 0;
+  background: transparent;
+  color: var(--color-foreground);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  text-align: start;
+}
+
+.form-section__toggle:hover {
+  background: color-mix(in oklab, var(--color-accent-soft) 55%, transparent);
+}
+
+.form-section__body {
+  padding: 0 0.9rem 0.95rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.jalali-picker {
+  position: relative;
+}
+
+.jalali-picker__trigger {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  cursor: pointer;
+  text-align: start;
+}
+
+.jalali-picker__trigger .is-placeholder {
+  color: var(--color-muted-foreground);
+}
+
+.jalali-picker__pop {
+  position: absolute;
+  z-index: 40;
+  inset-inline-start: 0;
+  top: calc(100% + 0.35rem);
+  min-width: min(100%, 18rem);
+  padding: 0.65rem;
+  border-radius: 0.65rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-solid);
+  box-shadow: 0 10px 28px color-mix(in oklab, #000 16%, transparent);
+  display: grid;
+  gap: 0.55rem;
+}
+
+.jalali-picker__row {
+  display: grid;
+  grid-template-columns: 1.1fr 1.4fr 0.8fr;
+  gap: 0.4rem;
+}
+
+.jalali-picker__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.chip-select {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.chip-select__item {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-solid);
+  color: var(--color-foreground);
+  border-radius: 999px;
+  padding: 0.28rem 0.7rem;
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.chip-select__item.is-active {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-primary);
+}
+
+.tag-input {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.tag-input__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.tag-input__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 999px;
+  padding: 0.22rem 0.55rem;
+  background: var(--color-accent-soft);
+  font-size: 0.82rem;
+}
+
+.tag-input__remove {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  display: inline-flex;
+  cursor: pointer;
+  padding: 0;
+}
+
+.tag-input__suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.tag-input__suggest {
+  border: 1px dashed var(--color-border);
+  background: transparent;
+  border-radius: 999px;
+  padding: 0.18rem 0.55rem;
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+  color: var(--color-muted-foreground);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .auth-orb,
   .auth-brand,

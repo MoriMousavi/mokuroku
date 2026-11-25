@@ -1,0 +1,75 @@
+import { z } from "zod";
+import { BOOK_READING_STATUSES, BOOK_WORK_KINDS } from "@/lib/db/schema";
+
+const stringList = z.array(z.string().max(120)).max(40).optional();
+
+/** Shared create/update book field schema (optional fields for PATCH). */
+export const bookFieldsSchema = z.object({
+  title: z.string().min(1).max(300).optional(),
+  titleFa: z.string().max(300).optional(),
+  titleEn: z.string().max(300).optional(),
+  titleOriginal: z.string().max(300).optional(),
+  author: z.string().max(300).optional(),
+  publisher: z.string().max(300).optional(),
+  translator: z.string().max(300).optional(),
+  isbn: z.string().max(40).optional(),
+  publishYear: z.string().max(20).optional(),
+  language: z.string().max(20).optional(),
+  originalLanguage: z.string().max(20).optional(),
+  sourceLanguage: z.string().max(20).optional(),
+  isTranslation: z.boolean().optional(),
+  editionNote: z.string().max(300).optional(),
+  description: z.string().max(8000).optional(),
+  workKind: z.enum(BOOK_WORK_KINDS).optional(),
+  primaryCategory: z.string().max(80).optional(),
+  genres: stringList,
+  topics: stringList,
+  keywords: stringList,
+  printRun: z.string().max(40).optional(),
+  editionNumber: z.string().max(40).optional(),
+  volumeNumber: z.string().max(40).optional(),
+  totalVolumes: z.string().max(40).optional(),
+  coverPriceAmount: z.union([z.number(), z.string(), z.null()]).optional(),
+  coverPriceCurrency: z.string().max(8).optional(),
+  bookFormat: z.string().max(40).optional(),
+  bindingType: z.string().max(40).optional(),
+  trimSize: z.string().max(40).optional(),
+  pageCount: z.union([z.number(), z.string(), z.null()]).optional(),
+  acquiredDate: z.string().max(12).optional(),
+  purchasePriceAmount: z.union([z.number(), z.string(), z.null()]).optional(),
+  purchasePriceCurrency: z.string().max(8).optional(),
+  storageLocation: z.string().max(300).optional(),
+  physicalCondition: z.string().max(40).optional(),
+  personalNote: z.string().max(8000).optional(),
+  readingStartedAt: z.string().max(12).optional(),
+  readingFinishedAt: z.string().max(12).optional(),
+  readingProgressPercent: z.number().int().min(0).max(100).optional(),
+  readingNotes: z.string().max(8000).optional(),
+  quotes: z.string().max(8000).optional(),
+  characters: z.string().max(8000).optional(),
+  plotSummary: z.string().max(8000).optional(),
+  readerTakeaways: z.string().max(8000).optional(),
+  readingStatus: z.enum(BOOK_READING_STATUSES).optional(),
+  userRating: z.union([z.number().int().min(1).max(5), z.null()]).optional(),
+  workID: z.string().max(64).optional(),
+  coverPath: z.string().max(200).nullable().optional(),
+  enrichmentSource: z.string().max(120).optional(),
+});
+
+export const createBookBodySchema = bookFieldsSchema.extend({
+  libraryID: z.string().uuid(),
+  title: z.string().min(1).max(300),
+  author: z.string().min(1).max(300),
+  shelfID: z.string().uuid().nullable().optional(),
+  addToQueue: z.boolean().optional(),
+  addToPurchaseQueue: z.boolean().optional(),
+  placements: z
+    .array(
+      z.object({
+        libraryID: z.string().uuid(),
+        shelfID: z.string().uuid().nullable().optional(),
+        schemeID: z.string().uuid().nullable().optional(),
+      }),
+    )
+    .optional(),
+});

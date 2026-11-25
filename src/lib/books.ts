@@ -22,6 +22,13 @@ import {
   DEFAULT_LANGUAGE_CODE,
   normalizeLanguageCode,
 } from "@/lib/languages";
+import {
+  DEFAULT_CURRENCY,
+  parseStringList,
+  serializeStringList,
+} from "@/lib/catalogs/book-catalogs";
+import { moneyCurrencyOrDefault, parseMoneyAmount } from "@/lib/money";
+import { upsertActiveReadingRecord } from "@/lib/reading-records";
 
 function resolveBookTitles(input: {
   title?: string;
@@ -44,6 +51,7 @@ function resolveBookTitles(input: {
 export type BookDetail = {
   BookID: string;
   LibraryID: string;
+  WorkID: string;
   Title: string;
   TitleFa: string;
   TitleEn: string;
@@ -63,6 +71,31 @@ export type BookDetail = {
   EditionNote: string;
   Description: string;
   WorkKind: string;
+  PrimaryCategory: string;
+  Genres: string[];
+  Topics: string[];
+  Keywords: string[];
+  PrintRun: string;
+  EditionNumber: string;
+  VolumeNumber: string;
+  TotalVolumes: string;
+  CoverPriceAmount: number | null;
+  CoverPriceCurrency: string;
+  BookFormat: string;
+  BindingType: string;
+  TrimSize: string;
+  PageCount: number | null;
+  AcquiredDate: string;
+  PurchasePriceAmount: number | null;
+  PurchasePriceCurrency: string;
+  StorageLocation: string;
+  PhysicalCondition: string;
+  PersonalNote: string;
+  ReadingStartedAt: string;
+  ReadingFinishedAt: string;
+  ReadingProgressPercent: number;
+  ReadingNotes: string;
+  Quotes: string;
   Characters: string;
   PlotSummary: string;
   ReaderTakeaways: string;
@@ -146,9 +179,11 @@ export async function ensureSampleBooks(
         ? preferredShelfIDs[index % preferredShelfIDs.length]!
         : null;
     const inQueue = !!b.InQueue;
+    const bookID = randomUUID();
     return {
-      BookID: randomUUID(),
+      BookID: bookID,
       LibraryID: libraryID,
+      WorkID: bookID,
       Title: b.Title,
       Author: b.Author,
       Publisher: "",
@@ -431,6 +466,7 @@ export async function getBookDetailForUser(
   return {
     BookID: book.BookID,
     LibraryID: book.LibraryID,
+    WorkID: book.WorkID || book.BookID,
     Title: book.Title,
     TitleFa: book.TitleFa || book.Title || "",
     TitleEn: book.TitleEn ?? "",
@@ -454,7 +490,32 @@ export async function getBookDetailForUser(
     IsTranslation: !!book.IsTranslation,
     EditionNote: book.EditionNote ?? "",
     Description: book.Description ?? "",
-    WorkKind: book.WorkKind ?? "other",
+    WorkKind: book.WorkKind ?? "general",
+    PrimaryCategory: book.PrimaryCategory ?? "",
+    Genres: parseStringList(book.GenresJson),
+    Topics: parseStringList(book.TopicsJson),
+    Keywords: parseStringList(book.KeywordsJson),
+    PrintRun: book.PrintRun ?? "",
+    EditionNumber: book.EditionNumber ?? "",
+    VolumeNumber: book.VolumeNumber ?? "",
+    TotalVolumes: book.TotalVolumes ?? "",
+    CoverPriceAmount: book.CoverPriceAmount ?? null,
+    CoverPriceCurrency: moneyCurrencyOrDefault(book.CoverPriceCurrency),
+    BookFormat: book.BookFormat || "print",
+    BindingType: book.BindingType || "paperback",
+    TrimSize: book.TrimSize ?? "",
+    PageCount: book.PageCount ?? null,
+    AcquiredDate: book.AcquiredDate ?? "",
+    PurchasePriceAmount: book.PurchasePriceAmount ?? null,
+    PurchasePriceCurrency: moneyCurrencyOrDefault(book.PurchasePriceCurrency),
+    StorageLocation: book.StorageLocation ?? "",
+    PhysicalCondition: book.PhysicalCondition ?? "",
+    PersonalNote: book.PersonalNote ?? "",
+    ReadingStartedAt: book.ReadingStartedAt ?? "",
+    ReadingFinishedAt: book.ReadingFinishedAt ?? "",
+    ReadingProgressPercent: book.ReadingProgressPercent ?? 0,
+    ReadingNotes: book.ReadingNotes ?? "",
+    Quotes: book.Quotes ?? "",
     Characters: book.Characters ?? "",
     PlotSummary: book.PlotSummary ?? "",
     ReaderTakeaways: book.ReaderTakeaways ?? "",
@@ -535,11 +596,37 @@ export type UpdateBookFieldsInput = {
   editionNote?: string;
   description?: string;
   workKind?: string;
+  primaryCategory?: string;
+  genres?: string[];
+  topics?: string[];
+  keywords?: string[];
+  printRun?: string;
+  editionNumber?: string;
+  volumeNumber?: string;
+  totalVolumes?: string;
+  coverPriceAmount?: number | null | string;
+  coverPriceCurrency?: string;
+  bookFormat?: string;
+  bindingType?: string;
+  trimSize?: string;
+  pageCount?: number | null | string;
+  acquiredDate?: string;
+  purchasePriceAmount?: number | null | string;
+  purchasePriceCurrency?: string;
+  storageLocation?: string;
+  physicalCondition?: string;
+  personalNote?: string;
+  readingStartedAt?: string;
+  readingFinishedAt?: string;
+  readingProgressPercent?: number;
+  readingNotes?: string;
+  quotes?: string;
   characters?: string;
   plotSummary?: string;
   readerTakeaways?: string;
   readingStatus?: BookReadingStatus;
   userRating?: number | null;
+  workID?: string;
 };
 
 export async function updateBookFields(
@@ -572,17 +659,60 @@ export async function updateBookFields(
   });
   if (!titles.title) throw new Error("title_required");
 
+  const nextAuthor =
+    params.author !== undefined ? params.author.trim() : book.Author;
+  if (!nextAuthor) throw new Error("author_required");
+
   const now = new Date().toISOString();
-  const nextReadingStatus = params.readingStatus ?? book.ReadingStatus;
-  const leaveReadingQueue = nextReadingStatus === "read";
-  let nextRating = book.UserRating ?? null;
-  if (params.userRating !== undefined) {
-    if (params.userRating === null) nextRating = null;
-    else {
-      const n = Math.round(params.userRating);
-      nextRating = n >= 1 && n <= 5 ? n : null;
-    }
+  const pageCountRaw =
+    params.pageCount !== undefined
+      ? parseMoneyAmount(params.pageCount)
+      : book.PageCount ?? null;
+
+  const readingTouched =
+    params.readingStatus !== undefined ||
+    params.readingStartedAt !== undefined ||
+    params.readingFinishedAt !== undefined ||
+    params.readingProgressPercent !== undefined ||
+    params.readingNotes !== undefined ||
+    params.quotes !== undefined ||
+    params.userRating !== undefined;
+
+  let readingMirror: Awaited<ReturnType<typeof upsertActiveReadingRecord>> | null =
+    null;
+  if (readingTouched) {
+    readingMirror = await upsertActiveReadingRecord({
+      bookID: params.bookID,
+      actorUserID: params.actorUserID,
+      status: params.readingStatus ?? book.ReadingStatus ?? "unread",
+      startedAt:
+        params.readingStartedAt !== undefined
+          ? params.readingStartedAt
+          : book.ReadingStartedAt ?? "",
+      finishedAt:
+        params.readingFinishedAt !== undefined
+          ? params.readingFinishedAt
+          : book.ReadingFinishedAt ?? "",
+      progressPercent:
+        params.readingProgressPercent !== undefined
+          ? params.readingProgressPercent
+          : book.ReadingProgressPercent ?? 0,
+      rating:
+        params.userRating !== undefined
+          ? params.userRating
+          : book.UserRating ?? null,
+      notes:
+        params.readingNotes !== undefined
+          ? params.readingNotes
+          : book.ReadingNotes ?? "",
+      quotes:
+        params.quotes !== undefined ? params.quotes : book.Quotes ?? "",
+    });
   }
+
+  const nextReadingStatus =
+    readingMirror?.ReadingStatus ?? book.ReadingStatus ?? "unread";
+  const leaveReadingQueue = nextReadingStatus === "read";
 
   await db
     .update(books)
@@ -591,10 +721,11 @@ export async function updateBookFields(
       TitleFa: titles.titleFa,
       TitleEn: titles.titleEn,
       TitleOriginal: titles.titleOriginal,
-      Author:
-        params.author !== undefined
-          ? params.author.trim()
-          : book.Author,
+      Author: nextAuthor,
+      WorkID:
+        params.workID !== undefined
+          ? params.workID.trim() || book.WorkID || params.bookID
+          : book.WorkID || params.bookID,
       Publisher:
         params.publisher !== undefined
           ? params.publisher.trim()
@@ -642,8 +773,85 @@ export async function updateBookFields(
           : book.Description,
       WorkKind:
         params.workKind !== undefined
-          ? params.workKind.trim() || "other"
-          : book.WorkKind ?? "other",
+          ? params.workKind.trim() || "general"
+          : book.WorkKind ?? "general",
+      PrimaryCategory:
+        params.primaryCategory !== undefined
+          ? params.primaryCategory.trim()
+          : book.PrimaryCategory ?? "",
+      GenresJson:
+        params.genres !== undefined
+          ? serializeStringList(params.genres)
+          : book.GenresJson ?? "[]",
+      TopicsJson:
+        params.topics !== undefined
+          ? serializeStringList(params.topics)
+          : book.TopicsJson ?? "[]",
+      KeywordsJson:
+        params.keywords !== undefined
+          ? serializeStringList(params.keywords)
+          : book.KeywordsJson ?? "[]",
+      PrintRun:
+        params.printRun !== undefined
+          ? params.printRun.trim()
+          : book.PrintRun ?? "",
+      EditionNumber:
+        params.editionNumber !== undefined
+          ? params.editionNumber.trim()
+          : book.EditionNumber ?? "",
+      VolumeNumber:
+        params.volumeNumber !== undefined
+          ? params.volumeNumber.trim()
+          : book.VolumeNumber ?? "",
+      TotalVolumes:
+        params.totalVolumes !== undefined
+          ? params.totalVolumes.trim()
+          : book.TotalVolumes ?? "",
+      CoverPriceAmount:
+        params.coverPriceAmount !== undefined
+          ? parseMoneyAmount(params.coverPriceAmount)
+          : book.CoverPriceAmount ?? null,
+      CoverPriceCurrency:
+        params.coverPriceCurrency !== undefined
+          ? moneyCurrencyOrDefault(params.coverPriceCurrency)
+          : moneyCurrencyOrDefault(book.CoverPriceCurrency),
+      BookFormat:
+        params.bookFormat !== undefined
+          ? params.bookFormat.trim() || "print"
+          : book.BookFormat || "print",
+      BindingType:
+        params.bindingType !== undefined
+          ? params.bindingType.trim() || "paperback"
+          : book.BindingType || "paperback",
+      TrimSize:
+        params.trimSize !== undefined
+          ? params.trimSize.trim()
+          : book.TrimSize ?? "",
+      PageCount: pageCountRaw,
+      AcquiredDate:
+        params.acquiredDate !== undefined
+          ? params.acquiredDate.trim().slice(0, 10)
+          : book.AcquiredDate ?? "",
+      PurchasePriceAmount:
+        params.purchasePriceAmount !== undefined
+          ? parseMoneyAmount(params.purchasePriceAmount)
+          : book.PurchasePriceAmount ?? null,
+      PurchasePriceCurrency:
+        params.purchasePriceCurrency !== undefined
+          ? moneyCurrencyOrDefault(params.purchasePriceCurrency)
+          : moneyCurrencyOrDefault(book.PurchasePriceCurrency),
+      StorageLocation:
+        params.storageLocation !== undefined
+          ? params.storageLocation.trim()
+          : book.StorageLocation ?? "",
+      PhysicalCondition:
+        params.physicalCondition !== undefined
+          ? params.physicalCondition.trim()
+          : book.PhysicalCondition ?? "",
+      PersonalNote:
+        params.personalNote !== undefined
+          ? params.personalNote.trim()
+          : book.PersonalNote ?? "",
       Characters:
         params.characters !== undefined
           ? params.characters.trim()
@@ -656,16 +864,23 @@ export async function updateBookFields(
         params.readerTakeaways !== undefined
           ? params.readerTakeaways.trim()
           : book.ReaderTakeaways ?? "",
-      ReadingStatus: nextReadingStatus,
-      UserRating: nextRating,
+      ...(readingMirror
+        ? {
+            ReadingStatus: readingMirror.ReadingStatus,
+            ReadingStartedAt: readingMirror.ReadingStartedAt,
+            ReadingFinishedAt: readingMirror.ReadingFinishedAt,
+            ReadingProgressPercent: readingMirror.ReadingProgressPercent,
+            UserRating: readingMirror.UserRating,
+            ReadingNotes: readingMirror.ReadingNotes,
+            Quotes: readingMirror.Quotes,
+          }
+        : {}),
       ...(leaveReadingQueue ? { QueuePriority: null } : {}),
       ModifiedBy: params.actorUserID,
       ModifiedDateTime: now,
     })
     .where(eq(books.BookID, params.bookID));
 
-  const nextAuthor =
-    params.author !== undefined ? params.author.trim() : book.Author;
   const nextPublisher =
     params.publisher !== undefined
       ? params.publisher.trim()
@@ -1014,6 +1229,31 @@ export type CreateBookInput = {
   editionNote?: string;
   description?: string;
   workKind?: string;
+  primaryCategory?: string;
+  genres?: string[];
+  topics?: string[];
+  keywords?: string[];
+  printRun?: string;
+  editionNumber?: string;
+  volumeNumber?: string;
+  totalVolumes?: string;
+  coverPriceAmount?: number | null | string;
+  coverPriceCurrency?: string;
+  bookFormat?: string;
+  bindingType?: string;
+  trimSize?: string;
+  pageCount?: number | null | string;
+  acquiredDate?: string;
+  purchasePriceAmount?: number | null | string;
+  purchasePriceCurrency?: string;
+  storageLocation?: string;
+  physicalCondition?: string;
+  personalNote?: string;
+  readingStartedAt?: string;
+  readingFinishedAt?: string;
+  readingProgressPercent?: number;
+  readingNotes?: string;
+  quotes?: string;
   characters?: string;
   plotSummary?: string;
   readerTakeaways?: string;
@@ -1021,6 +1261,8 @@ export type CreateBookInput = {
   enrichmentSource?: string;
   shelfID?: string | null;
   readingStatus?: BookReadingStatus;
+  userRating?: number | null;
+  workID?: string;
   addToQueue?: boolean;
   addToPurchaseQueue?: boolean;
   /** Extra placements across owner libraries (defaults resolve server-side). */
@@ -1034,6 +1276,8 @@ export type CreateBookInput = {
 export async function createBook(input: CreateBookInput): Promise<Book> {
   const titles = resolveBookTitles(input);
   if (!titles.title) throw new Error("title_required");
+  const author = (input.author ?? "").trim();
+  if (!author) throw new Error("author_required");
 
   const now = new Date().toISOString();
   let queuePriority: number | null = null;
@@ -1073,7 +1317,7 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
   }
 
   const bookID = randomUUID();
-  const readingStatus = input.readingStatus ?? "unread";
+  const workID = (input.workID ?? "").trim() || bookID;
   const isTranslation = !!input.isTranslation;
   const originalLanguage = normalizeLanguageCode(
     input.originalLanguage ?? DEFAULT_LANGUAGE_CODE,
@@ -1099,11 +1343,12 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
   await db.insert(books).values({
     BookID: bookID,
     LibraryID: input.libraryID,
+    WorkID: workID,
     Title: titles.title,
     TitleFa: titles.titleFa,
     TitleEn: titles.titleEn,
     TitleOriginal: titles.titleOriginal,
-    Author: (input.author ?? "").trim(),
+    Author: author,
     Publisher: (input.publisher ?? "").trim(),
     Translator: (input.translator ?? "").trim(),
     ISBN: (input.isbn ?? "").replace(/\s+/g, "").trim(),
@@ -1114,14 +1359,44 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     IsTranslation: isTranslation,
     EditionNote: (input.editionNote ?? "").trim(),
     Description: (input.description ?? "").trim(),
-    WorkKind: (input.workKind ?? "other").trim() || "other",
+    WorkKind: (input.workKind ?? "general").trim() || "general",
+    PrimaryCategory: (input.primaryCategory ?? "").trim(),
+    GenresJson: serializeStringList(input.genres ?? []),
+    TopicsJson: serializeStringList(input.topics ?? []),
+    KeywordsJson: serializeStringList(input.keywords ?? []),
+    PrintRun: (input.printRun ?? "").trim(),
+    EditionNumber: (input.editionNumber ?? "").trim(),
+    VolumeNumber: (input.volumeNumber ?? "").trim(),
+    TotalVolumes: (input.totalVolumes ?? "").trim(),
+    CoverPriceAmount: parseMoneyAmount(input.coverPriceAmount),
+    CoverPriceCurrency: moneyCurrencyOrDefault(
+      input.coverPriceCurrency ?? DEFAULT_CURRENCY,
+    ),
+    BookFormat: (input.bookFormat ?? "print").trim() || "print",
+    BindingType: (input.bindingType ?? "paperback").trim() || "paperback",
+    TrimSize: (input.trimSize ?? "").trim(),
+    PageCount: parseMoneyAmount(input.pageCount),
+    AcquiredDate: (input.acquiredDate ?? "").trim().slice(0, 10),
+    PurchasePriceAmount: parseMoneyAmount(input.purchasePriceAmount),
+    PurchasePriceCurrency: moneyCurrencyOrDefault(
+      input.purchasePriceCurrency ?? DEFAULT_CURRENCY,
+    ),
+    StorageLocation: (input.storageLocation ?? "").trim(),
+    PhysicalCondition: (input.physicalCondition ?? "").trim(),
+    PersonalNote: (input.personalNote ?? "").trim(),
     Characters: (input.characters ?? "").trim(),
     PlotSummary: (input.plotSummary ?? "").trim(),
     ReaderTakeaways: (input.readerTakeaways ?? "").trim(),
     CoverPath: input.coverPath ?? null,
     EnrichmentSource: (input.enrichmentSource ?? "").trim(),
     ShelfID: input.shelfID ?? null,
-    ReadingStatus: readingStatus,
+    ReadingStatus: input.readingStatus ?? "unread",
+    ReadingStartedAt: "",
+    ReadingFinishedAt: "",
+    ReadingProgressPercent: 0,
+    ReadingNotes: "",
+    Quotes: "",
+    UserRating: null,
     QueuePriority: queuePriority,
     PurchaseQueuePriority: purchaseQueuePriority,
     IsActive: true,
@@ -1130,6 +1405,36 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     ModifiedBy: input.actorUserID,
     ModifiedDateTime: now,
   });
+
+  const readingMirror = await upsertActiveReadingRecord({
+    bookID,
+    actorUserID: input.actorUserID,
+    status: input.readingStatus ?? "unread",
+    startedAt: input.readingStartedAt ?? "",
+    finishedAt: input.readingFinishedAt ?? "",
+    progressPercent: input.readingProgressPercent ?? 0,
+    rating: input.userRating ?? null,
+    notes: input.readingNotes ?? "",
+    quotes: input.quotes ?? "",
+  });
+
+  await db
+    .update(books)
+    .set({
+      ReadingStatus: readingMirror.ReadingStatus,
+      ReadingStartedAt: readingMirror.ReadingStartedAt,
+      ReadingFinishedAt: readingMirror.ReadingFinishedAt,
+      ReadingProgressPercent: readingMirror.ReadingProgressPercent,
+      UserRating: readingMirror.UserRating,
+      ReadingNotes: readingMirror.ReadingNotes,
+      Quotes: readingMirror.Quotes,
+      ...(readingMirror.ReadingStatus === "read"
+        ? { QueuePriority: null }
+        : {}),
+      ModifiedBy: input.actorUserID,
+      ModifiedDateTime: now,
+    })
+    .where(eq(books.BookID, bookID));
 
   await placeBookAcrossOwnerLibraries({
     bookID,
@@ -1142,7 +1447,7 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
   await syncBookCredits({
     actorUserID: input.actorUserID,
     bookID,
-    author: (input.author ?? "").trim(),
+    author,
     translator: (input.translator ?? "").trim(),
     publisher: (input.publisher ?? "").trim(),
   });

@@ -1,48 +1,9 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { createBook } from "@/lib/books";
-import { BOOK_READING_STATUSES, BOOK_WORK_KINDS } from "@/lib/db/schema";
+import { createBookBodySchema } from "@/lib/book-payload";
 import { getOwnedLibrary } from "@/lib/libraries";
 import { takeToken } from "@/lib/rate-limit";
-
-const bodySchema = z.object({
-  libraryID: z.string().uuid(),
-  title: z.string().min(1).max(300),
-  titleFa: z.string().max(300).optional(),
-  titleEn: z.string().max(300).optional(),
-  titleOriginal: z.string().max(300).optional(),
-  author: z.string().max(300).optional(),
-  publisher: z.string().max(300).optional(),
-  translator: z.string().max(300).optional(),
-  isbn: z.string().max(32).optional(),
-  publishYear: z.string().max(12).optional(),
-  language: z.string().max(16).optional(),
-  originalLanguage: z.string().max(16).optional(),
-  sourceLanguage: z.string().max(16).optional(),
-  isTranslation: z.boolean().optional(),
-  editionNote: z.string().max(300).optional(),
-  description: z.string().max(4000).optional(),
-  workKind: z.enum(BOOK_WORK_KINDS).optional(),
-  characters: z.string().max(8000).optional(),
-  plotSummary: z.string().max(8000).optional(),
-  readerTakeaways: z.string().max(8000).optional(),
-  coverPath: z.string().max(200).nullable().optional(),
-  enrichmentSource: z.string().max(120).optional(),
-  shelfID: z.string().uuid().nullable().optional(),
-  readingStatus: z.enum(BOOK_READING_STATUSES).optional(),
-  addToQueue: z.boolean().optional(),
-  addToPurchaseQueue: z.boolean().optional(),
-  placements: z
-    .array(
-      z.object({
-        libraryID: z.string().uuid(),
-        shelfID: z.string().uuid().nullable().optional(),
-        schemeID: z.string().uuid().nullable().optional(),
-      }),
-    )
-    .optional(),
-});
 
 export async function POST(request: Request) {
   const session = await auth();
@@ -69,7 +30,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "invalid_json" }, { status: 400 });
   }
 
-  const parsed = bodySchema.safeParse(json);
+  const parsed = createBookBodySchema.safeParse(json);
   if (!parsed.success) {
     return NextResponse.json({ error: "invalid_body" }, { status: 400 });
   }
@@ -83,35 +44,63 @@ export async function POST(request: Request) {
   }
 
   try {
+    const d = parsed.data;
     const book = await createBook({
-      libraryID: parsed.data.libraryID,
+      libraryID: d.libraryID,
       actorUserID: session.user.id,
-      title: parsed.data.title,
-      titleFa: parsed.data.titleFa,
-      titleEn: parsed.data.titleEn,
-      titleOriginal: parsed.data.titleOriginal,
-      author: parsed.data.author,
-      publisher: parsed.data.publisher,
-      translator: parsed.data.translator,
-      isbn: parsed.data.isbn,
-      publishYear: parsed.data.publishYear,
-      language: parsed.data.language,
-      originalLanguage: parsed.data.originalLanguage,
-      sourceLanguage: parsed.data.sourceLanguage,
-      isTranslation: parsed.data.isTranslation,
-      editionNote: parsed.data.editionNote,
-      description: parsed.data.description,
-      workKind: parsed.data.workKind,
-      characters: parsed.data.characters,
-      plotSummary: parsed.data.plotSummary,
-      readerTakeaways: parsed.data.readerTakeaways,
-      coverPath: parsed.data.coverPath,
-      enrichmentSource: parsed.data.enrichmentSource,
-      shelfID: parsed.data.shelfID,
-      readingStatus: parsed.data.readingStatus ?? "unread",
-      addToQueue: parsed.data.addToQueue ?? false,
-      addToPurchaseQueue: parsed.data.addToPurchaseQueue ?? false,
-      placements: parsed.data.placements,
+      title: d.title,
+      titleFa: d.titleFa,
+      titleEn: d.titleEn,
+      titleOriginal: d.titleOriginal,
+      author: d.author,
+      publisher: d.publisher,
+      translator: d.translator,
+      isbn: d.isbn,
+      publishYear: d.publishYear,
+      language: d.language,
+      originalLanguage: d.originalLanguage,
+      sourceLanguage: d.sourceLanguage,
+      isTranslation: d.isTranslation,
+      editionNote: d.editionNote,
+      description: d.description,
+      workKind: d.workKind,
+      primaryCategory: d.primaryCategory,
+      genres: d.genres,
+      topics: d.topics,
+      keywords: d.keywords,
+      printRun: d.printRun,
+      editionNumber: d.editionNumber,
+      volumeNumber: d.volumeNumber,
+      totalVolumes: d.totalVolumes,
+      coverPriceAmount: d.coverPriceAmount,
+      coverPriceCurrency: d.coverPriceCurrency,
+      bookFormat: d.bookFormat,
+      bindingType: d.bindingType,
+      trimSize: d.trimSize,
+      pageCount: d.pageCount,
+      acquiredDate: d.acquiredDate,
+      purchasePriceAmount: d.purchasePriceAmount,
+      purchasePriceCurrency: d.purchasePriceCurrency,
+      storageLocation: d.storageLocation,
+      physicalCondition: d.physicalCondition,
+      personalNote: d.personalNote,
+      readingStartedAt: d.readingStartedAt,
+      readingFinishedAt: d.readingFinishedAt,
+      readingProgressPercent: d.readingProgressPercent,
+      readingNotes: d.readingNotes,
+      quotes: d.quotes,
+      characters: d.characters,
+      plotSummary: d.plotSummary,
+      readerTakeaways: d.readerTakeaways,
+      coverPath: d.coverPath,
+      enrichmentSource: d.enrichmentSource,
+      shelfID: d.shelfID,
+      readingStatus: d.readingStatus ?? "unread",
+      userRating: d.userRating,
+      workID: d.workID,
+      addToQueue: d.addToQueue ?? false,
+      addToPurchaseQueue: d.addToPurchaseQueue ?? false,
+      placements: d.placements,
     });
 
     return NextResponse.json({
@@ -129,7 +118,11 @@ export async function POST(request: Request) {
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "create_failed";
-    if (message === "title_required") {
+    if (
+      message === "title_required" ||
+      message === "author_required" ||
+      message === "invalid_reading_dates"
+    ) {
       return NextResponse.json({ error: message }, { status: 400 });
     }
     console.error(err);
