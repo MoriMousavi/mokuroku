@@ -7,7 +7,11 @@ import {
   type BookPersonRole,
   type PersonKind,
 } from "@/lib/db/schema";
-import { ensurePersonByName, linkPersonToBook } from "@/lib/people";
+import {
+  dedupePeopleForOwner,
+  ensurePersonByName,
+  linkPersonToBook,
+} from "@/lib/people";
 import { ensurePublisherByName } from "@/lib/publishers";
 
 /**
@@ -23,6 +27,9 @@ export async function syncBookCredits(params: {
   const author = (params.author ?? "").trim();
   const translator = (params.translator ?? "").trim();
   const publisher = (params.publisher ?? "").trim();
+
+  // Collapse accidental duplicate people before linking.
+  await dedupePeopleForOwner(params.actorUserID);
 
   await replaceRolePeople({
     actorUserID: params.actorUserID,

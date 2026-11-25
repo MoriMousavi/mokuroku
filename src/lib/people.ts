@@ -17,6 +17,41 @@ export function isPersonKind(value: string): value is PersonKind {
   return (PERSON_KINDS as readonly string[]).includes(value);
 }
 
+/**
+ * Normalize person names for matching (Persian + Latin).
+ * Collapses whitespace, strips ZWNJ/ZWJ, unifies Arabic Yeh/Kaf variants.
+ */
+export function normalizePersonNameKey(raw: string): string {
+  return raw
+    .normalize("NFKC")
+    .replace(/[\u200C\u200D\uFEFF\u00A0]/g, "")
+    .replace(/\u0640/g, "")
+    .replace(/ي/g, "ی")
+    .replace(/ك/g, "ک")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLocaleLowerCase("fa");
+}
+
+function personNameKeys(person: {
+  Name?: string | null;
+  NameFa?: string | null;
+  NameEn?: string | null;
+  NameOriginal?: string | null;
+}): string[] {
+  const keys = new Set<string>();
+  for (const n of [
+    person.Name,
+    person.NameFa,
+    person.NameEn,
+    person.NameOriginal,
+  ]) {
+    const key = normalizePersonNameKey(n ?? "");
+    if (key) keys.add(key);
+  }
+  return [...keys];
+}
+
 export type PersonDirectoryItem = Person & { BookCount: number };
 
 export async function listPeopleForUser(
@@ -28,9 +63,20 @@ export async function listPeopleForUser(
     eq(people.IsActive, true),
   ];
   if (opts?.kind) clauses.push(eq(people.PersonKind, opts.kind));
-  if (opts?.query?.trim()) {
-    clauses.push(like(people.Name, `%${opts.query.trim()}%`));
+  const queryRaw = opts?.query?.trim() ?? "";
+  if (queryRaw) {
+    const pattern = `%${queryRaw}%`;
+    clauses.push(
+      or(
+        like(people.Name, pattern),
+        like(people.NameFa, pattern),
+        like(people.NameEn, pattern),
+        like(people.NameOriginal, pattern),
+      )!,
+    );
   }
+
+  await dedupePeopleForOwner(ownerUserID);
 
   const rows = await db
     .select()
@@ -90,14 +136,13 @@ export async function listPeopleForUser(
 
   const nameIndex = new Map<string, string>();
   for (const r of rows) {
-    for (const n of [r.Name, r.NameFa, r.NameEn, r.NameOriginal]) {
-      const key = (n ?? "").trim();
-      if (key) nameIndex.set(key, r.PersonID);
+    for (const key of personNameKeys(r)) {
+      if (!nameIndex.has(key)) nameIndex.set(key, r.PersonID);
     }
   }
   for (const book of textMatched) {
     for (const name of [book.Author, book.Translator]) {
-      const id = nameIndex.get((name ?? "").trim());
+      const id = nameIndex.get(normalizePersonNameKey(name ?? ""));
       if (id) addWork(id, book);
     }
   }
@@ -160,7 +205,132 @@ export async function createPerson(params: {
   return row;
 }
 
-/** Find by exact trimmed name (any script field) for owner, or create. */
+async function findPersonByNormalizedName(
+  ownerUserID: string,
+  name: string,
+): Promise<Person | null> {
+  const needle = normalizePersonNameKey(name);
+  if (!needle) return null;
+
+  const rows = await db
+    .select()
+    .from(people)
+    .where(
+      and(eq(people.OwnerUserID, ownerUserID), eq(people.IsActive, true)),
+    )
+    .orderBy(asc(people.CreatedDateTime));
+
+  for (const row of rows) {
+    if (personNameKeys(row).includes(needle)) return row;
+  }
+  return null;
+}
+
+/**
+ * Merge active people that share the same normalized name.
+ * Keeps the oldest row, re-links BookPeople, soft-deletes duplicates.
+ */
+export async function dedupePeopleForOwner(
+  ownerUserID: string,
+): Promise<number> {
+  const rows = await db
+    .select()
+    .from(people)
+    .where(
+      and(eq(people.OwnerUserID, ownerUserID), eq(people.IsActive, true)),
+    )
+    .orderBy(asc(people.CreatedDateTime));
+
+  const groups = new Map<string, Person[]>();
+  for (const row of rows) {
+    const keys = personNameKeys(row);
+    // Prefer primary Name key; fall back to first available.
+    const primary =
+      normalizePersonNameKey(row.Name) ||
+      keys[0] ||
+      "";
+    if (!primary) continue;
+    const list = groups.get(primary) ?? [];
+    list.push(row);
+    groups.set(primary, list);
+  }
+
+  let merged = 0;
+  const now = new Date().toISOString();
+
+  for (const [, group] of groups) {
+    if (group.length < 2) continue;
+    const keeper = group[0]!;
+    const dupes = group.slice(1);
+
+    for (const dupe of dupes) {
+      const links = await db
+        .select()
+        .from(bookPeople)
+        .where(eq(bookPeople.PersonID, dupe.PersonID));
+
+      for (const link of links) {
+        const already = await db
+          .select({ BookPersonID: bookPeople.BookPersonID })
+          .from(bookPeople)
+          .where(
+            and(
+              eq(bookPeople.BookID, link.BookID),
+              eq(bookPeople.PersonID, keeper.PersonID),
+              eq(bookPeople.Role, link.Role),
+            ),
+          )
+          .limit(1)
+          .then((r) => r[0]);
+
+        if (already) {
+          await db
+            .delete(bookPeople)
+            .where(eq(bookPeople.BookPersonID, link.BookPersonID));
+        } else {
+          await db
+            .update(bookPeople)
+            .set({ PersonID: keeper.PersonID })
+            .where(eq(bookPeople.BookPersonID, link.BookPersonID));
+        }
+      }
+
+      // Absorb missing multilingual fields into keeper.
+      const patch: Partial<Person> = {};
+      if (!keeper.NameFa && dupe.NameFa) patch.NameFa = dupe.NameFa;
+      if (!keeper.NameEn && dupe.NameEn) patch.NameEn = dupe.NameEn;
+      if (!keeper.NameOriginal && dupe.NameOriginal) {
+        patch.NameOriginal = dupe.NameOriginal;
+      }
+      if (!keeper.PhotoPath && dupe.PhotoPath) patch.PhotoPath = dupe.PhotoPath;
+      if (Object.keys(patch).length > 0) {
+        await db
+          .update(people)
+          .set({
+            ...patch,
+            ModifiedBy: ownerUserID,
+            ModifiedDateTime: now,
+          })
+          .where(eq(people.PersonID, keeper.PersonID));
+        Object.assign(keeper, patch);
+      }
+
+      await db
+        .update(people)
+        .set({
+          IsActive: false,
+          ModifiedBy: ownerUserID,
+          ModifiedDateTime: now,
+        })
+        .where(eq(people.PersonID, dupe.PersonID));
+      merged += 1;
+    }
+  }
+
+  return merged;
+}
+
+/** Find by normalized name (any script field) for owner, or create. */
 export async function ensurePersonByName(params: {
   ownerUserID: string;
   name: string;
@@ -169,24 +339,7 @@ export async function ensurePersonByName(params: {
   const name = params.name.trim();
   if (!name) throw new Error("name_required");
 
-  const existing = await db
-    .select()
-    .from(people)
-    .where(
-      and(
-        eq(people.OwnerUserID, params.ownerUserID),
-        eq(people.IsActive, true),
-        or(
-          eq(people.Name, name),
-          eq(people.NameFa, name),
-          eq(people.NameEn, name),
-          eq(people.NameOriginal, name),
-        ),
-      ),
-    )
-    .limit(1)
-    .then((rows) => rows[0]);
-
+  const existing = await findPersonByNormalizedName(params.ownerUserID, name);
   if (existing) return existing;
 
   return createPerson({
@@ -352,13 +505,9 @@ export async function listBooksForPerson(
   const person = await getOwnedPerson(ownerUserID, personID);
   if (!person) throw new Error("not_found");
 
-  const name = person.Name.trim();
   const ownerLibs = eq(libraries.OwnerUserID, ownerUserID);
   const activeBook = and(eq(books.IsActive, true), eq(libraries.IsActive, true));
-
-  const nameKeys = [person.Name, person.NameFa, person.NameEn, person.NameOriginal]
-    .map((n) => (n ?? "").trim())
-    .filter(Boolean);
+  const personKeys = new Set(personNameKeys(person));
 
   const linked = await db
     .select({
@@ -373,30 +522,27 @@ export async function listBooksForPerson(
     .where(and(eq(bookPeople.PersonID, personID), activeBook, ownerLibs))
     .orderBy(asc(books.Title));
 
-  const matched = await db
+  const catalog = await db
     .select({
       BookID: books.BookID,
       Title: books.Title,
       Author: books.Author,
+      Translator: books.Translator,
       ISBN: books.ISBN,
     })
     .from(books)
     .innerJoin(libraries, eq(libraries.LibraryID, books.LibraryID))
-    .where(
-      and(
-        activeBook,
-        ownerLibs,
-        or(
-          ...nameKeys.flatMap((n) => [
-            eq(books.Author, n),
-            eq(books.Translator, n),
-          ]),
-          eq(books.Author, name),
-          eq(books.Translator, name),
-        ),
-      ),
-    )
+    .where(and(activeBook, ownerLibs))
     .orderBy(asc(books.Title));
+
+  const matched = catalog.filter((row) => {
+    const authorKey = normalizePersonNameKey(row.Author ?? "");
+    const translatorKey = normalizePersonNameKey(row.Translator ?? "");
+    return (
+      (authorKey && personKeys.has(authorKey)) ||
+      (translatorKey && personKeys.has(translatorKey))
+    );
+  });
 
   const seen = new Set<string>();
   const out: PersonBookLink[] = [];

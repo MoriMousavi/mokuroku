@@ -570,6 +570,7 @@ export function BookDetailSheet({
         return;
       }
       applyBook(data.book);
+      onClose();
     } catch {
       setBibError(messages.bookEditError);
     } finally {
@@ -630,6 +631,7 @@ export function BookDetailSheet({
         return;
       }
       applyBook(data.book);
+      onClose();
     } catch {
       setReadingError(messages.bookEditError);
     } finally {
@@ -764,7 +766,10 @@ export function BookDetailSheet({
                 <h2 id={titleId} className="book-sheet__title">
                   {book.Title}
                 </h2>
-                {book.Author ? (
+                {book.Author &&
+                !(book.People ?? []).some(
+                  (p) => p.Role === "author" || p.Role === "poet",
+                ) ? (
                   <p className="book-sheet__author">{book.Author}</p>
                 ) : null}
                 {(book.People && book.People.length > 0) ||
@@ -782,28 +787,30 @@ export function BookDetailSheet({
                             : messages.bookAuthor;
                       return (
                         <li key={`${person.PersonID}:${person.Role}`}>
-                          <span
-                            className={cn(
-                              "book-sheet__credit-avatar",
-                              !photo && "is-initial",
-                            )}
-                            aria-hidden
-                          >
-                            {photo ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img src={photo} alt="" />
-                            ) : (
-                              person.Name.slice(0, 1)
-                            )}
-                          </span>
-                          <span className="book-sheet__credit-body">
-                            <span className="book-sheet__credit-name">
-                              {person.Name}
+                          <a href="/people" className="book-sheet__credit-link">
+                            <span
+                              className={cn(
+                                "book-sheet__credit-avatar",
+                                !photo && "is-initial",
+                              )}
+                              aria-hidden
+                            >
+                              {photo ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={photo} alt="" />
+                              ) : (
+                                person.Name.slice(0, 1)
+                              )}
                             </span>
-                            <span className="book-sheet__credit-role">
-                              {role}
+                            <span className="book-sheet__credit-body">
+                              <span className="book-sheet__credit-name">
+                                {person.Name}
+                              </span>
+                              <span className="book-sheet__credit-role">
+                                {role}
+                              </span>
                             </span>
-                          </span>
+                          </a>
                         </li>
                       );
                     })}
