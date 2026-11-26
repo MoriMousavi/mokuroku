@@ -22,6 +22,8 @@ export const en = {
   navLent: "Lent out",
   navBorrowed: "Borrowed",
   navSettings: "Settings",
+  themeLabel: "Color theme",
+  themeHint: "Pick the app colors; saved to your account.",
   settingsTitle: "Settings",
   settingsSubtitle: "Shelf layout and display preferences.",
   settingsGridHint: "Shelf rows and columns for the active layout",

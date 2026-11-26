@@ -13,7 +13,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Messages } from "@/lib/i18n";
-import { armTouchDrag, useCoarsePointer } from "@/lib/touch-drag";
+import {
+  armTouchDrag,
+  useCoarsePointer,
+  useTouchDragScrollLock,
+} from "@/lib/touch-drag";
 import { cn } from "@/lib/utils";
 
 export type SchemePanelScheme = {
@@ -65,6 +69,8 @@ export function SchemePanel({
   const shelfInputRef = useRef<HTMLInputElement>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const coarse = useCoarsePointer();
+  const gridRef = useRef<HTMLDivElement>(null);
+  useTouchDragScrollLock(gridRef);
 
   useEffect(() => {
     if (!shelfMenuID) return;
@@ -325,6 +331,7 @@ export function SchemePanel({
   return (
     <section className="shelf-rail" aria-label={messages.shelvesLabel}>
       <div
+        ref={gridRef}
         className={cn("shelf-grid", `shelf-grid--cols-${gridColumns}`)}
         data-cols={gridColumns}
         style={{

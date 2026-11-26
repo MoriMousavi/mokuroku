@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Sans_Arabic, Noto_Naskh_Arabic } from "next/font/google";
+import { eq } from "drizzle-orm";
 import { brand } from "@/lib/brand";
+import { auth } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { users } from "@/lib/db/schema";
+import { DEFAULT_THEME, isThemeKey } from "@/lib/themes";
 import { AuthSessionProvider } from "@/components/providers/session-provider";
 import "./globals.css";
 
@@ -50,15 +55,34 @@ export const viewport = {
   themeColor: "#7d3b40",
 };
 
-export default function RootLayout({
+async function userTheme(): Promise<string> {
+  try {
+    const session = await auth();
+    const userID = session?.user?.id;
+    if (!userID) return DEFAULT_THEME;
+    const row = await db
+      .select({ ThemeKey: users.ThemeKey })
+      .from(users)
+      .where(eq(users.UserID, userID))
+      .limit(1)
+      .then((r) => r[0]);
+    return isThemeKey(row?.ThemeKey) ? row!.ThemeKey : DEFAULT_THEME;
+  } catch {
+    return DEFAULT_THEME;
+  }
+}
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const theme = await userTheme();
   return (
     <html
       lang="fa"
       dir="rtl"
+      data-theme={theme}
       className={`${plexArabic.variable} ${naskh.variable} ${plexArabic.className} h-full antialiased`}
     >
       <body className="min-h-full font-sans antialiased">

@@ -5,10 +5,9 @@ export function AuthShell({
   title,
   subtitle,
   children,
-  hint,
 }: {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   children: React.ReactNode;
   hint?: string;
 }) {
@@ -24,12 +23,11 @@ export function AuthShell({
         <p className="auth-brand__en" dir="ltr">
           {brand.APP_NAME_EN}
         </p>
-        <p className="auth-brand__tag">{hint ?? brand.APP_TAGLINE_FA}</p>
       </header>
 
       <section className="auth-panel">
         <h2 className="auth-panel__title">{title}</h2>
-        <p className="auth-panel__sub">{subtitle}</p>
+        {subtitle ? <p className="auth-panel__sub">{subtitle}</p> : null}
         {children}
       </section>
     </main>

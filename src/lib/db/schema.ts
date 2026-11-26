@@ -17,6 +17,7 @@ export const users = sqliteTable("Users", {
   /** Soft reputation score (starts at 100). */
   ReputationScore: integer("ReputationScore").notNull().default(100),
   Role: text("Role").notNull().default("user"),
+  ThemeKey: text("ThemeKey").notNull().default("library"),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
   ModifiedBy: text("ModifiedBy").notNull(),

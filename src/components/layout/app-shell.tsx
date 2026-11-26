@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { signOut } from "next-auth/react";
+import { ThemePicker } from "@/components/layout/theme-picker";
 import { BrandLogo } from "@/components/brand/logo";
 import { brand } from "@/lib/brand";
 import type { AppShellLabels } from "@/lib/nav";
@@ -404,6 +405,7 @@ export function AppShell({
           ) : null}
         </div>
       ) : null}
+      <ThemePicker label={labels.theme} className="app-drawer__theme" />
       <button
         type="button"
         className="app-drawer__logout"

@@ -7,6 +7,7 @@ import {
   listLibrarySchemes,
 } from "@/lib/schemes";
 import { AppShell } from "@/components/layout/app-shell";
+import { ThemePicker } from "@/components/layout/theme-picker";
 import { LibraryExport } from "@/components/settings/library-export";
 import { LibraryPrivacySettings } from "@/components/settings/library-privacy-settings";
 import { ShelfGridSettings } from "@/components/settings/shelf-grid-settings";
@@ -49,6 +50,14 @@ export default async function SettingsPage() {
       <section className="library-hero">
         <h1 className="library-hero__title">{messages.settingsTitle}</h1>
         <p className="library-hero__meta">{messages.settingsSubtitle}</p>
+      </section>
+
+      <section className="settings-card" aria-labelledby="theme-title">
+        <h2 id="theme-title" className="settings-card__title">
+          {messages.themeLabel}
+        </h2>
+        <p className="settings-card__body">{messages.themeHint}</p>
+        <ThemePicker label={messages.themeLabel} variant="grid" />
       </section>
 
       <LibraryPrivacySettings

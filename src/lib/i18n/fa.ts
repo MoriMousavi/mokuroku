@@ -22,6 +22,8 @@ export const fa = {
   navLent: "قرض داده‌شده",
   navBorrowed: "قرض گرفته‌شده",
   navSettings: "تنظیمات",
+  themeLabel: "تم رنگ",
+  themeHint: "رنگ‌بندی برنامه را انتخاب کنید؛ برای حساب شما ذخیره می‌شود.",
   settingsTitle: "تنظیمات",
   settingsSubtitle: "چیدمان قفسه‌ها و ترجیح‌های نمایش.",
   settingsGridHint: "تعداد سطر و ستون قفسه‌ها برای چیدمان فعال",

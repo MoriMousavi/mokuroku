@@ -23,6 +23,7 @@ export function appShellLabels(messages: Messages) {
     lists: messages.navLists,
     users: messages.navUsers,
     settings: messages.navSettings,
+    theme: messages.themeLabel,
     addBook: messages.addBook,
     searchPlaceholder: messages.searchPlaceholder,
     searchAllLibraries: messages.searchAllLibraries,

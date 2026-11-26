@@ -3,7 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BookPlus, MoreHorizontal, Settings } from "lucide-react";
+import {
+  BookPlus,
+  ChevronDown,
+  LayoutGrid,
+  MoreHorizontal,
+  Plus,
+  Settings,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -49,6 +56,8 @@ export function LibraryHeader({
   const [access, setAccess] = useState(accessLevel);
   const [editing, setEditing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [schemesOpen, setSchemesOpen] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -274,6 +283,7 @@ export function LibraryHeader({
             disabled={busy}
             onClick={() => {
               setMenuOpen((v) => !v);
+              setSchemesOpen(false);
               setShowCreateScheme(false);
             }}
           >
@@ -293,74 +303,111 @@ export function LibraryHeader({
               <button
                 type="button"
                 role="menuitem"
-                onClick={() => {
-                  setEditing(true);
-                  setDraft(name);
-                  setMenuOpen(false);
-                }}
+                className="library-menu__settings library-menu__toggle"
+                aria-expanded={schemesOpen}
+                onClick={() => setSchemesOpen((v) => !v)}
               >
-                {messages.libraryRename}
+                <LayoutGrid size={14} strokeWidth={2} aria-hidden />
+                <span>{messages.schemesLabel}</span>
+                <ChevronDown
+                  size={14}
+                  strokeWidth={2}
+                  aria-hidden
+                  className={cn("library-menu__chevron", schemesOpen && "is-open")}
+                />
               </button>
-              {!isDefault ? (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => void makeDefault()}
-                >
-                  {messages.librarySetDefault}
-                </button>
+              {schemesOpen ? (
+                <div className="library-menu__sub">
+                  {schemes.map((scheme) => (
+                    <button
+                      key={scheme.ShelfSchemeID}
+                      type="button"
+                      role="menuitem"
+                      className={cn(
+                        scheme.ShelfSchemeID === activeSchemeID && "is-active",
+                      )}
+                      onClick={() => {
+                        onSelectScheme(scheme.ShelfSchemeID);
+                        setMenuOpen(false);
+                      }}
+                    >
+                      <span className="library-menu__scheme-name">{scheme.Name}</span>
+                      {scheme.IsDefault ? (
+                        <small className="library-menu__default">
+                          {messages.defaultBadge}
+                        </small>
+                      ) : null}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="library-menu__new"
+                    onClick={() => {
+                      setShowCreateScheme(true);
+                      setShowSettings(false);
+                      setMenuOpen(false);
+                    }}
+                  >
+                    <Plus size={13} strokeWidth={2} aria-hidden />
+                    {messages.schemeCreate}
+                  </button>
+                </div>
               ) : null}
-
-              <p className="library-menu__section">{messages.schemesLabel}</p>
-              {schemes.map((scheme) => (
-                <button
-                  key={scheme.ShelfSchemeID}
-                  type="button"
-                  role="menuitem"
-                  className={cn(
-                    scheme.ShelfSchemeID === activeSchemeID && "is-active",
-                  )}
-                  onClick={() => {
-                    onSelectScheme(scheme.ShelfSchemeID);
-                    setMenuOpen(false);
-                  }}
-                >
-                  <span className="library-menu__scheme-name">{scheme.Name}</span>
-                  {scheme.IsDefault ? " " : null}
-                  {scheme.IsDefault ? (
-                    <span className="app-drawer__badge library-menu__badge">
-                      {messages.defaultBadge}
-                    </span>
-                  ) : null}
-                </button>
-              ))}
               <button
                 type="button"
                 role="menuitem"
+                className="library-menu__settings"
                 onClick={() => {
-                  setShowCreateScheme(true);
+                  setDraft(name);
+                  setShowSettings(true);
+                  setShowCreateScheme(false);
                   setMenuOpen(false);
                 }}
               >
-                {messages.schemeCreate}
-              </button>
-
-              <Link
-                href="/settings"
-                role="menuitem"
-                className="library-menu__settings"
-                onClick={() => setMenuOpen(false)}
-              >
                 <Settings size={14} strokeWidth={2} aria-hidden />
                 <span>{messages.navSettings}</span>
-              </Link>
+              </button>
+            </div>
+          ) : null}
+        </div>
+      </div>
 
-              <p className="library-menu__section">{messages.libraryPrivacy}</p>
+      {showSettings ? (
+        <div className="scheme-sheet library-settings">
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="library-name-edit">{messages.libraryName}</Label>
+              <div className="library-settings__row">
+                <Input
+                  id="library-name-edit"
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  maxLength={120}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      void saveRename();
+                    }
+                  }}
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={busy || draft.trim() === name}
+                  onClick={() => void saveRename()}
+                >
+                  {messages.librarySave}
+                </Button>
+              </div>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="library-access-edit">{messages.libraryPrivacy}</Label>
               <select
-                className="scheme-select library-menu__access"
+                id="library-access-edit"
+                className="scheme-select"
                 value={access}
                 disabled={busy}
-                aria-label={messages.libraryAccess}
                 onChange={(e) =>
                   void saveAccess(e.target.value as LibraryAccessLevel)
                 }
@@ -372,9 +419,30 @@ export function LibraryHeader({
                 ))}
               </select>
             </div>
-          ) : null}
+            {!isDefault ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={() => void makeDefault()}
+              >
+                {messages.librarySetDefault}
+              </Button>
+            ) : null}
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowSettings(false)}
+              >
+                {messages.cancel}
+              </Button>
+            </div>
+          </div>
         </div>
-      </div>
+      ) : null}
 
       {showCreateScheme ? (
         <div className="scheme-sheet">

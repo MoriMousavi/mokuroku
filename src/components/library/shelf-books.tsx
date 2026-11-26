@@ -6,7 +6,7 @@ import {
   getCoverColor,
   hashCoverTone,
 } from "@/lib/catalogs/cover-colors";
-import { armTouchDrag, useCoarsePointer } from "@/lib/touch-drag";
+import { armTouchDrag, insertionIndex, useCoarsePointer } from "@/lib/touch-drag";
 import { cn } from "@/lib/utils";
 
 export type ShelfBookVisual = {
@@ -134,14 +134,14 @@ export function ShelfBooks({
           didDragRef.current = false;
         }, 400);
       },
-      onDrop: (target) => {
+      onDrop: (target, x) => {
         const item = target?.closest<HTMLElement>("[data-book-item]");
         if (item?.dataset.shelfId) {
           onReorder({
             bookID,
             fromShelfID: shelfID,
             toShelfID: item.dataset.shelfId,
-            toIndex: Number(item.dataset.index ?? 0),
+            toIndex: insertionIndex(item, Number(item.dataset.index ?? 0), x),
           });
           return;
         }
@@ -161,7 +161,7 @@ export function ShelfBooks({
     });
   }
 
-  function dropOnIndex(e: DragEvent, toIndex: number) {
+  function dropOnIndex(e: DragEvent, index: number) {
     e.preventDefault();
     e.stopPropagation();
     if (!onReorder || disabled) return;
@@ -171,7 +171,7 @@ export function ShelfBooks({
       bookID: payload.bookID,
       fromShelfID: payload.shelfID,
       toShelfID: shelfID,
-      toIndex,
+      toIndex: insertionIndex(e.currentTarget as HTMLElement, index, e.clientX),
     });
   }
 

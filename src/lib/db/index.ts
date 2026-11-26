@@ -532,6 +532,7 @@ sqlite.exec(`
 const userAlters = [
   `ALTER TABLE Users ADD COLUMN ReputationScore INTEGER NOT NULL DEFAULT 100`,
   `ALTER TABLE Users ADD COLUMN Role TEXT NOT NULL DEFAULT 'user'`,
+  `ALTER TABLE Users ADD COLUMN ThemeKey TEXT NOT NULL DEFAULT 'library'`,
 ];
 for (const stmt of userAlters) {
   try {

@@ -1,6 +1,39 @@
 "use client";
 
-import { useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
+import {
+  useEffect,
+  useSyncExternalStore,
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+} from "react";
+
+let dragActive = false;
+
+/**
+ * Mobile browsers only let touchmove cancel scrolling when a non-passive
+ * listener already covers the touched area at touchstart, so the drag
+ * surface needs this registered up front.
+ */
+export function useTouchDragScrollLock(ref: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const onMove = (ev: TouchEvent) => {
+      if (dragActive && ev.cancelable) ev.preventDefault();
+    };
+    el.addEventListener("touchmove", onMove, { passive: false });
+    return () => el.removeEventListener("touchmove", onMove);
+  }, [ref]);
+}
+
+/** Insertion index (before-position) for a drop on a list item, honoring RTL. */
+export function insertionIndex(item: HTMLElement, index: number, x: number) {
+  const r = item.getBoundingClientRect();
+  const rtl = getComputedStyle(item).direction === "rtl";
+  const mid = r.left + r.width / 2;
+  const after = rtl ? x < mid : x > mid;
+  return index + (after ? 1 : 0);
+}
 
 const QUERY = "(pointer: coarse)";
 
@@ -34,7 +67,7 @@ type ArmOptions = {
   /** Long-press delay in ms; 0 starts the drag at once (drag handles). */
   delay: number;
   hoverSelector: string;
-  onDrop: (target: Element | null) => void;
+  onDrop: (target: Element | null, x: number, y: number) => void;
   onEnd?: () => void;
 };
 
@@ -113,12 +146,14 @@ export function armTouchDrag(
     document.documentElement.classList.remove("is-touch-dragging");
     if (active) {
       active = false;
+      dragActive = false;
       options.onEnd?.();
     }
   }
 
   function activate() {
     active = true;
+    dragActive = true;
     navigator.vibrate?.(12);
     const rect = source.getBoundingClientRect();
     ghost = source.cloneNode(true) as HTMLElement;
@@ -153,7 +188,7 @@ export function armTouchDrag(
     }
     const target = hit();
     cleanup();
-    options.onDrop(target);
+    options.onDrop(target, x, y);
   }
 
   function onCancel(ev: PointerEvent) {

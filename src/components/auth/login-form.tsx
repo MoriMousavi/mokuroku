@@ -1,15 +1,33 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { signIn } from "next-auth/react";
-import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Messages } from "@/lib/i18n";
+
+const LAST_EMAIL_KEY = "mokuroku.lastEmail";
+
+type PasswordCredentialCtor = new (data: {
+  id: string;
+  password: string;
+  name?: string;
+}) => Credential;
+
+async function storeBrowserCredential(email: string, password: string) {
+  const Ctor = (window as unknown as { PasswordCredential?: PasswordCredentialCtor })
+    .PasswordCredential;
+  if (!Ctor || !navigator.credentials?.store) return;
+  try {
+    await navigator.credentials.store(new Ctor({ id: email, password, name: email }));
+  } catch {
+    /* browser declined; session cookie still keeps the user signed in */
+  }
+}
 
 function buildSchema(m: Messages) {
   return z.object({
@@ -30,7 +48,6 @@ function buildSchema(m: Messages) {
 type FormValues = z.infer<ReturnType<typeof buildSchema>>;
 
 export function LoginForm({ messages }: { messages: Messages }) {
-  const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [devTemp, setDevTemp] = useState<string | null>(null);
@@ -46,8 +63,13 @@ export function LoginForm({ messages }: { messages: Messages }) {
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { email: "demo@mokuroku.local", password: "", remember: true },
+    defaultValues: { email: "", password: "", remember: true },
   });
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem(LAST_EMAIL_KEY);
+    if (saved) setValue("email", saved);
+  }, [setValue]);
 
   async function onSubmit(values: FormValues) {
     setFormError(null);
@@ -65,8 +87,14 @@ export function LoginForm({ messages }: { messages: Messages }) {
       return;
     }
 
-    router.replace("/");
-    router.refresh();
+    const email = values.email.trim().toLowerCase();
+    if (values.remember) {
+      window.localStorage.setItem(LAST_EMAIL_KEY, email);
+      await storeBrowserCredential(email, values.password);
+    } else {
+      window.localStorage.removeItem(LAST_EMAIL_KEY);
+    }
+    window.location.assign("/");
   }
 
   async function onRequestTemp(reset = false) {
@@ -138,9 +166,11 @@ export function LoginForm({ messages }: { messages: Messages }) {
         <Input
           id="email"
           type="email"
-          autoComplete="email"
+          autoComplete="username"
           dir="ltr"
           className="text-left"
+          placeholder="name@example.com"
+          onFocus={(e) => e.currentTarget.select()}
           {...register("email")}
         />
         {errors.email ? (

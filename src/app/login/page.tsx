@@ -13,11 +13,7 @@ export default async function LoginPage() {
   const messages = t("fa");
 
   return (
-    <AuthShell
-      title={messages.loginTitle}
-      subtitle={messages.loginSubtitle}
-      hint={messages.brandMotionHint}
-    >
+    <AuthShell title={messages.loginTitle}>
       <LoginForm messages={messages} />
     </AuthShell>
   );
