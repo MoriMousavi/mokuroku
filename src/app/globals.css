@@ -5834,3 +5834,9 @@ button.shelf-book.shelf-book--spine {
 .app-drawer__lib-trigger--split .app-drawer__lib-trigger-main { flex: 1; padding: 0.7rem 0.65rem; min-height: 2.75rem; text-decoration: none; }
 .app-drawer__lib-toggle { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; align-self: stretch; border: 0; border-inline-start: 1px solid color-mix(in oklab, var(--color-border) 85%, transparent); background: transparent; cursor: pointer; color: var(--color-muted-foreground); }
 .app-drawer__lib-trigger--split .app-drawer__badge { margin-inline-start: 0.3rem; }
+
+.app-drawer-backdrop {
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}

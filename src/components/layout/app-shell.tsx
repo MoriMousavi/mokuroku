@@ -114,6 +114,20 @@ export function AppShell({
   const { data: session } = useSession();
 
   useEffect(() => {
+    if (!drawerOpen) setLibsOpen(false);
+  }, [drawerOpen]);
+
+  useEffect(() => {
+    if (!libsOpen) return;
+    const onDoc = (e: PointerEvent) => {
+      const target = e.target as Element | null;
+      if (!target?.closest(".app-drawer__libs")) setLibsOpen(false);
+    };
+    document.addEventListener("pointerdown", onDoc);
+    return () => document.removeEventListener("pointerdown", onDoc);
+  }, [libsOpen]);
+
+  useEffect(() => {
     if (!drawerOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setDrawerOpen(false);
