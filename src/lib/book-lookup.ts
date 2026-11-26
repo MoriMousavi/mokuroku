@@ -271,6 +271,68 @@ const BOOK_INFOBOX =
   /\{\{\s*(جعبه اطلاعات (کتاب|رمان|داستان|مجموعه|اثر ادبی)|infobox (book|novel|short story|poem))/i;
 const BOOK_WORDS = /(کتاب|رمان|داستان|مجموعه|شعر|novel|book|collection)/i;
 
+function cleanQuery(value: string): string {
+  return value
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+    .replace(/ي/g, "ی")
+    .replace(/ك/g, "ک")
+    .replace(/[؟?!؛:«»"“”()\[\]]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function titleKey(value: string): string {
+  return cleanQuery(value)
+    .replace(/[\u200c\u200b\s]+/g, "")
+    .replace(/[،,.\-–—]/g, "")
+    .toLocaleLowerCase("fa");
+}
+
+function joinNames(value: string): string {
+  return value
+    .split(/\s*(?:،|,|;|؛|\sو\s|\sand\s|&)\s*/i)
+    .map((n) => n.trim())
+    .filter(Boolean)
+    .join("، ");
+}
+
+type WikiPage = {
+  title?: string;
+  index?: number;
+  extract?: string;
+  thumbnail?: { source?: string };
+  revisions?: Array<{ slots?: { main?: { "*"?: string; content?: string } } }>;
+};
+
+async function wikiImageUrl(lang: "fa" | "en", fileName: string): Promise<string> {
+  const name = fileName.replace(/^(?:پرونده|تصویر|file|image)\s*:/i, "").trim();
+  if (!name) return "";
+  const url = new URL(`https://${lang}.wikipedia.org/w/api.php`);
+  const params: Record<string, string> = {
+    action: "query",
+    format: "json",
+    titles: `File:${name}`,
+    prop: "imageinfo",
+    iiprop: "url",
+    iiurlwidth: "400",
+  };
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+  try {
+    const res = await fetch(url, {
+      headers: { Accept: "application/json", "User-Agent": WIKI_UA },
+      signal: AbortSignal.timeout(7000),
+    });
+    if (!res.ok) return "";
+    const data = (await res.json()) as {
+      query?: { pages?: Record<string, { imageinfo?: Array<{ thumburl?: string; url?: string }> }> };
+    };
+    const info = Object.values(data.query?.pages ?? {})[0]?.imageinfo?.[0];
+    return info?.thumburl || info?.url || "";
+  } catch {
+    return "";
+  }
+}
+
 async function lookupWikipediaLang(
   query: string,
   lang: "fa" | "en",
@@ -281,13 +343,13 @@ async function lookupWikipediaLang(
     format: "json",
     generator: "search",
     gsrsearch: query,
-    gsrlimit: "8",
+    gsrlimit: "10",
     prop: "pageimages|extracts|revisions",
     piprop: "thumbnail",
     pithumbsize: "400",
     exintro: "1",
     explaintext: "1",
-    exchars: "700",
+    exchars: "900",
     exlimit: "max",
     rvprop: "content",
     rvslots: "main",
@@ -300,37 +362,38 @@ async function lookupWikipediaLang(
     signal: AbortSignal.timeout(9000),
   });
   if (!res.ok) return [];
-  const data = (await res.json()) as {
-    query?: {
-      pages?: Record<
-        string,
-        {
-          title?: string;
-          index?: number;
-          extract?: string;
-          thumbnail?: { source?: string };
-          revisions?: Array<{ slots?: { main?: { "*"?: string; content?: string } } }>;
-        }
-      >;
-    };
-  };
+  const data = (await res.json()) as { query?: { pages?: Record<string, WikiPage> } };
   const pages = Object.values(data.query?.pages ?? {}).sort(
     (a, b) => (a.index ?? 99) - (b.index ?? 99),
   );
 
-  const out: BookLookupSuggestion[] = [];
+  const wanted = titleKey(query);
+  const candidates: Array<{ page: WikiPage; wikitext: string; isBook: boolean }> = [];
   for (const page of pages) {
-    const title = (page.title ?? "").replace(/\s*\((?:[^)]*)\)\s*$/, "").trim();
-    if (!title) continue;
     const rev = page.revisions?.[0]?.slots?.main;
     const wikitext = rev?.["*"] ?? rev?.content ?? "";
-    const isBook = BOOK_INFOBOX.test(wikitext);
-    const extract = (page.extract ?? "").trim();
-    if (!isBook && !BOOK_WORDS.test(extract.slice(0, 160))) continue;
+    candidates.push({ page, wikitext, isBook: BOOK_INFOBOX.test(wikitext) });
+  }
+  const hasBookPage = candidates.some((c) => c.isBook);
 
-    const author = infoboxField(wikitext, ["نویسنده", "author", "نویسندگان"]);
-    const translator = infoboxField(wikitext, ["مترجم", "translator"]);
-    const publisher = infoboxField(wikitext, ["ناشر", "publisher"]);
+  const out: Array<BookLookupSuggestion & { imageFile: string }> = [];
+  for (const { page, wikitext, isBook } of candidates) {
+    const title = (page.title ?? "").replace(/\s*\((?:[^)]*)\)\s*$/, "").trim();
+    if (!title) continue;
+    const extract = (page.extract ?? "").trim();
+    if (hasBookPage ? !isBook : !BOOK_WORDS.test(extract.slice(0, 160))) continue;
+
+    const author = joinNames(
+      infoboxField(wikitext, ["نویسندگان", "نویسنده", "authors?", "writer"]),
+    );
+    const translator = joinNames(
+      infoboxField(wikitext, ["مترجمان", "مترجم", "translators?"]),
+    );
+    const publisher = infoboxField(wikitext, [
+      "ناشر",
+      "publisher",
+      "ناشر فارسی",
+    ]);
     const isbn = toLatinDigits(
       infoboxField(wikitext, ["شابک", "isbn", "ISBN"]),
     ).replace(/[^0-9Xx-]/g, "");
@@ -339,12 +402,19 @@ async function lookupWikipediaLang(
       "سال انتشار",
       "تاریخ نشر",
       "pub_date",
+      "release_date",
       "published",
+      "publication_date",
     ]);
     const langField = infoboxField(wikitext, ["زبان", "language"]);
-    const language =
-      /فارسی|persian|farsi/i.test(langField) || lang === "fa" ? "fa" : "";
+    const language = hasArabicScript(title)
+      ? "fa"
+      : /فارسی|persian|farsi/i.test(langField)
+        ? "fa"
+        : "en";
 
+    const key = titleKey(title);
+    const match = key === wanted ? 0.6 : key.includes(wanted) || wanted.includes(key) ? 0.25 : 0;
     out.push({
       Title: title,
       Author: author,
@@ -352,28 +422,47 @@ async function lookupWikipediaLang(
       Translator: translator,
       ISBN: isbn,
       PublishYear: wikiYear(pubDate),
-      Language: language || (hasArabicScript(title) ? "fa" : "en"),
+      Language: language,
       Description: extract,
       CoverURL: page.thumbnail?.source ?? "",
       Source: `wikipedia-${lang}`,
-      Confidence: (isBook ? 1.0 : 0.55) - out.length * 0.05,
+      Confidence: (isBook ? 1.0 : 0.55) + match - out.length * 0.03,
+      imageFile: infoboxField(wikitext, ["تصویر", "image", "cover"]),
     });
     if (out.length >= 5) break;
   }
-  return out;
+
+  await Promise.all(
+    out.slice(0, 3).map(async (item) => {
+      if (item.CoverURL || !item.imageFile) return;
+      item.CoverURL = await wikiImageUrl(lang, item.imageFile);
+    }),
+  );
+  return out.map(({ imageFile, ...rest }) => {
+    void imageFile;
+    return rest;
+  });
 }
 
 async function lookupWikipedia(query: string): Promise<BookLookupSuggestion[]> {
+  const cleaned = cleanQuery(query);
+  const variants = Array.from(
+    new Set([cleaned, cleaned.replace(/\u200c/g, " ").replace(/\s+/g, " ")]),
+  );
   let fa: BookLookupSuggestion[] = [];
-  try {
-    fa = await lookupWikipediaLang(query, "fa");
-  } catch {
-    fa = [];
+  for (const v of variants) {
+    try {
+      fa = await lookupWikipediaLang(v, "fa");
+    } catch {
+      fa = [];
+    }
+    if (fa.some((x) => x.Confidence >= 1)) break;
   }
-  if (fa.length >= 3) return fa;
+  const strong = fa.filter((x) => x.Confidence >= 1).length;
+  if (strong >= 2) return fa;
   let en: BookLookupSuggestion[] = [];
   try {
-    en = await lookupWikipediaLang(query, "en");
+    en = await lookupWikipediaLang(cleaned, "en");
   } catch {
     en = [];
   }
