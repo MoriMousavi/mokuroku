@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
+import { EntityThumb } from "@/components/ui/entity-thumb";
 import { cn } from "@/lib/utils";
 
 type SearchHit = {
@@ -11,6 +12,8 @@ type SearchHit = {
   Author: string;
   LibraryID: string;
   LibraryName: string;
+  CoverPath?: string | null;
+  CoverColor?: string | null;
   MatchOn: "title" | "author" | "both";
 };
 
@@ -153,6 +156,14 @@ export function LibrarySearch({
               className="lib-search__hit"
               onClick={() => openBook(hit)}
             >
+              <EntityThumb
+                kind="book"
+                name={hit.Title}
+                path={hit.CoverPath}
+                coverColor={hit.CoverColor}
+                size="sm"
+              />
+              <span className="lib-search__text">
               <span className="lib-search__title">{hit.Title}</span>
               <span className="lib-search__meta">
                 <span>{hit.Author}</span>
@@ -169,6 +180,7 @@ export function LibrarySearch({
                     ? labels.matchAuthor
                     : labels.matchTitle}
                 </span>
+              </span>
               </span>
             </button>
           ))}

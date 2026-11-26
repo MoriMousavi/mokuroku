@@ -229,6 +229,7 @@ export type LendingView = {
   Title: string;
   Author: string;
   CoverPath: string | null;
+  CoverColor: string | null;
   LibraryID: string;
   LibraryName: string;
   OwnerUserID: string;
@@ -243,6 +244,7 @@ async function mapLendingRows(
     Title: string;
     Author: string;
     CoverPath: string | null;
+    CoverColor: string | null;
     LibraryName: string;
     OwnerDisplayName: string;
     BorrowerDisplayName: string;
@@ -260,6 +262,7 @@ async function mapLendingRows(
     Title: r.Title,
     Author: r.Author,
     CoverPath: r.CoverPath,
+    CoverColor: r.CoverColor,
     LibraryID: r.req.LibraryID,
     LibraryName: r.LibraryName,
     OwnerUserID: r.req.OwnerUserID,
@@ -281,6 +284,7 @@ export async function listOutgoingLending(
       Title: books.Title,
       Author: books.Author,
       CoverPath: books.CoverPath,
+      CoverColor: books.CoverColor,
       LibraryName: libraries.Name,
       OwnerDisplayName: users.DisplayName,
     })
@@ -324,6 +328,7 @@ export async function listIncomingLending(
       Title: books.Title,
       Author: books.Author,
       CoverPath: books.CoverPath,
+      CoverColor: books.CoverColor,
       LibraryName: libraries.Name,
       BorrowerDisplayName: users.DisplayName,
     })

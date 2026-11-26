@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -105,6 +105,11 @@ export type BookDetailView = {
     Name: string;
     PhotoPath: string | null;
     Notes: string;
+  } | null;
+  BookstoreInfo?: {
+    BookstoreID: string;
+    Name: string;
+    PhotoPath: string | null;
   } | null;
 };
 
@@ -235,6 +240,63 @@ function SectionToggle({
       <span>{title}</span>
       {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
     </button>
+  );
+}
+
+function BookViewSummary({
+  book,
+  messages,
+}: {
+  book: BookDetailView;
+  messages: Messages;
+}) {
+  const rating = normalizeRating(book.UserRating);
+  const rows: Array<{ label: string; value: string }> = [];
+  const push = (label: string, value: string | number | null | undefined) => {
+    const text = value === null || value === undefined ? "" : String(value).trim();
+    if (text) rows.push({ label, value: text });
+  };
+  push(messages.bookPublisher, book.Publisher);
+  push(messages.bookTranslator, book.Translator);
+  push(messages.bookYear, book.PublishYear);
+  push(messages.bookPageCount, book.PageCount);
+  push(messages.bookIsbn, book.ISBN);
+  if (rating !== null) {
+    push(
+      messages.bookUserRating,
+      `${rating.toLocaleString("fa-IR")} ${messages.bookViewRatingValue}`,
+    );
+  }
+  const notes: Array<{ label: string; value: string }> = [];
+  if (book.Description?.trim()) {
+    notes.push({ label: messages.bookDescription, value: book.Description });
+  }
+  if (book.PersonalNote?.trim()) {
+    notes.push({ label: messages.bookPersonalNote, value: book.PersonalNote });
+  }
+  if (book.ReadingNotes?.trim()) {
+    notes.push({ label: messages.bookReadingNotes, value: book.ReadingNotes });
+  }
+
+  return (
+    <div className="book-sheet__view">
+      {rows.length > 0 ? (
+        <dl className="book-sheet__view-facts">
+          {rows.map((row) => (
+            <div key={row.label} className="book-sheet__view-fact">
+              <dt>{row.label}</dt>
+              <dd>{row.value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      {notes.map((note) => (
+        <section key={note.label} className="book-sheet__view-note">
+          <h3>{note.label}</h3>
+          <p>{note.value}</p>
+        </section>
+      ))}
+    </div>
   );
 }
 
@@ -451,6 +513,7 @@ export function BookDetailSheet({
   const [book, setBook] = useState<BookDetailView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [editing, setEditing] = useState(false);
   const [bibOpen, setBibOpen] = useState(true);
   const [readingOpen, setReadingOpen] = useState(true);
   const [placementsOpen, setPlacementsOpen] = useState(true);
@@ -511,9 +574,25 @@ export function BookDetailSheet({
     };
   }, [bookID, messages.bookDetailError]);
 
+  const isDirty =
+    !!book &&
+    !!bibForm &&
+    !!readingForm &&
+    (JSON.stringify(bibForm) !== JSON.stringify(toBibForm(book)) ||
+      JSON.stringify(readingForm) !== JSON.stringify(toReadingForm(book)));
+  const dirtyRef = useRef(false);
+  dirtyRef.current = isDirty;
+
+  const requestClose = useCallback(() => {
+    if (dirtyRef.current && !window.confirm(messages.bookDiscardConfirm)) {
+      return;
+    }
+    onClose();
+  }, [onClose, messages.bookDiscardConfirm]);
+
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") requestClose();
     }
     window.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
@@ -522,7 +601,7 @@ export function BookDetailSheet({
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
     };
-  }, [onClose]);
+  }, [requestClose]);
 
   function applyBook(next: BookDetailView) {
     setBook(next);
@@ -714,7 +793,7 @@ export function BookDetailSheet({
         type="button"
         className="book-sheet__backdrop"
         aria-label={messages.bookDetailClose}
-        onClick={onClose}
+        onClick={requestClose}
       />
       <div
         className="book-sheet__panel"
@@ -728,7 +807,7 @@ export function BookDetailSheet({
             type="button"
             className="scheme-icon-btn"
             aria-label={messages.bookDetailClose}
-            onClick={onClose}
+            onClick={requestClose}
           >
             <X size={18} strokeWidth={2} />
           </button>
@@ -764,34 +843,38 @@ export function BookDetailSheet({
                 ) : (
                   <span aria-hidden>{book.Title.slice(0, 1)}</span>
                 )}
-                <label className="book-sheet__cover-upload">
-                  <span>
-                    {uploadingCover
-                      ? messages.bookCoverUploading
-                      : messages.bookCoverChange}
-                  </span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    disabled={uploadingCover}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) void uploadCover(file);
-                      e.target.value = "";
-                    }}
-                  />
-                </label>
+                {editing ? (
+                  <label className="book-sheet__cover-upload">
+                    <span>
+                      {uploadingCover
+                        ? messages.bookCoverUploading
+                        : messages.bookCoverChange}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={uploadingCover}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) void uploadCover(file);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                ) : null}
               </div>
-              <CoverColorPicker
-                className="book-sheet__cover-colors"
-                value={bibForm.coverColor}
-                disabled={savingBib}
-                label={messages.bookCoverColor}
-                clearLabel={messages.bookCoverColorClear}
-                onChange={(coverColor) =>
-                  setBibForm((f) => (f ? { ...f, coverColor } : f))
-                }
-              />
+              {editing ? (
+                <CoverColorPicker
+                  className="book-sheet__cover-colors"
+                  value={bibForm.coverColor}
+                  disabled={savingBib}
+                  label={messages.bookCoverColor}
+                  clearLabel={messages.bookCoverColorClear}
+                  onChange={(coverColor) =>
+                    setBibForm((f) => (f ? { ...f, coverColor } : f))
+                  }
+                />
+              ) : null}
               {coverError ? (
                 <p className="book-sheet__inline-error">{coverError}</p>
               ) : null}
@@ -806,7 +889,8 @@ export function BookDetailSheet({
                   <p className="book-sheet__author">{book.Author}</p>
                 ) : null}
                 {(book.People && book.People.length > 0) ||
-                book.PublisherInfo ? (
+                book.PublisherInfo ||
+                book.BookstoreInfo ? (
                   <ul className="book-sheet__credits">
                     {(book.People ?? []).map((person) => {
                       const photo = person.PhotoPath
@@ -876,6 +960,35 @@ export function BookDetailSheet({
                         </span>
                       </li>
                     ) : null}
+                    {book.BookstoreInfo ? (
+                      <li>
+                        <span
+                          className={cn(
+                            "book-sheet__credit-avatar",
+                            !book.BookstoreInfo.PhotoPath && "is-initial",
+                          )}
+                          aria-hidden
+                        >
+                          {book.BookstoreInfo.PhotoPath ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={`/api/covers/${book.BookstoreInfo.PhotoPath}`}
+                              alt=""
+                            />
+                          ) : (
+                            book.BookstoreInfo.Name.slice(0, 1)
+                          )}
+                        </span>
+                        <span className="book-sheet__credit-body">
+                          <span className="book-sheet__credit-name">
+                            {book.BookstoreInfo.Name}
+                          </span>
+                          <span className="book-sheet__credit-role">
+                            {messages.bookBookstore}
+                          </span>
+                        </span>
+                      </li>
+                    ) : null}
                   </ul>
                 ) : null}
                 <p className="book-sheet__status-pill">
@@ -887,6 +1000,12 @@ export function BookDetailSheet({
               </div>
             </div>
 
+            {!editing ? (
+              <BookViewSummary book={book} messages={messages} />
+            ) : null}
+
+            {editing ? (
+            <>
             <div className="book-sheet__section">
               <SectionToggle
                 title={messages.bookDetailBibTitle}
@@ -1343,6 +1462,24 @@ export function BookDetailSheet({
                 ) : null}
               </div>
             ) : null}
+            </>
+            ) : null}
+
+            <div className="book-sheet__footer">
+              {editing ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setEditing(false)}
+                >
+                  {messages.bookEditBack}
+                </Button>
+              ) : (
+                <Button type="button" onClick={() => setEditing(true)}>
+                  {messages.bookEditAction}
+                </Button>
+              )}
+            </div>
           </div>
         )}
       </div>

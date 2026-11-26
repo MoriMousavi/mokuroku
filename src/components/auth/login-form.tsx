@@ -23,6 +23,7 @@ function buildSchema(m: Messages) {
       .min(1, m.passwordRequired)
       .min(8, m.passwordMin)
       .max(128),
+    remember: z.boolean(),
   });
 }
 
@@ -45,7 +46,7 @@ export function LoginForm({ messages }: { messages: Messages }) {
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { email: "demo@mokuroku.local", password: "" },
+    defaultValues: { email: "demo@mokuroku.local", password: "", remember: true },
   });
 
   async function onSubmit(values: FormValues) {
@@ -55,6 +56,7 @@ export function LoginForm({ messages }: { messages: Messages }) {
     const result = await signIn("credentials", {
       email: values.email.trim().toLowerCase(),
       password: values.password,
+      remember: String(values.remember),
       redirect: false,
     });
 
@@ -67,7 +69,7 @@ export function LoginForm({ messages }: { messages: Messages }) {
     router.refresh();
   }
 
-  async function onRequestTemp() {
+  async function onRequestTemp(reset = false) {
     setFormError(null);
     setInfo(null);
     setDevTemp(null);
@@ -81,7 +83,7 @@ export function LoginForm({ messages }: { messages: Messages }) {
       const res = await fetch("/api/auth/invite", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, reset }),
       });
       const data = (await res.json()) as {
         status?: string;
@@ -89,6 +91,10 @@ export function LoginForm({ messages }: { messages: Messages }) {
         devTempPassword?: string;
       };
 
+      if (res.status === 404) {
+        setFormError(messages.forgotPasswordNoAccount);
+        return;
+      }
       if (res.status === 429) {
         setFormError(messages.rateLimited);
         return;
@@ -103,7 +109,13 @@ export function LoginForm({ messages }: { messages: Messages }) {
         return;
       }
 
-      setInfo(messages.tempIssued);
+      setInfo(
+        reset && data.devTempPassword
+          ? messages.forgotPasswordLocal
+          : reset
+            ? messages.forgotPasswordSent
+            : messages.tempIssued,
+      );
       if (data.devTempPassword) {
         setDevTemp(data.devTempPassword);
         setValue("password", data.devTempPassword);
@@ -153,6 +165,20 @@ export function LoginForm({ messages }: { messages: Messages }) {
             {errors.password.message}
           </p>
         ) : null}
+        <div className="login-extras">
+          <label className="login-remember">
+            <input type="checkbox" {...register("remember")} />
+            <span>{messages.rememberMe}</span>
+          </label>
+          <button
+            type="button"
+            className="login-forgot"
+            disabled={isSubmitting || inviting}
+            onClick={() => void onRequestTemp(true)}
+          >
+            {inviting ? messages.forgotPasswordSending : messages.forgotPassword}
+          </button>
+        </div>
       </div>
 
       {info ? (
@@ -194,7 +220,7 @@ export function LoginForm({ messages }: { messages: Messages }) {
         variant="outline"
         disabled={isSubmitting || inviting}
         className="w-full"
-        onClick={onRequestTemp}
+        onClick={() => void onRequestTemp(false)}
       >
         {inviting ? messages.requestingTemp : messages.requestTemp}
       </Button>

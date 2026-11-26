@@ -9,12 +9,14 @@ import { deliverTempPassword } from "@/lib/mail";
 import {
   generateTempPassword,
   isDevRevealEnabled,
+  isResetRevealEnabled,
   tempPasswordExpiresAt,
 } from "@/lib/password";
 import { takeToken } from "@/lib/rate-limit";
 
 const bodySchema = z.object({
   email: z.string().email().max(320),
+  reset: z.boolean().optional(),
 });
 
 export async function POST(request: Request) {
@@ -46,7 +48,13 @@ export async function POST(request: Request) {
     .limit(1)
     .then((rows) => rows[0]);
 
-  if (existing && !existing.MustChangePassword) {
+  const isReset = parsed.data.reset === true;
+
+  if (isReset && !existing) {
+    return NextResponse.json({ error: "no_account" }, { status: 404 });
+  }
+
+  if (existing && !existing.MustChangePassword && !isReset) {
     return NextResponse.json({
       ok: true,
       status: "has_password" as const,
@@ -102,7 +110,7 @@ export async function POST(request: Request) {
     channel: "console",
   };
 
-  if (isDevRevealEnabled()) {
+  if (isReset ? isResetRevealEnabled() : isDevRevealEnabled()) {
     payload.devTempPassword = tempPassword;
   }
 

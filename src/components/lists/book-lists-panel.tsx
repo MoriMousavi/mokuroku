@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { EntityThumb } from "@/components/ui/entity-thumb";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -26,6 +27,8 @@ type ListItem = {
   Title: string;
   Author: string;
   Note: string;
+  CoverPath?: string | null;
+  CoverColor?: string | null;
 };
 
 export function BookListsPanel({
@@ -234,13 +237,22 @@ export function BookListsPanel({
                     ) : (
                       <ul className="list-items__rows">
                         {items.map((item) => (
-                          <li key={item.BookListItemID}>
-                            <span>{item.Title}</span>
-                            {item.Author ? (
-                              <span className="people-list__notes">
-                                {item.Author}
-                              </span>
-                            ) : null}
+                          <li key={item.BookListItemID} className="list-items__row">
+                            <EntityThumb
+                              kind="book"
+                              name={item.Title}
+                              path={item.CoverPath}
+                              coverColor={item.CoverColor}
+                              size="sm"
+                            />
+                            <span className="list-items__text">
+                              <span>{item.Title}</span>
+                              {item.Author ? (
+                                <span className="people-list__notes">
+                                  {item.Author}
+                                </span>
+                              ) : null}
+                            </span>
                           </li>
                         ))}
                       </ul>

@@ -15,6 +15,16 @@ export function tempPasswordExpiresAt(hours = 24): string {
   return new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
 }
 
+/**
+ * Forgot-password flow: without SMTP the temp password is shown on screen
+ * (personal / LAN use). Set AUTH_RESET_REVEAL=false to disable.
+ */
+export function isResetRevealEnabled(): boolean {
+  if (process.env.AUTH_RESET_REVEAL === "true") return true;
+  if (process.env.AUTH_RESET_REVEAL === "false") return false;
+  return !process.env.SMTP_HOST;
+}
+
 export function isDevRevealEnabled(): boolean {
   if (process.env.AUTH_DEV_REVEAL_TEMP === "true") return true;
   if (process.env.AUTH_DEV_REVEAL_TEMP === "false") return false;

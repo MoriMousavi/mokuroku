@@ -137,6 +137,7 @@ export async function listItemsInList(params: {
       Title: books.Title,
       Author: books.Author,
       CoverPath: books.CoverPath,
+      CoverColor: books.CoverColor,
     })
     .from(bookListItems)
     .innerJoin(books, eq(books.BookID, bookListItems.BookID))

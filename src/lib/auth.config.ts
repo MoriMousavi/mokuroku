@@ -12,6 +12,8 @@ export const authConfig = {
   },
   session: {
     strategy: "jwt",
+    maxAge: 60 * 60 * 24 * 90,
+    updateAge: 60 * 60 * 24,
   },
   providers: [],
   callbacks: {
@@ -53,6 +55,7 @@ export const authConfig = {
         token.name = user.name;
         token.email = user.email;
         token.mustChangePassword = !!user.mustChangePassword;
+        token.remember = user.remember !== false;
       }
       if (trigger === "update" && session && typeof session === "object") {
         const patch = session as { mustChangePassword?: boolean };

@@ -137,6 +137,27 @@ export async function updateBookstorePhoto(params: {
   return { ...owned, PhotoPath: params.photoPath, ModifiedDateTime: now };
 }
 
+export async function findBookstoreByName(
+  ownerUserID: string,
+  name: string,
+): Promise<Bookstore | null> {
+  const trimmed = name.trim();
+  if (!trimmed) return null;
+  const row = await db
+    .select()
+    .from(bookstores)
+    .where(
+      and(
+        eq(bookstores.OwnerUserID, ownerUserID),
+        eq(bookstores.IsActive, true),
+        eq(bookstores.Name, trimmed),
+      ),
+    )
+    .limit(1)
+    .then((rows) => rows[0]);
+  return row ?? null;
+}
+
 export async function ensureBookstoreByName(params: {
   ownerUserID: string;
   name: string;

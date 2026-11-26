@@ -15,7 +15,6 @@ import {
   List,
   ListOrdered,
   LogOut,
-  Menu,
   Plus,
   Search,
   Settings,
@@ -156,6 +155,11 @@ export function AppShell({
     [libraries, activeLibraryID],
   );
 
+  const defaultLibrary = useMemo(
+    () => libraries.find((l) => l.IsDefault) ?? libraries[0],
+    [libraries],
+  );
+
   const collectionHref = activeLibrary?.IsDefault
     ? "/"
     : activeLibrary
@@ -253,31 +257,42 @@ export function AppShell({
   const librarySwitcher = (
     <div className="app-drawer__libs">
       <p className="app-drawer__section">{labels.myLibraries}</p>
-      <button
-        type="button"
-        className={cn("app-drawer__lib-trigger", libsOpen && "is-open")}
-        aria-expanded={libsOpen}
-        aria-controls={libsId}
-        onClick={() => setLibsOpen((v) => !v)}
+      <div
+        className={cn(
+          "app-drawer__lib-trigger app-drawer__lib-trigger--split",
+          libsOpen && "is-open",
+        )}
       >
-        <span className="app-drawer__lib-trigger-main">
+        <Link
+          href="/"
+          className="app-drawer__lib-trigger-main"
+          onClick={() => {
+            setLibsOpen(false);
+            closeDrawer();
+          }}
+        >
           <Library size={16} strokeWidth={1.85} aria-hidden />
           <span className="app-drawer__lib-name">
-            {activeLibrary?.Name ?? labels.libraries}
+            {defaultLibrary?.Name ?? labels.libraries}
           </span>
-        </span>
-        <span className="app-drawer__lib-trigger-meta">
-          {activeLibrary?.IsDefault ? (
-            <span className="app-drawer__badge">{labels.defaultBadge}</span>
-          ) : null}
+          <span className="app-drawer__badge">{labels.defaultBadge}</span>
+        </Link>
+        <button
+          type="button"
+          className="app-drawer__lib-toggle"
+          aria-expanded={libsOpen}
+          aria-controls={libsId}
+          aria-label={labels.myLibraries}
+          onClick={() => setLibsOpen((v) => !v)}
+        >
           <ChevronDown
-            size={15}
+            size={16}
             strokeWidth={2}
             className={cn("app-drawer__chevron", libsOpen && "is-open")}
             aria-hidden
           />
-        </span>
-      </button>
+        </button>
+      </div>
 
       <div
         id={libsId}
@@ -417,11 +432,10 @@ export function AppShell({
             aria-controls="app-drawer"
             onClick={() => setDrawerOpen(true)}
           >
-            <Menu size={22} strokeWidth={2} />
+            <BrandLogo size={34} className="app-topbar__menu-logo" />
           </button>
 
           <Link href="/" className="app-topbar__brand">
-            <BrandLogo size={32} />
             <span className="app-topbar__brand-text">{brand.APP_NAME}</span>
           </Link>
 

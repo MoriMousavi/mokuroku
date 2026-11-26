@@ -19,7 +19,7 @@ export function AuthShell({
       <div className="auth-orb auth-orb--sand" aria-hidden />
 
       <header className="auth-brand">
-        <BrandLogo size={72} priority className="mx-auto" />
+        <BrandLogo size={112} priority className="mx-auto auth-brand__hero" />
         <h1 className="auth-brand__name">{brand.APP_NAME}</h1>
         <p className="auth-brand__en" dir="ltr">
           {brand.APP_NAME_EN}

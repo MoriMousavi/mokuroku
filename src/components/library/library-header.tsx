@@ -308,9 +308,11 @@ export function LibraryHeader({
                     setMenuOpen(false);
                   }}
                 >
-                  {scheme.Name}
+                  <span className="library-menu__scheme-name">{scheme.Name}</span>
                   {scheme.IsDefault ? (
-                    <span className="app-drawer__badge">{messages.defaultBadge}</span>
+                    <span className="app-drawer__badge library-menu__badge">
+                      {messages.defaultBadge}
+                    </span>
                   ) : null}
                 </button>
               ))}

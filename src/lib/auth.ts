@@ -1,5 +1,6 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
+import { encode } from "next-auth/jwt";
 import { compare } from "bcryptjs";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -12,14 +13,26 @@ const credentialsSchema = z.object({
   password: z.string().min(8).max(128),
 });
 
+const SHORT_SESSION_SECONDS = 60 * 60 * 12;
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
+  jwt: {
+    async encode(params) {
+      const ttl =
+        params.token?.remember === false
+          ? SHORT_SESSION_SECONDS
+          : params.maxAge;
+      return encode({ ...params, maxAge: ttl });
+    },
+  },
   providers: [
     Credentials({
       name: "credentials",
       credentials: {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
+        remember: { label: "Remember", type: "text" },
       },
       async authorize(raw) {
         const parsed = credentialsSchema.safeParse({
@@ -53,6 +66,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           email: row.Email,
           name: row.DisplayName,
           mustChangePassword: !!row.MustChangePassword,
+          remember: String(raw?.remember ?? "true") !== "false",
         };
       },
     }),

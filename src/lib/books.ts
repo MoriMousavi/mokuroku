@@ -18,6 +18,7 @@ import {
 } from "@/lib/placements";
 import { listBookPeople } from "@/lib/people";
 import { findPublisherByName } from "@/lib/publishers";
+import { findBookstoreByName } from "@/lib/bookstores";
 import {
   DEFAULT_LANGUAGE_CODE,
   normalizeLanguageCode,
@@ -120,6 +121,11 @@ export type BookDetail = {
     Name: string;
     PhotoPath: string | null;
     Notes: string;
+  } | null;
+  BookstoreInfo: {
+    BookstoreID: string;
+    Name: string;
+    PhotoPath: string | null;
   } | null;
 };
 
@@ -229,6 +235,8 @@ export type BookSearchHit = {
   LibraryID: string;
   LibraryName: string;
   ReadingStatus: string;
+  CoverPath: string | null;
+  CoverColor: string | null;
   MatchOn: "title" | "author" | "both";
 };
 
@@ -284,6 +292,8 @@ export async function searchBooks(params: {
       Author: books.Author,
       LibraryID: books.LibraryID,
       ReadingStatus: books.ReadingStatus,
+      CoverPath: books.CoverPath,
+      CoverColor: books.CoverColor,
     })
     .from(books)
     .where(
@@ -309,6 +319,8 @@ export async function searchBooks(params: {
       LibraryID: row.LibraryID,
       LibraryName: nameById.get(row.LibraryID) ?? "",
       ReadingStatus: row.ReadingStatus ?? "unread",
+      CoverPath: row.CoverPath ?? null,
+      CoverColor: row.CoverColor ?? null,
       MatchOn: matchOn,
     };
   });
@@ -489,6 +501,9 @@ export async function getBookDetailForUser(
   const publisherRow = publisherName
     ? await findPublisherByName(ownerUserID, publisherName)
     : null;
+  const bookstoreRow = book.Bookstore
+    ? await findBookstoreByName(ownerUserID, book.Bookstore)
+    : null;
 
   return {
     BookID: book.BookID,
@@ -568,6 +583,13 @@ export async function getBookDetailForUser(
           Name: publisherRow.Name,
           PhotoPath: publisherRow.PhotoPath ?? null,
           Notes: publisherRow.Notes ?? "",
+        }
+      : null,
+    BookstoreInfo: bookstoreRow
+      ? {
+          BookstoreID: bookstoreRow.BookstoreID,
+          Name: bookstoreRow.Name,
+          PhotoPath: bookstoreRow.PhotoPath ?? null,
         }
       : null,
   };

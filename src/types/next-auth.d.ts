@@ -3,6 +3,7 @@ import { type DefaultSession } from "next-auth";
 declare module "next-auth" {
   interface User {
     mustChangePassword?: boolean;
+    remember?: boolean;
   }
 
   interface Session {
@@ -16,5 +17,6 @@ declare module "next-auth" {
 declare module "next-auth/jwt" {
   interface JWT {
     mustChangePassword?: boolean;
+    remember?: boolean;
   }
 }

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { EntityThumb } from "@/components/ui/entity-thumb";
 import type { Messages } from "@/lib/i18n";
 
 export type LendingView = {
@@ -14,6 +15,7 @@ export type LendingView = {
   Title: string;
   Author: string;
   CoverPath: string | null;
+  CoverColor?: string | null;
   LibraryName: string;
   OwnerDisplayName: string;
   BorrowerDisplayName: string;
@@ -114,10 +116,21 @@ export function LendingPanel({
   function renderCard(req: LendingView) {
     return (
       <li key={req.LendingRequestID} className="lending-card">
-        <p className="lending-card__title">{req.Title}</p>
-        {req.Author ? (
-          <p className="lending-card__meta">{req.Author}</p>
-        ) : null}
+        <div className="lending-card__head">
+          <EntityThumb
+            kind="book"
+            name={req.Title}
+            path={req.CoverPath}
+            coverColor={req.CoverColor}
+            size="md"
+          />
+          <div className="lending-card__head-text">
+            <p className="lending-card__title">{req.Title}</p>
+            {req.Author ? (
+              <p className="lending-card__meta">{req.Author}</p>
+            ) : null}
+          </div>
+        </div>
         <p className="lending-card__meta">{req.LibraryName}</p>
         <p className="lending-card__status">
           {statusLabel(req.Status, messages)}
