@@ -1,0 +1,135 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { auth } from "@/lib/auth";
+import {
+  createStudyItem,
+  deleteStudyItem,
+  getBookStudy,
+  reorderStudyItems,
+  updateStudyItem,
+  type StudyKind,
+} from "@/lib/book-study";
+
+type RouteContext = { params: Promise<{ bookId: string }> };
+
+const kindSchema = z.enum(["entries", "notes", "quotes"]);
+
+const itemSchema = z.object({
+  title: z.string().max(200).optional(),
+  entryType: z.string().max(30).optional(),
+  summary: z.string().max(8000).optional(),
+  notes: z.string().max(8000).optional(),
+  body: z.string().max(8000).optional(),
+  noteType: z.string().max(30).optional(),
+  entryID: z.union([z.string().uuid(), z.null()]).optional(),
+  text: z.string().max(8000).optional(),
+  pageNumber: z.string().max(20).optional(),
+  personalNote: z.string().max(4000).optional(),
+});
+
+const bodySchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("create"), kind: kindSchema, item: itemSchema }),
+  z.object({
+    action: z.literal("update"),
+    kind: kindSchema,
+    itemID: z.string().uuid(),
+    item: itemSchema,
+  }),
+  z.object({
+    action: z.literal("delete"),
+    kind: kindSchema,
+    itemID: z.string().uuid(),
+  }),
+  z.object({
+    action: z.literal("reorder"),
+    kind: kindSchema,
+    orderedIDs: z.array(z.string().uuid()).max(500),
+  }),
+]);
+
+const CLIENT_ERRORS = new Set([
+  "title_required",
+  "body_required",
+  "text_required",
+  "invalid_entry",
+]);
+
+export async function GET(_request: Request, context: RouteContext) {
+  const session = await auth();
+  if (!session?.user?.id || session.user.mustChangePassword) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+  const { bookId } = await context.params;
+  try {
+    const study = await getBookStudy(session.user.id, bookId);
+    return NextResponse.json({ ok: true, ...study });
+  } catch (err) {
+    if (err instanceof Error && err.message === "not_found") {
+      return NextResponse.json({ error: "not_found" }, { status: 404 });
+    }
+    console.error(err);
+    return NextResponse.json({ error: "study_failed" }, { status: 500 });
+  }
+}
+
+export async function POST(request: Request, context: RouteContext) {
+  const session = await auth();
+  if (!session?.user?.id || session.user.mustChangePassword) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+  const { bookId } = await context.params;
+
+  let json: unknown;
+  try {
+    json = await request.json();
+  } catch {
+    return NextResponse.json({ error: "invalid_json" }, { status: 400 });
+  }
+  const parsed = bodySchema.safeParse(json);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "invalid_body" }, { status: 400 });
+  }
+  const data = parsed.data;
+  const userID = session.user.id;
+  const kind = data.kind as StudyKind;
+
+  try {
+    if (data.action === "create") {
+      await createStudyItem({ userID, bookID: bookId, kind, input: data.item });
+    } else if (data.action === "update") {
+      await updateStudyItem({
+        userID,
+        bookID: bookId,
+        kind,
+        itemID: data.itemID,
+        input: data.item,
+      });
+    } else if (data.action === "delete") {
+      await deleteStudyItem({
+        userID,
+        bookID: bookId,
+        kind,
+        itemID: data.itemID,
+      });
+    } else {
+      await reorderStudyItems({
+        userID,
+        bookID: bookId,
+        kind,
+        orderedIDs: data.orderedIDs,
+      });
+    }
+    const study = await getBookStudy(userID, bookId);
+    return NextResponse.json({ ok: true, ...study });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "study_failed";
+    if (message === "not_found") {
+      return NextResponse.json({ error: message }, { status: 404 });
+    }
+    if (CLIENT_ERRORS.has(message)) {
+      return NextResponse.json({ error: message }, { status: 400 });
+    }
+    console.error(err);
+    return NextResponse.json({ error: "study_failed" }, { status: 500 });
+  }
+}

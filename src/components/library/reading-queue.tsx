@@ -18,6 +18,7 @@ function statusLabel(status: string, messages: Messages) {
   if (status === "read") return messages.readingStatusRead;
   if (status === "reading") return messages.readingStatusReading;
   if (status === "abandoned") return messages.readingStatusAbandoned;
+  if (status === "paused") return messages.readingStatusPaused;
   return messages.readingStatusUnread;
 }
 

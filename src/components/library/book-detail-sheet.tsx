@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BookCharactersEditor } from "@/components/library/book-characters-editor";
-import { BookRating } from "@/components/ui/book-rating";
+import { BookStudyPanel } from "@/components/library/book-study-panel";
 import {
   parseBookCharacters,
   serializeBookCharacters,
@@ -87,6 +87,8 @@ export type BookDetailView = {
   Characters: string;
   PlotSummary: string;
   ReaderTakeaways: string;
+  LastingImpression?: string;
+  PersonalEvaluation?: string;
   CoverPath: string | null;
   CoverColor?: string;
   EnrichmentSource: string;
@@ -145,23 +147,15 @@ type BibForm = {
 };
 
 type ReadingForm = {
-  readingStatus: "unread" | "reading" | "read" | "abandoned";
-  readingStartedAt: string;
-  readingFinishedAt: string;
-  readingProgressPercent: number;
-  readingNotes: string;
-  quotes: string;
-  userRating: number | null;
   charactersEnabled: boolean;
   charactersList: BookCharacter[];
-  plotSummary: string;
-  readerTakeaways: string;
 };
 
 function statusLabel(status: string, messages: Messages) {
   if (status === "read") return messages.readingStatusRead;
   if (status === "reading") return messages.readingStatusReading;
   if (status === "abandoned") return messages.readingStatusAbandoned;
+  if (status === "paused") return messages.readingStatusPaused;
   return messages.readingStatusUnread;
 }
 
@@ -199,25 +193,10 @@ function toBibForm(book: BookDetailView): BibForm {
 }
 
 function toReadingForm(book: BookDetailView): ReadingForm {
-  const status =
-    book.ReadingStatus === "read" ||
-    book.ReadingStatus === "reading" ||
-    book.ReadingStatus === "abandoned"
-      ? book.ReadingStatus
-      : "unread";
   const charactersList = parseBookCharacters(book.Characters);
   return {
-    readingStatus: status,
-    readingStartedAt: book.ReadingStartedAt ?? "",
-    readingFinishedAt: book.ReadingFinishedAt ?? "",
-    readingProgressPercent: book.ReadingProgressPercent ?? 0,
-    readingNotes: book.ReadingNotes ?? "",
-    quotes: book.Quotes ?? "",
-    userRating: book.UserRating ?? null,
     charactersEnabled: charactersList.length > 0,
     charactersList,
-    plotSummary: book.PlotSummary,
-    readerTakeaways: book.ReaderTakeaways,
   };
 }
 
@@ -273,9 +252,6 @@ function BookViewSummary({
   }
   if (book.PersonalNote?.trim()) {
     notes.push({ label: messages.bookPersonalNote, value: book.PersonalNote });
-  }
-  if (book.ReadingNotes?.trim()) {
-    notes.push({ label: messages.bookReadingNotes, value: book.ReadingNotes });
   }
 
   return (
@@ -673,17 +649,6 @@ export function BookDetailSheet({
 
   async function saveReading() {
     if (!book || !readingForm) return;
-    if (
-      readingForm.readingStartedAt &&
-      readingForm.readingFinishedAt &&
-      compareIsoDates(
-        readingForm.readingFinishedAt,
-        readingForm.readingStartedAt,
-      ) < 0
-    ) {
-      setReadingError(messages.bookDatesInvalid);
-      return;
-    }
     setSavingReading(true);
     setReadingError(null);
     try {
@@ -691,24 +656,9 @@ export function BookDetailSheet({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          readingStatus: readingForm.readingStatus,
-          readingStartedAt:
-            readingForm.readingStatus === "unread"
-              ? ""
-              : readingForm.readingStartedAt,
-          readingFinishedAt:
-            readingForm.readingStatus === "unread"
-              ? ""
-              : readingForm.readingFinishedAt,
-          readingProgressPercent: readingForm.readingProgressPercent,
-          readingNotes: readingForm.readingNotes,
-          quotes: readingForm.quotes,
-          userRating: normalizeRating(readingForm.userRating),
           characters: readingForm.charactersEnabled
             ? serializeBookCharacters(readingForm.charactersList)
             : "",
-          plotSummary: readingForm.plotSummary,
-          readerTakeaways: readingForm.readerTakeaways,
         }),
       });
       const data = (await res.json()) as {
@@ -716,11 +666,7 @@ export function BookDetailSheet({
         error?: string;
       };
       if (!res.ok || !data.book) {
-        setReadingError(
-          data.error === "invalid_reading_dates"
-            ? messages.bookDatesInvalid
-            : messages.bookEditError,
-        );
+        setReadingError(messages.bookEditError);
         return;
       }
       applyBook(data.book);
@@ -1001,7 +947,14 @@ export function BookDetailSheet({
             </div>
 
             {!editing ? (
+              <>
               <BookViewSummary book={book} messages={messages} />
+              <BookStudyPanel
+                book={book}
+                messages={messages}
+                onBookChanged={(next) => applyBook(next as BookDetailView)}
+              />
+              </>
             ) : null}
 
             {editing ? (
@@ -1204,127 +1157,6 @@ export function BookDetailSheet({
               />
               {readingOpen ? (
                 <div className="book-sheet__section-body">
-                  <div className="book-sheet__edit-row">
-                    <Label>{messages.bookReadingStatus}</Label>
-                    <select
-                      className="scheme-select"
-                      value={readingForm.readingStatus}
-                      onChange={(e) =>
-                        setReadingForm((f) =>
-                          f
-                            ? {
-                                ...f,
-                                readingStatus: e.target
-                                  .value as ReadingForm["readingStatus"],
-                              }
-                            : f,
-                        )
-                      }
-                    >
-                      {READING_STATUSES.map((o) => (
-                        <option key={o.value} value={o.value}>
-                          {o.labelFa}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  {readingForm.readingStatus !== "unread" ? (
-                    <div className="book-sheet__edit-row">
-                      <Label>{messages.bookReadingStartedAt}</Label>
-                      <JalaliDatePicker
-                        value={readingForm.readingStartedAt}
-                        onChange={(readingStartedAt) =>
-                          setReadingForm((f) =>
-                            f ? { ...f, readingStartedAt } : f,
-                          )
-                        }
-                        placeholder={messages.bookDatePlaceholder}
-                        clearLabel={messages.bookDateClear}
-                      />
-                    </div>
-                  ) : null}
-                  {readingForm.readingStatus === "read" ||
-                  readingForm.readingStatus === "abandoned" ||
-                  readingForm.readingStatus === "reading" ? (
-                    <div className="book-sheet__edit-row">
-                      <Label>{messages.bookReadingFinishedAt}</Label>
-                      <JalaliDatePicker
-                        value={readingForm.readingFinishedAt}
-                        onChange={(readingFinishedAt) =>
-                          setReadingForm((f) =>
-                            f
-                              ? {
-                                  ...f,
-                                  readingFinishedAt,
-                                  readingStatus:
-                                    readingFinishedAt &&
-                                    f.readingStatus !== "abandoned"
-                                      ? "read"
-                                      : f.readingStatus,
-                                  readingProgressPercent:
-                                    readingFinishedAt &&
-                                    f.readingStatus !== "abandoned"
-                                      ? 100
-                                      : f.readingProgressPercent,
-                                }
-                              : f,
-                          )
-                        }
-                        placeholder={messages.bookDatePlaceholder}
-                        clearLabel={messages.bookDateClear}
-                      />
-                    </div>
-                  ) : null}
-                  <div className="book-sheet__edit-row">
-                    <Label>{messages.bookReadingProgress}</Label>
-                    <Input
-                      type="number"
-                      min={0}
-                      max={100}
-                      dir="ltr"
-                      value={readingForm.readingProgressPercent}
-                      disabled={readingForm.readingStatus === "unread"}
-                      onChange={(e) =>
-                        setReadingForm((f) =>
-                          f
-                            ? {
-                                ...f,
-                                readingProgressPercent: Math.max(
-                                  0,
-                                  Math.min(100, Number(e.target.value) || 0),
-                                ),
-                              }
-                            : f,
-                        )
-                      }
-                    />
-                  </div>
-                  <div className="book-sheet__edit-row">
-                    <Label>{messages.bookReadingNotes}</Label>
-                    <textarea
-                      className="book-sheet__textarea"
-                      rows={3}
-                      value={readingForm.readingNotes}
-                      onChange={(e) =>
-                        setReadingForm((f) =>
-                          f ? { ...f, readingNotes: e.target.value } : f,
-                        )
-                      }
-                    />
-                  </div>
-                  <div className="book-sheet__edit-row">
-                    <Label>{messages.bookQuotes}</Label>
-                    <textarea
-                      className="book-sheet__textarea"
-                      rows={3}
-                      value={readingForm.quotes}
-                      onChange={(e) =>
-                        setReadingForm((f) =>
-                          f ? { ...f, quotes: e.target.value } : f,
-                        )
-                      }
-                    />
-                  </div>
                   <label className="book-sheet__queue-toggle">
                     <input
                       type="checkbox"
@@ -1347,18 +1179,6 @@ export function BookDetailSheet({
                     />
                     {messages.bookDetailInPurchaseQueue}
                   </label>
-                  <div className="book-sheet__edit-row book-sheet__edit-row--rating">
-                    <Label>{messages.bookUserRating}</Label>
-                    <BookRating
-                      value={readingForm.userRating}
-                      clearLabel={messages.bookUserRatingClear}
-                      onChange={(userRating) =>
-                        setReadingForm((f) =>
-                          f ? { ...f, userRating } : f,
-                        )
-                      }
-                    />
-                  </div>
                   <label className="book-sheet__queue-toggle">
                     <input
                       type="checkbox"
@@ -1394,34 +1214,6 @@ export function BookDetailSheet({
                       />
                     </div>
                   ) : null}
-                  <div className="book-sheet__edit-row">
-                    <Label>{messages.bookPlotSummary}</Label>
-                    <textarea
-                      className="book-sheet__textarea"
-                      rows={4}
-                      value={readingForm.plotSummary}
-                      onChange={(e) =>
-                        setReadingForm((f) =>
-                          f ? { ...f, plotSummary: e.target.value } : f,
-                        )
-                      }
-                    />
-                  </div>
-                  <div className="book-sheet__edit-row">
-                    <Label>{messages.bookReaderTakeaways}</Label>
-                    <textarea
-                      className="book-sheet__textarea"
-                      rows={3}
-                      value={readingForm.readerTakeaways}
-                      onChange={(e) =>
-                        setReadingForm((f) =>
-                          f
-                            ? { ...f, readerTakeaways: e.target.value }
-                            : f,
-                        )
-                      }
-                    />
-                  </div>
                   {readingError ? (
                     <p className="book-sheet__inline-error">{readingError}</p>
                   ) : null}

@@ -56,7 +56,12 @@ export async function upsertActiveReadingRecord(
     // Keep dates empty for unread unless user somehow sent them — clear.
   }
   // Auto-mark read when a finish date is present (user can override status later).
-  if (finishedAt && status !== "abandoned" && status !== "read") {
+  if (
+    finishedAt &&
+    status !== "abandoned" &&
+    status !== "paused" &&
+    status !== "read"
+  ) {
     status = "read";
   }
 

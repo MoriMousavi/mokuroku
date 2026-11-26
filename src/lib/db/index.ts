@@ -154,6 +154,8 @@ const bookAlters = [
   `ALTER TABLE Books ADD COLUMN ReadingProgressPercent INTEGER NOT NULL DEFAULT 0`,
   `ALTER TABLE Books ADD COLUMN ReadingNotes TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE Books ADD COLUMN Quotes TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN LastingImpression TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN PersonalEvaluation TEXT NOT NULL DEFAULT ''`,
 ];
 for (const stmt of bookAlters) {
   try {
@@ -224,6 +226,89 @@ sqlite.exec(`
     sqlite
       .prepare(
         `INSERT OR REPLACE INTO AppMeta (Key, Value) VALUES ('rating_scale_v2', '1')`,
+      )
+      .run();
+  }
+}
+
+sqlite.exec(`
+  CREATE TABLE IF NOT EXISTS BookContentEntries (
+    BookContentEntryID TEXT PRIMARY KEY NOT NULL,
+    BookID TEXT NOT NULL,
+    Title TEXT NOT NULL,
+    EntryType TEXT NOT NULL DEFAULT '',
+    Summary TEXT NOT NULL DEFAULT '',
+    Notes TEXT NOT NULL DEFAULT '',
+    SortOrder INTEGER NOT NULL DEFAULT 0,
+    CreatedBy TEXT NOT NULL,
+    CreatedDateTime TEXT NOT NULL,
+    ModifiedBy TEXT NOT NULL,
+    ModifiedDateTime TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_bookcontententries_book
+    ON BookContentEntries(BookID, SortOrder);
+  CREATE TABLE IF NOT EXISTS BookNotes (
+    BookNoteID TEXT PRIMARY KEY NOT NULL,
+    BookID TEXT NOT NULL,
+    BookContentEntryID TEXT,
+    Title TEXT NOT NULL DEFAULT '',
+    Body TEXT NOT NULL DEFAULT '',
+    NoteType TEXT NOT NULL DEFAULT '',
+    SortOrder INTEGER NOT NULL DEFAULT 0,
+    CreatedBy TEXT NOT NULL,
+    CreatedDateTime TEXT NOT NULL,
+    ModifiedBy TEXT NOT NULL,
+    ModifiedDateTime TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_booknotes_book
+    ON BookNotes(BookID, SortOrder);
+  CREATE TABLE IF NOT EXISTS BookQuotes (
+    BookQuoteID TEXT PRIMARY KEY NOT NULL,
+    BookID TEXT NOT NULL,
+    Text TEXT NOT NULL,
+    PageNumber TEXT NOT NULL DEFAULT '',
+    PersonalNote TEXT NOT NULL DEFAULT '',
+    SortOrder INTEGER NOT NULL DEFAULT 0,
+    CreatedBy TEXT NOT NULL,
+    CreatedDateTime TEXT NOT NULL,
+    ModifiedBy TEXT NOT NULL,
+    ModifiedDateTime TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_bookquotes_book
+    ON BookQuotes(BookID, SortOrder);
+`);
+
+/** One-time: move legacy single-text notes/quotes into row-based tables (no duplicate data). */
+{
+  const done = sqlite
+    .prepare(`SELECT Value FROM AppMeta WHERE Key = 'book_study_v1'`)
+    .get() as { Value?: string } | undefined;
+  if (!done) {
+    sqlite.exec(`
+      INSERT INTO BookNotes (
+        BookNoteID, BookID, BookContentEntryID, Title, Body, NoteType, SortOrder,
+        CreatedBy, CreatedDateTime, ModifiedBy, ModifiedDateTime
+      )
+      SELECT lower(hex(randomblob(16))), BookID, NULL, '', ReadingNotes, '', 0,
+        CreatedBy, ModifiedDateTime, ModifiedBy, ModifiedDateTime
+      FROM Books
+      WHERE trim(ReadingNotes) != ''
+    `);
+    sqlite.exec(`
+      INSERT INTO BookQuotes (
+        BookQuoteID, BookID, Text, PageNumber, PersonalNote, SortOrder,
+        CreatedBy, CreatedDateTime, ModifiedBy, ModifiedDateTime
+      )
+      SELECT lower(hex(randomblob(16))), BookID, Quotes, '', '', 0,
+        CreatedBy, ModifiedDateTime, ModifiedBy, ModifiedDateTime
+      FROM Books
+      WHERE trim(Quotes) != ''
+    `);
+    sqlite.exec(`UPDATE Books SET ReadingNotes = '', Quotes = ''`);
+    sqlite.exec(`UPDATE ReadingRecords SET Notes = '', Quotes = ''`);
+    sqlite
+      .prepare(
+        `INSERT OR REPLACE INTO AppMeta (Key, Value) VALUES ('book_study_v1', '1')`,
       )
       .run();
   }

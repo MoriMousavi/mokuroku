@@ -103,6 +103,8 @@ export type BookDetail = {
   Characters: string;
   PlotSummary: string;
   ReaderTakeaways: string;
+  LastingImpression: string;
+  PersonalEvaluation: string;
   CoverPath: string | null;
   CoverColor: string;
   EnrichmentSource: string;
@@ -564,6 +566,8 @@ export async function getBookDetailForUser(
     Characters: book.Characters ?? "",
     PlotSummary: book.PlotSummary ?? "",
     ReaderTakeaways: book.ReaderTakeaways ?? "",
+    LastingImpression: book.LastingImpression ?? "",
+    PersonalEvaluation: book.PersonalEvaluation ?? "",
     CoverPath: book.CoverPath ?? null,
     CoverColor: book.CoverColor ?? "",
     EnrichmentSource: book.EnrichmentSource ?? "",
@@ -680,6 +684,8 @@ export type UpdateBookFieldsInput = {
   characters?: string;
   plotSummary?: string;
   readerTakeaways?: string;
+  lastingImpression?: string;
+  personalEvaluation?: string;
   readingStatus?: BookReadingStatus;
   userRating?: number | null;
   workID?: string;
@@ -947,6 +953,14 @@ export async function updateBookFields(
         params.readerTakeaways !== undefined
           ? params.readerTakeaways.trim()
           : book.ReaderTakeaways ?? "",
+      LastingImpression:
+        params.lastingImpression !== undefined
+          ? params.lastingImpression.trim()
+          : book.LastingImpression ?? "",
+      PersonalEvaluation:
+        params.personalEvaluation !== undefined
+          ? params.personalEvaluation.trim()
+          : book.PersonalEvaluation ?? "",
       ...(readingMirror
         ? {
             ReadingStatus: readingMirror.ReadingStatus,

@@ -52,6 +52,8 @@ export const bookFieldsSchema = z.object({
   characters: z.string().max(8000).optional(),
   plotSummary: z.string().max(8000).optional(),
   readerTakeaways: z.string().max(8000).optional(),
+  lastingImpression: z.string().max(8000).optional(),
+  personalEvaluation: z.string().max(8000).optional(),
   readingStatus: z.enum(BOOK_READING_STATUSES).optional(),
   userRating: z
     .union([

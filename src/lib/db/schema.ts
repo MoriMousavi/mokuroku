@@ -84,13 +84,14 @@ export const shelves = sqliteTable("Shelves", {
 
 /**
  * Reading status values — keep in sync with READING_STATUSES in book-catalogs.
- * `abandoned` = نیمه‌تمام.
+ * `abandoned` = نیمه‌تمام, `paused` = متوقف.
  */
 export const BOOK_READING_STATUSES = [
   "unread",
   "reading",
   "read",
   "abandoned",
+  "paused",
 ] as const;
 export type BookReadingStatus = (typeof BOOK_READING_STATUSES)[number];
 
@@ -206,6 +207,8 @@ export const books = sqliteTable("Books", {
   Characters: text("Characters").notNull().default(""),
   PlotSummary: text("PlotSummary").notNull().default(""),
   ReaderTakeaways: text("ReaderTakeaways").notNull().default(""),
+  LastingImpression: text("LastingImpression").notNull().default(""),
+  PersonalEvaluation: text("PersonalEvaluation").notNull().default(""),
   CoverPath: text("CoverPath"),
   /** Palette id from cover-colors catalog; spine/face fallback when no photo. */
   CoverColor: text("CoverColor").notNull().default(""),
@@ -251,6 +254,55 @@ export const readingRecords = sqliteTable("ReadingRecords", {
   ModifiedDateTime: text("ModifiedDateTime").notNull(),
 });
 
+/** Flat content map entry (chapter/story/topic/...) for a book. */
+export const bookContentEntries = sqliteTable("BookContentEntries", {
+  BookContentEntryID: text("BookContentEntryID").primaryKey(),
+  BookID: text("BookID")
+    .notNull()
+    .references(() => books.BookID),
+  Title: text("Title").notNull(),
+  EntryType: text("EntryType").notNull().default(""),
+  Summary: text("Summary").notNull().default(""),
+  Notes: text("Notes").notNull().default(""),
+  SortOrder: integer("SortOrder").notNull().default(0),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
+/** Reader note on a book; optionally linked to one content map entry. */
+export const bookNotes = sqliteTable("BookNotes", {
+  BookNoteID: text("BookNoteID").primaryKey(),
+  BookID: text("BookID")
+    .notNull()
+    .references(() => books.BookID),
+  BookContentEntryID: text("BookContentEntryID"),
+  Title: text("Title").notNull().default(""),
+  Body: text("Body").notNull().default(""),
+  NoteType: text("NoteType").notNull().default(""),
+  SortOrder: integer("SortOrder").notNull().default(0),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
+/** Quote saved from a book. */
+export const bookQuotes = sqliteTable("BookQuotes", {
+  BookQuoteID: text("BookQuoteID").primaryKey(),
+  BookID: text("BookID")
+    .notNull()
+    .references(() => books.BookID),
+  Text: text("Text").notNull(),
+  PageNumber: text("PageNumber").notNull().default(""),
+  PersonalNote: text("PersonalNote").notNull().default(""),
+  SortOrder: integer("SortOrder").notNull().default(0),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
 /**
  * Per-library shelf placement for a book.
  * A book owned in one library can appear on shelves of other libraries the owner controls.

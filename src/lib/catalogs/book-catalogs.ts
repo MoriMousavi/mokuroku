@@ -151,6 +151,7 @@ export const READING_STATUSES = [
   opt("reading", "در حال مطالعه", "Reading"),
   opt("read", "خوانده‌شده", "Read"),
   opt("abandoned", "نیمه‌تمام", "Abandoned / unfinished"),
+  opt("paused", "متوقف", "Paused"),
 ] as const;
 
 export type ReadingStatus = (typeof READING_STATUSES)[number]["value"];
