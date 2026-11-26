@@ -29,12 +29,20 @@ const DENYLIST = [
   "مادرجنده",
 ];
 
+const ALLOWED_PHRASES = ["کس و کار", "کسب و کار", "کسب‌وکار", "کسب وکار"];
+
 function normalize(input: string): string {
   return input
     .toLowerCase()
-    .replace(/\u200c/g, "") // ZWNJ
+    .replace(/ك/g, "ک")
+    .replace(/ي/g, "ی")
+    .replace(/\u200c/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function tokenize(input: string): string[] {
+  return input.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 }
 
 export type NameModerationStatus = "ok" | "flagged" | "rejected";
@@ -48,9 +56,13 @@ export function moderateLibraryName(name: string): {
     return { status: "rejected", reason: "empty" };
   }
 
-  const normalized = normalize(trimmed);
+  let normalized = normalize(trimmed);
+  for (const phrase of ALLOWED_PHRASES) {
+    normalized = normalized.split(normalize(phrase)).join(" ");
+  }
+  const tokens = new Set(tokenize(normalized));
   for (const word of DENYLIST) {
-    if (normalized.includes(normalize(word))) {
+    if (tokens.has(normalize(word))) {
       return { status: "rejected", reason: "inappropriate" };
     }
   }

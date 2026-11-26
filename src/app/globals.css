@@ -5840,3 +5840,51 @@ button.shelf-book.shelf-book--spine {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
+
+.shelf-board .shelf-board__row {
+  align-items: flex-start;
+}
+
+.shelf-board .shelf-board__title-row {
+  align-items: flex-start;
+}
+
+.shelf-board .shelf-board__name {
+  font-size: max(0.82rem, var(--shelf-name-size));
+  white-space: normal;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+}
+
+@container shelf (max-width: 280px) {
+  .shelf-board .shelf-board__name {
+    font-size: 0.82rem;
+  }
+}
+
+.shelf-board__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  padding: 0.4rem 0 0.55rem;
+}
+
+.shelf-board__actions .scheme-icon-btn {
+  width: 1.9rem;
+  height: 1.9rem;
+}
+
+.shelf-board__actions .scheme-menu__pop {
+  top: auto;
+  bottom: calc(100% + 0.35rem);
+}
+
+.shelf-board:has(.shelf-board__menu .scheme-menu__pop) {
+  z-index: 40;
+}

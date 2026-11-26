@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -432,6 +432,19 @@ export function SchemePanel({
                       />
                     </div>
                   </div>
+                </div>
+              )}
+
+              <div className="shelf-board__books">
+                <ShelfBooks
+                  books={shelfBooks}
+                  shelfID={shelf.ShelfID}
+                  onSelectBook={onSelectBook}
+                  onReorder={moveBook}
+                  disabled={mutating || shelf.ShelfID.startsWith("temp-")}
+                />
+              </div>
+              <div className="shelf-board__actions">
                   {!shelf.ShelfID.startsWith("temp-") ? (
                     <Link
                       href={`/books/new?libraryId=${encodeURIComponent(libraryID)}&schemeId=${encodeURIComponent(activeSchemeID)}&shelfId=${encodeURIComponent(shelf.ShelfID)}`}
@@ -500,17 +513,6 @@ export function SchemePanel({
                       ) : null}
                     </div>
                   ) : null}
-                </div>
-              )}
-
-              <div className="shelf-board__books">
-                <ShelfBooks
-                  books={shelfBooks}
-                  shelfID={shelf.ShelfID}
-                  onSelectBook={onSelectBook}
-                  onReorder={moveBook}
-                  disabled={mutating || shelf.ShelfID.startsWith("temp-")}
-                />
               </div>
               <div className="shelf-board__ledge" aria-hidden />
             </article>
