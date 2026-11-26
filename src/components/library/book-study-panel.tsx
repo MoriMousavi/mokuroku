@@ -10,7 +10,10 @@ import { JalaliDatePicker } from "@/components/ui/jalali-date-picker";
 import { compareIsoDates } from "@/lib/dates/jalali";
 import type { Messages } from "@/lib/i18n";
 import { normalizeRating } from "@/lib/rating";
+import { SearchableSelect, type SearchableSelectOption } from "@/components/ui/searchable-select";
+import { COUNTRIES, countryLabel } from "@/lib/catalogs/countries";
 import type {
+  BookCharacterView,
   BookNoteView,
   BookQuoteView,
   BookStudyView,
@@ -476,6 +479,324 @@ function QuoteForm({
   );
 }
 
+type CharacterDraft = {
+  name: string;
+  alternateName: string;
+  gender: string;
+  age: string;
+  nationality: string;
+  residence: string;
+  occupation: string;
+  role: string;
+  notes: string;
+};
+
+const emptyCharacter: CharacterDraft = {
+  name: "",
+  alternateName: "",
+  gender: "",
+  age: "",
+  nationality: "",
+  residence: "",
+  occupation: "",
+  role: "",
+  notes: "",
+};
+
+function characterRoleText(role: string, m: Messages): string {
+  if (role === "main") return m.studyCharRoleMain;
+  if (role === "secondary") return m.studyCharRoleSecondary;
+  if (role === "supporting") return m.studyCharRoleSupporting;
+  return "";
+}
+
+function characterGenderText(gender: string, m: Messages): string {
+  if (gender === "female") return m.studyCharGenderFemale;
+  if (gender === "male") return m.studyCharGenderMale;
+  if (gender === "other") return m.studyCharGenderOther;
+  return "";
+}
+
+const NATIONALITY_OPTIONS: SearchableSelectOption[] = COUNTRIES.map((c) => ({
+  value: c.code,
+  label: c.labelFa,
+  meta: c.labelEn,
+}));
+
+function CharacterForm({
+  messages,
+  draft,
+  setDraft,
+  busy,
+  onSave,
+  onCancel,
+  saveLabel,
+}: {
+  messages: Messages;
+  draft: CharacterDraft;
+  setDraft: (next: CharacterDraft) => void;
+  busy: boolean;
+  onSave: () => void;
+  onCancel?: () => void;
+  saveLabel?: string;
+}) {
+  const set = (patch: Partial<CharacterDraft>) => setDraft({ ...draft, ...patch });
+  return (
+    <div className="study-form">
+      <div className="study-field">
+        <Label>{messages.studyCharName}</Label>
+        <Input
+          value={draft.name}
+          maxLength={120}
+          onChange={(e) => set({ name: e.target.value })}
+        />
+      </div>
+      <div className="study-field">
+        <Label>{messages.studyCharAlternate}</Label>
+        <Input
+          value={draft.alternateName}
+          maxLength={120}
+          onChange={(e) => set({ alternateName: e.target.value })}
+        />
+      </div>
+      <div className="study-form__row">
+        <div className="study-field">
+          <Label>{messages.studyCharRole}</Label>
+          <select
+            className="scheme-select"
+            value={draft.role}
+            onChange={(e) => set({ role: e.target.value })}
+          >
+            <option value="">{messages.studyCharNone}</option>
+            <option value="main">{messages.studyCharRoleMain}</option>
+            <option value="secondary">{messages.studyCharRoleSecondary}</option>
+            <option value="supporting">{messages.studyCharRoleSupporting}</option>
+          </select>
+        </div>
+        <div className="study-field">
+          <Label>{messages.studyCharGender}</Label>
+          <select
+            className="scheme-select"
+            value={draft.gender}
+            onChange={(e) => set({ gender: e.target.value })}
+          >
+            <option value="">{messages.studyCharNone}</option>
+            <option value="female">{messages.studyCharGenderFemale}</option>
+            <option value="male">{messages.studyCharGenderMale}</option>
+            <option value="other">{messages.studyCharGenderOther}</option>
+          </select>
+        </div>
+      </div>
+      <div className="study-form__row">
+        <div className="study-field">
+          <Label>{messages.studyCharAge}</Label>
+          <Input
+            value={draft.age}
+            maxLength={40}
+            onChange={(e) => set({ age: e.target.value })}
+          />
+        </div>
+        <div className="study-field">
+          <Label>{messages.studyCharNationality}</Label>
+          <SearchableSelect
+            value={draft.nationality}
+            options={NATIONALITY_OPTIONS}
+            placeholder={messages.studyCharNone}
+            searchPlaceholder={messages.personNationalitySearch}
+            emptyLabel={messages.personNationalityEmpty}
+            onChange={(nationality) => set({ nationality })}
+          />
+        </div>
+      </div>
+      <div className="study-form__row">
+        <div className="study-field">
+          <Label>{messages.studyCharResidence}</Label>
+          <Input
+            value={draft.residence}
+            maxLength={120}
+            onChange={(e) => set({ residence: e.target.value })}
+          />
+        </div>
+        <div className="study-field">
+          <Label>{messages.studyCharOccupation}</Label>
+          <Input
+            value={draft.occupation}
+            maxLength={120}
+            onChange={(e) => set({ occupation: e.target.value })}
+          />
+        </div>
+      </div>
+      <div className="study-field">
+        <Label>{messages.studyCharNotes}</Label>
+        <textarea
+          className="book-sheet__textarea"
+          rows={3}
+          value={draft.notes}
+          maxLength={4000}
+          onChange={(e) => set({ notes: e.target.value })}
+        />
+      </div>
+      <FormButtons
+        messages={messages}
+        busy={busy}
+        disabled={!draft.name.trim()}
+        saveLabel={saveLabel}
+        onSave={onSave}
+        onCancel={onCancel}
+      />
+    </div>
+  );
+}
+
+function CharactersSection({
+  messages,
+  characters,
+  loaded,
+  failed,
+  busy,
+  call,
+  confirmDelete,
+}: {
+  messages: Messages;
+  characters: BookCharacterView[];
+  loaded: boolean;
+  failed: boolean;
+  busy: boolean;
+  call: (body: Record<string, unknown>) => Promise<boolean>;
+  confirmDelete: () => boolean;
+}) {
+  const [draft, setDraft] = useState<CharacterDraft>(emptyCharacter);
+  const [editID, setEditID] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState<CharacterDraft>(emptyCharacter);
+
+  async function move(index: number, dir: -1 | 1) {
+    const next = [...characters];
+    const j = index + dir;
+    if (j < 0 || j >= next.length) return;
+    [next[index], next[j]] = [next[j]!, next[index]!];
+    await call({
+      action: "reorder",
+      kind: "characters",
+      orderedIDs: next.map((c) => c.BookCharacterID),
+    });
+  }
+
+  return (
+    <StudySection title={messages.studyCharacters} count={characters.length}>
+      {failed ? (
+        <p className="study-empty">{messages.studyError}</p>
+      ) : !loaded ? (
+        <p className="study-empty">{messages.studyLoading}</p>
+      ) : (
+        <>
+          <CharacterForm
+            messages={messages}
+            draft={draft}
+            setDraft={setDraft}
+            busy={busy}
+            saveLabel={messages.studyCharacterAdd}
+            onSave={() =>
+              void call({ action: "create", kind: "characters", item: draft }).then(
+                (ok) => {
+                  if (ok) setDraft(emptyCharacter);
+                },
+              )
+            }
+          />
+          {characters.length === 0 ? (
+            <p className="study-empty">{messages.studyCharactersEmpty}</p>
+          ) : null}
+          <ul className="study-list">
+            {characters.map((c, index) => (
+              <li key={c.BookCharacterID} className="study-item">
+                {editID === c.BookCharacterID ? (
+                  <CharacterForm
+                    messages={messages}
+                    draft={editDraft}
+                    setDraft={setEditDraft}
+                    busy={busy}
+                    onCancel={() => setEditID(null)}
+                    onSave={() =>
+                      void call({
+                        action: "update",
+                        kind: "characters",
+                        itemID: c.BookCharacterID,
+                        item: editDraft,
+                      }).then((ok) => {
+                        if (ok) setEditID(null);
+                      })
+                    }
+                  />
+                ) : (
+                  <>
+                    <div className="study-item__head">
+                      <div className="study-item__main">
+                        <strong className="study-item__name">{c.Name}</strong>
+                        {c.AlternateName ? (
+                          <span className="study-item__text">{c.AlternateName}</span>
+                        ) : null}
+                      </div>
+                      <RowActions
+                        messages={messages}
+                        busy={busy}
+                        onUp={index > 0 ? () => void move(index, -1) : undefined}
+                        onDown={
+                          index < characters.length - 1
+                            ? () => void move(index, 1)
+                            : undefined
+                        }
+                        onEdit={() => {
+                          setEditID(c.BookCharacterID);
+                          setEditDraft({
+                            name: c.Name,
+                            alternateName: c.AlternateName,
+                            gender: c.Gender,
+                            age: c.Age,
+                            nationality: c.Nationality,
+                            residence: c.Residence,
+                            occupation: c.Occupation,
+                            role: c.Role,
+                            notes: c.Notes,
+                          });
+                        }}
+                        onDelete={() => {
+                          if (!confirmDelete()) return;
+                          void call({
+                            action: "delete",
+                            kind: "characters",
+                            itemID: c.BookCharacterID,
+                          });
+                        }}
+                      />
+                    </div>
+                    <div className="study-item__chips">
+                      {[
+                        characterRoleText(c.Role, messages),
+                        characterGenderText(c.Gender, messages),
+                        c.Age,
+                        c.Nationality ? countryLabel(c.Nationality) : "",
+                        c.Residence,
+                        c.Occupation,
+                      ]
+                        .filter(Boolean)
+                        .map((text, i) => (
+                          <span key={i} className="study-chip">
+                            {text}
+                          </span>
+                        ))}
+                    </div>
+                    {c.Notes ? <p className="study-item__text">{c.Notes}</p> : null}
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </StudySection>
+  );
+}
+
 export function BookStudyPanel({
   book,
   messages,
@@ -545,11 +866,16 @@ export function BookStudyPanel({
         const res = await fetch(`/api/books/${encodeURIComponent(bookID)}/study`);
         const data = (await res.json()) as Partial<BookStudyView>;
         if (cancelled) return;
-        if (!res.ok || !data.entries || !data.notes || !data.quotes) {
+        if (!res.ok || !data.entries || !data.notes || !data.quotes || !data.characters) {
           setLoadFailed(true);
           return;
         }
-        setStudy({ entries: data.entries, notes: data.notes, quotes: data.quotes });
+        setStudy({
+          entries: data.entries,
+          notes: data.notes,
+          quotes: data.quotes,
+          characters: data.characters,
+        });
       } catch {
         if (!cancelled) setLoadFailed(true);
       }
@@ -599,11 +925,16 @@ export function BookStudyPanel({
         body: JSON.stringify(body),
       });
       const data = (await res.json()) as Partial<BookStudyView> & { error?: string };
-      if (!res.ok || !data.entries || !data.notes || !data.quotes) {
+      if (!res.ok || !data.entries || !data.notes || !data.quotes || !data.characters) {
         setError(messages.studyError);
         return false;
       }
-      setStudy({ entries: data.entries, notes: data.notes, quotes: data.quotes });
+      setStudy({
+          entries: data.entries,
+          notes: data.notes,
+          quotes: data.quotes,
+          characters: data.characters,
+        });
       return true;
     } catch {
       setError(messages.studyError);
@@ -1045,6 +1376,16 @@ export function BookStudyPanel({
           </>
         )}
       </StudySection>
+
+      <CharactersSection
+        messages={messages}
+        characters={study?.characters ?? []}
+        loaded={!!study}
+        failed={loadFailed}
+        busy={busy}
+        call={studyCall}
+        confirmDelete={confirmDelete}
+      />
 
       <StudySection title={messages.studyQuotes} count={quotes.length}>
         {loadFailed ? (

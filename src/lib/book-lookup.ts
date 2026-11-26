@@ -218,6 +218,168 @@ async function lookupGoogleBooks(
   return fetchOnce();
 }
 
+const WIKI_UA = "Mokuroku/1.0 (personal library app)";
+
+function toLatinDigits(value: string) {
+  return value
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+}
+
+function cleanWikiValue(raw: string): string {
+  let v = raw;
+  for (let i = 0; i < 3; i += 1) v = v.replace(/\{\{[^{}]*\}\}/g, " ");
+  return v
+    .replace(/<ref[^>]*\/>/gi, " ")
+    .replace(/<ref[\s\S]*?<\/ref>/gi, " ")
+    .replace(/<br\s*\/?>/gi, "، ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1")
+    .replace(/\[https?:[^\s\]]+\s*([^\]]*)\]/g, "$1")
+    .replace(/'{2,}/g, "")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s،,;]+|[\s،,;]+$/g, "")
+    .trim();
+}
+
+function infoboxField(wikitext: string, keys: string[]): string {
+  for (const key of keys) {
+    const re = new RegExp(
+      "^[ \\t]*\\|[ \\t]*" +
+        key +
+        "[ \\t]*=[ \\t]*([^\\n]*(?:\\n(?![ \\t]*[|}])[^\\n]*)*)",
+      "im",
+    );
+    const m = wikitext.match(re);
+    if (m) {
+      const cleaned = cleanWikiValue(m[1] ?? "");
+      if (cleaned) return cleaned;
+    }
+  }
+  return "";
+}
+
+function wikiYear(value: string): string {
+  const v = toLatinDigits(value);
+  const greg = v.match(/\b(1[5-9]\d{2}|20\d{2})\b/);
+  if (greg) return greg[1]!;
+  const jalali = v.match(/\b(1[34]\d{2})\b/);
+  return jalali ? String(Number(jalali[1]) + 621) : "";
+}
+
+const BOOK_INFOBOX =
+  /\{\{\s*(جعبه اطلاعات (کتاب|رمان|داستان|مجموعه|اثر ادبی)|infobox (book|novel|short story|poem))/i;
+const BOOK_WORDS = /(کتاب|رمان|داستان|مجموعه|شعر|novel|book|collection)/i;
+
+async function lookupWikipediaLang(
+  query: string,
+  lang: "fa" | "en",
+): Promise<BookLookupSuggestion[]> {
+  const url = new URL(`https://${lang}.wikipedia.org/w/api.php`);
+  const params: Record<string, string> = {
+    action: "query",
+    format: "json",
+    generator: "search",
+    gsrsearch: query,
+    gsrlimit: "8",
+    prop: "pageimages|extracts|revisions",
+    piprop: "thumbnail",
+    pithumbsize: "400",
+    exintro: "1",
+    explaintext: "1",
+    exchars: "700",
+    exlimit: "max",
+    rvprop: "content",
+    rvslots: "main",
+    rvsection: "0",
+  };
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+
+  const res = await fetch(url, {
+    headers: { Accept: "application/json", "User-Agent": WIKI_UA },
+    signal: AbortSignal.timeout(9000),
+  });
+  if (!res.ok) return [];
+  const data = (await res.json()) as {
+    query?: {
+      pages?: Record<
+        string,
+        {
+          title?: string;
+          index?: number;
+          extract?: string;
+          thumbnail?: { source?: string };
+          revisions?: Array<{ slots?: { main?: { "*"?: string; content?: string } } }>;
+        }
+      >;
+    };
+  };
+  const pages = Object.values(data.query?.pages ?? {}).sort(
+    (a, b) => (a.index ?? 99) - (b.index ?? 99),
+  );
+
+  const out: BookLookupSuggestion[] = [];
+  for (const page of pages) {
+    const title = (page.title ?? "").replace(/\s*\((?:[^)]*)\)\s*$/, "").trim();
+    if (!title) continue;
+    const rev = page.revisions?.[0]?.slots?.main;
+    const wikitext = rev?.["*"] ?? rev?.content ?? "";
+    const isBook = BOOK_INFOBOX.test(wikitext);
+    const extract = (page.extract ?? "").trim();
+    if (!isBook && !BOOK_WORDS.test(extract.slice(0, 160))) continue;
+
+    const author = infoboxField(wikitext, ["نویسنده", "author", "نویسندگان"]);
+    const translator = infoboxField(wikitext, ["مترجم", "translator"]);
+    const publisher = infoboxField(wikitext, ["ناشر", "publisher"]);
+    const isbn = toLatinDigits(
+      infoboxField(wikitext, ["شابک", "isbn", "ISBN"]),
+    ).replace(/[^0-9Xx-]/g, "");
+    const pubDate = infoboxField(wikitext, [
+      "تاریخ انتشار",
+      "سال انتشار",
+      "تاریخ نشر",
+      "pub_date",
+      "published",
+    ]);
+    const langField = infoboxField(wikitext, ["زبان", "language"]);
+    const language =
+      /فارسی|persian|farsi/i.test(langField) || lang === "fa" ? "fa" : "";
+
+    out.push({
+      Title: title,
+      Author: author,
+      Publisher: publisher,
+      Translator: translator,
+      ISBN: isbn,
+      PublishYear: wikiYear(pubDate),
+      Language: language || (hasArabicScript(title) ? "fa" : "en"),
+      Description: extract,
+      CoverURL: page.thumbnail?.source ?? "",
+      Source: `wikipedia-${lang}`,
+      Confidence: (isBook ? 1.0 : 0.55) - out.length * 0.05,
+    });
+    if (out.length >= 5) break;
+  }
+  return out;
+}
+
+async function lookupWikipedia(query: string): Promise<BookLookupSuggestion[]> {
+  let fa: BookLookupSuggestion[] = [];
+  try {
+    fa = await lookupWikipediaLang(query, "fa");
+  } catch {
+    fa = [];
+  }
+  if (fa.length >= 3) return fa;
+  let en: BookLookupSuggestion[] = [];
+  try {
+    en = await lookupWikipediaLang(query, "en");
+  } catch {
+    en = [];
+  }
+  return [...fa, ...en];
+}
+
 function dedupeSuggestions(
   items: BookLookupSuggestion[],
   wantPersian: boolean,
@@ -247,6 +409,7 @@ export async function lookupBookMetadata(
   const wantPersian = isPersianQuery(q);
 
   const settled = await Promise.allSettled([
+    lookupWikipedia(q),
     lookupOpenLibrary(q, wantPersian),
     lookupGoogleBooks(q, wantPersian),
   ]);

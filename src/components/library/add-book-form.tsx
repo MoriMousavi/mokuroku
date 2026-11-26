@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,13 +34,7 @@ import {
 import { normalizeRating } from "@/lib/rating";
 import { workKindLabel } from "@/lib/work-kind-labels";
 import { cn } from "@/lib/utils";
-import { BookCharactersEditor } from "@/components/library/book-characters-editor";
 import { BookRating } from "@/components/ui/book-rating";
-import {
-  serializeBookCharacters,
-  type BookCharacter,
-} from "@/lib/catalogs/book-characters";
-
 type LibraryOption = {
   LibraryID: string;
   Name: string;
@@ -119,8 +113,6 @@ type FormState = {
   storageLocation: string;
   physicalCondition: string;
   personalNote: string;
-  charactersEnabled: boolean;
-  charactersList: BookCharacter[];
   plotSummary: string;
   readerTakeaways: string;
   readingStatus: ReadingStatusValue;
@@ -265,8 +257,6 @@ export function AddBookForm({
     storageLocation: "",
     physicalCondition: "",
     personalNote: "",
-    charactersEnabled: false,
-    charactersList: [],
     plotSummary: "",
     readerTakeaways: "",
     readingStatus: "unread",
@@ -453,12 +443,16 @@ export function AddBookForm({
   const showEndDate =
     form.readingStatus === "read" || form.readingStatus === "abandoned";
 
-  async function runLookup() {
-    setError(null);
-    setHint(null);
+  const skipAutoLookup = useRef("");
+
+  async function runLookup(auto = false) {
+    if (!auto) {
+      setError(null);
+      setHint(null);
+    }
     const q = form.title.trim() || form.isbn.trim() || form.author.trim();
     if (q.length < 2) {
-      setError(messages.bookTitleRequired);
+      if (!auto) setError(messages.bookTitleRequired);
       return;
     }
     setLookingUp(true);
@@ -469,20 +463,39 @@ export function AddBookForm({
         error?: string;
       };
       if (!res.ok) {
-        setError(messages.bookLookupError);
+        if (!auto) setError(messages.bookLookupError);
         return;
       }
       const list = data.suggestions ?? [];
       setSuggestions(list);
-      if (list.length === 0) setHint(messages.bookLookupEmpty);
+      if (list.length === 0 && !auto) setHint(messages.bookLookupEmpty);
     } catch {
-      setError(messages.bookLookupError);
+      if (!auto) setError(messages.bookLookupError);
     } finally {
       setLookingUp(false);
     }
   }
 
-  function applySuggestion(item: Suggestion) {
+  useEffect(() => {
+    const title = form.title.trim();
+    if (title.length < 3 || title === skipAutoLookup.current) return;
+    const timer = window.setTimeout(() => {
+      skipAutoLookup.current = title;
+      void runLookup(true);
+    }, 1000);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.title]);
+
+  function sourceLabel(source: string) {
+    if (source.startsWith("wikipedia")) return messages.bookLookupSourceWikipedia;
+    if (source === "openlibrary") return "Open Library";
+    if (source === "google_books") return "Google Books";
+    return source;
+  }
+
+  async function applySuggestion(item: Suggestion) {
+    skipAutoLookup.current = (item.Title || "").trim();
     setForm((prev) => ({
       ...prev,
       title: item.Title || prev.title,
@@ -498,6 +511,23 @@ export function AddBookForm({
     }));
     setHint(messages.bookEnrichedHint);
     setAckSimilar(false);
+    if (item.CoverURL && !form.coverPath) {
+      try {
+        const res = await fetch("/api/books/lookup/cover-url", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: item.CoverURL }),
+        });
+        const data = (await res.json()) as { coverPath?: string };
+        if (res.ok && data.coverPath) {
+          setForm((prev) => ({ ...prev, coverPath: data.coverPath! }));
+        } else {
+          setHint(messages.bookLookupCoverFailed);
+        }
+      } catch {
+        setHint(messages.bookLookupCoverFailed);
+      }
+    }
   }
 
   async function onCoverSelected(file: File | null) {
@@ -525,7 +555,7 @@ export function AddBookForm({
       }
       setForm((prev) => ({ ...prev, coverPath: data.coverPath! }));
       if (data.vision && data.suggestion) {
-        applySuggestion(data.suggestion);
+        void applySuggestion(data.suggestion);
         setSuggestions(data.suggestions ?? [data.suggestion]);
         setHint(messages.bookEnrichedHint);
       } else {
@@ -634,9 +664,6 @@ export function AddBookForm({
           storageLocation: form.storageLocation,
           physicalCondition: form.physicalCondition,
           personalNote: form.personalNote,
-          characters: form.charactersEnabled
-            ? serializeBookCharacters(form.charactersList)
-            : "",
           plotSummary: form.plotSummary,
           readerTakeaways: form.readerTakeaways,
           readingStatus: form.readingStatus,
@@ -810,7 +837,7 @@ export function AddBookForm({
             variant="outline"
             size="sm"
             disabled={lookingUp || busy}
-            onClick={() => void runLookup()}
+            onClick={() => void runLookup(false)}
           >
             {lookingUp ? messages.bookLookingUp : messages.bookLookup}
           </Button>
@@ -842,7 +869,7 @@ export function AddBookForm({
                 key={`${item.Source}-${item.Title}-${index}`}
                 type="button"
                 className="add-book__suggestion"
-                onClick={() => applySuggestion(item)}
+                onClick={() => void applySuggestion(item)}
               >
                 <span className="add-book__suggestion-cover" aria-hidden>
                   {item.CoverURL ? (
@@ -862,7 +889,7 @@ export function AddBookForm({
                       .join(" · ")}
                   </span>
                   <span className="add-book__suggestion-source">
-                    {messages.bookLookupSource}: {item.Source}
+                    {messages.bookLookupSource}: {sourceLabel(item.Source)}
                   </span>
                 </span>
                 <span className="add-book__suggestion-apply">
@@ -1615,59 +1642,6 @@ export function AddBookForm({
                     clearLabel={messages.bookUserRatingClear}
                     onChange={(userRating) => patch({ userRating })}
                   />
-                </div>
-                <div className="add-book__field add-book__field--wide">
-                  <Label htmlFor="book-reading-notes">
-                    {messages.bookReadingNotes}
-                  </Label>
-                  <textarea
-                    id="book-reading-notes"
-                    className="add-book__textarea"
-                    rows={3}
-                    value={form.readingNotes}
-                    maxLength={8000}
-                    onChange={(e) =>
-                      patch({ readingNotes: e.target.value })
-                    }
-                  />
-                </div>
-                <div className="add-book__field add-book__field--wide">
-                  <Label htmlFor="book-quotes">{messages.bookQuotes}</Label>
-                  <textarea
-                    id="book-quotes"
-                    className="add-book__textarea"
-                    rows={3}
-                    value={form.quotes}
-                    maxLength={8000}
-                    onChange={(e) => patch({ quotes: e.target.value })}
-                  />
-                </div>
-                <div className="add-book__field add-book__field--wide">
-                  <label className="add-book__check">
-                    <input
-                      type="checkbox"
-                      checked={form.charactersEnabled}
-                      onChange={(e) =>
-                        patch({
-                          charactersEnabled: e.target.checked,
-                          charactersList: e.target.checked
-                            ? form.charactersList
-                            : [],
-                        })
-                      }
-                    />
-                    {messages.bookCharactersEnable}
-                  </label>
-                  {form.charactersEnabled ? (
-                    <BookCharactersEditor
-                      value={form.charactersList}
-                      messages={messages}
-                      disabled={busy}
-                      onChange={(charactersList) =>
-                        patch({ charactersList })
-                      }
-                    />
-                  ) : null}
                 </div>
                 <div className="add-book__field add-book__field--wide">
                   <Label htmlFor="book-plot">{messages.bookPlotSummary}</Label>

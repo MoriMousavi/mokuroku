@@ -303,6 +303,27 @@ export const bookQuotes = sqliteTable("BookQuotes", {
   ModifiedBy: text("ModifiedBy").notNull(),
   ModifiedDateTime: text("ModifiedDateTime").notNull(),
 });
+/** Character appearing in a specific book (not shared across books). */
+export const bookCharacters = sqliteTable("BookCharacters", {
+  BookCharacterID: text("BookCharacterID").primaryKey(),
+  BookID: text("BookID")
+    .notNull()
+    .references(() => books.BookID),
+  Name: text("Name").notNull(),
+  AlternateName: text("AlternateName").notNull().default(""),
+  Gender: text("Gender").notNull().default(""),
+  Age: text("Age").notNull().default(""),
+  Nationality: text("Nationality").notNull().default(""),
+  Residence: text("Residence").notNull().default(""),
+  Occupation: text("Occupation").notNull().default(""),
+  Role: text("Role").notNull().default(""),
+  Notes: text("Notes").notNull().default(""),
+  SortOrder: integer("SortOrder").notNull().default(0),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
 /**
  * Per-library shelf placement for a book.
  * A book owned in one library can appear on shelves of other libraries the owner controls.

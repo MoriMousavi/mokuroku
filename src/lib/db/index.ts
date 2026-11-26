@@ -276,7 +276,98 @@ sqlite.exec(`
   );
   CREATE INDEX IF NOT EXISTS idx_bookquotes_book
     ON BookQuotes(BookID, SortOrder);
+  CREATE TABLE IF NOT EXISTS BookCharacters (
+    BookCharacterID TEXT PRIMARY KEY NOT NULL,
+    BookID TEXT NOT NULL,
+    Name TEXT NOT NULL,
+    AlternateName TEXT NOT NULL DEFAULT '',
+    Gender TEXT NOT NULL DEFAULT '',
+    Age TEXT NOT NULL DEFAULT '',
+    Nationality TEXT NOT NULL DEFAULT '',
+    Residence TEXT NOT NULL DEFAULT '',
+    Occupation TEXT NOT NULL DEFAULT '',
+    Role TEXT NOT NULL DEFAULT '',
+    Notes TEXT NOT NULL DEFAULT '',
+    SortOrder INTEGER NOT NULL DEFAULT 0,
+    CreatedBy TEXT NOT NULL,
+    CreatedDateTime TEXT NOT NULL,
+    ModifiedBy TEXT NOT NULL,
+    ModifiedDateTime TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_bookcharacters_book
+    ON BookCharacters(BookID, SortOrder);
 `);
+
+/** One-time: move the legacy JSON cast list in Books.Characters into BookCharacters rows. */
+{
+  const done = sqlite
+    .prepare(`SELECT Value FROM AppMeta WHERE Key = 'book_characters_v1'`)
+    .get() as { Value?: string } | undefined;
+  if (!done) {
+    const rows = sqlite
+      .prepare(
+        `SELECT BookID, Characters, CreatedBy, ModifiedBy, ModifiedDateTime FROM Books WHERE trim(Characters) != ''`,
+      )
+      .all() as Array<{
+      BookID: string;
+      Characters: string;
+      CreatedBy: string;
+      ModifiedBy: string;
+      ModifiedDateTime: string;
+    }>;
+    const insert = sqlite.prepare(`
+      INSERT INTO BookCharacters (
+        BookCharacterID, BookID, Name, AlternateName, Gender, Age, Nationality,
+        Residence, Occupation, Role, Notes, SortOrder,
+        CreatedBy, CreatedDateTime, ModifiedBy, ModifiedDateTime
+      ) VALUES (lower(hex(randomblob(16))), ?, ?, '', ?, ?, '', '', '', ?, ?, ?, ?, ?, ?, ?)
+    `);
+    const roleMap: Record<string, string> = {
+      protagonist: "main",
+      antagonist: "main",
+      narrator: "main",
+      mentor: "secondary",
+      supporting: "supporting",
+    };
+    const genderMap: Record<string, string> = {
+      female: "female",
+      male: "male",
+      nonbinary: "other",
+    };
+    for (const row of rows) {
+      let list: Array<Record<string, unknown>> = [];
+      try {
+        const parsed = JSON.parse(row.Characters) as unknown;
+        if (Array.isArray(parsed)) list = parsed as Array<Record<string, unknown>>;
+      } catch {
+        list = [{ name: row.Characters.trim().slice(0, 120), note: row.Characters.trim() }];
+      }
+      list.forEach((c, index) => {
+        const name = String(c.name ?? "").trim();
+        if (!name) return;
+        insert.run(
+          row.BookID,
+          name.slice(0, 120),
+          genderMap[String(c.gender ?? "")] ?? "",
+          String(c.age ?? "").slice(0, 40),
+          roleMap[String(c.role ?? "")] ?? "",
+          String(c.note ?? "").slice(0, 2000),
+          index,
+          row.CreatedBy,
+          row.ModifiedDateTime,
+          row.ModifiedBy,
+          row.ModifiedDateTime,
+        );
+      });
+    }
+    sqlite.exec(`UPDATE Books SET Characters = ''`);
+    sqlite
+      .prepare(
+        `INSERT OR REPLACE INTO AppMeta (Key, Value) VALUES ('book_characters_v1', '1')`,
+      )
+      .run();
+  }
+}
 
 /** One-time: move legacy single-text notes/quotes into row-based tables (no duplicate data). */
 {

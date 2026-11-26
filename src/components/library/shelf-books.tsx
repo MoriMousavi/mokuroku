@@ -6,6 +6,7 @@ import {
   getCoverColor,
   hashCoverTone,
 } from "@/lib/catalogs/cover-colors";
+import { armTouchDrag, useCoarsePointer } from "@/lib/touch-drag";
 import { cn } from "@/lib/utils";
 
 export type ShelfBookVisual = {
@@ -74,11 +75,13 @@ export function ShelfBooks({
 }) {
   const didDragRef = useRef(false);
   const dragFromIndex = useRef<number | null>(null);
+  const coarse = useCoarsePointer();
 
   if (books.length === 0) {
     return (
       <div
         className="shelf-books shelf-books--empty"
+        data-shelf-drop={shelfID}
         onDragOver={(e) => {
           if (!onReorder || disabled) return;
           e.preventDefault();
@@ -115,6 +118,47 @@ export function ShelfBooks({
     e.dataTransfer.effectAllowed = "move";
     e.dataTransfer.setData(BOOK_DRAG_MIME, serialized);
     e.dataTransfer.setData("text/plain", `${BOOK_DRAG_PREFIX}${serialized}`);
+  }
+
+  function touchStart(
+    e: React.PointerEvent<HTMLElement>,
+    bookID: string,
+  ) {
+    if (!coarse || disabled || !onReorder) return;
+    armTouchDrag(e, {
+      delay: 380,
+      hoverSelector: "[data-book-item], [data-shelf-board]",
+      onEnd: () => {
+        didDragRef.current = true;
+        window.setTimeout(() => {
+          didDragRef.current = false;
+        }, 400);
+      },
+      onDrop: (target) => {
+        const item = target?.closest<HTMLElement>("[data-book-item]");
+        if (item?.dataset.shelfId) {
+          onReorder({
+            bookID,
+            fromShelfID: shelfID,
+            toShelfID: item.dataset.shelfId,
+            toIndex: Number(item.dataset.index ?? 0),
+          });
+          return;
+        }
+        const board = target?.closest<HTMLElement>("[data-shelf-board]");
+        const dropShelf =
+          board?.dataset.shelfBoard ??
+          target?.closest<HTMLElement>("[data-shelf-drop]")?.dataset.shelfDrop;
+        if (dropShelf) {
+          onReorder({
+            bookID,
+            fromShelfID: shelfID,
+            toShelfID: dropShelf,
+            toIndex: 1_000_000,
+          });
+        }
+      },
+    });
   }
 
   function dropOnIndex(e: DragEvent, toIndex: number) {
@@ -155,7 +199,14 @@ export function ShelfBooks({
               "shelf-book-item",
               onReorder && !disabled && "is-draggable",
             )}
-            draggable={!!onReorder && !disabled}
+            data-book-item
+            data-shelf-id={shelfID}
+            data-index={index}
+            draggable={!coarse && !!onReorder && !disabled}
+            onPointerDown={(e) => touchStart(e, book.BookID)}
+            onContextMenu={(e) => {
+              if (coarse) e.preventDefault();
+            }}
             onDragStart={(e) => startDrag(e, book.BookID, index)}
             onDragEnd={() => {
               dragFromIndex.current = null;

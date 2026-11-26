@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Messages } from "@/lib/i18n";
+import { armTouchDrag, useCoarsePointer } from "@/lib/touch-drag";
 import { cn } from "@/lib/utils";
 
 export type SchemePanelScheme = {
@@ -63,6 +64,7 @@ export function SchemePanel({
   const [shelfMenuID, setShelfMenuID] = useState<string | null>(null);
   const shelfInputRef = useRef<HTMLInputElement>(null);
   const [dragId, setDragId] = useState<string | null>(null);
+  const coarse = useCoarsePointer();
 
   useEffect(() => {
     if (!shelfMenuID) return;
@@ -337,6 +339,7 @@ export function SchemePanel({
           return (
             <article
               key={shelf.ShelfID}
+              data-shelf-board={shelf.ShelfID}
               className={cn(
                 "shelf-board",
                 shelf.ShelfID.startsWith("temp-") && "is-pending",
@@ -402,7 +405,34 @@ export function SchemePanel({
                     aria-label={messages.shelfDragHint}
                     title={messages.shelfDragHint}
                     disabled={shelf.ShelfID.startsWith("temp-") || mutating}
-                    draggable={!shelf.ShelfID.startsWith("temp-") && !mutating}
+                    draggable={
+                      !coarse && !shelf.ShelfID.startsWith("temp-") && !mutating
+                    }
+                    onPointerDown={(e) => {
+                      if (!coarse || mutating) return;
+                      if (shelf.ShelfID.startsWith("temp-")) return;
+                      const fromID = shelf.ShelfID;
+                      armTouchDrag(e, {
+                        delay: 0,
+                        hoverSelector: "[data-shelf-board]",
+                        onEnd: () => setDragId(null),
+                        onDrop: (target) => {
+                          const board =
+                            target?.closest<HTMLElement>("[data-shelf-board]");
+                          const toID = board?.dataset.shelfBoard;
+                          if (!toID || toID === fromID) return;
+                          if (toID.startsWith("temp-")) return;
+                          const list = [...shelves];
+                          const from = list.findIndex((s) => s.ShelfID === fromID);
+                          const to = list.findIndex((s) => s.ShelfID === toID);
+                          if (from < 0 || to < 0) return;
+                          const [item] = list.splice(from, 1);
+                          list.splice(to, 0, item!);
+                          void persistOrder(list);
+                        },
+                      });
+                      setDragId(fromID);
+                    }}
                     onDragStart={(e) => {
                       if (shelf.ShelfID.startsWith("temp-") || mutating) {
                         e.preventDefault();

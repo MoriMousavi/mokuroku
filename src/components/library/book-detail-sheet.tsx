@@ -1179,54 +1179,6 @@ export function BookDetailSheet({
                     />
                     {messages.bookDetailInPurchaseQueue}
                   </label>
-                  <label className="book-sheet__queue-toggle">
-                    <input
-                      type="checkbox"
-                      checked={readingForm.charactersEnabled}
-                      onChange={(e) =>
-                        setReadingForm((f) =>
-                          f
-                            ? {
-                                ...f,
-                                charactersEnabled: e.target.checked,
-                                charactersList: e.target.checked
-                                  ? f.charactersList
-                                  : [],
-                              }
-                            : f,
-                        )
-                      }
-                    />
-                    {messages.bookCharactersEnable}
-                  </label>
-                  {readingForm.charactersEnabled ? (
-                    <div className="book-sheet__edit-row">
-                      <Label>{messages.bookCharacters}</Label>
-                      <BookCharactersEditor
-                        value={readingForm.charactersList}
-                        messages={messages}
-                        disabled={savingReading}
-                        onChange={(charactersList) =>
-                          setReadingForm((f) =>
-                            f ? { ...f, charactersList } : f,
-                          )
-                        }
-                      />
-                    </div>
-                  ) : null}
-                  {readingError ? (
-                    <p className="book-sheet__inline-error">{readingError}</p>
-                  ) : null}
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={savingReading}
-                    onClick={() => void saveReading()}
-                  >
-                    {savingReading
-                      ? messages.bookSaving
-                      : messages.bookEditSave}
-                  </Button>
                 </div>
               ) : null}
             </div>

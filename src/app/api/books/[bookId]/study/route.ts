@@ -12,7 +12,7 @@ import {
 
 type RouteContext = { params: Promise<{ bookId: string }> };
 
-const kindSchema = z.enum(["entries", "notes", "quotes"]);
+const kindSchema = z.enum(["entries", "notes", "quotes", "characters"]);
 
 const itemSchema = z.object({
   title: z.string().max(200).optional(),
@@ -25,6 +25,14 @@ const itemSchema = z.object({
   text: z.string().max(8000).optional(),
   pageNumber: z.string().max(20).optional(),
   personalNote: z.string().max(4000).optional(),
+  name: z.string().max(120).optional(),
+  alternateName: z.string().max(120).optional(),
+  gender: z.string().max(20).optional(),
+  age: z.string().max(40).optional(),
+  nationality: z.string().max(8).optional(),
+  residence: z.string().max(120).optional(),
+  occupation: z.string().max(120).optional(),
+  role: z.string().max(20).optional(),
 });
 
 const bodySchema = z.discriminatedUnion("action", [

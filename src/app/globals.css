@@ -5931,3 +5931,12 @@ button.shelf-book.shelf-book--spine {
 .study-icon-btn--danger:hover:not(:disabled) { color: #b3261e; }
 .study-icon-btn:disabled { opacity: 0.4; cursor: default; }
 .study-add { align-self: flex-start; gap: 0.35rem; }
+
+.touch-drag-ghost { position: fixed !important; left: 0; top: 0; z-index: 1000; margin: 0; pointer-events: none; opacity: 0.88; box-shadow: 0 10px 28px rgba(31, 42, 68, 0.28); border-radius: 0.6rem; transform-origin: center; list-style: none; }
+.shelf-book-item.is-touch-over { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 0.4rem; }
+.shelf-board.is-touch-over { outline: 2px dashed var(--color-accent); outline-offset: 2px; }
+.is-touch-dragging, .is-touch-dragging * { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+@media (pointer: coarse) {
+  .shelf-book-item { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  .shelf-board__grip { touch-action: none; min-width: 2.25rem; min-height: 2.25rem; }
+}
