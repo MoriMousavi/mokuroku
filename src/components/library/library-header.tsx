@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BookPlus, MoreHorizontal, Settings } from "lucide-react";
@@ -49,6 +49,23 @@ export function LibraryHeader({
   const [access, setAccess] = useState(accessLevel);
   const [editing, setEditing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    function onDoc(e: PointerEvent) {
+      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false);
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setMenuOpen(false);
+    }
+    document.addEventListener("pointerdown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
   const [showCreateScheme, setShowCreateScheme] = useState(false);
   const [newSchemeName, setNewSchemeName] = useState("");
   const [newSchemeKind, setNewSchemeKind] =
@@ -248,7 +265,7 @@ export function LibraryHeader({
           </div>
         )}
 
-        <div className="library-hero__menu">
+        <div className="library-hero__menu" ref={menuRef}>
           <button
             type="button"
             className="scheme-icon-btn"
@@ -309,6 +326,7 @@ export function LibraryHeader({
                   }}
                 >
                   <span className="library-menu__scheme-name">{scheme.Name}</span>
+                  {scheme.IsDefault ? " " : null}
                   {scheme.IsDefault ? (
                     <span className="app-drawer__badge library-menu__badge">
                       {messages.defaultBadge}

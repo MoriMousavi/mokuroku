@@ -65,6 +65,23 @@ export function SchemePanel({
   const [dragId, setDragId] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!shelfMenuID) return;
+    function onDoc(e: PointerEvent) {
+      const target = e.target as Element | null;
+      if (!target?.closest(".shelf-board__menu")) setShelfMenuID(null);
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setShelfMenuID(null);
+    }
+    document.addEventListener("pointerdown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [shelfMenuID]);
+
+  useEffect(() => {
     setBooksByShelf(booksByShelfProp);
   }, [booksByShelfProp]);
 
