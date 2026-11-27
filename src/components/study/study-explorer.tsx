@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { BookOpen, Search } from "lucide-react";
 import { AuthorLinks, BookLink } from "@/components/library/book-links";
 import { cn } from "@/lib/utils";
@@ -19,19 +20,19 @@ type Hit = {
 };
 
 const KIND_LABEL: Record<Kind, string> = {
-  characters: "شخصیت‌ها",
-  quotes: "نقل‌قول‌ها",
-  notes: "یادداشت‌ها",
-  entries: "نقشهٔ محتوا",
-  summaries: "خلاصه و برداشت",
+  characters: "عناصر کتاب",
+  quotes: "نقل‌قول و شعر",
+  notes: "نکات",
+  entries: "ساختار محتوا",
+  summaries: "تحلیل و خلاصه",
 };
 
 const KIND_SINGLE: Record<Kind, string> = {
-  characters: "شخصیت",
+  characters: "عنصر",
   quotes: "نقل‌قول",
-  notes: "یادداشت",
-  entries: "نقشهٔ محتوا",
-  summaries: "خلاصه و برداشت",
+  notes: "نکته",
+  entries: "ساختار محتوا",
+  summaries: "تحلیل",
 };
 
 const KINDS = Object.keys(KIND_LABEL) as Kind[];
@@ -122,7 +123,7 @@ export function StudyExplorer({
         <input
           type="search"
           value={query}
-          placeholder="جستجو در شخصیت‌ها، نقل‌قول‌ها، یادداشت‌ها…"
+          placeholder="جستجو در عناصر، نکات، نقل‌قول‌ها، ساختار…"
           onChange={(e) => setQuery(e.target.value)}
         />
       </label>
@@ -157,7 +158,7 @@ export function StudyExplorer({
         <p className="study-hits__empty">
           {query.trim()
             ? "چیزی پیدا نشد."
-            : "هنوز یادداشت، نقل‌قول یا شخصیتی برای کتاب‌ها ثبت نشده است."}
+            : "هنوز چیزی در پرونده‌های مطالعه ثبت نشده است."}
         </p>
       ) : (
         <ul className="study-hits__list">
@@ -175,7 +176,9 @@ function StudyHitCard({ hit, query }: { hit: Hit; query: string }) {
   return (
     <li className={cn("study-hit", `study-hit--${hit.Kind}`)}>
       <div className="study-hit__top">
-        <span className="study-hit__kind">{KIND_SINGLE[hit.Kind]}</span>
+        <span className="study-hit__kind">
+          {hit.Kind === "summaries" ? KIND_SINGLE[hit.Kind] : hit.Meta || KIND_SINGLE[hit.Kind]}
+        </span>
         {hit.Title ? (
           <strong className="study-hit__title">
             <Highlight text={hit.Title} query={q} />
@@ -196,6 +199,12 @@ function StudyHitCard({ hit, query }: { hit: Hit; query: string }) {
             <AuthorLinks names={hit.BookAuthor} />
           </>
         ) : null}
+        <Link
+          className="study-hit__dossier"
+          href={`/study/${encodeURIComponent(hit.BookID)}`}
+        >
+          پرونده مطالعه
+        </Link>
       </div>
     </li>
   );

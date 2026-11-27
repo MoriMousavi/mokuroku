@@ -129,6 +129,7 @@ type FormState = {
   bindingType: string;
   trimSize: string;
   pageCount: string;
+  chapterCount: string;
   isMultiVolume: boolean;
   durationHours: string;
   durationMins: string;
@@ -281,6 +282,7 @@ export function AddBookForm({
     bindingType: "paperback",
     trimSize: "",
     pageCount: "",
+    chapterCount: "",
     isMultiVolume: false,
     durationHours: "",
     durationMins: "",
@@ -780,6 +782,7 @@ export function AddBookForm({
           bindingType: isDigitalFormat(form.bookFormat) ? "" : form.bindingType,
           trimSize: isDigitalFormat(form.bookFormat) ? "" : form.trimSize,
           pageCount: isAudio ? null : parseMoneyAmount(form.pageCount),
+          chapterCount: parseMoneyAmount(form.chapterCount),
           durationMinutes: isAudio ? durationMinutes : null,
           acquiredDate: form.acquiredDate,
           pastReadings: form.isReread
@@ -1531,6 +1534,16 @@ export function AddBookForm({
                     />
                   </div>
                 )}
+                <div className="add-book__field">
+                  <Label htmlFor="book-chapters">{messages.bookChapterCount}</Label>
+                  <Input
+                    id="book-chapters"
+                    value={form.chapterCount}
+                    inputMode="numeric"
+                    dir="ltr"
+                    onChange={(e) => patch({ chapterCount: e.target.value })}
+                  />
+                </div>
               </div>
             </CollapsibleSection>
 

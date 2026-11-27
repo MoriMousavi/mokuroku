@@ -34,7 +34,7 @@ export default async function StudyPage({
       <section className="library-hero">
         <h1 className="library-hero__title">دفتر مطالعه</h1>
         <p className="library-hero__meta">
-          شخصیت‌ها، نقل‌قول‌ها، یادداشت‌ها و نقشهٔ محتوای همهٔ کتاب‌ها
+          عناصر، نکات، نقل‌قول‌ها و ساختار محتوای همهٔ کتاب‌ها
         </p>
       </section>
       <section className="tool-panel">

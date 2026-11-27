@@ -33,7 +33,10 @@ export function GlobalBookSheet() {
       initialShelves={[]}
       ownerLibraries={[]}
       messages={messages}
-      onClose={() => setBookID(null)}
+      onClose={() => {
+        setBookID(null);
+        router.refresh();
+      }}
       onBookChanged={() => router.refresh()}
     />
   );

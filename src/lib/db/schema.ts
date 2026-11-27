@@ -216,6 +216,12 @@ export const books = sqliteTable("Books", {
   ReaderTakeaways: text("ReaderTakeaways").notNull().default(""),
   LastingImpression: text("LastingImpression").notNull().default(""),
   PersonalEvaluation: text("PersonalEvaluation").notNull().default(""),
+  ChapterCount: integer("ChapterCount"),
+  /** Study dossier analysis: intro/main subject, core idea, critique, conclusion. */
+  StudyIntro: text("StudyIntro").notNull().default(""),
+  CoreIdea: text("CoreIdea").notNull().default(""),
+  StudyCritique: text("StudyCritique").notNull().default(""),
+  StudyConclusion: text("StudyConclusion").notNull().default(""),
   CoverPath: text("CoverPath"),
   /** Palette id from cover-colors catalog; spine/face fallback when no photo. */
   CoverColor: text("CoverColor").notNull().default(""),
@@ -261,14 +267,19 @@ export const readingRecords = sqliteTable("ReadingRecords", {
   ModifiedDateTime: text("ModifiedDateTime").notNull(),
 });
 
-/** Flat content map entry (chapter/story/topic/...) for a book. */
+/** Content structure node (book/part/chapter/topic/idea/...); ParentEntryID builds the hierarchy. */
 export const bookContentEntries = sqliteTable("BookContentEntries", {
   BookContentEntryID: text("BookContentEntryID").primaryKey(),
   BookID: text("BookID")
     .notNull()
     .references(() => books.BookID),
+  ParentEntryID: text("ParentEntryID"),
   Title: text("Title").notNull(),
+  /** Free-form node kind; UI suggests book/part/chapter/topic/idea/supplement. */
   EntryType: text("EntryType").notNull().default(""),
+  ChapterNumber: text("ChapterNumber").notNull().default(""),
+  PageFrom: text("PageFrom").notNull().default(""),
+  PageTo: text("PageTo").notNull().default(""),
   Summary: text("Summary").notNull().default(""),
   Notes: text("Notes").notNull().default(""),
   SortOrder: integer("SortOrder").notNull().default(0),
@@ -288,6 +299,9 @@ export const bookNotes = sqliteTable("BookNotes", {
   Title: text("Title").notNull().default(""),
   Body: text("Body").notNull().default(""),
   NoteType: text("NoteType").notNull().default(""),
+  Description: text("Description").notNull().default(""),
+  PageFrom: text("PageFrom").notNull().default(""),
+  PageTo: text("PageTo").notNull().default(""),
   SortOrder: integer("SortOrder").notNull().default(0),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
@@ -301,8 +315,13 @@ export const bookQuotes = sqliteTable("BookQuotes", {
   BookID: text("BookID")
     .notNull()
     .references(() => books.BookID),
+  /** quote | aphorism | proverb | poem */
+  QuoteType: text("QuoteType").notNull().default("quote"),
+  Title: text("Title").notNull().default(""),
+  BookContentEntryID: text("BookContentEntryID"),
   Text: text("Text").notNull(),
   PageNumber: text("PageNumber").notNull().default(""),
+  PageTo: text("PageTo").notNull().default(""),
   PersonalNote: text("PersonalNote").notNull().default(""),
   SortOrder: integer("SortOrder").notNull().default(0),
   CreatedBy: text("CreatedBy").notNull(),
@@ -316,6 +335,8 @@ export const bookCharacters = sqliteTable("BookCharacters", {
   BookID: text("BookID")
     .notNull()
     .references(() => books.BookID),
+  /** character | person | place | event | concept | theory | organization | work */
+  ElementType: text("ElementType").notNull().default("character"),
   Name: text("Name").notNull(),
   AlternateName: text("AlternateName").notNull().default(""),
   Gender: text("Gender").notNull().default(""),
@@ -331,6 +352,22 @@ export const bookCharacters = sqliteTable("BookCharacters", {
   ModifiedBy: text("ModifiedBy").notNull(),
   ModifiedDateTime: text("ModifiedDateTime").notNull(),
 });
+/** Cross-link between study items of one book (node↔node, element↔node, note/quote↔element). */
+export const bookStudyLinks = sqliteTable("BookStudyLinks", {
+  BookStudyLinkID: text("BookStudyLinkID").primaryKey(),
+  BookID: text("BookID")
+    .notNull()
+    .references(() => books.BookID),
+  SourceKind: text("SourceKind").notNull(),
+  SourceID: text("SourceID").notNull(),
+  TargetKind: text("TargetKind").notNull(),
+  TargetID: text("TargetID").notNull(),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
 /**
  * Per-library shelf placement for a book.
  * A book owned in one library can appear on shelves of other libraries the owner controls.

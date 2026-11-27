@@ -35,6 +35,7 @@ export const bookFieldsSchema = z.object({
   bindingType: z.string().max(40).optional(),
   trimSize: z.string().max(40).optional(),
   pageCount: z.union([z.number(), z.string(), z.null()]).optional(),
+  chapterCount: z.union([z.number(), z.string(), z.null()]).optional(),
   durationMinutes: z.number().int().min(0).max(100000).nullable().optional(),
   acquiredDate: z.string().max(12).optional(),
   purchasePriceAmount: z.union([z.number(), z.string(), z.null()]).optional(),
@@ -55,6 +56,10 @@ export const bookFieldsSchema = z.object({
   readerTakeaways: z.string().max(8000).optional(),
   lastingImpression: z.string().max(8000).optional(),
   personalEvaluation: z.string().max(8000).optional(),
+  studyIntro: z.string().max(8000).optional(),
+  coreIdea: z.string().max(8000).optional(),
+  studyCritique: z.string().max(8000).optional(),
+  studyConclusion: z.string().max(8000).optional(),
   readingStatus: z.enum(BOOK_READING_STATUSES).optional(),
   userRating: z
     .union([

@@ -89,6 +89,7 @@ export type BookDetail = {
   BindingType: string;
   TrimSize: string;
   PageCount: number | null;
+  ChapterCount: number | null;
   DurationMinutes: number | null;
   AcquiredDate: string;
   PurchasePriceAmount: number | null;
@@ -109,6 +110,10 @@ export type BookDetail = {
   ReaderTakeaways: string;
   LastingImpression: string;
   PersonalEvaluation: string;
+  StudyIntro: string;
+  CoreIdea: string;
+  StudyCritique: string;
+  StudyConclusion: string;
   CoverPath: string | null;
   CoverColor: string;
   EnrichmentSource: string;
@@ -569,6 +574,7 @@ export async function getBookDetailForUser(
     BindingType: book.BindingType || "paperback",
     TrimSize: book.TrimSize ?? "",
     PageCount: book.PageCount ?? null,
+    ChapterCount: book.ChapterCount ?? null,
     DurationMinutes: book.DurationMinutes ?? null,
     AcquiredDate: book.AcquiredDate ?? "",
     PurchasePriceAmount: book.PurchasePriceAmount ?? null,
@@ -589,6 +595,10 @@ export async function getBookDetailForUser(
     ReaderTakeaways: book.ReaderTakeaways ?? "",
     LastingImpression: book.LastingImpression ?? "",
     PersonalEvaluation: book.PersonalEvaluation ?? "",
+    StudyIntro: book.StudyIntro ?? "",
+    CoreIdea: book.CoreIdea ?? "",
+    StudyCritique: book.StudyCritique ?? "",
+    StudyConclusion: book.StudyConclusion ?? "",
     CoverPath: book.CoverPath ?? null,
     CoverColor: book.CoverColor ?? "",
     EnrichmentSource: book.EnrichmentSource ?? "",
@@ -688,6 +698,7 @@ export type UpdateBookFieldsInput = {
   bindingType?: string;
   trimSize?: string;
   pageCount?: number | null | string;
+  chapterCount?: number | null | string;
   durationMinutes?: number | null;
   acquiredDate?: string;
   purchasePriceAmount?: number | null | string;
@@ -708,6 +719,10 @@ export type UpdateBookFieldsInput = {
   readerTakeaways?: string;
   lastingImpression?: string;
   personalEvaluation?: string;
+  studyIntro?: string;
+  coreIdea?: string;
+  studyCritique?: string;
+  studyConclusion?: string;
   readingStatus?: BookReadingStatus;
   userRating?: number | null;
   workID?: string;
@@ -987,6 +1002,24 @@ export async function updateBookFields(
         params.personalEvaluation !== undefined
           ? params.personalEvaluation.trim()
           : book.PersonalEvaluation ?? "",
+      ChapterCount:
+        params.chapterCount !== undefined
+          ? parseMoneyAmount(params.chapterCount)
+          : book.ChapterCount ?? null,
+      StudyIntro:
+        params.studyIntro !== undefined
+          ? params.studyIntro.trim()
+          : book.StudyIntro ?? "",
+      CoreIdea:
+        params.coreIdea !== undefined ? params.coreIdea.trim() : book.CoreIdea ?? "",
+      StudyCritique:
+        params.studyCritique !== undefined
+          ? params.studyCritique.trim()
+          : book.StudyCritique ?? "",
+      StudyConclusion:
+        params.studyConclusion !== undefined
+          ? params.studyConclusion.trim()
+          : book.StudyConclusion ?? "",
       ...(readingMirror
         ? {
             ReadingStatus: readingMirror.ReadingStatus,
@@ -1377,6 +1410,7 @@ export type CreateBookInput = {
   bindingType?: string;
   trimSize?: string;
   pageCount?: number | null | string;
+  chapterCount?: number | null | string;
   durationMinutes?: number | null;
   acquiredDate?: string;
   purchasePriceAmount?: number | null | string;
@@ -1516,6 +1550,7 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     BindingType: (input.bindingType ?? "paperback").trim() || "paperback",
     TrimSize: (input.trimSize ?? "").trim(),
     PageCount: parseMoneyAmount(input.pageCount),
+    ChapterCount: parseMoneyAmount(input.chapterCount),
     DurationMinutes: input.durationMinutes ?? null,
     AcquiredDate: (input.acquiredDate ?? "").trim().slice(0, 10),
     PurchasePriceAmount: input.isGift

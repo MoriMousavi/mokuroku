@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import {
+  captureStudy,
   createStudyItem,
   deleteStudyItem,
   getBookStudy,
@@ -14,9 +15,20 @@ type RouteContext = { params: Promise<{ bookId: string }> };
 
 const kindSchema = z.enum(["entries", "notes", "quotes", "characters"]);
 
+const linkSchema = z.object({ kind: kindSchema, id: z.string().uuid() });
+const pageSchema = z.string().max(20).optional();
+
 const itemSchema = z.object({
   title: z.string().max(200).optional(),
-  entryType: z.string().max(30).optional(),
+  entryType: z.string().max(40).optional(),
+  parentID: z.union([z.string().uuid(), z.null()]).optional(),
+  chapterNumber: z.string().max(20).optional(),
+  pageFrom: pageSchema,
+  pageTo: pageSchema,
+  description: z.string().max(8000).optional(),
+  quoteType: z.string().max(20).optional(),
+  elementType: z.string().max(20).optional(),
+  links: z.array(linkSchema).max(200).optional(),
   summary: z.string().max(8000).optional(),
   notes: z.string().max(8000).optional(),
   body: z.string().max(8000).optional(),
@@ -35,6 +47,40 @@ const itemSchema = z.object({
   role: z.string().max(20).optional(),
 });
 
+const captureSchema = z.object({
+  scope: z.enum(["book", "node", "new"]),
+  entryID: z.union([z.string().uuid(), z.null()]).optional(),
+  newNode: z
+    .object({
+      title: z.string().max(200).optional(),
+      entryType: z.string().max(40).optional(),
+      chapterNumber: z.string().max(20).optional(),
+      pageFrom: pageSchema,
+      pageTo: pageSchema,
+      summary: z.string().max(8000).optional(),
+    })
+    .optional(),
+  pageFrom: pageSchema,
+  pageTo: pageSchema,
+  about: z
+    .object({
+      title: z.string().max(200).optional(),
+      entryType: z.string().max(40).optional(),
+      summary: z.string().max(8000).optional(),
+    })
+    .optional(),
+  note: z
+    .object({
+      family: z.enum(["notes", "quotes"]),
+      type: z.string().max(20).optional(),
+      title: z.string().max(200).optional(),
+      text: z.string().max(8000).optional(),
+      description: z.string().max(8000).optional(),
+    })
+    .optional(),
+  elementIDs: z.array(z.string().uuid()).max(100).optional(),
+});
+
 const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("create"), kind: kindSchema, item: itemSchema }),
   z.object({
@@ -48,6 +94,7 @@ const bodySchema = z.discriminatedUnion("action", [
     kind: kindSchema,
     itemID: z.string().uuid(),
   }),
+  z.object({ action: z.literal("capture"), capture: captureSchema }),
   z.object({
     action: z.literal("reorder"),
     kind: kindSchema,
@@ -60,6 +107,7 @@ const CLIENT_ERRORS = new Set([
   "body_required",
   "text_required",
   "invalid_entry",
+  "invalid_parent",
 ]);
 
 export async function GET(_request: Request, context: RouteContext) {
@@ -99,9 +147,18 @@ export async function POST(request: Request, context: RouteContext) {
   }
   const data = parsed.data;
   const userID = session.user.id;
-  const kind = data.kind as StudyKind;
 
   try {
+    if (data.action === "capture") {
+      const created = await captureStudy({
+        userID,
+        bookID: bookId,
+        input: data.capture,
+      });
+      const study = await getBookStudy(userID, bookId);
+      return NextResponse.json({ ok: true, created, ...study });
+    }
+    const kind = data.kind as StudyKind;
     if (data.action === "create") {
       await createStudyItem({ userID, bookID: bookId, kind, input: data.item });
     } else if (data.action === "update") {

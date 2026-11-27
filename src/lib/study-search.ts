@@ -9,6 +9,13 @@ import {
   libraries,
 } from "@/lib/db/schema";
 import { parseBookCharacters } from "@/lib/catalogs/book-characters";
+import {
+  ELEMENT_KINDS,
+  POINT_KINDS,
+  STRUCTURE_KINDS,
+  pageRangeText,
+  studyLabel,
+} from "@/lib/catalogs/study-catalogs";
 
 export const STUDY_KINDS = [
   "characters",
@@ -58,6 +65,10 @@ export async function searchStudy(params: {
       ReaderTakeaways: books.ReaderTakeaways,
       LastingImpression: books.LastingImpression,
       PersonalEvaluation: books.PersonalEvaluation,
+      StudyIntro: books.StudyIntro,
+      CoreIdea: books.CoreIdea,
+      StudyCritique: books.StudyCritique,
+      StudyConclusion: books.StudyConclusion,
       ModifiedDateTime: books.ModifiedDateTime,
     })
     .from(books)
@@ -99,7 +110,7 @@ export async function searchStudy(params: {
         Text: [c.AlternateName, c.Occupation, c.Residence, c.Notes]
           .filter((s) => s.trim())
           .join(" · "),
-        Meta: c.Role,
+        Meta: studyLabel(ELEMENT_KINDS, c.ElementType || "character"),
         ModifiedDateTime: c.ModifiedDateTime,
       });
     }
@@ -113,7 +124,7 @@ export async function searchStudy(params: {
           ...base(b.BookID),
           Title: name,
           Text: [c.age, c.note].filter((s) => (s ?? "").trim()).join(" · "),
-          Meta: c.role ?? "",
+          Meta: studyLabel(ELEMENT_KINDS, "character"),
           ModifiedDateTime: b.ModifiedDateTime,
         });
       }
@@ -123,11 +134,9 @@ export async function searchStudy(params: {
         Kind: "quotes",
         ItemID: q.BookQuoteID,
         ...base(q.BookID),
-        Title: "",
-        Text: q.Text,
-        Meta: [q.PageNumber ? `ص ${q.PageNumber}` : "", q.PersonalNote]
-          .filter(Boolean)
-          .join(" · "),
+        Title: [q.Title, pageRangeText(q.PageNumber, q.PageTo)].filter(Boolean).join(" · "),
+        Text: [q.Text, q.PersonalNote].filter((s) => s.trim()).join(" · "),
+        Meta: studyLabel(POINT_KINDS, q.QuoteType || "quote"),
         ModifiedDateTime: q.ModifiedDateTime,
       });
     }
@@ -136,9 +145,9 @@ export async function searchStudy(params: {
         Kind: "notes",
         ItemID: n.BookNoteID,
         ...base(n.BookID),
-        Title: n.Title,
-        Text: n.Body,
-        Meta: n.NoteType,
+        Title: [n.Title, pageRangeText(n.PageFrom, n.PageTo)].filter(Boolean).join(" · "),
+        Text: [n.Body, n.Description].filter((s) => s.trim()).join(" · "),
+        Meta: studyLabel(POINT_KINDS, n.NoteType),
         ModifiedDateTime: n.ModifiedDateTime,
       });
     }
@@ -149,17 +158,21 @@ export async function searchStudy(params: {
         ...base(e.BookID),
         Title: e.Title,
         Text: [e.Summary, e.Notes].filter((s) => s.trim()).join(" · "),
-        Meta: e.EntryType,
+        Meta: studyLabel(STRUCTURE_KINDS, e.EntryType),
         ModifiedDateTime: e.ModifiedDateTime,
       });
     }
   }
 
   const summaryFields = [
-    ["PlotSummary", "خلاصه"],
-    ["ReaderTakeaways", "برداشت"],
-    ["LastingImpression", "اثر ماندگار"],
-    ["PersonalEvaluation", "ارزیابی"],
+    ["StudyIntro", "معرفی و موضوع اصلی"],
+    ["CoreIdea", "ایدهٔ محوری"],
+    ["PlotSummary", "خلاصهٔ کلی"],
+    ["PersonalEvaluation", "تحلیل شخصی"],
+    ["StudyCritique", "نقد"],
+    ["ReaderTakeaways", "آموخته‌ها"],
+    ["LastingImpression", "تأثیر"],
+    ["StudyConclusion", "جمع‌بندی"],
     ["ReadingNotes", "یادداشت مطالعه"],
     ["Quotes", "نقل‌قول"],
   ] as const;

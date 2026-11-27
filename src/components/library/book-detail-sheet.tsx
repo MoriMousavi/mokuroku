@@ -111,6 +111,11 @@ export type BookDetailView = {
   BindingType?: string;
   TrimSize?: string;
   PageCount?: number | null;
+  ChapterCount?: number | null;
+  StudyIntro?: string;
+  CoreIdea?: string;
+  StudyCritique?: string;
+  StudyConclusion?: string;
   DurationMinutes?: number | null;
   AcquiredDate?: string;
   PurchasePriceAmount?: number | null;
@@ -199,6 +204,7 @@ type BibForm = {
   bindingType: string;
   trimSize: string;
   pageCount: string;
+  chapterCount: string;
   durationHours: string;
   durationMins: string;
   coverPriceText: string;
@@ -307,6 +313,7 @@ function toBibForm(book: BookDetailView): BibForm {
     bindingType: book.BindingType || "paperback",
     trimSize: book.TrimSize || "",
     pageCount: book.PageCount ? String(book.PageCount) : "",
+    chapterCount: book.ChapterCount ? String(book.ChapterCount) : "",
     durationHours: durationParts(book.DurationMinutes).hours,
     durationMins: durationParts(book.DurationMinutes).mins,
     coverPriceText: rialToTomanText(book.CoverPriceAmount),
@@ -392,6 +399,10 @@ function BookViewSummary({
       book.PageCount ? book.PageCount.toLocaleString("fa-IR") : "",
     );
   }
+  main.push(
+    messages.bookChapterCount,
+    book.ChapterCount ? book.ChapterCount.toLocaleString("fa-IR") : "",
+  );
   main.push(
     messages.bookPrimaryCategory,
     book.PrimaryCategory
@@ -672,6 +683,16 @@ function BookExtraEditFields({
             />
           </div>
         )}
+        <div className="add-book__field">
+          <Label htmlFor="sheet-chapters">{messages.bookChapterCount}</Label>
+          <Input
+            id="sheet-chapters"
+            value={form.chapterCount}
+            inputMode="numeric"
+            dir="ltr"
+            onChange={(e) => onChange({ chapterCount: e.target.value })}
+          />
+        </div>
       </div>
 
       <h3 className="book-sheet__extra-title">{messages.sectionAcquisition}</h3>
@@ -1161,6 +1182,7 @@ export function BookDetailSheet({
             bibForm.bookFormat === "audiobook"
               ? null
               : parseMoneyAmount(bibForm.pageCount),
+          chapterCount: parseMoneyAmount(bibForm.chapterCount),
           durationMinutes:
             bibForm.bookFormat === "audiobook"
               ? durationFromParts(bibForm.durationHours, bibForm.durationMins)

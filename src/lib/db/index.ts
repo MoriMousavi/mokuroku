@@ -157,6 +157,11 @@ const bookAlters = [
   `ALTER TABLE Books ADD COLUMN Quotes TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE Books ADD COLUMN LastingImpression TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE Books ADD COLUMN PersonalEvaluation TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN ChapterCount INTEGER`,
+  `ALTER TABLE Books ADD COLUMN StudyIntro TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN CoreIdea TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN StudyCritique TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Books ADD COLUMN StudyConclusion TEXT NOT NULL DEFAULT ''`,
 ];
 for (const stmt of bookAlters) {
   try {
@@ -405,6 +410,48 @@ sqlite.exec(`
       .run();
   }
 }
+
+/** Study dossier: hierarchy, typed elements/notes, page ranges and cross-links on the existing study tables. */
+for (const stmt of [
+  `ALTER TABLE BookContentEntries ADD COLUMN ParentEntryID TEXT`,
+  `ALTER TABLE BookContentEntries ADD COLUMN ChapterNumber TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE BookContentEntries ADD COLUMN PageFrom TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE BookContentEntries ADD COLUMN PageTo TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE BookNotes ADD COLUMN Description TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE BookNotes ADD COLUMN PageFrom TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE BookNotes ADD COLUMN PageTo TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE BookQuotes ADD COLUMN QuoteType TEXT NOT NULL DEFAULT 'quote'`,
+  `ALTER TABLE BookQuotes ADD COLUMN Title TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE BookQuotes ADD COLUMN BookContentEntryID TEXT`,
+  `ALTER TABLE BookQuotes ADD COLUMN PageTo TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE BookCharacters ADD COLUMN ElementType TEXT NOT NULL DEFAULT 'character'`,
+]) {
+  try {
+    sqlite.exec(stmt);
+  } catch {
+    /* column exists */
+  }
+}
+sqlite.exec(`
+  CREATE INDEX IF NOT EXISTS idx_bookcontententries_parent
+    ON BookContentEntries(BookID, ParentEntryID, SortOrder);
+  CREATE TABLE IF NOT EXISTS BookStudyLinks (
+    BookStudyLinkID TEXT PRIMARY KEY NOT NULL,
+    BookID TEXT NOT NULL,
+    SourceKind TEXT NOT NULL,
+    SourceID TEXT NOT NULL,
+    TargetKind TEXT NOT NULL,
+    TargetID TEXT NOT NULL,
+    CreatedBy TEXT NOT NULL,
+    CreatedDateTime TEXT NOT NULL,
+    ModifiedBy TEXT NOT NULL,
+    ModifiedDateTime TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_bookstudylinks_pair
+    ON BookStudyLinks(SourceKind, SourceID, TargetKind, TargetID);
+  CREATE INDEX IF NOT EXISTS idx_bookstudylinks_book
+    ON BookStudyLinks(BookID);
+`);
 
 sqlite.exec(`
   CREATE TABLE IF NOT EXISTS BookPlacements (
