@@ -104,7 +104,9 @@ export default async function NewBookPage({ searchParams }: PageProps) {
         initialLibraryID={library.LibraryID}
         initialSchemeID={activeScheme.ShelfSchemeID}
         initialShelfID={initialShelfID}
-        initialSchemes={schemeList.map((s) => ({
+        initialSchemes={schemeList
+          .filter((s) => s.SchemeKind !== "author_auto" && s.SchemeKind !== "publisher_auto")
+          .map((s) => ({
           ShelfSchemeID: s.ShelfSchemeID,
           Name: s.Name,
           IsDefault: !!s.IsDefault,

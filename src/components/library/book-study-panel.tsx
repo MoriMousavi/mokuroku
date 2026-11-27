@@ -25,15 +25,22 @@ type StudyBook = AnalysisBook & {
   QueuePriority: number | null;
 };
 
-type UiStatus = "unread" | "queued" | "reading" | "read" | "abandoned" | "paused";
+type UiStatus =
+  | "unread"
+  | "queued"
+  | "reading"
+  | "read"
+  | "abandoned"
+  | "paused"
+  | "reread";
 
 const STATUS_ORDER: UiStatus[] = [
-  "unread",
   "queued",
   "reading",
   "read",
   "abandoned",
   "paused",
+  "reread",
 ];
 
 function todayIso(): string {
@@ -66,6 +73,8 @@ function statusText(status: UiStatus, m: Messages): string {
       return m.readingStatusAbandoned;
     case "paused":
       return m.readingStatusPaused;
+    case "reread":
+      return m.readingStatusReread;
   }
 }
 
@@ -212,6 +221,12 @@ export function BookStudyPanel({
       setProgress(0);
       return;
     }
+    if (next === "reread") {
+      setStartedAt(todayIso());
+      setFinishedAt("");
+      setProgress(0);
+      return;
+    }
     if (!startedAt && (next === "reading" || next === "read")) {
       setStartedAt(todayIso());
     }
@@ -246,6 +261,14 @@ export function BookStudyPanel({
           readingFinishedAt: "",
           readingProgressPercent: 0,
         });
+      } else if (status === "reread") {
+        await patchBook({
+          readingStatus: "reading",
+          readingStartedAt: startedAt,
+          readingFinishedAt: "",
+          readingProgressPercent: progress,
+          reread: true,
+        });
       } else {
         await patchBook({
           readingStatus: status,
@@ -260,7 +283,11 @@ export function BookStudyPanel({
   }
 
   const showFinish = status === "read" || status === "abandoned";
-  const showProgress = status === "reading" || status === "paused" || status === "abandoned";
+  const showProgress =
+    status === "reading" ||
+    status === "reread" ||
+    status === "paused" ||
+    status === "abandoned";
   const showStart = status !== "unread" && status !== "queued";
 
   const loading = loadFailed ? (

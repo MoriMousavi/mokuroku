@@ -120,6 +120,13 @@ export function BookstoreSelect({
             onChange(next);
             if (next && !options.some((o) => o.value === next)) {
               setOptions((prev) => [{ value: next, label: next }, ...prev]);
+              void fetch("/api/bookstores", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name: next }),
+              })
+                .then((r) => (r.ok ? load() : undefined))
+                .catch(() => {});
             }
           }}
         />

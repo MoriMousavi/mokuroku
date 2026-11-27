@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, ChevronUp, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Pencil, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,7 +33,6 @@ import {
 import { AuthorLinks, authorHref } from "@/components/library/book-links";
 import { NamePicker } from "@/components/library/name-picker";
 import { BookstoreSelect } from "@/components/library/bookstore-select";
-import { MultiChipSelect } from "@/components/ui/multi-chip-select";
 import { MultiCreatableSelect } from "@/components/ui/multi-creatable-select";
 import { CreatableSearchSelect } from "@/components/ui/creatable-search-select";
 import {
@@ -49,6 +48,8 @@ import {
   rialToTomanText,
   tomanToRial,
   useTagOptions,
+  useStorageOptions,
+  GenreSelect,
   type AcquiredMode,
 } from "@/components/library/book-form-fields";
 import {
@@ -166,6 +167,7 @@ type SchemeOption = {
   ShelfSchemeID: string;
   Name: string;
   IsDefault?: boolean;
+  SchemeKind?: string;
 };
 
 type ShelfOption = { ShelfID: string; Name: string };
@@ -526,7 +528,9 @@ function BookExtraEditFields({
   messages: Messages;
   onChange: (next: Partial<BibForm>) => void;
 }) {
-  const { categoryOptions, topicOptions, keywordOptions } = useTagOptions();
+  const { categoryOptions, topicOptions, keywordOptions, genreOptions } =
+    useTagOptions();
+  const { storageOptions } = useStorageOptions();
   const digital = isDigitalFormat(form.bookFormat);
   return (
     <div className="add-book book-sheet__extra">
@@ -570,8 +574,9 @@ function BookExtraEditFields({
         </div>
         <div className="add-book__field add-book__field--wide">
           <Label>{messages.bookGenres}</Label>
-          <MultiChipSelect
-            options={GENRES}
+          <GenreSelect
+            id="sheet-genres"
+            options={genreOptions}
             values={form.genres}
             disabled={disabled}
             onChange={(genres) => onChange({ genres })}
@@ -782,11 +787,16 @@ function BookExtraEditFields({
         ) : null}
         <div className="add-book__field">
           <Label htmlFor="sheet-storage">{messages.bookStorageLocation}</Label>
-          <Input
+          <CreatableSearchSelect
             id="sheet-storage"
             value={form.storageLocation}
-            maxLength={300}
-            onChange={(e) => onChange({ storageLocation: e.target.value })}
+            options={storageOptions}
+            disabled={disabled}
+            placeholder="انتخاب کتابخانه یا محل نگهداری…"
+            searchPlaceholder="جستجو یا نوشتن محل تازه…"
+            emptyLabel="موردی نیست؛ بنویسید تا اضافه شود."
+            addLabel={(q) => `افزودن «${q}»`}
+            onChange={(storageLocation) => onChange({ storageLocation })}
           />
         </div>
         <ConditionField
@@ -847,12 +857,15 @@ function PlacementRow({
       );
       const data = (await res.json()) as { schemes?: SchemeOption[] };
       if (cancelled || !res.ok) return;
-      const list = data.schemes ?? [];
+      const list = (data.schemes ?? []).filter(
+        (s) => s.SchemeKind !== "author_auto" && s.SchemeKind !== "publisher_auto",
+      );
       setSchemes(list);
       setSchemeID((current) => {
-        if (current) return current;
+        if (current && list.some((s) => s.ShelfSchemeID === current)) return current;
+        const own = placement?.ShelfSchemeID;
         return (
-          placement?.ShelfSchemeID ??
+          (own && list.some((s) => s.ShelfSchemeID === own) ? own : undefined) ??
           list.find((s) => s.IsDefault)?.ShelfSchemeID ??
           list[0]?.ShelfSchemeID ??
           ""
@@ -1559,6 +1572,16 @@ export function BookDetailSheet({
 
             {!editing ? (
               <>
+              <div className="book-sheet__edit-entry">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setEditing(true)}
+                >
+                  <Pencil size={14} aria-hidden /> ویرایش اطلاعات
+                </Button>
+              </div>
               <BookViewSummary book={book} messages={messages} />
               <BookStudyPanel
                 book={book}
@@ -1825,34 +1848,21 @@ export function BookDetailSheet({
             ) : null}
 
             <div className="book-sheet__footer">
-              {editing ? (
-                <>
-                  <Button
-                    type="button"
-                    disabled={savingBib}
-                    onClick={() => void saveBib()}
-                  >
-                    {savingBib ? messages.bookSaving : "ذخیره"}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    disabled={savingBib}
-                    onClick={() => {
-                      setBibForm(toBibForm(book));
-                      setReadingForm(toReadingForm(book));
-                      setBibError(null);
-                      setEditing(false);
-                    }}
-                  >
-                    انصراف
-                  </Button>
-                </>
-              ) : (
-                <Button type="button" onClick={() => setEditing(true)}>
-                  {messages.bookEditAction}
-                </Button>
-              )}
+              <Button
+                type="button"
+                disabled={!editing || savingBib}
+                onClick={() => void saveBib()}
+              >
+                {savingBib ? messages.bookSaving : "ذخیره"}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={savingBib}
+                onClick={requestClose}
+              >
+                بستن
+              </Button>
             </div>
           </div>
         )}

@@ -49,6 +49,7 @@ export const bookFieldsSchema = z.object({
   readingStartedAt: z.string().max(12).optional(),
   readingFinishedAt: z.string().max(12).optional(),
   readingProgressPercent: z.number().int().min(0).max(100).optional(),
+  reread: z.boolean().optional(),
   readingNotes: z.string().max(8000).optional(),
   quotes: z.string().max(8000).optional(),
   characters: z.string().max(8000).optional(),

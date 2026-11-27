@@ -162,7 +162,7 @@ export function isDigitalFormat(format: string): boolean {
 
 /** Reading status (includes abandoned/half-finished). */
 export const READING_STATUSES = [
-  opt("unread", "نخوانده", "Unread"),
+  opt("unread", "شروع نشده", "Not started"),
   opt("reading", "در حال مطالعه", "Reading"),
   opt("read", "خوانده‌شده", "Read"),
   opt("abandoned", "نیمه‌تمام", "Abandoned / unfinished"),

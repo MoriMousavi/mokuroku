@@ -8,7 +8,7 @@ import {
 
 export type KeywordStat = { Keyword: string; BookCount: number };
 
-export type TagField = "keywords" | "topics";
+export type TagField = "keywords" | "topics" | "genres";
 
 export async function listTagValues(
   ownerUserID: string,
@@ -16,7 +16,7 @@ export async function listTagValues(
 ): Promise<KeywordStat[]> {
   if (field === "keywords") return listKeywords(ownerUserID);
   const rows = await db
-    .select({ TopicsJson: books.TopicsJson })
+    .select({ TopicsJson: books.TopicsJson, GenresJson: books.GenresJson })
     .from(books)
     .innerJoin(libraries, eq(libraries.LibraryID, books.LibraryID))
     .where(
@@ -28,7 +28,8 @@ export async function listTagValues(
     );
   const counts = new Map<string, number>();
   for (const row of rows) {
-    for (const k of new Set(parseStringList(row.TopicsJson))) {
+    const source = field === "genres" ? row.GenresJson : row.TopicsJson;
+    for (const k of new Set(parseStringList(source))) {
       const key = k.trim();
       if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
     }
@@ -106,4 +107,22 @@ export async function rewriteKeyword(
     changed++;
   }
   return changed;
+}
+
+export async function listStorageLocations(ownerUserID: string): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ StorageLocation: books.StorageLocation })
+    .from(books)
+    .innerJoin(libraries, eq(libraries.LibraryID, books.LibraryID))
+    .where(
+      and(
+        eq(books.IsActive, true),
+        eq(libraries.IsActive, true),
+        eq(libraries.OwnerUserID, ownerUserID),
+      ),
+    );
+  return rows
+    .map((r) => (r.StorageLocation ?? "").trim())
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b, "fa"));
 }

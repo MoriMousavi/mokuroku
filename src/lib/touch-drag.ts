@@ -9,6 +9,16 @@ import {
 
 let dragActive = false;
 
+if (typeof document !== "undefined") {
+  document.addEventListener(
+    "touchmove",
+    (ev) => {
+      if (dragActive && ev.cancelable) ev.preventDefault();
+    },
+    { passive: false },
+  );
+}
+
 /**
  * Mobile browsers only let touchmove cancel scrolling when a non-passive
  * listener already covers the touched area at touchstart, so the drag

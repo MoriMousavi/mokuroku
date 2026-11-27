@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
+import { listOwnerLibraries } from "@/lib/libraries";
 import {
   listKeywords,
   listPrimaryCategories,
+  listStorageLocations,
   listTagValues,
   rewriteKeyword,
 } from "@/lib/keywords";
@@ -23,9 +25,20 @@ export async function GET(request: Request) {
     const categories = await listPrimaryCategories(session.user.id);
     return NextResponse.json({ ok: true, categories });
   }
+  if (field === "storage") {
+    const [used, owned] = await Promise.all([
+      listStorageLocations(session.user.id),
+      listOwnerLibraries(session.user.id),
+    ]);
+    const defaultName = (owned.find((l) => l.IsDefault) ?? owned[0])?.Name ?? "";
+    const locations = [
+      ...new Set([...owned.map((l) => l.Name.trim()), ...used].filter(Boolean)),
+    ];
+    return NextResponse.json({ ok: true, locations, defaultName });
+  }
   const keywords =
-    field === "topics"
-      ? await listTagValues(session.user.id, "topics")
+    field === "topics" || field === "genres"
+      ? await listTagValues(session.user.id, field)
       : await listKeywords(session.user.id);
   return NextResponse.json({ ok: true, keywords });
 }

@@ -712,6 +712,7 @@ export type UpdateBookFieldsInput = {
   readingStartedAt?: string;
   readingFinishedAt?: string;
   readingProgressPercent?: number;
+  reread?: boolean;
   readingNotes?: string;
   quotes?: string;
   characters?: string;
@@ -780,6 +781,19 @@ export async function updateBookFields(
 
   let readingMirror: Awaited<ReturnType<typeof upsertActiveReadingRecord>> | null =
     null;
+  if (params.reread) {
+    const closed = ["read", "abandoned", "paused"].includes(
+      book.ReadingStatus ?? "",
+    );
+    if (closed && (book.ReadingStartedAt || book.ReadingFinishedAt)) {
+      await insertPastReadings(params.bookID, params.actorUserID, [
+        {
+          startedAt: book.ReadingStartedAt ?? "",
+          finishedAt: book.ReadingFinishedAt ?? "",
+        },
+      ]);
+    }
+  }
   if (readingTouched) {
     readingMirror = await upsertActiveReadingRecord({
       bookID: params.bookID,
@@ -1424,6 +1438,7 @@ export type CreateBookInput = {
   readingStartedAt?: string;
   readingFinishedAt?: string;
   readingProgressPercent?: number;
+  reread?: boolean;
   readingNotes?: string;
   quotes?: string;
   characters?: string;

@@ -8,7 +8,9 @@ import {
   CreatableSearchSelect,
   type CreatableSelectOption,
 } from "@/components/ui/creatable-search-select";
+import { MultiCreatableSelect } from "@/components/ui/multi-creatable-select";
 import {
+  GENRES,
   PHYSICAL_CONDITIONS,
   PRIMARY_CATEGORIES,
   TRIM_SIZES,
@@ -19,6 +21,28 @@ import {
   parseMoneyAmount,
   rialsToToman,
 } from "@/lib/money";
+
+export function useStorageOptions(): {
+  storageOptions: CreatableSelectOption[];
+  defaultStorage: string;
+} {
+  const [locations, setLocations] = useState<string[]>([]);
+  const [defaultStorage, setDefaultStorage] = useState("");
+  useEffect(() => {
+    void fetch("/api/keywords?field=storage")
+      .then((r) => r.json())
+      .then((d: { locations?: string[]; defaultName?: string }) => {
+        setLocations(d.locations ?? []);
+        setDefaultStorage(d.defaultName ?? "");
+      })
+      .catch(() => {});
+  }, []);
+  const storageOptions = useMemo(
+    () => locations.map((l) => ({ value: l, label: l })),
+    [locations],
+  );
+  return { storageOptions, defaultStorage };
+}
 
 export function todayIso(): string {
   const d = new Date();
@@ -346,9 +370,11 @@ export function useTagOptions(): {
   categoryOptions: CreatableSelectOption[];
   topicOptions: CreatableSelectOption[];
   keywordOptions: CreatableSelectOption[];
+  genreOptions: CreatableSelectOption[];
 } {
   const [keywords, setKeywords] = useState<string[]>([]);
   const [topics, setTopics] = useState<string[]>([]);
+  const [genres, setGenres] = useState<string[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   useEffect(() => {
     const tags = (field: string, set: (v: string[]) => void) =>
@@ -360,6 +386,7 @@ export function useTagOptions(): {
         .catch(() => {});
     void tags("keywords", setKeywords);
     void tags("topics", setTopics);
+    void tags("genres", setGenres);
     void fetch("/api/keywords?field=categories")
       .then((r) => r.json())
       .then((d: { categories?: string[] }) => setCategories(d.categories ?? []))
@@ -384,5 +411,45 @@ export function useTagOptions(): {
     () => keywords.map((t) => ({ value: t, label: t })),
     [keywords],
   );
-  return { categoryOptions, topicOptions, keywordOptions };
+  const genreOptions = useMemo(() => {
+    const builtin = GENRES.map((o) => ({
+      value: o.value as string,
+      label: o.labelFa as string,
+    }));
+    const known = new Set(builtin.map((o) => o.value));
+    return [
+      ...builtin,
+      ...genres.filter((g) => !known.has(g)).map((g) => ({ value: g, label: g })),
+    ];
+  }, [genres]);
+  return { categoryOptions, topicOptions, keywordOptions, genreOptions };
+}
+
+/** Genres: built-in ones, ones used on earlier books, or a brand-new typed one. */
+export function GenreSelect({
+  id,
+  values,
+  options,
+  disabled,
+  onChange,
+}: {
+  id?: string;
+  values: string[];
+  options: CreatableSelectOption[];
+  disabled?: boolean;
+  onChange: (next: string[]) => void;
+}) {
+  return (
+    <MultiCreatableSelect
+      id={id}
+      values={values}
+      options={options}
+      disabled={disabled}
+      placeholder="انتخاب ژانر یا افزودن ژانر تازه…"
+      onChange={(next) => {
+        const byLabel = new Map(options.map((o) => [o.label, o.value]));
+        onChange([...new Set(next.map((v) => byLabel.get(v) ?? v))]);
+      }}
+    />
+  );
 }

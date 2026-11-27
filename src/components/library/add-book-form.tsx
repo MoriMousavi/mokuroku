@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,7 +12,6 @@ import { CoverColorPicker } from "@/components/ui/cover-color-picker";
 import { ImageSlot } from "@/components/ui/image-slot";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { JalaliDatePicker } from "@/components/ui/jalali-date-picker";
-import { MultiChipSelect } from "@/components/ui/multi-chip-select";
 import { MultiCreatableSelect } from "@/components/ui/multi-creatable-select";
 import { CreatableSearchSelect } from "@/components/ui/creatable-search-select";
 import { NamePicker } from "@/components/library/name-picker";
@@ -22,6 +22,8 @@ import {
   todayIso,
   tomanToRial,
   useTagOptions,
+  useStorageOptions,
+  GenreSelect,
 } from "@/components/library/book-form-fields";
 import { Plus, Trash2 } from "lucide-react";
 import {
@@ -29,7 +31,6 @@ import {
   BOOK_FORMATS,
   BOOK_TYPES,
   DEFAULT_PHYSICAL_CONDITION,
-  GENRES,
   PHYSICAL_CONDITIONS,
   READING_STATUSES,
   isDigitalFormat,
@@ -55,7 +56,10 @@ type SchemeOption = {
   ShelfSchemeID: string;
   Name: string;
   IsDefault: boolean;
+  SchemeKind?: string;
 };
+
+const AUTO_SCHEME_KINDS = new Set(["author_auto", "publisher_auto"]);
 
 type ShelfOption = { ShelfID: string; Name: string };
 
@@ -88,15 +92,15 @@ type SimilarItem = {
 };
 
 type ReadingStatusValue = (typeof READING_STATUSES)[number]["value"];
-type UiStatus = ReadingStatusValue | "queued";
+type UiStatus = ReadingStatusValue | "queued" | "reread";
 
 const STATUS_CHIPS: Array<{ value: UiStatus; label: string }> = [
-  { value: "unread", label: "نخوانده" },
   { value: "queued", label: "در صف مطالعه" },
   { value: "reading", label: "در حال مطالعه" },
   { value: "read", label: "خوانده‌شده" },
   { value: "abandoned", label: "نیمه‌تمام" },
   { value: "paused", label: "متوقف" },
+  { value: "reread", label: "بازخوانی" },
 ];
 
 type FormState = {
@@ -214,7 +218,11 @@ export function AddBookForm({
 }) {
   const router = useRouter();
   const libraryID = initialLibraryID;
-  const { categoryOptions, topicOptions, keywordOptions } = useTagOptions();
+  const { categoryOptions, topicOptions, keywordOptions, genreOptions } =
+    useTagOptions();
+  const { storageOptions } = useStorageOptions();
+  const defaultStorageName =
+    libraries.find((l) => l.IsDefault)?.Name ?? libraries[0]?.Name ?? "";
   const [placements, setPlacements] = useState<Record<string, LibPlacement>>(
     () => {
       const map: Record<string, LibPlacement> = {};
@@ -293,7 +301,7 @@ export function AddBookForm({
     isGift: false,
     giftFrom: "",
     bookstore: "",
-    storageLocation: "",
+    storageLocation: libraries.find((l) => l.IsDefault)?.Name ?? libraries[0]?.Name ?? "",
     physicalCondition: DEFAULT_PHYSICAL_CONDITION,
     personalNote: "",
     plotSummary: "",
@@ -323,6 +331,14 @@ export function AddBookForm({
   const [similar, setSimilar] = useState<SimilarItem[]>([]);
   const [ackSimilar, setAckSimilar] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState<{
+    bookID: string;
+    title: string;
+    queued: boolean;
+    purchaseQueued: boolean;
+  } | null>(null);
+  const [queueBusy, setQueueBusy] = useState(false);
+  const [queueError, setQueueError] = useState<string | null>(null);
   const [lookingUp, setLookingUp] = useState(false);
   const [detecting, setDetecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -406,7 +422,11 @@ export function AddBookForm({
     try {
       const res = await fetch(`/api/libraries/${libID}/schemes`);
       const data = (await res.json()) as { schemes?: SchemeOption[] };
-      const list = res.ok ? (data.schemes ?? []) : [];
+      const list = res.ok
+        ? (data.schemes ?? []).filter(
+            (s) => !AUTO_SCHEME_KINDS.has(s.SchemeKind ?? ""),
+          )
+        : [];
       const schemes: SchemePlacement[] = list.map((s) => ({
         schemeID: s.ShelfSchemeID,
         name: s.Name,
@@ -480,20 +500,43 @@ export function AddBookForm({
     form.readingStatus === "read" ||
     form.readingStatus === "paused" ||
     form.readingStatus === "abandoned";
-  const uiStatus: UiStatus =
-    form.readingStatus === "unread" && form.addToQueue
-      ? "queued"
-      : form.readingStatus;
+  const uiStatus: UiStatus | "" =
+    form.readingStatus === "unread"
+      ? form.addToQueue
+        ? "queued"
+        : ""
+      : form.readingStatus === "reading" && form.isReread
+        ? "reread"
+        : form.readingStatus;
 
   function setUiStatus(next: UiStatus) {
+    if (next === uiStatus) {
+      setReadingStatus("unread");
+      patch({ addToQueue: false, isReread: false });
+      return;
+    }
     if (next === "queued") {
       setReadingStatus("unread");
-      patch({ addToQueue: true });
+      patch({ addToQueue: true, isReread: false });
+      return;
+    }
+    if (next === "reread") {
+      setReadingStatus("reading");
+      setForm((prev) => ({
+        ...prev,
+        isReread: true,
+        addToQueue: false,
+        pastReadings:
+          prev.pastReadings.length === 0
+            ? [{ startedAt: "", finishedAt: "" }]
+            : prev.pastReadings,
+        readingStartedAt: prev.readingStartedAt || todayIso(),
+      }));
       return;
     }
     setReadingStatus(next);
     const extra: Partial<FormState> = {};
-    if (next === "unread") extra.addToQueue = false;
+    if (form.isReread && next !== "reading") extra.isReread = false;
     if ((next === "reading" || next === "read") && !form.readingStartedAt) {
       extra.readingStartedAt = todayIso();
     }
@@ -855,7 +898,15 @@ export function AddBookForm({
         }
         return;
       }
-      router.push(returnHref);
+      const created = (await res.json().catch(() => ({}))) as {
+        book?: { BookID?: string; Title?: string };
+      };
+      setSaved({
+        bookID: created.book?.BookID ?? "",
+        title: created.book?.Title ?? form.title.trim(),
+        queued: form.addToQueue,
+        purchaseQueued: form.addToPurchaseQueue,
+      });
       router.refresh();
     } catch {
       setError(messages.bookSaveError);
@@ -907,7 +958,8 @@ export function AddBookForm({
         form.bookstore.trim() ||
         form.isGift ||
         form.giftFrom.trim() ||
-        form.storageLocation.trim() ||
+        (form.storageLocation.trim() &&
+          form.storageLocation.trim() !== defaultStorageName) ||
         form.physicalCondition !== DEFAULT_PHYSICAL_CONDITION ||
         form.personalNote.trim(),
     ),
@@ -953,9 +1005,99 @@ export function AddBookForm({
     }
   }
 
+  async function addSavedToQueue(kind: "reading" | "purchase") {
+    if (!saved?.bookID) return;
+    setQueueBusy(true);
+    setQueueError(null);
+    try {
+      const res = await fetch(`/api/books/${encodeURIComponent(saved.bookID)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          kind === "reading" ? { queue: "add" } : { purchaseQueue: "add" },
+        ),
+      });
+      if (!res.ok) throw new Error("failed");
+      setSaved((prev) =>
+        prev
+          ? kind === "reading"
+            ? { ...prev, queued: true }
+            : { ...prev, purchaseQueued: true }
+          : prev,
+      );
+      router.refresh();
+    } catch {
+      setQueueError("افزودن به صف انجام نشد. دوباره تلاش کنید.");
+    } finally {
+      setQueueBusy(false);
+    }
+  }
+
   const previewTitle = form.title.trim() || messages.addBookPreviewEmpty;
   const previewWorkKind = workKindLabel(form.workKind, messages);
 
+  if (saved) {
+    return (
+      <div className="add-book">
+        <section className="add-book__saved surface-panel" aria-live="polite">
+          <h2 className="add-book__saved-title">«{saved.title}» ثبت شد</h2>
+          <ul className="add-book__saved-queues">
+            <li>
+              {saved.queued ? (
+                <>
+                  <span>در صف مطالعه است.</span>
+                  <Link href="/reading" className="add-book__saved-link">
+                    رفتن به صف مطالعه
+                  </Link>
+                </>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={queueBusy || !saved.bookID}
+                  onClick={() => void addSavedToQueue("reading")}
+                >
+                  افزودن به صف مطالعه
+                </Button>
+              )}
+            </li>
+            <li>
+              {saved.purchaseQueued ? (
+                <>
+                  <span>در صف خرید است.</span>
+                  <Link href="/reading" className="add-book__saved-link">
+                    رفتن به صف خرید
+                  </Link>
+                </>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={queueBusy || !saved.bookID}
+                  onClick={() => void addSavedToQueue("purchase")}
+                >
+                  افزودن به صف خرید
+                </Button>
+              )}
+            </li>
+          </ul>
+          {queueError ? <p className="add-book__error">{queueError}</p> : null}
+          <div className="add-book__saved-actions">
+            <Button type="button" onClick={() => router.push(returnHref)}>
+              بازگشت به کتابخانه
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => window.location.assign("/books/new")}
+            >
+              افزودن کتاب دیگر
+            </Button>
+          </div>
+        </section>
+      </div>
+    );
+  }
   return (
     <div className="add-book">
       <section
@@ -1311,8 +1453,9 @@ export function AddBookForm({
                 </div>
                 <div className="add-book__field add-book__field--wide">
                   <Label>{messages.bookGenres}</Label>
-                  <MultiChipSelect
-                    options={GENRES}
+                  <GenreSelect
+                    id="book-genres"
+                    options={genreOptions}
                     values={form.genres}
                     onChange={(genres) => patch({ genres })}
                     disabled={busy}
@@ -1741,13 +1884,16 @@ export function AddBookForm({
                   <Label htmlFor="book-storage">
                     {messages.bookStorageLocation}
                   </Label>
-                  <Input
+                  <CreatableSearchSelect
                     id="book-storage"
                     value={form.storageLocation}
-                    maxLength={300}
-                    onChange={(e) =>
-                      patch({ storageLocation: e.target.value })
-                    }
+                    options={storageOptions}
+                    disabled={busy}
+                    placeholder="انتخاب کتابخانه یا محل نگهداری…"
+                    searchPlaceholder="جستجو یا نوشتن محل تازه…"
+                    emptyLabel="موردی نیست؛ بنویسید تا اضافه شود."
+                    addLabel={(q) => `افزودن «${q}»`}
+                    onChange={(storageLocation) => patch({ storageLocation })}
                   />
                 </div>
                 <div className="add-book__field">
