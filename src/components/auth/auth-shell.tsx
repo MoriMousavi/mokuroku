@@ -20,6 +20,9 @@ export function AuthShell({
       <header className="auth-brand">
         <BrandLogo size={112} priority className="mx-auto auth-brand__hero" />
         <h1 className="auth-brand__name">{brand.APP_NAME}</h1>
+        <p className="auth-brand__name-en" lang="en" dir="ltr">
+          {brand.APP_NAME_EN}
+        </p>
       </header>
 
       <section className="auth-panel">

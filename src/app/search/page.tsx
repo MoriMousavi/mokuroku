@@ -3,10 +3,15 @@ import { t } from "@/lib/i18n";
 import { ensureDefaultLibrary, listOwnerLibraries } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
 import { AppShell } from "@/components/layout/app-shell";
-import { LibrarySearch } from "@/components/search/library-search";
+import { SearchWorkspace } from "@/components/search/search-workspace";
 import { redirect } from "next/navigation";
 
-export default async function SearchPage() {
+export default async function SearchPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}) {
+  const { q } = await searchParams;
   const session = await auth();
   if (!session?.user?.id) {
     redirect("/login");
@@ -35,10 +40,9 @@ export default async function SearchPage() {
         <p className="library-hero__meta">{messages.searchPageSubtitle}</p>
       </section>
 
-      <section className="tool-panel">
-        <LibrarySearch
+      <SearchWorkspace
           activeLibraryID={defaultLibrary.LibraryID}
-          autoFocus
+          initialQuery={(q ?? "").trim()}
           labels={{
             placeholder: messages.searchPlaceholder,
             allLibraries: messages.searchAllLibraries,
@@ -47,7 +51,6 @@ export default async function SearchPage() {
             matchAuthor: messages.searchMatchAuthor,
           }}
         />
-      </section>
     </AppShell>
   );
 }

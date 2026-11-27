@@ -14,6 +14,7 @@ import {
 } from "@/lib/schemes";
 import { AddBookForm } from "@/components/library/add-book-form";
 import { AppShell } from "@/components/layout/app-shell";
+import { PageClose } from "@/components/ui/page-close";
 import { redirect } from "next/navigation";
 
 type PageProps = {
@@ -83,7 +84,8 @@ export default async function NewBookPage({ searchParams }: PageProps) {
       activeLibraryID={library.LibraryID}
       labels={appShellLabels(messages)}
     >
-      <header className="page-header catalog-header">
+      <header className="page-header catalog-header has-close">
+        <PageClose />
         <p className="type-meta catalog-header__eyebrow">Mokuroku</p>
         <h1 className="page-header__title type-page-title">
           {messages.addBookTitle}

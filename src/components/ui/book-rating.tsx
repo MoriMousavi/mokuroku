@@ -23,7 +23,9 @@ function fillForIcon(index1: number, value: number | null): Fill {
 
 function scoreFromPointer(index1: number, clientX: number, el: HTMLElement) {
   const rect = el.getBoundingClientRect();
-  const ratio = (clientX - rect.left) / Math.max(rect.width, 1);
+  const rtl = getComputedStyle(el).direction === "rtl";
+  const fromStart = rtl ? rect.right - clientX : clientX - rect.left;
+  const ratio = fromStart / Math.max(rect.width, 1);
   return ratio < 0.5 ? index1 - 0.5 : index1;
 }
 

@@ -14,14 +14,16 @@ type SearchHit = {
   LibraryName: string;
   CoverPath?: string | null;
   CoverColor?: string | null;
-  MatchOn: "title" | "author" | "both";
+  MatchOn: "title" | "author" | "both" | "keyword";
 };
 
 export function LibrarySearch({
   activeLibraryID,
   labels,
   autoFocus = false,
+  initialQuery = "",
 }: {
+  initialQuery?: string;
   activeLibraryID?: string;
   autoFocus?: boolean;
   labels: {
@@ -36,8 +38,8 @@ export function LibrarySearch({
   const listId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const [query, setQuery] = useState("");
-  const [allLibraries, setAllLibraries] = useState(false);
+  const [query, setQuery] = useState(initialQuery);
+  const [allLibraries, setAllLibraries] = useState(!!initialQuery);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState<SearchHit[]>([]);
@@ -178,7 +180,9 @@ export function LibrarySearch({
                 >
                   {hit.MatchOn === "author"
                     ? labels.matchAuthor
-                    : labels.matchTitle}
+                    : hit.MatchOn === "keyword"
+                      ? "کلیدواژه"
+                      : labels.matchTitle}
                 </span>
               </span>
               </span>

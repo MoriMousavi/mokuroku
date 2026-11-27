@@ -239,7 +239,7 @@ export type BookSearchHit = {
   ReadingStatus: string;
   CoverPath: string | null;
   CoverColor: string | null;
-  MatchOn: "title" | "author" | "both";
+  MatchOn: "title" | "author" | "both" | "keyword";
 };
 
 function escapeLike(value: string) {
@@ -296,13 +296,18 @@ export async function searchBooks(params: {
       ReadingStatus: books.ReadingStatus,
       CoverPath: books.CoverPath,
       CoverColor: books.CoverColor,
+      KeywordsJson: books.KeywordsJson,
     })
     .from(books)
     .where(
       and(
         eq(books.IsActive, true),
         inArray(books.LibraryID, libIds),
-        or(like(books.Title, pattern), like(books.Author, pattern)),
+        or(
+          like(books.Title, pattern),
+          like(books.Author, pattern),
+          like(books.KeywordsJson, pattern),
+        ),
       ),
     )
     .orderBy(asc(books.Title))
@@ -312,8 +317,19 @@ export async function searchBooks(params: {
   return rows.map((row) => {
     const titleHit = row.Title.toLocaleLowerCase("fa").includes(qLower);
     const authorHit = row.Author.toLocaleLowerCase("fa").includes(qLower);
+    const keywordHit = parseStringList(row.KeywordsJson).some((k) =>
+      k.toLocaleLowerCase("fa").includes(qLower),
+    );
     const matchOn: BookSearchHit["MatchOn"] =
-      titleHit && authorHit ? "both" : authorHit ? "author" : "title";
+      titleHit && authorHit
+        ? "both"
+        : authorHit
+          ? "author"
+          : titleHit
+            ? "title"
+            : keywordHit
+              ? "keyword"
+              : "title";
     return {
       BookID: row.BookID,
       Title: row.Title,

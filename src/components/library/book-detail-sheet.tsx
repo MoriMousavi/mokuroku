@@ -762,8 +762,7 @@ export function BookDetailSheet({
             aria-label={messages.bookDetailClose}
             onClick={requestClose}
           >
-            <X size={20} strokeWidth={2.4} />
-            <span>{messages.bookDetailClose}</span>
+            <X size={22} strokeWidth={2.4} />
           </button>
         </header>
         {confirmClose ? (
@@ -1249,9 +1248,6 @@ export function BookDetailSheet({
                   {messages.bookEditAction}
                 </Button>
               )}
-              <Button type="button" variant="ghost" onClick={requestClose}>
-                {messages.bookDetailClose}
-              </Button>
             </div>
           </div>
         )}

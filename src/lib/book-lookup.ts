@@ -14,9 +14,33 @@ export type BookLookupSuggestion = {
   Language: string;
   Description: string;
   CoverURL: string;
+  TitleOriginal: string;
+  PageCount: string;
+  OriginalLanguage: string;
   Source: string;
   Confidence: number;
 };
+
+const EMPTY_EXTRA = { TitleOriginal: "", PageCount: "", OriginalLanguage: "" };
+
+function pickPages(value: unknown): string {
+  const n = Number(toLatinDigits(String(value ?? "")).match(/\d{2,5}/)?.[0] ?? NaN);
+  return Number.isFinite(n) && n > 0 && n < 20000 ? String(n) : "";
+}
+
+/** One suggestion per listed publisher so the user can pick the right edition. */
+function splitByPublisher(item: BookLookupSuggestion, max = 4): BookLookupSuggestion[] {
+  const names = item.Publisher.split(/\s*(?:،|,|;|؛|\n)\s*|\s+و\s+(?=نشر|انتشارات)/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 1);
+  const unique = Array.from(new Set(names));
+  if (unique.length <= 1) return [item];
+  return unique.slice(0, max).map((Publisher, i) => ({
+    ...item,
+    Publisher,
+    Confidence: item.Confidence - i * 0.01,
+  }));
+}
 
 const ARABIC_SCRIPT = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
 
@@ -89,7 +113,7 @@ async function lookupOpenLibrary(
   url.searchParams.set("limit", "8");
   url.searchParams.set(
     "fields",
-    "key,title,author_name,publisher,isbn,first_publish_year,language,cover_i",
+    "key,title,author_name,publisher,isbn,first_publish_year,language,cover_i,number_of_pages_median,original_title",
   );
 
   const res = await fetch(url, {
@@ -108,7 +132,7 @@ async function lookupOpenLibrary(
     fallbackUrl.searchParams.set("limit", "8");
     fallbackUrl.searchParams.set(
       "fields",
-      "key,title,author_name,publisher,isbn,first_publish_year,language,cover_i",
+      "key,title,author_name,publisher,isbn,first_publish_year,language,cover_i,number_of_pages_median,original_title",
     );
     const fallback = await fetch(fallbackUrl, {
       headers: { Accept: "application/json" },
@@ -122,7 +146,7 @@ async function lookupOpenLibrary(
     }
   }
 
-  return docs.slice(0, 8).map((doc, index) => {
+  return docs.slice(0, 8).flatMap((doc, index) => {
     const isbns = asList(doc.isbn);
     const coverId =
       typeof doc.cover_i === "number" ? doc.cover_i : Number(doc.cover_i);
@@ -131,10 +155,13 @@ async function lookupOpenLibrary(
       langs.find((l) => l === "per" || l === "fa" || l === "fas") ??
       langs[0] ??
       "";
-    return {
+    const base: BookLookupSuggestion = {
+      ...EMPTY_EXTRA,
+      TitleOriginal: String(doc.original_title ?? "").trim(),
+      PageCount: pickPages(doc.number_of_pages_median),
       Title: String(doc.title ?? "").trim(),
       Author: preferPersianNames(asList(doc.author_name)),
-      Publisher: asList(doc.publisher)[0] ?? "",
+      Publisher: asList(doc.publisher).slice(0, 3).join("، "),
       Translator: "",
       ISBN:
         isbns.find((v) => v.replace(/\D/g, "").length >= 10) ?? isbns[0] ?? "",
@@ -148,6 +175,7 @@ async function lookupOpenLibrary(
       Source: "openlibrary",
       Confidence: Math.max(0.4, 0.9 - index * 0.07),
     };
+    return splitByPublisher(base, 3);
   });
 }
 
@@ -190,6 +218,8 @@ async function lookupGoogleBooks(
           ? (info.imageLinks as Record<string, string>)
           : {};
       return {
+        ...EMPTY_EXTRA,
+        PageCount: pickPages(info.pageCount),
         Title: String(info.title ?? "").trim(),
         Author: preferPersianNames(asList(info.authors)),
         Publisher: String(info.publisher ?? "").trim(),
@@ -407,6 +437,33 @@ async function lookupWikipediaLang(
       "publication_date",
     ]);
     const langField = infoboxField(wikitext, ["زبان", "language"]);
+    const titleOriginal = infoboxField(wikitext, [
+      "عنوان اصلی",
+      "نام اصلی",
+      "عنوان به زبان اصلی",
+      "title_orig",
+      "orig_title",
+    ]);
+    const pages = pickPages(
+      infoboxField(wikitext, ["تعداد صفحات", "صفحات", "شمار صفحات", "pages"]),
+    );
+    const origLang = /فارسی|persian|farsi/i.test(langField)
+      ? "fa"
+      : /انگلیسی|english/i.test(langField)
+        ? "en"
+        : /فرانسوی|french/i.test(langField)
+          ? "fr"
+          : /آلمانی|german/i.test(langField)
+            ? "de"
+            : /روسی|russian/i.test(langField)
+              ? "ru"
+              : /عربی|arabic/i.test(langField)
+                ? "ar"
+                : /اسپانیایی|spanish/i.test(langField)
+                  ? "es"
+                  : /ژاپنی|japanese/i.test(langField)
+                    ? "ja"
+                    : "";
     const language = hasArabicScript(title)
       ? "fa"
       : /فارسی|persian|farsi/i.test(langField)
@@ -425,6 +482,9 @@ async function lookupWikipediaLang(
       Language: language,
       Description: extract,
       CoverURL: page.thumbnail?.source ?? "",
+      TitleOriginal: titleOriginal && titleOriginal !== title ? titleOriginal : "",
+      PageCount: pages,
+      OriginalLanguage: origLang,
       Source: `wikipedia-${lang}`,
       Confidence: (isBook ? 1.0 : 0.55) + match - out.length * 0.03,
       imageFile: infoboxField(wikitext, ["تصویر", "image", "cover"]),
@@ -438,9 +498,9 @@ async function lookupWikipediaLang(
       item.CoverURL = await wikiImageUrl(lang, item.imageFile);
     }),
   );
-  return out.map(({ imageFile, ...rest }) => {
+  return out.flatMap(({ imageFile, ...rest }) => {
     void imageFile;
-    return rest;
+    return splitByPublisher(rest);
   });
 }
 
@@ -477,7 +537,7 @@ function dedupeSuggestions(
   const out: BookLookupSuggestion[] = [];
   for (const item of items) {
     if (!item.Title) continue;
-    const key = `${item.Title}|${item.Author}|${item.ISBN}`
+    const key = `${item.Title}|${item.Author}|${item.ISBN}|${item.Publisher}`
       .toLocaleLowerCase("fa")
       .replace(/\s+/g, " ");
     if (seen.has(key)) continue;
@@ -487,7 +547,35 @@ function dedupeSuggestions(
       Confidence: item.Confidence + scorePersianFit(item, wantPersian),
     });
   }
-  return out.sort((a, b) => b.Confidence - a.Confidence).slice(0, 8);
+  return out.sort((a, b) => b.Confidence - a.Confidence).slice(0, 12);
+}
+
+const FILLABLE = [
+  "ISBN",
+  "PageCount",
+  "CoverURL",
+  "PublishYear",
+  "TitleOriginal",
+  "Description",
+] as const;
+
+/** Fill gaps on each result from other sources that describe the same title. */
+function enrichFromPeers(items: BookLookupSuggestion[]): BookLookupSuggestion[] {
+  return items.map((item) => {
+    const key = titleKey(item.Title);
+    if (!key) return item;
+    const peers = items.filter(
+      (o) => o !== item && o.Source !== item.Source && titleKey(o.Title) === key,
+    );
+    if (peers.length === 0) return item;
+    const next = { ...item };
+    for (const field of FILLABLE) {
+      if (next[field]) continue;
+      const found = peers.find((p) => p[field])?.[field];
+      if (found) next[field] = found;
+    }
+    return next;
+  });
 }
 
 export async function lookupBookMetadata(
@@ -507,7 +595,7 @@ export async function lookupBookMetadata(
   for (const result of settled) {
     if (result.status === "fulfilled") merged.push(...result.value);
   }
-  return dedupeSuggestions(merged, wantPersian);
+  return dedupeSuggestions(enrichFromPeers(merged), wantPersian);
 }
 
 export type CoverVisionResult = {
@@ -568,6 +656,7 @@ export async function suggestFromCoverImage(
     const raw = data.choices?.[0]?.message?.content ?? "{}";
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     const suggestion: BookLookupSuggestion = {
+      ...EMPTY_EXTRA,
       Title: String(parsed.Title ?? "").trim(),
       Author: String(parsed.Author ?? "").trim(),
       Publisher: String(parsed.Publisher ?? "").trim(),

@@ -37,7 +37,7 @@ export default async function LentOutPage() {
         <h1 className="library-hero__title">{messages.navLent}</h1>
         <p className="library-hero__meta">{messages.lendingOutSubtitle}</p>
       </section>
-      <ManualLoansPanel books={ownerBooks} />
+      <ManualLoansPanel direction="out" books={ownerBooks} />
       <LendingPanel direction="out" messages={messages} />
     </AppShell>
   );

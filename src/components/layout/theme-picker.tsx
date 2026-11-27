@@ -1,7 +1,7 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState } from "react";
-import { Palette } from "lucide-react";
+import { Check, Palette } from "lucide-react";
 import { DEFAULT_THEME, THEMES, isThemeKey, type ThemeKey } from "@/lib/themes";
 import { cn } from "@/lib/utils";
 
@@ -18,7 +18,7 @@ export function ThemePicker({
 }: {
   label: string;
   className?: string;
-  variant?: "select" | "grid";
+  variant?: "select" | "grid" | "swatches";
 }) {
   const [theme, setTheme] = useState<ThemeKey>(DEFAULT_THEME);
 
@@ -41,26 +41,39 @@ export function ThemePicker({
     }
   }
 
-  if (variant === "grid") {
+  if (variant === "swatches" || variant === "grid") {
     return (
-      <div className={cn("theme-grid", className)} role="radiogroup" aria-label={label}>
-        {THEMES.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            role="radio"
-            aria-checked={theme === t.key}
-            className={cn("theme-grid__item", theme === t.key && "is-active")}
-            onClick={() => void choose(t.key)}
-          >
-            <span className="theme-grid__swatch" aria-hidden>
-              {t.swatch.map((c) => (
-                <span key={c} style={{ background: c }} />
-              ))}
-            </span>
-            <span>{t.labelFa}</span>
-          </button>
-        ))}
+      <div
+        className={cn("theme-swatches", variant === "grid" && "theme-swatches--large", className)}
+        role="radiogroup"
+        aria-label={label}
+      >
+        {THEMES.map((t) => {
+          const active = theme === t.key;
+          const [a, b, c] = t.swatch;
+          return (
+            <button
+              key={t.key}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              title={t.labelFa}
+              className={cn("theme-swatch", active && "is-active")}
+              onClick={() => void choose(t.key)}
+            >
+              <span
+                className="theme-swatch__dot"
+                style={{
+                  background: `conic-gradient(from 200deg, ${a} 0 50%, ${b ?? a} 50% 78%, ${c ?? b ?? a} 78% 100%)`,
+                }}
+                aria-hidden
+              >
+                {active ? <Check size={16} strokeWidth={3} /> : null}
+              </span>
+              <span className="theme-swatch__label">{t.labelFa}</span>
+            </button>
+          );
+        })}
       </div>
     );
   }

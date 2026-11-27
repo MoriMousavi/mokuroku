@@ -4,6 +4,7 @@ import { ensureDefaultLibrary, listOwnerLibraries } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
 import { AppShell } from "@/components/layout/app-shell";
 import { LendingPanel } from "@/components/lending/lending-panel";
+import { ManualLoansPanel } from "@/components/lending/manual-loans-panel";
 import { redirect } from "next/navigation";
 
 export default async function BorrowedPage() {
@@ -34,6 +35,7 @@ export default async function BorrowedPage() {
         <h1 className="library-hero__title">{messages.navBorrowed}</h1>
         <p className="library-hero__meta">{messages.lendingInSubtitle}</p>
       </section>
+      <ManualLoansPanel direction="in" books={[]} />
       <LendingPanel direction="in" messages={messages} />
     </AppShell>
   );

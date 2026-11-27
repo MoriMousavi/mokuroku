@@ -3,15 +3,18 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { books, libraries, manualLoans } from "@/lib/db/schema";
 
+export type ManualLoanDirection = "out" | "in";
+
 export type ManualLoanView = {
   ManualLoanID: string;
+  Direction: ManualLoanDirection;
   BookID: string;
   Title: string;
   Author: string;
   CoverPath: string | null;
   CoverColor: string | null;
-  BorrowerName: string;
-  BorrowerContact: string;
+  PersonName: string;
+  PersonContact: string;
   Note: string;
   LentAt: string;
   DueAt: string | null;
@@ -20,31 +23,51 @@ export type ManualLoanView = {
 
 export async function listManualLoans(
   ownerUserID: string,
+  direction: ManualLoanDirection,
 ): Promise<ManualLoanView[]> {
-  return db
+  const rows = await db
     .select({
       ManualLoanID: manualLoans.ManualLoanID,
+      Direction: manualLoans.Direction,
       BookID: manualLoans.BookID,
+      BookTitle: manualLoans.BookTitle,
+      BookAuthor: manualLoans.BookAuthor,
       Title: books.Title,
       Author: books.Author,
       CoverPath: books.CoverPath,
       CoverColor: books.CoverColor,
-      BorrowerName: manualLoans.BorrowerName,
-      BorrowerContact: manualLoans.BorrowerContact,
+      PersonName: manualLoans.PersonName,
+      PersonContact: manualLoans.PersonContact,
       Note: manualLoans.Note,
       LentAt: manualLoans.LentAt,
       DueAt: manualLoans.DueAt,
       ReturnedAt: manualLoans.ReturnedAt,
     })
     .from(manualLoans)
-    .innerJoin(books, eq(books.BookID, manualLoans.BookID))
+    .leftJoin(books, eq(books.BookID, manualLoans.BookID))
     .where(
       and(
         eq(manualLoans.OwnerUserID, ownerUserID),
+        eq(manualLoans.Direction, direction),
         eq(manualLoans.IsActive, true),
       ),
     )
     .orderBy(desc(manualLoans.LentAt));
+  return rows.map((r) => ({
+    ManualLoanID: r.ManualLoanID,
+    Direction: r.Direction === "in" ? "in" : "out",
+    BookID: r.BookID,
+    Title: r.Title ?? r.BookTitle,
+    Author: r.Author ?? r.BookAuthor,
+    CoverPath: r.CoverPath ?? null,
+    CoverColor: r.CoverColor ?? null,
+    PersonName: r.PersonName,
+    PersonContact: r.PersonContact,
+    Note: r.Note,
+    LentAt: r.LentAt,
+    DueAt: r.DueAt,
+    ReturnedAt: r.ReturnedAt,
+  }));
 }
 
 async function ownsBook(ownerUserID: string, bookID: string) {
@@ -66,39 +89,56 @@ async function ownsBook(ownerUserID: string, bookID: string) {
 
 export async function createManualLoan(params: {
   ownerUserID: string;
-  bookID: string;
-  borrowerName: string;
-  borrowerContact?: string;
+  direction: ManualLoanDirection;
+  bookID?: string;
+  bookTitle?: string;
+  bookAuthor?: string;
+  personName: string;
+  personContact?: string;
   note?: string;
   lentAt?: string;
   dueAt?: string;
 }) {
-  const name = params.borrowerName.trim().slice(0, 120);
+  const name = params.personName.trim().slice(0, 120);
   if (!name) throw new Error("name_required");
-  if (!(await ownsBook(params.ownerUserID, params.bookID))) {
-    throw new Error("not_found");
+  const bookID = params.bookID?.trim() ?? "";
+  const bookTitle = (params.bookTitle ?? "").trim().slice(0, 300);
+
+  if (params.direction === "out") {
+    if (!bookID || !(await ownsBook(params.ownerUserID, bookID))) {
+      throw new Error("not_found");
+    }
+    const open = await db
+      .select({ id: manualLoans.ManualLoanID })
+      .from(manualLoans)
+      .where(
+        and(
+          eq(manualLoans.BookID, bookID),
+          eq(manualLoans.Direction, "out"),
+          eq(manualLoans.IsActive, true),
+          isNull(manualLoans.ReturnedAt),
+        ),
+      )
+      .limit(1)
+      .then((rows) => rows[0]);
+    if (open) throw new Error("already_lent");
+  } else {
+    if (bookID && !(await ownsBook(params.ownerUserID, bookID))) {
+      throw new Error("not_found");
+    }
+    if (!bookID && !bookTitle) throw new Error("title_required");
   }
-  const open = await db
-    .select({ id: manualLoans.ManualLoanID })
-    .from(manualLoans)
-    .where(
-      and(
-        eq(manualLoans.BookID, params.bookID),
-        eq(manualLoans.IsActive, true),
-        isNull(manualLoans.ReturnedAt),
-      ),
-    )
-    .limit(1)
-    .then((rows) => rows[0]);
-  if (open) throw new Error("already_lent");
 
   const now = new Date().toISOString();
   const row = {
     ManualLoanID: randomUUID(),
     OwnerUserID: params.ownerUserID,
-    BookID: params.bookID,
-    BorrowerName: name,
-    BorrowerContact: (params.borrowerContact ?? "").trim().slice(0, 200),
+    Direction: params.direction,
+    BookID: bookID,
+    BookTitle: bookTitle,
+    BookAuthor: (params.bookAuthor ?? "").trim().slice(0, 300),
+    PersonName: name,
+    PersonContact: (params.personContact ?? "").trim().slice(0, 200),
     Note: (params.note ?? "").trim().slice(0, 500),
     LentAt: params.lentAt?.trim() || now,
     DueAt: params.dueAt?.trim() || null,
@@ -143,6 +183,7 @@ export async function updateManualLoan(params: {
     .set({ ...patch, ModifiedBy: params.ownerUserID, ModifiedDateTime: now })
     .where(eq(manualLoans.ManualLoanID, params.loanID));
 }
+
 export async function listOwnerBooksBrief(ownerUserID: string) {
   return db
     .select({ BookID: books.BookID, Title: books.Title, Author: books.Author })

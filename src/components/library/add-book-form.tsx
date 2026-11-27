@@ -59,6 +59,9 @@ type Suggestion = {
   Language: string;
   Description: string;
   CoverURL: string;
+  TitleOriginal?: string;
+  PageCount?: string;
+  OriginalLanguage?: string;
   Source: string;
   Confidence: number;
 };
@@ -183,6 +186,15 @@ export function AddBookForm({
 }) {
   const router = useRouter();
   const libraryID = initialLibraryID;
+  const [keywordSuggestions, setKeywordSuggestions] = useState<string[]>([]);
+  useEffect(() => {
+    void fetch("/api/keywords")
+      .then((r) => r.json())
+      .then((d: { keywords?: Array<{ Keyword: string }> }) =>
+        setKeywordSuggestions((d.keywords ?? []).map((k) => k.Keyword)),
+      )
+      .catch(() => {});
+  }, []);
   const [placements, setPlacements] = useState<Record<string, LibPlacement>>(
     () => {
       const map: Record<string, LibPlacement> = {};
@@ -507,6 +519,10 @@ export function AddBookForm({
       contentLanguage:
         item.Language || prev.contentLanguage || DEFAULT_LANGUAGE_CODE,
       description: item.Description || prev.description,
+      titleOriginal: item.TitleOriginal || prev.titleOriginal,
+      pageCount: item.PageCount || prev.pageCount,
+      isTranslation: item.Translator ? true : prev.isTranslation,
+      originalLanguage: item.OriginalLanguage || prev.originalLanguage,
       enrichmentSource: item.Source,
     }));
     setHint(messages.bookEnrichedHint);
@@ -883,10 +899,34 @@ export function AddBookForm({
                   <span className="add-book__suggestion-title type-book-title">
                     {item.Title}
                   </span>
+                  {item.TitleOriginal ? (
+                    <span className="add-book__suggestion-orig" dir="auto">
+                      {item.TitleOriginal}
+                    </span>
+                  ) : null}
                   <span className="add-book__suggestion-meta">
-                    {[item.Author, item.Publisher, item.PublishYear]
+                    {[
+                      item.Author,
+                      item.Translator ? `ترجمهٔ ${item.Translator}` : "",
+                    ]
                       .filter(Boolean)
                       .join(" · ")}
+                  </span>
+                  <span className="add-book__suggestion-facts">
+                    {item.Publisher ? (
+                      <span className="add-book__fact is-publisher">{item.Publisher}</span>
+                    ) : null}
+                    {item.PublishYear ? (
+                      <span className="add-book__fact">{item.PublishYear}</span>
+                    ) : null}
+                    {item.PageCount ? (
+                      <span className="add-book__fact">{item.PageCount} صفحه</span>
+                    ) : null}
+                    {item.ISBN ? (
+                      <span className="add-book__fact" dir="ltr">
+                        ISBN {item.ISBN}
+                      </span>
+                    ) : null}
                   </span>
                   <span className="add-book__suggestion-source">
                     {messages.bookLookupSource}: {sourceLabel(item.Source)}
@@ -1155,6 +1195,7 @@ export function AddBookForm({
                   <Label>{messages.bookKeywords}</Label>
                   <TagInput
                     values={form.keywords}
+                    suggestions={keywordSuggestions}
                     onChange={(keywords) => patch({ keywords })}
                     placeholder={messages.bookKeywordsHint}
                     disabled={busy}
@@ -1910,14 +1951,6 @@ export function AddBookForm({
             onClick={() => void save()}
           >
             {busy ? messages.bookSaving : messages.bookSave}
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={busy}
-            onClick={() => router.push(returnHref)}
-          >
-            {messages.cancel}
           </Button>
         </div>
       </footer>

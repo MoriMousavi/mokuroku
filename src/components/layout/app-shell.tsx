@@ -17,6 +17,7 @@ import {
   List,
   ListOrdered,
   LogOut,
+  Palette,
   Plus,
   Repeat2,
   Search,
@@ -420,8 +421,12 @@ export function AppShell({
         onToggle={() => setOpenGroup((g) => (g === "settings" ? null : "settings"))}
       >
         {renderItems(settingsItems)}
-        <li>
-          <ThemePicker label="انتخاب رنگ" className="app-drawer__theme" />
+        <li className="nav-theme">
+          <p className="nav-theme__title">
+            <Palette size={17} strokeWidth={1.75} aria-hidden />
+            <span>انتخاب رنگ</span>
+          </p>
+          <ThemePicker label="انتخاب رنگ" variant="swatches" />
         </li>
       </AccGroup>
     </div>

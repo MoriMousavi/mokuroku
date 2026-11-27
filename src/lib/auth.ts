@@ -36,7 +36,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       },
       async authorize(raw) {
         const parsed = credentialsSchema.safeParse({
-          email: raw?.email,
+          email: String(raw?.email ?? "").trim().toLowerCase(),
           password: raw?.password,
         });
         if (!parsed.success) return null;

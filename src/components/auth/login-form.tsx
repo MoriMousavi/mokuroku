@@ -167,6 +167,9 @@ export function LoginForm({ messages }: { messages: Messages }) {
           id="email"
           type="email"
           autoComplete="username"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           dir="ltr"
           className="text-left"
           placeholder="name@example.com"

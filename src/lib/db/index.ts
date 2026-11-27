@@ -539,6 +539,12 @@ const userAlters = [
   `ALTER TABLE Users ADD COLUMN FullName TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE Users ADD COLUMN MobileNumber TEXT NOT NULL DEFAULT ''`,
 ];
+try {
+  sqlite.exec(`UPDATE Users SET Email = lower(trim(Email)) WHERE Email != lower(trim(Email))`);
+  sqlite.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_lower ON Users(lower(Email))`);
+} catch (err) {
+  console.error("Users email normalization skipped (case duplicates exist)", err);
+}
 for (const stmt of userAlters) {
   try {
     sqlite.exec(stmt);
@@ -656,8 +662,11 @@ sqlite.exec(`
     ManualLoanID TEXT PRIMARY KEY NOT NULL,
     OwnerUserID TEXT NOT NULL,
     BookID TEXT NOT NULL,
-    BorrowerName TEXT NOT NULL,
-    BorrowerContact TEXT NOT NULL DEFAULT '',
+    Direction TEXT NOT NULL DEFAULT 'out',
+    BookTitle TEXT NOT NULL DEFAULT '',
+    BookAuthor TEXT NOT NULL DEFAULT '',
+    PersonName TEXT NOT NULL,
+    PersonContact TEXT NOT NULL DEFAULT '',
     Note TEXT NOT NULL DEFAULT '',
     LentAt TEXT NOT NULL,
     DueAt TEXT,
@@ -671,6 +680,19 @@ sqlite.exec(`
   CREATE INDEX IF NOT EXISTS idx_manual_loans_owner ON ManualLoans(OwnerUserID, ReturnedAt);
   CREATE INDEX IF NOT EXISTS idx_manual_loans_book ON ManualLoans(BookID);
 `);
+for (const stmt of [
+  `ALTER TABLE ManualLoans RENAME COLUMN BorrowerName TO PersonName`,
+  `ALTER TABLE ManualLoans RENAME COLUMN BorrowerContact TO PersonContact`,
+  `ALTER TABLE ManualLoans ADD COLUMN Direction TEXT NOT NULL DEFAULT 'out'`,
+  `ALTER TABLE ManualLoans ADD COLUMN BookTitle TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE ManualLoans ADD COLUMN BookAuthor TEXT NOT NULL DEFAULT ''`,
+]) {
+  try {
+    sqlite.exec(stmt);
+  } catch {
+    /* already migrated */
+  }
+}
 try {
   sqlite.exec(`ALTER TABLE BookLists ADD COLUMN SortOrder INTEGER NOT NULL DEFAULT 0`);
 } catch {

@@ -5,6 +5,7 @@ import { appShellLabels } from "@/lib/nav";
 import { getProfile } from "@/lib/profile";
 import { AppShell } from "@/components/layout/app-shell";
 import { ProfileForm } from "@/components/settings/profile-form";
+import { PageClose } from "@/components/ui/page-close";
 import { redirect } from "next/navigation";
 
 export default async function ProfilePage() {
@@ -29,7 +30,8 @@ export default async function ProfilePage() {
       activeLibraryID={defaultLibrary.LibraryID}
       labels={appShellLabels(messages)}
     >
-      <section className="library-hero">
+      <section className="library-hero has-close">
+        <PageClose />
         <h1 className="library-hero__title">مشخصات کاربر</h1>
       </section>
       <ProfileForm initial={profile} />

@@ -1,5 +1,6 @@
 "use client";
 
+import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { CatalogOption } from "@/lib/catalogs/book-catalogs";
 
@@ -28,7 +29,11 @@ export function MultiChipSelect({
   }
 
   return (
-    <div className={cn("chip-select", className)} role="group">
+    <div
+      className={cn("chip-select", className)}
+      role="group"
+      dir={locale === "en" ? "ltr" : "rtl"}
+    >
       {options.map((opt) => {
         const active = values.includes(opt.value);
         return (
@@ -40,7 +45,8 @@ export function MultiChipSelect({
             aria-pressed={active}
             onClick={() => toggle(opt.value)}
           >
-            {locale === "en" ? opt.labelEn : opt.labelFa}
+            {active ? <Check size={14} strokeWidth={3} aria-hidden /> : null}
+            <span>{locale === "en" ? opt.labelEn : opt.labelFa}</span>
           </button>
         );
       })}
