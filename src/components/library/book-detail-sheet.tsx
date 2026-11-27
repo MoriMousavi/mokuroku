@@ -166,6 +166,10 @@ type ReadingForm = {
   charactersList: BookCharacter[];
 };
 
+function faDate(iso: string | null | undefined): string {
+  return formatJalaliDisplay(iso).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]!);
+}
+
 function formatDuration(minutes: number | null | undefined): string {
   if (!minutes || minutes <= 0) return "";
   const h = Math.floor(minutes / 60);
@@ -191,7 +195,7 @@ function realStatus(
 ): { text: string; tone: string } {
   const s = book.ReadingStatus;
   if (s === "read") {
-    const d = formatJalaliDisplay(book.ReadingFinishedAt);
+    const d = faDate(book.ReadingFinishedAt);
     return { text: d ? `${messages.readingStatusRead} · ${d}` : messages.readingStatusRead, tone: "read" };
   }
   if (s === "reading") {
@@ -362,7 +366,7 @@ function BookViewSummary({
     book.IsGift ? messages.bookAcquisitionGift : messages.bookPurchasePrice,
     book.IsGift ? book.GiftFrom || "✓" : priceText(book.PurchasePriceAmount),
   );
-  extra.push(messages.bookAcquiredDate, formatJalaliDisplay(book.AcquiredDate));
+  extra.push(messages.bookAcquiredDate, faDate(book.AcquiredDate));
   extra.push(messages.bookBookstore, book.Bookstore);
   extra.push(messages.bookStorageLocation, book.StorageLocation);
   extra.push(
@@ -374,8 +378,8 @@ function BookViewSummary({
         )
       : "",
   );
-  extra.push(messages.bookReadingStartedAt, formatJalaliDisplay(book.ReadingStartedAt));
-  extra.push(messages.bookReadingFinishedAt, formatJalaliDisplay(book.ReadingFinishedAt));
+  extra.push(messages.bookReadingStartedAt, faDate(book.ReadingStartedAt));
+  extra.push(messages.bookReadingFinishedAt, faDate(book.ReadingFinishedAt));
   extra.push(messages.bookLookupSource, book.EnrichmentSource);
 
   const notes: Array<{ label: string; value: string }> = [];

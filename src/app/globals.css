@@ -6837,7 +6837,10 @@ html[data-theme="library"] .shelf-board.is-dragging {
 }
 @media (max-width: 640px) {
   .add-book .add-book__grid {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.25rem), 1fr));
+  }
+  .add-book .add-book__grid > .add-book__field:has(.search-select, .multi-select, textarea, .study-status) {
+    grid-column: 1 / -1;
   }
   .add-book .add-book__grid--compact {
     grid-template-columns: repeat(3, minmax(0, 1fr));

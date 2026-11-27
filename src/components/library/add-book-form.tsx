@@ -1830,7 +1830,6 @@ export function AddBookForm({
                       patch({ physicalCondition: e.target.value })
                     }
                   >
-                    <option value="">—</option>
                     {PHYSICAL_CONDITIONS.map((o) => (
                       <option key={o.value} value={o.value}>
                         {o.labelFa}
