@@ -246,7 +246,7 @@ export const en = {
   sectionReading: "Reading history",
   bookPrimaryCategory: "Primary category",
   bookGenres: "Genres",
-  bookTopics: "Topics",
+  bookTopics: "Sub-categories",
   bookKeywords: "Keywords",
   bookTopicsHint: "Type a topic and press Enter",
   bookKeywordsHint: "Type a keyword and press Enter",

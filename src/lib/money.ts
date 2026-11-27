@@ -76,7 +76,7 @@ const TENS = [
 ];
 const HUNDREDS = [
   "",
-  "یکصد",
+  "صد",
   "دویست",
   "سیصد",
   "چهارصد",
@@ -138,7 +138,7 @@ export function rialsToToman(rials: number): number {
 
 /**
  * Live hint under price inputs: rials in words + toman (numeric + words).
- * Example: «یک میلیون و دویست هزار ریال · ۱۲۰٬۰۰۰ تومان (یکصد و بیست هزار تومان)»
+ * Example: «یک میلیون و دویست هزار ریال · ۱۲۰٬۰۰۰ تومان (صد و بیست هزار تومان)»
  */
 export function formatRialTomanHint(
   rials: number | null | undefined,
@@ -154,4 +154,12 @@ export function formatRialTomanHint(
   const tomanWords = amountToPersianWords(toman);
   if (n === 0) return "صفر ریال · ۰ تومان";
   return `${rialWords} ریال · ${tomanNum} تومان (${tomanWords} تومان)`;
+}
+
+/** «صد هزار تومان» style label for a toman amount. */
+export function formatTomanWords(toman: number | null | undefined): string {
+  if (toman === null || toman === undefined || !Number.isFinite(toman) || toman < 0) {
+    return "";
+  }
+  return `${amountToPersianWords(toman)} تومان`;
 }

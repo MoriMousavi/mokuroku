@@ -35,6 +35,7 @@ export const bookFieldsSchema = z.object({
   bindingType: z.string().max(40).optional(),
   trimSize: z.string().max(40).optional(),
   pageCount: z.union([z.number(), z.string(), z.null()]).optional(),
+  durationMinutes: z.number().int().min(0).max(100000).nullable().optional(),
   acquiredDate: z.string().max(12).optional(),
   purchasePriceAmount: z.union([z.number(), z.string(), z.null()]).optional(),
   purchasePriceCurrency: z.string().max(8).optional(),
@@ -80,6 +81,15 @@ export const createBookBodySchema = bookFieldsSchema.extend({
   shelfID: z.string().uuid().nullable().optional(),
   addToQueue: z.boolean().optional(),
   addToPurchaseQueue: z.boolean().optional(),
+  pastReadings: z
+    .array(
+      z.object({
+        startedAt: z.string().max(12).optional(),
+        finishedAt: z.string().max(12).optional(),
+      }),
+    )
+    .max(20)
+    .optional(),
   placements: z
     .array(
       z.object({

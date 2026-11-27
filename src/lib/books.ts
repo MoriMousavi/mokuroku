@@ -29,7 +29,10 @@ import {
   serializeStringList,
 } from "@/lib/catalogs/book-catalogs";
 import { moneyCurrencyOrDefault, parseMoneyAmount } from "@/lib/money";
-import { upsertActiveReadingRecord } from "@/lib/reading-records";
+import {
+  insertPastReadings,
+  upsertActiveReadingRecord,
+} from "@/lib/reading-records";
 
 function resolveBookTitles(input: {
   title?: string;
@@ -86,6 +89,7 @@ export type BookDetail = {
   BindingType: string;
   TrimSize: string;
   PageCount: number | null;
+  DurationMinutes: number | null;
   AcquiredDate: string;
   PurchasePriceAmount: number | null;
   PurchasePriceCurrency: string;
@@ -565,6 +569,7 @@ export async function getBookDetailForUser(
     BindingType: book.BindingType || "paperback",
     TrimSize: book.TrimSize ?? "",
     PageCount: book.PageCount ?? null,
+    DurationMinutes: book.DurationMinutes ?? null,
     AcquiredDate: book.AcquiredDate ?? "",
     PurchasePriceAmount: book.PurchasePriceAmount ?? null,
     PurchasePriceCurrency: moneyCurrencyOrDefault(book.PurchasePriceCurrency),
@@ -683,6 +688,7 @@ export type UpdateBookFieldsInput = {
   bindingType?: string;
   trimSize?: string;
   pageCount?: number | null | string;
+  durationMinutes?: number | null;
   acquiredDate?: string;
   purchasePriceAmount?: number | null | string;
   purchasePriceCurrency?: string;
@@ -907,6 +913,10 @@ export async function updateBookFields(
           ? params.trimSize.trim()
           : book.TrimSize ?? "",
       PageCount: pageCountRaw,
+      DurationMinutes:
+        params.durationMinutes !== undefined
+          ? params.durationMinutes
+          : book.DurationMinutes ?? null,
       AcquiredDate:
         params.acquiredDate !== undefined
           ? params.acquiredDate.trim().slice(0, 10)
@@ -1367,6 +1377,7 @@ export type CreateBookInput = {
   bindingType?: string;
   trimSize?: string;
   pageCount?: number | null | string;
+  durationMinutes?: number | null;
   acquiredDate?: string;
   purchasePriceAmount?: number | null | string;
   purchasePriceCurrency?: string;
@@ -1393,6 +1404,7 @@ export type CreateBookInput = {
   workID?: string;
   addToQueue?: boolean;
   addToPurchaseQueue?: boolean;
+  pastReadings?: Array<{ startedAt?: string; finishedAt?: string }>;
   /** Extra placements across owner libraries (defaults resolve server-side). */
   placements?: Array<{
     libraryID: string;
@@ -1504,6 +1516,7 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     BindingType: (input.bindingType ?? "paperback").trim() || "paperback",
     TrimSize: (input.trimSize ?? "").trim(),
     PageCount: parseMoneyAmount(input.pageCount),
+    DurationMinutes: input.durationMinutes ?? null,
     AcquiredDate: (input.acquiredDate ?? "").trim().slice(0, 10),
     PurchasePriceAmount: input.isGift
       ? null
@@ -1551,6 +1564,8 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     notes: input.readingNotes ?? "",
     quotes: input.quotes ?? "",
   });
+
+  await insertPastReadings(bookID, input.actorUserID, input.pastReadings ?? []);
 
   await db
     .update(books)

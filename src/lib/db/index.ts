@@ -140,6 +140,7 @@ const bookAlters = [
   `ALTER TABLE Books ADD COLUMN BindingType TEXT NOT NULL DEFAULT 'paperback'`,
   `ALTER TABLE Books ADD COLUMN TrimSize TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE Books ADD COLUMN PageCount INTEGER`,
+  `ALTER TABLE Books ADD COLUMN DurationMinutes INTEGER`,
   `ALTER TABLE Books ADD COLUMN AcquiredDate TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE Books ADD COLUMN PurchasePriceAmount INTEGER`,
   `ALTER TABLE Books ADD COLUMN PurchasePriceCurrency TEXT NOT NULL DEFAULT 'IRR'`,

@@ -30,7 +30,7 @@ function pickPages(value: unknown): string {
 
 /** One suggestion per listed publisher so the user can pick the right edition. */
 function splitByPublisher(item: BookLookupSuggestion, max = 4): BookLookupSuggestion[] {
-  const names = item.Publisher.split(/\s*(?:،|,|;|؛|\n)\s*|\s+و\s+(?=نشر|انتشارات)/)
+  const names = item.Publisher.replace(/\)\s+(?=[^\s،,)])/g, ")، ").split(/\s*(?:،|,|;|؛|\n)\s*|\s+و\s+(?=نشر|انتشارات)/)
     .map((s) => s.trim())
     .filter((s) => s.length > 1);
   const unique = Array.from(new Set(names));
@@ -257,7 +257,10 @@ function toLatinDigits(value: string) {
 }
 
 function cleanWikiValue(raw: string): string {
-  let v = raw;
+  let v = raw
+    .replace(/\{\{\s*(?:سخ|br|-)\s*\}\}/gi, "، ")
+    .replace(/\{\{\s*(?:plainlist|ubl|unbulleted list)\s*\|/gi, "، ")
+    .replace(/\n\s*\*+\s*/g, "، ");
   for (let i = 0; i < 3; i += 1) v = v.replace(/\{\{[^{}]*\}\}/g, " ");
   return v
     .replace(/<ref[^>]*\/>/gi, " ")

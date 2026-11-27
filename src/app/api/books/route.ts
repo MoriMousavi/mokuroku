@@ -78,6 +78,8 @@ export async function POST(request: Request) {
       bindingType: d.bindingType,
       trimSize: d.trimSize,
       pageCount: d.pageCount,
+      durationMinutes: d.durationMinutes,
+      pastReadings: d.pastReadings,
       acquiredDate: d.acquiredDate,
       purchasePriceAmount: d.purchasePriceAmount,
       purchasePriceCurrency: d.purchasePriceCurrency,

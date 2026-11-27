@@ -8,6 +8,45 @@ import {
 
 export type KeywordStat = { Keyword: string; BookCount: number };
 
+export type TagField = "keywords" | "topics";
+
+export async function listTagValues(
+  ownerUserID: string,
+  field: TagField,
+): Promise<KeywordStat[]> {
+  if (field === "keywords") return listKeywords(ownerUserID);
+  const rows = await db
+    .select({ TopicsJson: books.TopicsJson })
+    .from(books)
+    .innerJoin(libraries, eq(libraries.LibraryID, books.LibraryID))
+    .where(
+      and(
+        eq(books.IsActive, true),
+        eq(libraries.IsActive, true),
+        eq(libraries.OwnerUserID, ownerUserID),
+      ),
+    );
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    for (const k of new Set(parseStringList(row.TopicsJson))) {
+      const key = k.trim();
+      if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+  }
+  return [...counts.entries()]
+    .map(([Keyword, BookCount]) => ({ Keyword, BookCount }))
+    .sort((a, b) => b.BookCount - a.BookCount || a.Keyword.localeCompare(b.Keyword, "fa"));
+}
+
+export async function listPrimaryCategories(ownerUserID: string): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ PrimaryCategory: books.PrimaryCategory })
+    .from(books)
+    .innerJoin(libraries, eq(libraries.LibraryID, books.LibraryID))
+    .where(and(eq(books.IsActive, true), eq(libraries.OwnerUserID, ownerUserID)));
+  return rows.map((r) => (r.PrimaryCategory ?? "").trim()).filter(Boolean);
+}
+
 async function ownerKeywordRows(ownerUserID: string, contains?: string) {
   const conditions = [
     eq(books.IsActive, true),

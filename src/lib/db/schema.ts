@@ -190,6 +190,8 @@ export const books = sqliteTable("Books", {
   BindingType: text("BindingType").notNull().default("paperback"),
   TrimSize: text("TrimSize").notNull().default(""),
   PageCount: integer("PageCount"),
+  /** Audiobook length in minutes. */
+  DurationMinutes: integer("DurationMinutes"),
   /** Acquisition date ISO `YYYY-MM-DD`. */
   AcquiredDate: text("AcquiredDate").notNull().default(""),
   PurchasePriceAmount: integer("PurchasePriceAmount"),

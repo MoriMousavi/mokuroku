@@ -133,17 +133,32 @@ export const TRIM_SIZE_VALUES = TRIM_SIZES.map((o) => o.value) as [
 
 /** Physical condition. */
 export const PHYSICAL_CONDITIONS = [
-  opt("new", "نو", "New"),
-  opt("very_good", "بسیار خوب", "Very good"),
-  opt("good", "خوب", "Good"),
+  opt("intact", "سالم", "Intact"),
   opt("used", "مستعمل", "Used"),
   opt("damaged", "آسیب‌دیده", "Damaged"),
 ] as const;
 
-export type PhysicalCondition = (typeof PHYSICAL_CONDITIONS)[number]["value"];
-export const PHYSICAL_CONDITION_VALUES = PHYSICAL_CONDITIONS.map(
-  (o) => o.value,
-) as [PhysicalCondition, ...PhysicalCondition[]];
+export const DEFAULT_PHYSICAL_CONDITION = "intact";
+
+/** Older values still stored on some books; shown, but no longer offered. */
+export const LEGACY_PHYSICAL_CONDITIONS = [
+  opt("new", "نو", "New"),
+  opt("very_good", "بسیار خوب", "Very good"),
+  opt("good", "خوب", "Good"),
+] as const;
+
+export type PhysicalCondition =
+  | (typeof PHYSICAL_CONDITIONS)[number]["value"]
+  | (typeof LEGACY_PHYSICAL_CONDITIONS)[number]["value"];
+export const PHYSICAL_CONDITION_VALUES = [
+  ...PHYSICAL_CONDITIONS,
+  ...LEGACY_PHYSICAL_CONDITIONS,
+].map((o) => o.value) as [PhysicalCondition, ...PhysicalCondition[]];
+
+/** Formats that have no paper size (trim) and, for audio, a duration. */
+export function isDigitalFormat(format: string): boolean {
+  return format === "ebook" || format === "audiobook";
+}
 
 /** Reading status (includes abandoned/half-finished). */
 export const READING_STATUSES = [

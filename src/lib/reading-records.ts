@@ -150,3 +150,37 @@ export async function upsertActiveReadingRecord(
     Quotes: quotes,
   };
 }
+
+/** Earlier completed readings (rereads); stored as inactive history rows. */
+export async function insertPastReadings(
+  bookID: string,
+  actorUserID: string,
+  readings: Array<{ startedAt?: string; finishedAt?: string }>,
+): Promise<number> {
+  const now = new Date().toISOString();
+  let inserted = 0;
+  for (const r of readings.slice(0, 20)) {
+    const startedAt = (r.startedAt ?? "").trim().slice(0, 10);
+    const finishedAt = (r.finishedAt ?? "").trim().slice(0, 10);
+    if (!startedAt && !finishedAt) continue;
+    assertReadingDates(startedAt, finishedAt);
+    await db.insert(readingRecords).values({
+      ReadingRecordID: randomUUID(),
+      BookID: bookID,
+      Status: "read",
+      StartedAt: startedAt,
+      FinishedAt: finishedAt,
+      ProgressPercent: 100,
+      Rating: null,
+      Notes: "",
+      Quotes: "",
+      IsActive: false,
+      CreatedBy: actorUserID,
+      CreatedDateTime: now,
+      ModifiedBy: actorUserID,
+      ModifiedDateTime: now,
+    });
+    inserted += 1;
+  }
+  return inserted;
+}

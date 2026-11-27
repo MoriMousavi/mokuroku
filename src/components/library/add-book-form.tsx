@@ -12,23 +12,28 @@ import { ImageSlot } from "@/components/ui/image-slot";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { JalaliDatePicker } from "@/components/ui/jalali-date-picker";
 import { MultiChipSelect } from "@/components/ui/multi-chip-select";
-import { TagInput } from "@/components/ui/tag-input";
+import { MultiCreatableSelect } from "@/components/ui/multi-creatable-select";
+import { CreatableSearchSelect } from "@/components/ui/creatable-search-select";
+import { NamePicker } from "@/components/library/name-picker";
+import { Plus, Trash2 } from "lucide-react";
 import {
   BINDING_TYPES,
   BOOK_FORMATS,
   BOOK_TYPES,
+  DEFAULT_PHYSICAL_CONDITION,
   GENRES,
   PHYSICAL_CONDITIONS,
   PRIMARY_CATEGORIES,
   READING_STATUSES,
   TRIM_SIZES,
+  isDigitalFormat,
 } from "@/lib/catalogs/book-catalogs";
 import { compareIsoDates } from "@/lib/dates/jalali";
 import type { Messages } from "@/lib/i18n";
 import { DEFAULT_LANGUAGE_CODE } from "@/lib/languages";
 import {
   formatMoneyAmount,
-  formatRialTomanHint,
+  formatTomanWords,
   parseMoneyAmount,
 } from "@/lib/money";
 import { normalizeRating } from "@/lib/rating";
@@ -109,7 +114,13 @@ type FormState = {
   bindingType: string;
   trimSize: string;
   pageCount: string;
+  isMultiVolume: boolean;
+  durationHours: string;
+  durationMins: string;
   acquiredDate: string;
+  acquiredMode: "" | "today" | "past";
+  isReread: boolean;
+  pastReadings: Array<{ startedAt: string; finishedAt: string }>;
   isGift: boolean;
   giftFrom: string;
   bookstore: string;
@@ -167,6 +178,27 @@ function moneyDisplay(text: string): string {
   return formatMoneyAmount(n, "fa");
 }
 
+function tomanToRial(text: string): number | null {
+  const n = parseMoneyAmount(text);
+  return n === null ? null : n * 10;
+}
+
+function todayIso(): string {
+  const d = new Date();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
+
+function TomanWords({ text }: { text: string }) {
+  const words = formatTomanWords(parseMoneyAmount(text));
+  return words ? (
+    <p className="add-book__money-hint" dir="rtl">
+      {words}
+    </p>
+  ) : null;
+}
+
 export function AddBookForm({
   libraries,
   initialLibraryID,
@@ -187,14 +219,44 @@ export function AddBookForm({
   const router = useRouter();
   const libraryID = initialLibraryID;
   const [keywordSuggestions, setKeywordSuggestions] = useState<string[]>([]);
+  const [topicSuggestions, setTopicSuggestions] = useState<string[]>([]);
+  const [customCategories, setCustomCategories] = useState<string[]>([]);
   useEffect(() => {
-    void fetch("/api/keywords")
+    const tags = (field: string, set: (v: string[]) => void) =>
+      fetch(`/api/keywords?field=${field}`)
+        .then((r) => r.json())
+        .then((d: { keywords?: Array<{ Keyword: string }> }) =>
+          set((d.keywords ?? []).map((k) => k.Keyword)),
+        )
+        .catch(() => {});
+    void tags("keywords", setKeywordSuggestions);
+    void tags("topics", setTopicSuggestions);
+    void fetch("/api/keywords?field=categories")
       .then((r) => r.json())
-      .then((d: { keywords?: Array<{ Keyword: string }> }) =>
-        setKeywordSuggestions((d.keywords ?? []).map((k) => k.Keyword)),
+      .then((d: { categories?: string[] }) =>
+        setCustomCategories(d.categories ?? []),
       )
       .catch(() => {});
   }, []);
+  const categoryOptions = useMemo(() => {
+    const builtin = PRIMARY_CATEGORIES.map((o) => ({
+      value: o.value as string,
+      label: o.labelFa as string,
+    }));
+    const known = new Set(builtin.map((o) => o.value));
+    const extra = customCategories
+      .filter((c) => !known.has(c))
+      .map((c) => ({ value: c, label: c }));
+    return [...builtin, ...extra];
+  }, [customCategories]);
+  const topicOptions = useMemo(
+    () => topicSuggestions.map((t) => ({ value: t, label: t })),
+    [topicSuggestions],
+  );
+  const keywordOptions = useMemo(
+    () => keywordSuggestions.map((t) => ({ value: t, label: t })),
+    [keywordSuggestions],
+  );
   const [placements, setPlacements] = useState<Record<string, LibPlacement>>(
     () => {
       const map: Record<string, LibPlacement> = {};
@@ -262,12 +324,18 @@ export function AddBookForm({
     bindingType: "paperback",
     trimSize: "",
     pageCount: "",
+    isMultiVolume: false,
+    durationHours: "",
+    durationMins: "",
     acquiredDate: "",
+    acquiredMode: "",
+    isReread: false,
+    pastReadings: [],
     isGift: false,
     giftFrom: "",
     bookstore: "",
     storageLocation: "",
-    physicalCondition: "",
+    physicalCondition: DEFAULT_PHYSICAL_CONDITION,
     personalNote: "",
     plotSummary: "",
     readerTakeaways: "",
@@ -612,6 +680,50 @@ export function AddBookForm({
     patch(next);
   }
 
+  const isAudio = form.bookFormat === "audiobook";
+  const durationMinutes = (() => {
+    const h = parseMoneyAmount(form.durationHours) ?? 0;
+    const m = parseMoneyAmount(form.durationMins) ?? 0;
+    const total = h * 60 + m;
+    return total > 0 ? total : null;
+  })();
+
+  function setMultiVolume(on: boolean) {
+    patch({
+      isMultiVolume: on,
+      volumeNumber: on ? form.volumeNumber || "1" : "",
+      totalVolumes: on ? form.totalVolumes || "1" : "",
+    });
+  }
+
+  function setAcquiredMode(mode: "today" | "past") {
+    patch({
+      acquiredMode: mode,
+      acquiredDate: mode === "today" ? todayIso() : "",
+    });
+  }
+
+  function setReread(on: boolean) {
+    patch({
+      isReread: on,
+      pastReadings:
+        on && form.pastReadings.length === 0
+          ? [{ startedAt: "", finishedAt: "" }]
+          : form.pastReadings,
+    });
+  }
+
+  function patchPastReading(
+    index: number,
+    next: Partial<{ startedAt: string; finishedAt: string }>,
+  ) {
+    patch({
+      pastReadings: form.pastReadings.map((r, i) =>
+        i === index ? { ...r, ...next } : r,
+      ),
+    });
+  }
+
   async function save() {
     setError(null);
     if (!form.title.trim()) {
@@ -627,6 +739,19 @@ export function AddBookForm({
       form.readingFinishedAt &&
       compareIsoDates(form.readingFinishedAt, form.readingStartedAt) < 0
     ) {
+      setError(messages.bookDatesInvalid);
+      setOpen((prev) => ({ ...prev, reading: true }));
+      return;
+    }
+    const badPast = form.isReread
+      ? form.pastReadings.find(
+          (r) =>
+            r.startedAt &&
+            r.finishedAt &&
+            compareIsoDates(r.finishedAt, r.startedAt) < 0,
+        )
+      : undefined;
+    if (badPast) {
       setError(messages.bookDatesInvalid);
       setOpen((prev) => ({ ...prev, reading: true }));
       return;
@@ -663,17 +788,21 @@ export function AddBookForm({
           keywords: form.keywords,
           printRun: form.printRun,
           editionNumber: form.editionNumber,
-          volumeNumber: form.volumeNumber,
-          totalVolumes: form.totalVolumes,
-          coverPriceAmount: parseMoneyAmount(form.coverPriceText),
+          volumeNumber: form.isMultiVolume ? form.volumeNumber : "",
+          totalVolumes: form.isMultiVolume ? form.totalVolumes : "",
+          coverPriceAmount: tomanToRial(form.coverPriceText),
           purchasePriceAmount: form.isGift
             ? null
-            : parseMoneyAmount(form.purchasePriceText),
+            : tomanToRial(form.purchasePriceText),
           bookFormat: form.bookFormat,
-          bindingType: form.bindingType,
-          trimSize: form.trimSize,
-          pageCount: parseMoneyAmount(form.pageCount),
+          bindingType: isDigitalFormat(form.bookFormat) ? "" : form.bindingType,
+          trimSize: isDigitalFormat(form.bookFormat) ? "" : form.trimSize,
+          pageCount: isAudio ? null : parseMoneyAmount(form.pageCount),
+          durationMinutes: isAudio ? durationMinutes : null,
           acquiredDate: form.acquiredDate,
+          pastReadings: form.isReread
+            ? form.pastReadings.filter((r) => r.startedAt || r.finishedAt)
+            : [],
           bookstore: form.isGift ? "" : form.bookstore,
           isGift: form.isGift,
           giftFrom: form.isGift ? form.giftFrom : "",
@@ -781,6 +910,7 @@ export function AddBookForm({
     ),
     physical: Boolean(
       form.pageCount.trim() ||
+        durationMinutes ||
         form.trimSize ||
         form.bookFormat !== "print" ||
         form.bindingType !== "paperback",
@@ -793,7 +923,7 @@ export function AddBookForm({
         form.isGift ||
         form.giftFrom.trim() ||
         form.storageLocation.trim() ||
-        form.physicalCondition ||
+        form.physicalCondition !== DEFAULT_PHYSICAL_CONDITION ||
         form.personalNote.trim(),
     ),
     reading:
@@ -1087,11 +1217,14 @@ export function AddBookForm({
                       *
                     </span>
                   </Label>
-                  <Input
+                  <NamePicker
                     id="book-author"
+                    source="people"
+                    multiple
                     value={form.author}
-                    maxLength={300}
-                    onChange={(e) => patch({ author: e.target.value })}
+                    disabled={busy}
+                    placeholder="جستجو در نویسندگان یا افزودن…"
+                    onChange={(author) => patch({ author })}
                   />
                 </div>
                 <div className="add-book__field">
@@ -1157,21 +1290,39 @@ export function AddBookForm({
                   <Label htmlFor="book-primary-cat">
                     {messages.bookPrimaryCategory}
                   </Label>
-                  <select
+                  <CreatableSearchSelect
                     id="book-primary-cat"
-                    className="scheme-select"
                     value={form.primaryCategory}
-                    onChange={(e) =>
-                      patch({ primaryCategory: e.target.value })
-                    }
-                  >
-                    <option value="">—</option>
-                    {PRIMARY_CATEGORIES.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.labelFa}
-                      </option>
-                    ))}
-                  </select>
+                    options={categoryOptions}
+                    disabled={busy}
+                    placeholder="انتخاب دسته‌بندی…"
+                    searchPlaceholder="جستجو یا نوشتن دسته‌بندی تازه…"
+                    emptyLabel="موردی نیست؛ بنویسید تا اضافه شود."
+                    addLabel={(q) => `افزودن «${q}»`}
+                    onChange={(primaryCategory) => patch({ primaryCategory })}
+                  />
+                </div>
+                <div className="add-book__field">
+                  <Label htmlFor="book-topics">{messages.bookTopics}</Label>
+                  <MultiCreatableSelect
+                    id="book-topics"
+                    values={form.topics}
+                    options={topicOptions}
+                    disabled={busy}
+                    placeholder={messages.bookTopicsHint}
+                    onChange={(topics) => patch({ topics })}
+                  />
+                </div>
+                <div className="add-book__field">
+                  <Label htmlFor="book-keywords">{messages.bookKeywords}</Label>
+                  <MultiCreatableSelect
+                    id="book-keywords"
+                    values={form.keywords}
+                    options={keywordOptions}
+                    disabled={busy}
+                    placeholder={messages.bookKeywordsHint}
+                    onChange={(keywords) => patch({ keywords })}
+                  />
                 </div>
                 <div className="add-book__field add-book__field--wide">
                   <Label>{messages.bookGenres}</Label>
@@ -1179,25 +1330,6 @@ export function AddBookForm({
                     options={GENRES}
                     values={form.genres}
                     onChange={(genres) => patch({ genres })}
-                    disabled={busy}
-                  />
-                </div>
-                <div className="add-book__field add-book__field--wide">
-                  <Label>{messages.bookTopics}</Label>
-                  <TagInput
-                    values={form.topics}
-                    onChange={(topics) => patch({ topics })}
-                    placeholder={messages.bookTopicsHint}
-                    disabled={busy}
-                  />
-                </div>
-                <div className="add-book__field add-book__field--wide">
-                  <Label>{messages.bookKeywords}</Label>
-                  <TagInput
-                    values={form.keywords}
-                    suggestions={keywordSuggestions}
-                    onChange={(keywords) => patch({ keywords })}
-                    placeholder={messages.bookKeywordsHint}
                     disabled={busy}
                   />
                 </div>
@@ -1216,13 +1348,31 @@ export function AddBookForm({
                   <Label htmlFor="book-publisher">
                     {messages.bookPublisher}
                   </Label>
-                  <Input
+                  <NamePicker
                     id="book-publisher"
+                    source="publishers"
                     value={form.publisher}
-                    maxLength={300}
-                    onChange={(e) => patch({ publisher: e.target.value })}
+                    disabled={busy}
+                    placeholder="جستجو در ناشران یا افزودن…"
+                    onChange={(publisher) => patch({ publisher })}
                   />
                 </div>
+                {form.isTranslation ? (
+                  <div className="add-book__field">
+                    <Label htmlFor="book-translator">
+                      {messages.bookTranslator}
+                    </Label>
+                    <NamePicker
+                      id="book-translator"
+                      source="people"
+                      multiple
+                      value={form.translator}
+                      disabled={busy}
+                      placeholder="جستجو در مترجمان یا افزودن…"
+                      onChange={(translator) => patch({ translator })}
+                    />
+                  </div>
+                ) : null}
                 <div className="add-book__field">
                   <Label htmlFor="book-year">{messages.bookYear}</Label>
                   <Input
@@ -1233,6 +1383,18 @@ export function AddBookForm({
                   />
                 </div>
                 <div className="add-book__field">
+                  <Label htmlFor="book-isbn">{messages.bookIsbn}</Label>
+                  <Input
+                    id="book-isbn"
+                    value={form.isbn}
+                    maxLength={32}
+                    dir="ltr"
+                    onChange={(e) => patch({ isbn: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div className="add-book__grid add-book__grid--compact">
+                <div className="add-book__field">
                   <Label htmlFor="book-print-run">
                     {messages.bookPrintRun}
                   </Label>
@@ -1240,6 +1402,7 @@ export function AddBookForm({
                     id="book-print-run"
                     value={form.printRun}
                     maxLength={40}
+                    inputMode="numeric"
                     onChange={(e) => patch({ printRun: e.target.value })}
                   />
                 </div>
@@ -1251,58 +1414,13 @@ export function AddBookForm({
                     id="book-edition-num"
                     value={form.editionNumber}
                     maxLength={40}
+                    inputMode="numeric"
                     onChange={(e) =>
                       patch({ editionNumber: e.target.value })
                     }
                   />
                 </div>
                 <div className="add-book__field">
-                  <Label htmlFor="book-isbn">{messages.bookIsbn}</Label>
-                  <Input
-                    id="book-isbn"
-                    value={form.isbn}
-                    maxLength={32}
-                    onChange={(e) => patch({ isbn: e.target.value })}
-                  />
-                </div>
-                {form.isTranslation ? (
-                  <div className="add-book__field">
-                    <Label htmlFor="book-translator">
-                      {messages.bookTranslator}
-                    </Label>
-                    <Input
-                      id="book-translator"
-                      value={form.translator}
-                      maxLength={300}
-                      onChange={(e) =>
-                        patch({ translator: e.target.value })
-                      }
-                    />
-                  </div>
-                ) : null}
-                <div className="add-book__field">
-                  <Label htmlFor="book-vol">
-                    {messages.bookVolumeNumber}
-                  </Label>
-                  <Input
-                    id="book-vol"
-                    value={form.volumeNumber}
-                    maxLength={40}
-                    onChange={(e) => patch({ volumeNumber: e.target.value })}
-                  />
-                </div>
-                <div className="add-book__field">
-                  <Label htmlFor="book-vols">
-                    {messages.bookTotalVolumes}
-                  </Label>
-                  <Input
-                    id="book-vols"
-                    value={form.totalVolumes}
-                    maxLength={40}
-                    onChange={(e) => patch({ totalVolumes: e.target.value })}
-                  />
-                </div>
-                <div className="add-book__field add-book__field--wide">
                   <Label htmlFor="book-edition">{messages.bookEdition}</Label>
                   <Input
                     id="book-edition"
@@ -1311,6 +1429,49 @@ export function AddBookForm({
                     onChange={(e) => patch({ editionNote: e.target.value })}
                   />
                 </div>
+                <div className="add-book__field add-book__field--check">
+                  <label className="add-book__check">
+                    <input
+                      type="checkbox"
+                      checked={form.isMultiVolume}
+                      disabled={busy}
+                      onChange={(e) => setMultiVolume(e.target.checked)}
+                    />
+                    <span>چندجلدی</span>
+                  </label>
+                </div>
+                {form.isMultiVolume ? (
+                  <>
+                    <div className="add-book__field">
+                      <Label htmlFor="book-vol">
+                        {messages.bookVolumeNumber}
+                      </Label>
+                      <Input
+                        id="book-vol"
+                        value={form.volumeNumber}
+                        maxLength={40}
+                        inputMode="numeric"
+                        onChange={(e) =>
+                          patch({ volumeNumber: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="add-book__field">
+                      <Label htmlFor="book-vols">
+                        {messages.bookTotalVolumes}
+                      </Label>
+                      <Input
+                        id="book-vols"
+                        value={form.totalVolumes}
+                        maxLength={40}
+                        inputMode="numeric"
+                        onChange={(e) =>
+                          patch({ totalVolumes: e.target.value })
+                        }
+                      />
+                    </div>
+                  </>
+                ) : null}
               </div>
             </CollapsibleSection>
 
@@ -1337,47 +1498,85 @@ export function AddBookForm({
                     ))}
                   </select>
                 </div>
-                <div className="add-book__field">
-                  <Label htmlFor="book-binding">{messages.bookBinding}</Label>
-                  <select
-                    id="book-binding"
-                    className="scheme-select"
-                    value={form.bindingType}
-                    onChange={(e) => patch({ bindingType: e.target.value })}
-                  >
-                    {BINDING_TYPES.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.labelFa}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="add-book__field">
-                  <Label htmlFor="book-trim">{messages.bookTrimSize}</Label>
-                  <select
-                    id="book-trim"
-                    className="scheme-select"
-                    value={form.trimSize}
-                    onChange={(e) => patch({ trimSize: e.target.value })}
-                  >
-                    <option value="">—</option>
-                    {TRIM_SIZES.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.labelFa}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="add-book__field">
-                  <Label htmlFor="book-pages">{messages.bookPageCount}</Label>
-                  <Input
-                    id="book-pages"
-                    value={form.pageCount}
-                    inputMode="numeric"
-                    dir="ltr"
-                    onChange={(e) => patch({ pageCount: e.target.value })}
-                  />
-                </div>
+                {!isDigitalFormat(form.bookFormat) ? (
+                  <>
+                    <div className="add-book__field">
+                      <Label htmlFor="book-binding">
+                        {messages.bookBinding}
+                      </Label>
+                      <select
+                        id="book-binding"
+                        className="scheme-select"
+                        value={form.bindingType}
+                        onChange={(e) =>
+                          patch({ bindingType: e.target.value })
+                        }
+                      >
+                        {BINDING_TYPES.map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {o.labelFa}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="add-book__field">
+                      <Label htmlFor="book-trim">{messages.bookTrimSize}</Label>
+                      <CreatableSearchSelect
+                        id="book-trim"
+                        value={form.trimSize}
+                        options={TRIM_SIZES.filter(
+                          (o) => o.value !== "other",
+                        ).map((o) => ({ value: o.value, label: o.labelFa }))}
+                        disabled={busy}
+                        placeholder="انتخاب قطع…"
+                        searchPlaceholder="جستجو یا نوشتن قطع دیگر…"
+                        emptyLabel="موردی نیست"
+                        addLabel={(q) => `قطع «${q}»`}
+                        onChange={(trimSize) => patch({ trimSize })}
+                      />
+                    </div>
+                  </>
+                ) : null}
+                {isAudio ? (
+                  <div className="add-book__field">
+                    <Label htmlFor="book-duration-h">مدت زمان اثر</Label>
+                    <div className="add-book__duration">
+                      <Input
+                        id="book-duration-h"
+                        value={form.durationHours}
+                        inputMode="numeric"
+                        maxLength={4}
+                        aria-label="ساعت"
+                        onChange={(e) =>
+                          patch({ durationHours: e.target.value })
+                        }
+                      />
+                      <span>ساعت</span>
+                      <Input
+                        id="book-duration-m"
+                        value={form.durationMins}
+                        inputMode="numeric"
+                        maxLength={2}
+                        aria-label="دقیقه"
+                        onChange={(e) =>
+                          patch({ durationMins: e.target.value })
+                        }
+                      />
+                      <span>دقیقه</span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="add-book__field">
+                    <Label htmlFor="book-pages">{messages.bookPageCount}</Label>
+                    <Input
+                      id="book-pages"
+                      value={form.pageCount}
+                      inputMode="numeric"
+                      dir="ltr"
+                      onChange={(e) => patch({ pageCount: e.target.value })}
+                    />
+                  </div>
+                )}
               </div>
             </CollapsibleSection>
 
@@ -1459,19 +1658,10 @@ export function AddBookForm({
                       }
                     />
                     <span className="add-book__money-unit" aria-hidden>
-                      {messages.bookCurrencyRial}
+                      تومان
                     </span>
                   </div>
-                  {(() => {
-                    const hint = formatRialTomanHint(
-                      parseMoneyAmount(form.coverPriceText),
-                    );
-                    return hint ? (
-                      <p className="add-book__money-hint" dir="rtl">
-                        {hint}
-                      </p>
-                    ) : null;
-                  })()}
+                  <TomanWords text={form.coverPriceText} />
                 </div>
                 <div className="add-book__field">
                   <Label htmlFor="book-buy-price">
@@ -1496,31 +1686,62 @@ export function AddBookForm({
                       }
                     />
                     <span className="add-book__money-unit" aria-hidden>
-                      {messages.bookCurrencyRial}
+                      تومان
                     </span>
                   </div>
-                  {!form.isGift
-                    ? (() => {
-                        const hint = formatRialTomanHint(
-                          parseMoneyAmount(form.purchasePriceText),
-                        );
-                        return hint ? (
-                          <p className="add-book__money-hint" dir="rtl">
-                            {hint}
-                          </p>
-                        ) : null;
-                      })()
-                    : null}
+                  {!form.isGift ? (
+                    <TomanWords text={form.purchasePriceText} />
+                  ) : null}
                 </div>
                 <div className="add-book__field">
-                  <Label>{messages.bookAcquiredDate}</Label>
-                  <JalaliDatePicker
-                    value={form.acquiredDate}
-                    onChange={(acquiredDate) => patch({ acquiredDate })}
-                    disabled={busy}
-                    placeholder={messages.bookDatePlaceholder}
-                    clearLabel={messages.bookDateClear}
-                  />
+                  <Label id="book-acq-date-label">
+                    {messages.bookAcquiredDate}
+                  </Label>
+                  <div
+                    className="scheme-segment add-book__acq-mode"
+                    role="radiogroup"
+                    aria-labelledby="book-acq-date-label"
+                  >
+                    {(
+                      [
+                        ["past", form.isGift ? "قدیمی" : "خرید قدیمی"],
+                        ["today", form.isGift ? "امروز" : "خرید روز جاری"],
+                      ] as const
+                    ).map(([mode, label]) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        role="radio"
+                        aria-checked={form.acquiredMode === mode}
+                        className={
+                          form.acquiredMode === mode
+                            ? "scheme-segment__item is-active"
+                            : "scheme-segment__item"
+                        }
+                        disabled={busy}
+                        onClick={() => setAcquiredMode(mode)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  {form.acquiredMode === "past" ? (
+                    <JalaliDatePicker
+                      value={form.acquiredDate}
+                      onChange={(acquiredDate) => patch({ acquiredDate })}
+                      disabled={busy}
+                      placeholder={messages.bookDatePlaceholder}
+                      clearLabel={messages.bookDateClear}
+                    />
+                  ) : form.acquiredMode === "today" ? (
+                    <JalaliDatePicker
+                      value={form.acquiredDate}
+                      onChange={(acquiredDate) => patch({ acquiredDate })}
+                      disabled
+                      placeholder={messages.bookDatePlaceholder}
+                      clearLabel={messages.bookDateClear}
+                    />
+                  ) : null}
                 </div>
                 <div className="add-book__field">
                   <Label htmlFor="book-bookstore">
@@ -1676,12 +1897,108 @@ export function AddBookForm({
                   </div>
                 ) : null}
                 <div className="add-book__field add-book__field--wide">
+                  <label className="add-book__check">
+                    <input
+                      type="checkbox"
+                      checked={form.isReread}
+                      disabled={busy}
+                      onChange={(e) => setReread(e.target.checked)}
+                    />
+                    <span>بازخوانی (این کتاب را قبلاً هم خوانده‌ام)</span>
+                  </label>
+                  {form.isReread ? (
+                    <ol className="add-book__readings">
+                      {form.pastReadings.map((r, i) => (
+                        <li key={i} className="add-book__reading">
+                          <span className="add-book__reading-no">
+                            خوانش {(i + 1).toLocaleString("fa-IR")}
+                          </span>
+                          <JalaliDatePicker
+                            value={r.startedAt}
+                            onChange={(startedAt) =>
+                              patchPastReading(i, { startedAt })
+                            }
+                            disabled={busy}
+                            placeholder="تاریخ شروع"
+                            clearLabel={messages.bookDateClear}
+                          />
+                          <JalaliDatePicker
+                            value={r.finishedAt}
+                            onChange={(finishedAt) =>
+                              patchPastReading(i, { finishedAt })
+                            }
+                            disabled={busy}
+                            placeholder="تاریخ پایان"
+                            clearLabel={messages.bookDateClear}
+                          />
+                          <button
+                            type="button"
+                            className="add-book__reading-del"
+                            aria-label="حذف این خوانش"
+                            disabled={busy}
+                            onClick={() =>
+                              patch({
+                                pastReadings: form.pastReadings.filter(
+                                  (_, j) => j !== i,
+                                ),
+                              })
+                            }
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </li>
+                      ))}
+                      <li>
+                        <button
+                          type="button"
+                          className="add-book__reading-add"
+                          disabled={busy || form.pastReadings.length >= 20}
+                          onClick={() =>
+                            patch({
+                              pastReadings: [
+                                ...form.pastReadings,
+                                { startedAt: "", finishedAt: "" },
+                              ],
+                            })
+                          }
+                        >
+                          <Plus size={15} /> افزودن خوانش دیگر
+                        </button>
+                      </li>
+                    </ol>
+                  ) : null}
+                </div>
+                <div className="add-book__field add-book__field--wide">
                   <Label>{messages.bookUserRating}</Label>
                   <BookRating
                     value={form.userRating}
                     disabled={busy}
                     clearLabel={messages.bookUserRatingClear}
                     onChange={(userRating) => patch({ userRating })}
+                  />
+                </div>
+                <div className="add-book__field">
+                  <Label htmlFor="book-reading-notes">
+                    {messages.bookReadingNotes}
+                  </Label>
+                  <textarea
+                    id="book-reading-notes"
+                    className="add-book__textarea"
+                    rows={3}
+                    value={form.readingNotes}
+                    maxLength={8000}
+                    onChange={(e) => patch({ readingNotes: e.target.value })}
+                  />
+                </div>
+                <div className="add-book__field">
+                  <Label htmlFor="book-quotes">{messages.bookQuotes}</Label>
+                  <textarea
+                    id="book-quotes"
+                    className="add-book__textarea"
+                    rows={3}
+                    value={form.quotes}
+                    maxLength={8000}
+                    onChange={(e) => patch({ quotes: e.target.value })}
                   />
                 </div>
                 <div className="add-book__field add-book__field--wide">
