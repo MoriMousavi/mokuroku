@@ -15,6 +15,14 @@ import { MultiChipSelect } from "@/components/ui/multi-chip-select";
 import { MultiCreatableSelect } from "@/components/ui/multi-creatable-select";
 import { CreatableSearchSelect } from "@/components/ui/creatable-search-select";
 import { NamePicker } from "@/components/library/name-picker";
+import {
+  DurationField,
+  TomanWords,
+  TrimSizeField,
+  todayIso,
+  tomanToRial,
+  useTagOptions,
+} from "@/components/library/book-form-fields";
 import { Plus, Trash2 } from "lucide-react";
 import {
   BINDING_TYPES,
@@ -23,9 +31,7 @@ import {
   DEFAULT_PHYSICAL_CONDITION,
   GENRES,
   PHYSICAL_CONDITIONS,
-  PRIMARY_CATEGORIES,
   READING_STATUSES,
-  TRIM_SIZES,
   isDigitalFormat,
 } from "@/lib/catalogs/book-catalogs";
 import { compareIsoDates } from "@/lib/dates/jalali";
@@ -33,7 +39,6 @@ import type { Messages } from "@/lib/i18n";
 import { DEFAULT_LANGUAGE_CODE } from "@/lib/languages";
 import {
   formatMoneyAmount,
-  formatTomanWords,
   parseMoneyAmount,
 } from "@/lib/money";
 import { normalizeRating } from "@/lib/rating";
@@ -188,26 +193,6 @@ function moneyDisplay(text: string): string {
   return formatMoneyAmount(n, "fa");
 }
 
-function tomanToRial(text: string): number | null {
-  const n = parseMoneyAmount(text);
-  return n === null ? null : n * 10;
-}
-
-function todayIso(): string {
-  const d = new Date();
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  return `${d.getFullYear()}-${mm}-${dd}`;
-}
-
-function TomanWords({ text }: { text: string }) {
-  const words = formatTomanWords(parseMoneyAmount(text));
-  return words ? (
-    <p className="add-book__money-hint" dir="rtl">
-      {words}
-    </p>
-  ) : null;
-}
 
 export function AddBookForm({
   libraries,
@@ -228,45 +213,7 @@ export function AddBookForm({
 }) {
   const router = useRouter();
   const libraryID = initialLibraryID;
-  const [keywordSuggestions, setKeywordSuggestions] = useState<string[]>([]);
-  const [topicSuggestions, setTopicSuggestions] = useState<string[]>([]);
-  const [customCategories, setCustomCategories] = useState<string[]>([]);
-  useEffect(() => {
-    const tags = (field: string, set: (v: string[]) => void) =>
-      fetch(`/api/keywords?field=${field}`)
-        .then((r) => r.json())
-        .then((d: { keywords?: Array<{ Keyword: string }> }) =>
-          set((d.keywords ?? []).map((k) => k.Keyword)),
-        )
-        .catch(() => {});
-    void tags("keywords", setKeywordSuggestions);
-    void tags("topics", setTopicSuggestions);
-    void fetch("/api/keywords?field=categories")
-      .then((r) => r.json())
-      .then((d: { categories?: string[] }) =>
-        setCustomCategories(d.categories ?? []),
-      )
-      .catch(() => {});
-  }, []);
-  const categoryOptions = useMemo(() => {
-    const builtin = PRIMARY_CATEGORIES.map((o) => ({
-      value: o.value as string,
-      label: o.labelFa as string,
-    }));
-    const known = new Set(builtin.map((o) => o.value));
-    const extra = customCategories
-      .filter((c) => !known.has(c))
-      .map((c) => ({ value: c, label: c }));
-    return [...builtin, ...extra];
-  }, [customCategories]);
-  const topicOptions = useMemo(
-    () => topicSuggestions.map((t) => ({ value: t, label: t })),
-    [topicSuggestions],
-  );
-  const keywordOptions = useMemo(
-    () => keywordSuggestions.map((t) => ({ value: t, label: t })),
-    [keywordSuggestions],
-  );
+  const { categoryOptions, topicOptions, keywordOptions } = useTagOptions();
   const [placements, setPlacements] = useState<Record<string, LibPlacement>>(
     () => {
       const map: Record<string, LibPlacement> = {};
@@ -1554,52 +1501,24 @@ export function AddBookForm({
                         ))}
                       </select>
                     </div>
-                    <div className="add-book__field">
-                      <Label htmlFor="book-trim">{messages.bookTrimSize}</Label>
-                      <CreatableSearchSelect
-                        id="book-trim"
-                        value={form.trimSize}
-                        options={TRIM_SIZES.filter(
-                          (o) => o.value !== "other",
-                        ).map((o) => ({ value: o.value, label: o.labelFa }))}
-                        disabled={busy}
-                        placeholder="انتخاب قطع…"
-                        searchPlaceholder="جستجو یا نوشتن قطع دیگر…"
-                        emptyLabel="موردی نیست"
-                        addLabel={(q) => `قطع «${q}»`}
-                        onChange={(trimSize) => patch({ trimSize })}
-                      />
-                    </div>
+                    <TrimSizeField
+                      id="book-trim"
+                      label={messages.bookTrimSize}
+                      value={form.trimSize}
+                      disabled={busy}
+                      onChange={(trimSize) => patch({ trimSize })}
+                    />
                   </>
                 ) : null}
                 {isAudio ? (
-                  <div className="add-book__field">
-                    <Label htmlFor="book-duration-h">مدت زمان اثر</Label>
-                    <div className="add-book__duration">
-                      <Input
-                        id="book-duration-h"
-                        value={form.durationHours}
-                        inputMode="numeric"
-                        maxLength={4}
-                        aria-label="ساعت"
-                        onChange={(e) =>
-                          patch({ durationHours: e.target.value })
-                        }
-                      />
-                      <span>ساعت</span>
-                      <Input
-                        id="book-duration-m"
-                        value={form.durationMins}
-                        inputMode="numeric"
-                        maxLength={2}
-                        aria-label="دقیقه"
-                        onChange={(e) =>
-                          patch({ durationMins: e.target.value })
-                        }
-                      />
-                      <span>دقیقه</span>
-                    </div>
-                  </div>
+                  <DurationField
+                    idPrefix="book-duration"
+                    hours={form.durationHours}
+                    mins={form.durationMins}
+                    onChange={({ hours, mins }) =>
+                      patch({ durationHours: hours, durationMins: mins })
+                    }
+                  />
                 ) : (
                   <div className="add-book__field">
                     <Label htmlFor="book-pages">{messages.bookPageCount}</Label>

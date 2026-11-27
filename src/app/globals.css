@@ -7253,3 +7253,18 @@ html[data-theme="library"] .shelf-board.is-dragging {
   font-size: 0.85rem;
   color: var(--color-muted-foreground);
 }
+
+/* ---- Book sheet edit: full field set ---- */
+.add-book.book-sheet__extra {
+  width: 100%;
+  gap: var(--space-3);
+  padding-bottom: 0;
+  margin-top: var(--space-3);
+}
+.book-sheet__extra-title {
+  margin: var(--space-2) 0 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--text-section);
+  font-weight: 700;
+}

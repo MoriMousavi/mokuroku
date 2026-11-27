@@ -26,10 +26,37 @@ import {
   PRIMARY_CATEGORIES,
   READING_STATUSES,
   TRIM_SIZES,
+  DEFAULT_PHYSICAL_CONDITION,
   catalogLabel,
+  isDigitalFormat,
 } from "@/lib/catalogs/book-catalogs";
 import { AuthorLinks, authorHref } from "@/components/library/book-links";
-import { formatMoneyAmount, formatTomanWords, rialsToToman } from "@/lib/money";
+import { NamePicker } from "@/components/library/name-picker";
+import { BookstoreSelect } from "@/components/library/bookstore-select";
+import { MultiChipSelect } from "@/components/ui/multi-chip-select";
+import { MultiCreatableSelect } from "@/components/ui/multi-creatable-select";
+import { CreatableSearchSelect } from "@/components/ui/creatable-search-select";
+import {
+  AcquiredDateField,
+  ConditionField,
+  DurationField,
+  MultiVolumeFields,
+  TomanField,
+  TrimSizeField,
+  acquiredModeOf,
+  durationFromParts,
+  durationParts,
+  rialToTomanText,
+  tomanToRial,
+  useTagOptions,
+  type AcquiredMode,
+} from "@/components/library/book-form-fields";
+import {
+  formatMoneyAmount,
+  formatTomanWords,
+  parseMoneyAmount,
+  rialsToToman,
+} from "@/lib/money";
 import {
   coverInkClass,
   getCoverColor,
@@ -159,6 +186,31 @@ type BibForm = {
   workKind: string;
   enrichmentSource: string;
   coverColor: string;
+  primaryCategory: string;
+  topics: string[];
+  keywords: string[];
+  genres: string[];
+  printRun: string;
+  editionNumber: string;
+  isMultiVolume: boolean;
+  volumeNumber: string;
+  totalVolumes: string;
+  bookFormat: string;
+  bindingType: string;
+  trimSize: string;
+  pageCount: string;
+  durationHours: string;
+  durationMins: string;
+  coverPriceText: string;
+  purchasePriceText: string;
+  isGift: boolean;
+  giftFrom: string;
+  bookstore: string;
+  acquiredDate: string;
+  acquiredMode: AcquiredMode;
+  storageLocation: string;
+  physicalCondition: string;
+  personalNote: string;
 };
 
 type ReadingForm = {
@@ -242,6 +294,31 @@ function toBibForm(book: BookDetailView): BibForm {
     workKind: book.WorkKind || "other",
     enrichmentSource: book.EnrichmentSource,
     coverColor: book.CoverColor || "",
+    primaryCategory: book.PrimaryCategory || "",
+    topics: book.Topics ?? [],
+    keywords: book.Keywords ?? [],
+    genres: book.Genres ?? [],
+    printRun: book.PrintRun || "",
+    editionNumber: book.EditionNumber || "",
+    isMultiVolume: Boolean(book.VolumeNumber || book.TotalVolumes),
+    volumeNumber: book.VolumeNumber || "",
+    totalVolumes: book.TotalVolumes || "",
+    bookFormat: book.BookFormat || "print",
+    bindingType: book.BindingType || "paperback",
+    trimSize: book.TrimSize || "",
+    pageCount: book.PageCount ? String(book.PageCount) : "",
+    durationHours: durationParts(book.DurationMinutes).hours,
+    durationMins: durationParts(book.DurationMinutes).mins,
+    coverPriceText: rialToTomanText(book.CoverPriceAmount),
+    purchasePriceText: rialToTomanText(book.PurchasePriceAmount),
+    isGift: !!book.IsGift,
+    giftFrom: book.GiftFrom || "",
+    bookstore: book.Bookstore || "",
+    acquiredDate: book.AcquiredDate || "",
+    acquiredMode: acquiredModeOf(book.AcquiredDate || ""),
+    storageLocation: book.StorageLocation || "",
+    physicalCondition: book.PhysicalCondition || DEFAULT_PHYSICAL_CONDITION,
+    personalNote: book.PersonalNote || "",
   };
 }
 
@@ -422,6 +499,293 @@ function BookViewSummary({
           {showAll ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
         </button>
       ) : null}
+    </div>
+  );
+}
+
+/** Edit-mode fields shared in shape with the add-book form. */
+function BookExtraEditFields({
+  form,
+  disabled,
+  messages,
+  onChange,
+}: {
+  form: BibForm;
+  disabled: boolean;
+  messages: Messages;
+  onChange: (next: Partial<BibForm>) => void;
+}) {
+  const { categoryOptions, topicOptions, keywordOptions } = useTagOptions();
+  const digital = isDigitalFormat(form.bookFormat);
+  return (
+    <div className="add-book book-sheet__extra">
+      <h3 className="book-sheet__extra-title">{messages.sectionCategory}</h3>
+      <div className="add-book__grid">
+        <div className="add-book__field">
+          <Label htmlFor="sheet-primary-cat">{messages.bookPrimaryCategory}</Label>
+          <CreatableSearchSelect
+            id="sheet-primary-cat"
+            value={form.primaryCategory}
+            options={categoryOptions}
+            disabled={disabled}
+            placeholder="انتخاب دسته‌بندی…"
+            searchPlaceholder="جستجو یا نوشتن دسته‌بندی تازه…"
+            emptyLabel="موردی نیست؛ بنویسید تا اضافه شود."
+            addLabel={(q) => `افزودن «${q}»`}
+            onChange={(primaryCategory) => onChange({ primaryCategory })}
+          />
+        </div>
+        <div className="add-book__field">
+          <Label htmlFor="sheet-topics">{messages.bookTopics}</Label>
+          <MultiCreatableSelect
+            id="sheet-topics"
+            values={form.topics}
+            options={topicOptions}
+            disabled={disabled}
+            placeholder={messages.bookTopicsHint}
+            onChange={(topics) => onChange({ topics })}
+          />
+        </div>
+        <div className="add-book__field">
+          <Label htmlFor="sheet-keywords">{messages.bookKeywords}</Label>
+          <MultiCreatableSelect
+            id="sheet-keywords"
+            values={form.keywords}
+            options={keywordOptions}
+            disabled={disabled}
+            placeholder={messages.bookKeywordsHint}
+            onChange={(keywords) => onChange({ keywords })}
+          />
+        </div>
+        <div className="add-book__field add-book__field--wide">
+          <Label>{messages.bookGenres}</Label>
+          <MultiChipSelect
+            options={GENRES}
+            values={form.genres}
+            disabled={disabled}
+            onChange={(genres) => onChange({ genres })}
+          />
+        </div>
+      </div>
+
+      <h3 className="book-sheet__extra-title">{messages.sectionPublish}</h3>
+      <div className="add-book__grid add-book__grid--compact">
+        <div className="add-book__field">
+          <Label htmlFor="sheet-print-run">{messages.bookPrintRun}</Label>
+          <Input
+            id="sheet-print-run"
+            value={form.printRun}
+            maxLength={40}
+            inputMode="numeric"
+            onChange={(e) => onChange({ printRun: e.target.value })}
+          />
+        </div>
+        <div className="add-book__field">
+          <Label htmlFor="sheet-edition-num">{messages.bookEditionNumber}</Label>
+          <Input
+            id="sheet-edition-num"
+            value={form.editionNumber}
+            maxLength={40}
+            inputMode="numeric"
+            onChange={(e) => onChange({ editionNumber: e.target.value })}
+          />
+        </div>
+        <MultiVolumeFields
+          idPrefix="sheet"
+          enabled={form.isMultiVolume}
+          volume={form.volumeNumber}
+          total={form.totalVolumes}
+          volumeLabel={messages.bookVolumeNumber}
+          totalLabel={messages.bookTotalVolumes}
+          disabled={disabled}
+          onChange={({ enabled, volume, total }) =>
+            onChange({
+              isMultiVolume: enabled,
+              volumeNumber: volume,
+              totalVolumes: total,
+            })
+          }
+        />
+      </div>
+
+      <h3 className="book-sheet__extra-title">{messages.sectionPhysical}</h3>
+      <div className="add-book__grid">
+        <div className="add-book__field">
+          <Label htmlFor="sheet-format">{messages.bookFormat}</Label>
+          <select
+            id="sheet-format"
+            className="scheme-select"
+            value={form.bookFormat}
+            onChange={(e) => onChange({ bookFormat: e.target.value })}
+          >
+            {BOOK_FORMATS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.labelFa}
+              </option>
+            ))}
+          </select>
+        </div>
+        {!digital ? (
+          <>
+            <div className="add-book__field">
+              <Label htmlFor="sheet-binding">{messages.bookBinding}</Label>
+              <select
+                id="sheet-binding"
+                className="scheme-select"
+                value={form.bindingType}
+                onChange={(e) => onChange({ bindingType: e.target.value })}
+              >
+                {BINDING_TYPES.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.labelFa}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <TrimSizeField
+              id="sheet-trim"
+              label={messages.bookTrimSize}
+              value={form.trimSize}
+              disabled={disabled}
+              onChange={(trimSize) => onChange({ trimSize })}
+            />
+          </>
+        ) : null}
+        {form.bookFormat === "audiobook" ? (
+          <DurationField
+            idPrefix="sheet-duration"
+            hours={form.durationHours}
+            mins={form.durationMins}
+            onChange={({ hours, mins }) =>
+              onChange({ durationHours: hours, durationMins: mins })
+            }
+          />
+        ) : (
+          <div className="add-book__field">
+            <Label htmlFor="sheet-pages">{messages.bookPageCount}</Label>
+            <Input
+              id="sheet-pages"
+              value={form.pageCount}
+              inputMode="numeric"
+              dir="ltr"
+              onChange={(e) => onChange({ pageCount: e.target.value })}
+            />
+          </div>
+        )}
+      </div>
+
+      <h3 className="book-sheet__extra-title">{messages.sectionAcquisition}</h3>
+      <div className="add-book__grid">
+        <div className="add-book__field add-book__field--wide">
+          <div className="scheme-segment add-book__acq-mode" role="radiogroup">
+            {(
+              [
+                [false, messages.bookAcquisitionPurchase],
+                [true, messages.bookAcquisitionGift],
+              ] as const
+            ).map(([gift, label]) => (
+              <button
+                key={String(gift)}
+                type="button"
+                role="radio"
+                aria-checked={form.isGift === gift}
+                className={
+                  form.isGift === gift
+                    ? "scheme-segment__item is-active"
+                    : "scheme-segment__item"
+                }
+                disabled={disabled}
+                onClick={() =>
+                  onChange(
+                    gift
+                      ? { isGift: true, purchasePriceText: "", bookstore: "" }
+                      : { isGift: false, giftFrom: "" },
+                  )
+                }
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <TomanField
+          id="sheet-cover-price"
+          label={messages.bookCoverPrice}
+          value={form.coverPriceText}
+          disabled={disabled}
+          onChange={(coverPriceText) => onChange({ coverPriceText })}
+        />
+        {!form.isGift ? (
+          <TomanField
+            id="sheet-buy-price"
+            label={messages.bookPurchasePrice}
+            value={form.purchasePriceText}
+            disabled={disabled}
+            onChange={(purchasePriceText) => onChange({ purchasePriceText })}
+          />
+        ) : (
+          <div className="add-book__field">
+            <Label htmlFor="sheet-gift-from">{messages.bookGiftFrom}</Label>
+            <Input
+              id="sheet-gift-from"
+              value={form.giftFrom}
+              maxLength={300}
+              placeholder={messages.bookGiftFromPlaceholder}
+              onChange={(e) => onChange({ giftFrom: e.target.value })}
+            />
+          </div>
+        )}
+        <AcquiredDateField
+          label={messages.bookAcquiredDate}
+          mode={form.acquiredMode}
+          value={form.acquiredDate}
+          isGift={form.isGift}
+          disabled={disabled}
+          placeholder={messages.bookDatePlaceholder}
+          clearLabel={messages.bookDateClear}
+          onChange={({ mode, date }) =>
+            onChange({ acquiredMode: mode, acquiredDate: date })
+          }
+        />
+        {!form.isGift ? (
+          <div className="add-book__field">
+            <Label htmlFor="sheet-bookstore">{messages.bookBookstore}</Label>
+            <BookstoreSelect
+              id="sheet-bookstore"
+              value={form.bookstore}
+              disabled={disabled}
+              messages={messages}
+              onChange={(bookstore) => onChange({ bookstore })}
+            />
+          </div>
+        ) : null}
+        <div className="add-book__field">
+          <Label htmlFor="sheet-storage">{messages.bookStorageLocation}</Label>
+          <Input
+            id="sheet-storage"
+            value={form.storageLocation}
+            maxLength={300}
+            onChange={(e) => onChange({ storageLocation: e.target.value })}
+          />
+        </div>
+        <ConditionField
+          id="sheet-condition"
+          label={messages.bookPhysicalCondition}
+          value={form.physicalCondition}
+          onChange={(physicalCondition) => onChange({ physicalCondition })}
+        />
+        <div className="add-book__field add-book__field--wide">
+          <Label htmlFor="sheet-personal-note">{messages.bookPersonalNote}</Label>
+          <textarea
+            id="sheet-personal-note"
+            className="add-book__textarea"
+            rows={3}
+            value={form.personalNote}
+            maxLength={8000}
+            onChange={(e) => onChange({ personalNote: e.target.value })}
+          />
+        </div>
+      </div>
     </div>
   );
 }
@@ -731,6 +1095,10 @@ export function BookDetailSheet({
     };
   }, [requestClose]);
 
+  function setBib(next: Partial<BibForm>) {
+    setBibForm((f) => (f ? { ...f, ...next } : f));
+  }
+
   function applyBook(next: BookDetailView) {
     setBook(next);
     setBibForm(toBibForm(next));
@@ -776,6 +1144,38 @@ export function BookDetailSheet({
           description: bibForm.description,
           workKind: bibForm.workKind,
           coverColor: bibForm.coverColor,
+          primaryCategory: bibForm.primaryCategory,
+          topics: bibForm.topics,
+          keywords: bibForm.keywords,
+          genres: bibForm.genres,
+          printRun: bibForm.printRun,
+          editionNumber: bibForm.editionNumber,
+          volumeNumber: bibForm.isMultiVolume ? bibForm.volumeNumber : "",
+          totalVolumes: bibForm.isMultiVolume ? bibForm.totalVolumes : "",
+          bookFormat: bibForm.bookFormat,
+          bindingType: isDigitalFormat(bibForm.bookFormat)
+            ? ""
+            : bibForm.bindingType,
+          trimSize: isDigitalFormat(bibForm.bookFormat) ? "" : bibForm.trimSize,
+          pageCount:
+            bibForm.bookFormat === "audiobook"
+              ? null
+              : parseMoneyAmount(bibForm.pageCount),
+          durationMinutes:
+            bibForm.bookFormat === "audiobook"
+              ? durationFromParts(bibForm.durationHours, bibForm.durationMins)
+              : null,
+          coverPriceAmount: tomanToRial(bibForm.coverPriceText),
+          purchasePriceAmount: bibForm.isGift
+            ? null
+            : tomanToRial(bibForm.purchasePriceText),
+          isGift: bibForm.isGift,
+          giftFrom: bibForm.isGift ? bibForm.giftFrom : "",
+          bookstore: bibForm.isGift ? "" : bibForm.bookstore,
+          acquiredDate: bibForm.acquiredDate,
+          storageLocation: bibForm.storageLocation,
+          physicalCondition: bibForm.physicalCondition,
+          personalNote: bibForm.personalNote,
         }),
       });
       const data = (await res.json()) as {
@@ -1194,38 +1594,44 @@ export function BookDetailSheet({
                   </div>
                   <div className="book-sheet__edit-grid">
                     <div className="book-sheet__edit-row">
-                      <Label>{messages.bookAuthor}</Label>
-                      <Input
+                      <Label htmlFor="sheet-author">{messages.bookAuthor}</Label>
+                      <NamePicker
+                        id="sheet-author"
+                        source="people"
+                        multiple
                         value={bibForm.author}
-                        onChange={(e) =>
-                          setBibForm((f) =>
-                            f ? { ...f, author: e.target.value } : f,
-                          )
-                        }
+                        disabled={savingBib}
+                        placeholder="جستجو در نویسندگان یا افزودن…"
+                        onChange={(author) => setBib({ author })}
                       />
                     </div>
                     <div className="book-sheet__edit-row">
-                      <Label>{messages.bookTranslator}</Label>
-                      <Input
+                      <Label htmlFor="sheet-translator">
+                        {messages.bookTranslator}
+                      </Label>
+                      <NamePicker
+                        id="sheet-translator"
+                        source="people"
+                        multiple
                         value={bibForm.translator}
-                        onChange={(e) =>
-                          setBibForm((f) =>
-                            f ? { ...f, translator: e.target.value } : f,
-                          )
-                        }
+                        disabled={savingBib}
+                        placeholder="جستجو در مترجمان یا افزودن…"
+                        onChange={(translator) => setBib({ translator })}
                       />
                     </div>
                   </div>
                   <div className="book-sheet__edit-grid">
                     <div className="book-sheet__edit-row">
-                      <Label>{messages.bookPublisher}</Label>
-                      <Input
+                      <Label htmlFor="sheet-publisher">
+                        {messages.bookPublisher}
+                      </Label>
+                      <NamePicker
+                        id="sheet-publisher"
+                        source="publishers"
                         value={bibForm.publisher}
-                        onChange={(e) =>
-                          setBibForm((f) =>
-                            f ? { ...f, publisher: e.target.value } : f,
-                          )
-                        }
+                        disabled={savingBib}
+                        placeholder="جستجو در ناشران یا افزودن…"
+                        onChange={(publisher) => setBib({ publisher })}
                       />
                     </div>
                     <div className="book-sheet__edit-row">
@@ -1318,8 +1724,13 @@ export function BookDetailSheet({
                       }
                     />
                   </div>
-                  {book.EnrichmentSource.trim() ? (
-                    <p className="book-sheet__source">
+                  <BookExtraEditFields
+                    form={bibForm}
+                    disabled={savingBib}
+                    messages={messages}
+                    onChange={setBib}
+                  />
+                  {book.EnrichmentSource.trim() ? (                    <p className="book-sheet__source">
                       {messages.bookLookupSource}: {book.EnrichmentSource}
                     </p>
                   ) : null}

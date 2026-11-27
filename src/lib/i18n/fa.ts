@@ -239,7 +239,7 @@ export const fa = {
   bookDatesInvalid: "تاریخ پایان نمی‌تواند قبل از تاریخ شروع باشد.",
   sectionMain: "اطلاعات اصلی",
   sectionLanguage: "زبان",
-  sectionCategory: "دسته‌بندی و موضوعات",
+  sectionCategory: "دسته‌بندی‌ها",
   sectionPublish: "انتشار و ناشر",
   sectionPhysical: "مشخصات فیزیکی",
   sectionAcquisition: "تهیه و نگهداری",

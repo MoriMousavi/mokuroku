@@ -9,7 +9,10 @@ export function parseMoneyAmount(
     if (!Number.isFinite(raw) || raw < 0) return null;
     return Math.round(raw);
   }
-  const digits = raw.replace(/[^\d]/g, "");
+  const digits = raw
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[^0-9]/g, "");
   if (!digits) return null;
   const n = Number(digits);
   if (!Number.isFinite(n) || n < 0) return null;
