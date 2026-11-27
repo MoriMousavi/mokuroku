@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, eq, like } from "drizzle-orm";
 import { BUILTIN_BOOKSTORE_NAMES } from "@/lib/catalogs/bookstores";
 import { db } from "@/lib/db";
-import { bookstores, type Bookstore } from "@/lib/db/schema";
+import { books, bookstores, libraries, type Bookstore } from "@/lib/db/schema";
 
 export { BUILTIN_BOOKSTORE_NAMES };
 
@@ -220,4 +220,39 @@ export async function updateBookstoreFields(params: {
     .set(next)
     .where(eq(bookstores.BookstoreID, params.bookstoreID));
   return { ...owned, ...next };
+}
+
+/** Owner's books grouped by the bookstore name recorded on each book. */
+export async function listBooksByBookstore(
+  ownerUserID: string,
+): Promise<Record<string, Array<{ BookID: string; Title: string; Author: string; AcquiredDate: string }>>> {
+  const rows = await db
+    .select({
+      BookID: books.BookID,
+      Title: books.Title,
+      Author: books.Author,
+      Bookstore: books.Bookstore,
+      AcquiredDate: books.AcquiredDate,
+    })
+    .from(books)
+    .innerJoin(libraries, eq(libraries.LibraryID, books.LibraryID))
+    .where(
+      and(
+        eq(books.IsActive, true),
+        eq(libraries.IsActive, true),
+        eq(libraries.OwnerUserID, ownerUserID),
+      ),
+    );
+  const out: Record<string, Array<{ BookID: string; Title: string; Author: string; AcquiredDate: string }>> = {};
+  for (const r of rows) {
+    const key = (r.Bookstore ?? "").trim();
+    if (!key) continue;
+    (out[key] ??= []).push({
+      BookID: r.BookID,
+      Title: r.Title,
+      Author: r.Author,
+      AcquiredDate: r.AcquiredDate ?? "",
+    });
+  }
+  return out;
 }

@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { BookLink } from "@/components/library/book-links";
 import { Camera, ChevronDown, ChevronUp, Plus, Search } from "lucide-react";
 import { BookCountBadge } from "@/components/library/book-count-badge";
 import {
@@ -102,10 +102,12 @@ function PersonCard({
   person,
   messages,
   onUpdated,
+  autoOpen = false,
 }: {
   person: PersonRow;
   messages: Messages;
   onUpdated: () => void;
+  autoOpen?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -123,6 +125,15 @@ function PersonCard({
     setForm(formFromPerson(person));
     setPhotoPath(person.PhotoPath ?? null);
   }, [person]);
+
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    if (autoOpen && !autoOpened.current) {
+      autoOpened.current = true;
+      void toggle();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoOpen]);
 
   async function toggle() {
     const next = !open;
@@ -380,13 +391,13 @@ function PersonCard({
             <ul>
               {books?.map((b) => (
                 <li key={b.BookID}>
-                  <Link
-                    href={`/?openBook=${encodeURIComponent(b.BookID)}`}
+                  <BookLink
+                    bookID={b.BookID}
                     className="directory-card__book-link"
                   >
                     {b.Title}
                     {b.Author.trim() ? ` — ${b.Author}` : ""}
-                  </Link>
+                  </BookLink>
                 </li>
               ))}
             </ul>
@@ -397,9 +408,15 @@ function PersonCard({
   );
 }
 
-export function PeoplePanel({ messages }: { messages: Messages }) {
+export function PeoplePanel({
+  messages,
+  initialQuery = "",
+}: {
+  messages: Messages;
+  initialQuery?: string;
+}) {
   const [kind, setKind] = useState<"" | PersonKind>("");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [people, setPeople] = useState<PersonRow[]>([]);
   const [form, setForm] = useState<PersonFormValues>(emptyPersonFormValues);
   const [pendingPhoto, setPendingPhoto] = useState<File | null>(null);
@@ -577,6 +594,11 @@ export function PeoplePanel({ messages }: { messages: Messages }) {
               key={p.PersonID}
               person={p}
               messages={messages}
+              autoOpen={
+                !!initialQuery.trim() &&
+                (people.length === 1 ||
+                  p.Name.trim() === initialQuery.trim())
+              }
               onUpdated={() => void load()}
             />
           ))}

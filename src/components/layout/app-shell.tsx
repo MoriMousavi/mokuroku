@@ -15,6 +15,8 @@ import {
   HandHelping,
   Library,
   List,
+  NotebookPen,
+  Store,
   ListOrdered,
   LogOut,
   Palette,
@@ -29,6 +31,7 @@ import {
 } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { ThemePicker } from "@/components/layout/theme-picker";
+import { GlobalBookSheet } from "@/components/library/global-book-sheet";
 import { BrandLogo } from "@/components/brand/logo";
 import { brand } from "@/lib/brand";
 import type { AppShellLabels } from "@/lib/nav";
@@ -264,6 +267,12 @@ export function AppShell({
       active: pathname === "/reading/stats",
     },
     {
+      href: "/study",
+      label: "دفتر مطالعه",
+      icon: NotebookPen,
+      active: pathname === "/study",
+    },
+    {
       href: "/reading",
       label: labels.readingQueue,
       icon: ListOrdered,
@@ -316,6 +325,12 @@ export function AppShell({
       label: labels.publishers,
       icon: Building2,
       active: pathname === "/publishers",
+    },
+    {
+      href: "/bookstores",
+      label: "کتابفروشی‌ها",
+      icon: Store,
+      active: pathname === "/bookstores",
     },
   ];
 
@@ -537,6 +552,7 @@ export function AppShell({
             {navBody}
           </nav>
           {footer}
+          <GlobalBookSheet />
         </aside>
 
         <main className="app-main">{children}</main>

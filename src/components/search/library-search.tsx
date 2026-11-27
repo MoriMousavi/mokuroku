@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import { EntityThumb } from "@/components/ui/entity-thumb";
 import { cn } from "@/lib/utils";
+import { openBook as openBookSheet } from "@/components/library/book-links";
 
 type SearchHit = {
   BookID: string;
@@ -22,8 +23,10 @@ export function LibrarySearch({
   labels,
   autoFocus = false,
   initialQuery = "",
+  onQueryChange,
 }: {
   initialQuery?: string;
+  onQueryChange?: (query: string) => void;
   activeLibraryID?: string;
   autoFocus?: boolean;
   labels: {
@@ -47,15 +50,14 @@ export function LibrarySearch({
   const visible = trimmed.length > 0 ? results : [];
 
   function openBook(hit: SearchHit) {
-    setQuery(hit.Title);
     setOpen(false);
-    // Home (`/`) hosts the default library; other libraries use `/libraries/:id`.
-    const target =
-      activeLibraryID && hit.LibraryID === activeLibraryID
-        ? `/?openBook=${encodeURIComponent(hit.BookID)}`
-        : `/libraries/${encodeURIComponent(hit.LibraryID)}?openBook=${encodeURIComponent(hit.BookID)}`;
-    router.push(target);
+    openBookSheet(hit.BookID);
   }
+  void router;
+
+  useEffect(() => {
+    onQueryChange?.(trimmed);
+  }, [trimmed, onQueryChange]);
 
   useEffect(() => {
     if (autoFocus) inputRef.current?.focus();

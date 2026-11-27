@@ -7,7 +7,12 @@ import { AppShell } from "@/components/layout/app-shell";
 import { PeoplePanel } from "@/components/people/people-panel";
 import { redirect } from "next/navigation";
 
-export default async function PeoplePage() {
+export default async function PeoplePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}) {
+  const { q } = await searchParams;
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
   if (session.user.mustChangePassword) redirect("/set-password");
@@ -35,7 +40,7 @@ export default async function PeoplePage() {
           <p className="library-hero__meta">{messages.personSubtitle}</p>
         ) : null}
       </section>
-      <PeoplePanel messages={messages} />
+      <PeoplePanel messages={messages} initialQuery={q ?? ""} />
     </AppShell>
   );
 }

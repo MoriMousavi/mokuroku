@@ -3,6 +3,7 @@ import { z } from "zod";
 import { auth } from "@/lib/auth";
 import {
   ensureBookstoreByName,
+  listBooksByBookstore,
   listBookstoresForUser,
 } from "@/lib/bookstores";
 
@@ -22,6 +23,10 @@ export async function GET(request: Request) {
 
   try {
     const items = await listBookstoresForUser(session.user.id, query);
+    if (url.searchParams.get("withBooks") === "1") {
+      const booksByStore = await listBooksByBookstore(session.user.id);
+      return NextResponse.json({ ok: true, bookstores: items, booksByStore });
+    }
     return NextResponse.json({ ok: true, bookstores: items });
   } catch (err) {
     console.error(err);

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { KeywordManager } from "@/components/search/keyword-manager";
 import { LibrarySearch } from "@/components/search/library-search";
+import { StudyExplorer } from "@/components/study/study-explorer";
 
 export function SearchWorkspace({
   activeLibraryID,
@@ -14,6 +15,7 @@ export function SearchWorkspace({
   labels: React.ComponentProps<typeof LibrarySearch>["labels"];
 }) {
   const [picked, setPicked] = useState(initialQuery);
+  const [live, setLive] = useState(initialQuery);
   return (
     <>
       <section className="tool-panel">
@@ -23,8 +25,10 @@ export function SearchWorkspace({
           autoFocus
           initialQuery={picked}
           labels={labels}
+          onQueryChange={setLive}
         />
       </section>
+      <StudyExplorer compact initialQuery={live} />
       <KeywordManager
         onPick={(k) => {
           setPicked(k);
