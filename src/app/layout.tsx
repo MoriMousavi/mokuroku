@@ -33,7 +33,7 @@ const naskh = Noto_Naskh_Arabic({
 
 export const metadata: Metadata = {
   title: `${brand.APP_NAME} · ${brand.APP_NAME_EN}`,
-  description: brand.APP_TAGLINE_FA,
+  description: brand.APP_NAME,
   applicationName: brand.APP_NAME_EN,
   appleWebApp: {
     capable: true,

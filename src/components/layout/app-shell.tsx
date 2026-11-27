@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import {
+  BarChart3,
   BookMarked,
+  BookOpen,
   BookPlus,
-  Building2,
   ChevronDown,
+  Building2,
   Compass,
   HandHelping,
   Library,
@@ -16,8 +18,10 @@ import {
   ListOrdered,
   LogOut,
   Plus,
+  Repeat2,
   Search,
   Settings,
+  UserCog,
   UserRound,
   Users,
   X,
@@ -80,21 +84,35 @@ function NavLink({
   );
 }
 
-function NavGroup({
+function AccGroup({
   title,
+  icon: Icon,
+  open,
+  onToggle,
   children,
 }: {
   title: string;
+  icon: NavItem["icon"];
+  open: boolean;
+  onToggle: () => void;
   children: React.ReactNode;
 }) {
   return (
-    <div className="app-drawer__group">
-      <p className="app-drawer__section">{title}</p>
-      <ul className="app-drawer__list">{children}</ul>
+    <div className={cn("nav-acc__group", open && "is-open")}>
+      <button
+        type="button"
+        className="nav-acc__head"
+        aria-expanded={open}
+        onClick={onToggle}
+      >
+        <Icon size={18} strokeWidth={1.9} aria-hidden />
+        <span className="nav-acc__title">{title}</span>
+        <ChevronDown size={16} strokeWidth={2} className="nav-acc__chev" aria-hidden />
+      </button>
+      {open ? <ul className="app-drawer__list nav-acc__body">{children}</ul> : null}
     </div>
   );
 }
-
 export function AppShell({
   libraries,
   activeLibraryID,
@@ -107,36 +125,58 @@ export function AppShell({
   children: React.ReactNode;
 }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [libsOpen, setLibsOpen] = useState(false);
   const [counts, setCounts] = useState<NavCounts | null>(null);
   const titleId = useId();
-  const libsId = useId();
   const pathname = usePathname();
   const { data: session } = useSession();
+  const searchParams = useSearchParams();
+  const drawerRef = useRef<HTMLElement | null>(null);
+  const [profileName, setProfileName] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!drawerOpen) setLibsOpen(false);
-  }, [drawerOpen]);
-
-  useEffect(() => {
-    if (!libsOpen) return;
-    const onDoc = (e: PointerEvent) => {
-      const target = e.target as Element | null;
-      if (!target?.closest(".app-drawer__libs")) setLibsOpen(false);
+    let cancelled = false;
+    void fetch("/api/me/profile")
+      .then(async (res) => {
+        const data = (await res.json()) as { profile?: { DisplayName?: string } };
+        if (!cancelled && res.ok && data.profile?.DisplayName) {
+          setProfileName(data.profile.DisplayName);
+        }
+      })
+      .catch(() => {});
+    const onUpdated = (e: Event) => {
+      const name = (e as CustomEvent<string>).detail;
+      if (typeof name === "string" && name) setProfileName(name);
     };
-    document.addEventListener("pointerdown", onDoc);
-    return () => document.removeEventListener("pointerdown", onDoc);
-  }, [libsOpen]);
+    window.addEventListener("mokuroku:profile-updated", onUpdated);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("mokuroku:profile-updated", onUpdated);
+    };
+  }, []);
+
+  const shownName =
+    profileName ||
+    session?.user?.name?.trim() ||
+    session?.user?.email?.trim() ||
+    "";
 
   useEffect(() => {
     if (!drawerOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setDrawerOpen(false);
     };
+    const onPointerDown = (e: PointerEvent) => {
+      const drawer = drawerRef.current;
+      if (drawer && e.target instanceof Node && !drawer.contains(e.target)) {
+        setDrawerOpen(false);
+      }
+    };
     window.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointerDown);
     document.body.style.overflow = "hidden";
     return () => {
       window.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointerDown);
       document.body.style.overflow = "";
     };
   }, [drawerOpen]);
@@ -175,16 +215,32 @@ export function AppShell({
     [libraries],
   );
 
-  const collectionHref = activeLibrary?.IsDefault
-    ? "/"
-    : activeLibrary
-      ? `/libraries/${activeLibrary.LibraryID}`
-      : "/";
-
   const onLibraryHome =
     pathname === "/" || pathname.startsWith("/libraries/");
 
+  const view = searchParams.get("view");
+
   const libraryItems: NavItem[] = [
+    ...(defaultLibrary ? [defaultLibrary] : []),
+    ...libraries.filter((l) => l.LibraryID !== defaultLibrary?.LibraryID),
+  ].map((lib) => {
+    const isActiveLib = lib.LibraryID === activeLibrary?.LibraryID;
+    return {
+      href: lib.IsDefault ? "/" : `/libraries/${lib.LibraryID}`,
+      label: lib.Name,
+      icon: Library,
+      active: onLibraryHome && isActiveLib,
+      count: isActiveLib ? counts?.books : undefined,
+    };
+  });
+
+  const myBooksItems: NavItem[] = [
+    {
+      href: "/lists",
+      label: "فهرست‌ها",
+      icon: List,
+      active: pathname === "/lists" && view !== "books",
+    },
     {
       href: "/books/new",
       label: labels.addBook,
@@ -197,46 +253,33 @@ export function AppShell({
       icon: Search,
       active: pathname === "/search",
     },
-    {
-      href: "/explore",
-      label: labels.explore,
-      icon: Compass,
-      active: pathname === "/explore" || pathname.startsWith("/explore/"),
-    },
-    {
-      href: collectionHref,
-      label: labels.collection,
-      icon: Library,
-      active: onLibraryHome,
-      count: counts?.books,
-    },
-    {
-      href: "/lists",
-      label: labels.lists,
-      icon: List,
-      active: pathname === "/lists",
-    },
-    {
-      href: "/people",
-      label: labels.people,
-      icon: UserRound,
-      active: pathname === "/people",
-    },
-    {
-      href: "/publishers",
-      label: labels.publishers,
-      icon: Building2,
-      active: pathname === "/publishers",
-    },
   ];
 
   const readingItems: NavItem[] = [
+    {
+      href: "/reading/stats",
+      label: labels.readingStats,
+      icon: BarChart3,
+      active: pathname === "/reading/stats",
+    },
     {
       href: "/reading",
       label: labels.readingQueue,
       icon: ListOrdered,
       active: pathname === "/reading",
       count: counts?.readingQueue,
+    },
+    {
+      href: "/explore",
+      label: "تبادل کتاب",
+      icon: Repeat2,
+      active: pathname === "/explore" || pathname.startsWith("/explore/"),
+    },
+    {
+      href: "/search",
+      label: "کاوش",
+      icon: Compass,
+      active: false,
     },
     {
       href: "/lending/out",
@@ -254,7 +297,28 @@ export function AppShell({
     },
   ];
 
-  const manageItems: NavItem[] = [
+  const catalogItems: NavItem[] = [
+    {
+      href: "/lists?view=books",
+      label: "فهرست کتاب‌ها",
+      icon: BookOpen,
+      active: pathname === "/lists" && view === "books",
+    },
+    {
+      href: "/people",
+      label: labels.people,
+      icon: UserRound,
+      active: pathname === "/people",
+    },
+    {
+      href: "/publishers",
+      label: labels.publishers,
+      icon: Building2,
+      active: pathname === "/publishers",
+    },
+  ];
+
+  const settingsItems: NavItem[] = [
     {
       href: "/users",
       label: labels.users,
@@ -262,150 +326,116 @@ export function AppShell({
       active: pathname === "/users",
     },
     {
+      href: "/settings/profile",
+      label: "مشخصات کاربر",
+      icon: UserCog,
+      active: pathname === "/settings/profile",
+    },
+    {
       href: "/settings",
-      label: labels.settings,
+      label: "تنظیمات کتابخانه",
       icon: Settings,
       active: pathname === "/settings",
     },
   ];
 
-  const librarySwitcher = (
-    <div className="app-drawer__libs">
-      <p className="app-drawer__section">{labels.myLibraries}</p>
-      <div
-        className={cn(
-          "app-drawer__lib-trigger app-drawer__lib-trigger--split",
-          libsOpen && "is-open",
-        )}
-      >
-        <Link
-          href="/"
-          className="app-drawer__lib-trigger-main"
-          onClick={() => {
-            setLibsOpen(false);
-            closeDrawer();
-          }}
-        >
-          <Library size={16} strokeWidth={1.85} aria-hidden />
-          <span className="app-drawer__lib-name">
-            {defaultLibrary?.Name ?? labels.libraries}
-          </span>
-          <span className="app-drawer__badge">{labels.defaultBadge}</span>
-        </Link>
-        <button
-          type="button"
-          className="app-drawer__lib-toggle"
-          aria-expanded={libsOpen}
-          aria-controls={libsId}
-          aria-label={labels.myLibraries}
-          onClick={() => setLibsOpen((v) => !v)}
-        >
-          <ChevronDown
-            size={16}
-            strokeWidth={2}
-            className={cn("app-drawer__chevron", libsOpen && "is-open")}
-            aria-hidden
-          />
-        </button>
-      </div>
+  const hasActive = (items: NavItem[]) => items.some((i) => i.active);
+  const activeGroup: string | null =
+    hasActive(libraryItems) || pathname === "/libraries/new"
+      ? "libraries"
+      : hasActive(myBooksItems)
+        ? "books"
+        : hasActive(readingItems)
+          ? "reading"
+          : hasActive(catalogItems)
+            ? "catalog"
+            : hasActive(settingsItems)
+              ? "settings"
+              : null;
 
-      <div
-        id={libsId}
-        className={cn("app-drawer__lib-panel", libsOpen && "is-open")}
-        aria-hidden={!libsOpen}
+  const [openGroup, setOpenGroup] = useState<string | null>(activeGroup);
+  useEffect(() => {
+    setOpenGroup(activeGroup);
+  }, [activeGroup]);
+
+  const renderItems = (items: NavItem[]) =>
+    items.map((item) => (
+      <li key={`${item.href}-${item.label}`}>
+        <NavLink item={item} onNavigate={closeDrawer} />
+      </li>
+    ));
+
+  const navBody = (
+    <div className="nav-acc">
+      <AccGroup
+        title="کتابخانه من"
+        icon={Library}
+        open={openGroup === "libraries"}
+        onToggle={() => setOpenGroup((g) => (g === "libraries" ? null : "libraries"))}
       >
-        <ul className="app-drawer__list app-drawer__list--libs">
-          {libraries.map((lib) => {
-            const href = lib.IsDefault ? "/" : `/libraries/${lib.LibraryID}`;
-            const active = lib.LibraryID === activeLibraryID;
-            return (
-              <li key={lib.LibraryID}>
-                <Link
-                  href={href}
-                  className={cn(
-                    "app-drawer__link app-drawer__link--lib",
-                    active && "is-active",
-                  )}
-                  aria-current={active ? "page" : undefined}
-                  onClick={() => {
-                    setLibsOpen(false);
-                    closeDrawer();
-                  }}
-                >
-                  <span className="app-drawer__lib-name">{lib.Name}</span>
-                  {lib.IsDefault ? (
-                    <span className="app-drawer__badge">
-                      {labels.defaultBadge}
-                    </span>
-                  ) : null}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-        <Link
-          href="/libraries/new"
-          className="app-drawer__add"
-          onClick={() => {
-            setLibsOpen(false);
-            closeDrawer();
-          }}
-        >
-          <Plus size={15} strokeWidth={2} aria-hidden />
-          <span>{labels.addLibrary}</span>
-        </Link>
-      </div>
+        {renderItems(libraryItems)}
+        <li>
+          <Link
+            href="/libraries/new"
+            className="app-drawer__add"
+            onClick={closeDrawer}
+          >
+            <Plus size={15} strokeWidth={2} aria-hidden />
+            <span>{labels.addLibrary}</span>
+          </Link>
+        </li>
+      </AccGroup>
+
+      <AccGroup
+        title="کتاب‌های من"
+        icon={BookOpen}
+        open={openGroup === "books"}
+        onToggle={() => setOpenGroup((g) => (g === "books" ? null : "books"))}
+      >
+        {renderItems(myBooksItems)}
+      </AccGroup>
+
+      <AccGroup
+        title="مطالعه و امانت"
+        icon={BookMarked}
+        open={openGroup === "reading"}
+        onToggle={() => setOpenGroup((g) => (g === "reading" ? null : "reading"))}
+      >
+        {renderItems(readingItems)}
+      </AccGroup>
+
+      <AccGroup
+        title="فهرست‌ها"
+        icon={List}
+        open={openGroup === "catalog"}
+        onToggle={() => setOpenGroup((g) => (g === "catalog" ? null : "catalog"))}
+      >
+        {renderItems(catalogItems)}
+      </AccGroup>
+
+      <AccGroup
+        title="تنظیمات"
+        icon={Settings}
+        open={openGroup === "settings"}
+        onToggle={() => setOpenGroup((g) => (g === "settings" ? null : "settings"))}
+      >
+        {renderItems(settingsItems)}
+        <li>
+          <ThemePicker label="انتخاب رنگ" className="app-drawer__theme" />
+        </li>
+      </AccGroup>
     </div>
   );
 
-  const navBody = (
-    <>
-      {librarySwitcher}
-
-      <NavGroup title={labels.sectionLibrary}>
-        {libraryItems.map((item) => (
-          <li key={`${item.href}-${item.label}`}>
-            <NavLink item={item} onNavigate={closeDrawer} />
-          </li>
-        ))}
-      </NavGroup>
-
-      <NavGroup title={labels.sectionReading}>
-        {readingItems.map((item) => (
-          <li key={item.href}>
-            <NavLink item={item} onNavigate={closeDrawer} />
-          </li>
-        ))}
-      </NavGroup>
-
-      <NavGroup title={labels.sectionManage}>
-        {manageItems.map((item) => (
-          <li key={item.href}>
-            <NavLink item={item} onNavigate={closeDrawer} />
-          </li>
-        ))}
-      </NavGroup>
-    </>
-  );
-
-  const userName = session?.user?.name?.trim() || "";
-  const userEmail = session?.user?.email?.trim() || "";
-
   const footer = (
     <div className="app-drawer__foot">
-      {userName || userEmail ? (
+      {shownName ? (
         <div className="app-drawer__user">
-          {userName ? (
-            <p className="app-drawer__user-name">{userName}</p>
-          ) : null}
-          {userEmail ? (
-            <p className="app-drawer__user-email" dir="ltr">
-              {userEmail}
-            </p>
-          ) : null}
+          <p className="app-drawer__user-name" dir="auto">
+            {shownName}
+          </p>
         </div>
       ) : null}
-      <ThemePicker label={labels.theme} className="app-drawer__theme" />
       <button
         type="button"
         className="app-drawer__logout"
@@ -416,7 +446,6 @@ export function AppShell({
       </button>
     </div>
   );
-
   return (
     <div className="app-shell">
       <div className="auth-orb auth-orb--navy" aria-hidden />
@@ -456,6 +485,11 @@ export function AppShell({
           </Link>
 
           <span className="app-topbar__spacer" aria-hidden />
+          {shownName ? (
+            <Link href="/settings/profile" className="app-topbar__user" dir="auto">
+              {shownName}
+            </Link>
+          ) : null}
         </header>
 
         <div
@@ -465,6 +499,7 @@ export function AppShell({
         />
 
         <aside
+          ref={drawerRef}
           id="app-drawer"
           className={cn("app-drawer", drawerOpen && "is-open")}
           role="dialog"

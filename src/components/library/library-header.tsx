@@ -469,7 +469,7 @@ export function LibraryHeader({
                   )
                 }
               >
-                {SHELF_SCHEME_KINDS.map((kind) => (
+                {SHELF_SCHEME_KINDS.filter((k) => !k.endsWith("_auto")).map((kind) => (
                   <option key={kind} value={kind}>
                     {schemeKindLabel(kind, messages)}
                   </option>

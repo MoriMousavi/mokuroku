@@ -4,6 +4,8 @@ import { ensureDefaultLibrary, listOwnerLibraries } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
 import { AppShell } from "@/components/layout/app-shell";
 import { LendingPanel } from "@/components/lending/lending-panel";
+import { ManualLoansPanel } from "@/components/lending/manual-loans-panel";
+import { listOwnerBooksBrief } from "@/lib/manual-loans";
 import { redirect } from "next/navigation";
 
 export default async function LentOutPage() {
@@ -18,6 +20,7 @@ export default async function LentOutPage() {
   const messages = t("fa");
   const defaultLibrary = await ensureDefaultLibrary(session.user.id);
   const libraries = await listOwnerLibraries(session.user.id);
+  const ownerBooks = await listOwnerBooksBrief(session.user.id);
 
   return (
     <AppShell
@@ -34,6 +37,7 @@ export default async function LentOutPage() {
         <h1 className="library-hero__title">{messages.navLent}</h1>
         <p className="library-hero__meta">{messages.lendingOutSubtitle}</p>
       </section>
+      <ManualLoansPanel books={ownerBooks} />
       <LendingPanel direction="out" messages={messages} />
     </AppShell>
   );

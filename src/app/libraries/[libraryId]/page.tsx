@@ -12,6 +12,7 @@ import {
   listLibrarySchemes,
   listSchemeShelves,
 } from "@/lib/schemes";
+import { syncAutoSchemes } from "@/lib/auto-schemes";
 import { AppShell } from "@/components/layout/app-shell";
 import { LibraryView } from "@/components/library/library-view";
 import { notFound, redirect } from "next/navigation";
@@ -62,6 +63,9 @@ export default async function LibraryPage({ params }: PageProps) {
     defaultScheme.ShelfSchemeID,
   );
 
+  await syncAutoSchemes(library.LibraryID, session.user.id);
+  const allSchemes = await listLibrarySchemes(library.LibraryID);
+
   const shelfRows = await listSchemeShelves(defaultScheme.ShelfSchemeID);
   const counts = await countBooksByShelfIDs(shelfRows.map((s) => s.ShelfID));
   const books = await listShelfBooksForLibrary(library.LibraryID);
@@ -83,7 +87,7 @@ export default async function LibraryPage({ params }: PageProps) {
         name={library.Name}
         accessLevel={library.AccessLevel}
         isDefault={!!library.IsDefault}
-        schemes={(schemes.length ? schemes : [defaultScheme]).map((s) => ({
+        schemes={(allSchemes.length ? allSchemes : [defaultScheme]).map((s) => ({
           ShelfSchemeID: s.ShelfSchemeID,
           Name: s.Name,
           SchemeKind: s.SchemeKind,

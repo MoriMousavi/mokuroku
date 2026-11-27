@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
-import { createBookList, listBookLists } from "@/lib/lists";
+import { createBookList, listBookLists, reorderBookLists } from "@/lib/lists";
 
 const createSchema = z.object({
   libraryID: z.string().uuid(),
@@ -70,5 +70,34 @@ export async function POST(request: Request) {
     }
     console.error(err);
     return NextResponse.json({ error: "create_failed" }, { status: 500 });
+  }
+}
+const reorderSchema = z.object({
+  libraryID: z.string().uuid(),
+  order: z.array(z.string().uuid()).max(500),
+});
+
+export async function PATCH(request: Request) {
+  const session = await auth();
+  if (!session?.user?.id || session.user.mustChangePassword) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+  const parsed = reorderSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: "invalid_body" }, { status: 400 });
+  }
+  try {
+    await reorderBookLists({
+      ownerUserID: session.user.id,
+      libraryID: parsed.data.libraryID,
+      order: parsed.data.order,
+    });
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    if (err instanceof Error && err.message === "not_found") {
+      return NextResponse.json({ error: "not_found" }, { status: 404 });
+    }
+    console.error(err);
+    return NextResponse.json({ error: "reorder_failed" }, { status: 500 });
   }
 }

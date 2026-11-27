@@ -6,7 +6,7 @@ export function AuthShell({
   subtitle,
   children,
 }: {
-  title: string;
+  title?: string;
   subtitle?: string;
   children: React.ReactNode;
   hint?: string;
@@ -20,13 +20,10 @@ export function AuthShell({
       <header className="auth-brand">
         <BrandLogo size={112} priority className="mx-auto auth-brand__hero" />
         <h1 className="auth-brand__name">{brand.APP_NAME}</h1>
-        <p className="auth-brand__en" dir="ltr">
-          {brand.APP_NAME_EN}
-        </p>
       </header>
 
       <section className="auth-panel">
-        <h2 className="auth-panel__title">{title}</h2>
+        {title ? <h2 className="auth-panel__title">{title}</h2> : null}
         {subtitle ? <p className="auth-panel__sub">{subtitle}</p> : null}
         {children}
       </section>

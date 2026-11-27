@@ -22,7 +22,7 @@ export async function listBookLists(
     .where(
       and(eq(bookLists.LibraryID, libraryID), eq(bookLists.IsActive, true)),
     )
-    .orderBy(asc(bookLists.CreatedDateTime));
+    .orderBy(asc(bookLists.SortOrder), asc(bookLists.CreatedDateTime));
 }
 
 export async function createBookList(params: {
@@ -36,11 +36,18 @@ export async function createBookList(params: {
   const name = params.name.trim();
   if (!name) throw new Error("name_required");
   const now = new Date().toISOString();
+  const nextSort =
+    (await db
+      .select({ max: max(bookLists.SortOrder) })
+      .from(bookLists)
+      .where(eq(bookLists.LibraryID, params.libraryID))
+      .then((rows) => Number(rows[0]?.max ?? -1))) + 1;
   const row: BookList = {
     BookListID: randomUUID(),
     LibraryID: params.libraryID,
     Name: name,
     ListKind: params.listKind?.trim() || "custom",
+    SortOrder: nextSort,
     IsActive: true,
     CreatedBy: params.ownerUserID,
     CreatedDateTime: now,
@@ -148,4 +155,29 @@ export async function listItemsInList(params: {
       ),
     )
     .orderBy(asc(bookListItems.SortOrder), asc(books.Title));
+}
+
+export async function reorderBookLists(params: {
+  ownerUserID: string;
+  libraryID: string;
+  order: string[];
+}) {
+  const lib = await getOwnedLibrary(params.ownerUserID, params.libraryID);
+  if (!lib) throw new Error("not_found");
+  const now = new Date().toISOString();
+  for (let i = 0; i < params.order.length; i++) {
+    await db
+      .update(bookLists)
+      .set({
+        SortOrder: i,
+        ModifiedBy: params.ownerUserID,
+        ModifiedDateTime: now,
+      })
+      .where(
+        and(
+          eq(bookLists.BookListID, params.order[i]!),
+          eq(bookLists.LibraryID, params.libraryID),
+        ),
+      );
+  }
 }

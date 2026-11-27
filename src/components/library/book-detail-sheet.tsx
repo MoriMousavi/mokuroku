@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -559,12 +560,14 @@ export function BookDetailSheet({
   const dirtyRef = useRef(false);
   dirtyRef.current = isDirty;
 
+  const [confirmClose, setConfirmClose] = useState(false);
   const requestClose = useCallback(() => {
-    if (dirtyRef.current && !window.confirm(messages.bookDiscardConfirm)) {
+    if (dirtyRef.current) {
+      setConfirmClose(true);
       return;
     }
     onClose();
-  }, [onClose, messages.bookDiscardConfirm]);
+  }, [onClose]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -733,7 +736,11 @@ export function BookDetailSheet({
   void activeSchemeID;
   void initialShelves;
 
-  return (
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  if (!mounted) return null;
+
+  return createPortal(
     <div className="book-sheet" role="presentation">
       <button
         type="button"
@@ -751,13 +758,32 @@ export function BookDetailSheet({
           <p className="book-sheet__kicker">{messages.bookDetailTitle}</p>
           <button
             type="button"
-            className="scheme-icon-btn"
+            className="book-sheet__close"
             aria-label={messages.bookDetailClose}
             onClick={requestClose}
           >
-            <X size={18} strokeWidth={2} />
+            <X size={20} strokeWidth={2.4} />
+            <span>{messages.bookDetailClose}</span>
           </button>
         </header>
+        {confirmClose ? (
+          <div className="book-sheet__confirm" role="alertdialog">
+            <p>{messages.bookDiscardConfirm}</p>
+            <div className="book-sheet__confirm-actions">
+              <Button type="button" size="sm" onClick={onClose}>
+                {messages.bookDetailClose}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setConfirmClose(false)}
+              >
+                {messages.bookEditBack}
+              </Button>
+            </div>
+          </div>
+        ) : null}
 
         {loading ? (
           <p className="book-sheet__status">{messages.bookDetailLoading}</p>
@@ -1223,10 +1249,14 @@ export function BookDetailSheet({
                   {messages.bookEditAction}
                 </Button>
               )}
+              <Button type="button" variant="ghost" onClick={requestClose}>
+                {messages.bookDetailClose}
+              </Button>
             </div>
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

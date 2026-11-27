@@ -11,7 +11,10 @@ export function schemeKindLabel(
     case "subject_genre":
       return messages.kindSubjectGenre;
     case "author":
+    case "author_auto":
       return messages.kindAuthor;
+    case "publisher_auto":
+      return messages.kindPublisher;
     case "book_group_type":
       return messages.kindBookGroupType;
     case "color_appearance":

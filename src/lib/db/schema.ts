@@ -18,6 +18,8 @@ export const users = sqliteTable("Users", {
   ReputationScore: integer("ReputationScore").notNull().default(100),
   Role: text("Role").notNull().default("user"),
   ThemeKey: text("ThemeKey").notNull().default("library"),
+  FullName: text("FullName").notNull().default(""),
+  MobileNumber: text("MobileNumber").notNull().default(""),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
   ModifiedBy: text("ModifiedBy").notNull(),
@@ -45,6 +47,8 @@ export const SHELF_SCHEME_KINDS = [
   "publication_date",
   "subject_genre",
   "author",
+  "author_auto",
+  "publisher_auto",
   "book_group_type",
   "color_appearance",
   "custom",
@@ -455,6 +459,7 @@ export const bookLists = sqliteTable("BookLists", {
     .references(() => libraries.LibraryID),
   Name: text("Name").notNull(),
   ListKind: text("ListKind").notNull().default("custom"),
+  SortOrder: integer("SortOrder").notNull().default(0),
   IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
@@ -531,3 +536,21 @@ export type LendingRequest = typeof lendingRequests.$inferSelect;
 
 export const LIBRARY_ACCESS_LEVELS = ["private", "restricted", "public"] as const;
 export type LibraryAccessLevel = (typeof LIBRARY_ACCESS_LEVELS)[number];
+
+export const manualLoans = sqliteTable("ManualLoans", {
+  ManualLoanID: text("ManualLoanID").primaryKey(),
+  OwnerUserID: text("OwnerUserID").notNull(),
+  BookID: text("BookID").notNull(),
+  BorrowerName: text("BorrowerName").notNull(),
+  BorrowerContact: text("BorrowerContact").notNull().default(""),
+  Note: text("Note").notNull().default(""),
+  LentAt: text("LentAt").notNull(),
+  DueAt: text("DueAt"),
+  ReturnedAt: text("ReturnedAt"),
+  IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+export type ManualLoan = typeof manualLoans.$inferSelect;

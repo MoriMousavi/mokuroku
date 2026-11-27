@@ -417,7 +417,10 @@ sqlite.exec(`
     ModifiedBy TEXT NOT NULL,
     ModifiedDateTime TEXT NOT NULL
   );
-  CREATE UNIQUE INDEX IF NOT EXISTS idx_bookplacements_book_library
+  DROP INDEX IF EXISTS idx_bookplacements_book_library;
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_bookplacements_book_shelf
+    ON BookPlacements(BookID, ShelfID) WHERE ShelfID IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS idx_bookplacements_book_library
     ON BookPlacements(BookID, LibraryID);
   CREATE INDEX IF NOT EXISTS idx_bookplacements_library_shelf
     ON BookPlacements(LibraryID, ShelfID);
@@ -533,6 +536,8 @@ const userAlters = [
   `ALTER TABLE Users ADD COLUMN ReputationScore INTEGER NOT NULL DEFAULT 100`,
   `ALTER TABLE Users ADD COLUMN Role TEXT NOT NULL DEFAULT 'user'`,
   `ALTER TABLE Users ADD COLUMN ThemeKey TEXT NOT NULL DEFAULT 'library'`,
+  `ALTER TABLE Users ADD COLUMN FullName TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE Users ADD COLUMN MobileNumber TEXT NOT NULL DEFAULT ''`,
 ];
 for (const stmt of userAlters) {
   try {
@@ -646,6 +651,31 @@ sqlite.exec(`
   CREATE INDEX IF NOT EXISTS idx_lending_borrower ON LendingRequests(BorrowerUserID, Status);
   CREATE INDEX IF NOT EXISTS idx_lending_book ON LendingRequests(BookID);
 `);
+sqlite.exec(`
+  CREATE TABLE IF NOT EXISTS ManualLoans (
+    ManualLoanID TEXT PRIMARY KEY NOT NULL,
+    OwnerUserID TEXT NOT NULL,
+    BookID TEXT NOT NULL,
+    BorrowerName TEXT NOT NULL,
+    BorrowerContact TEXT NOT NULL DEFAULT '',
+    Note TEXT NOT NULL DEFAULT '',
+    LentAt TEXT NOT NULL,
+    DueAt TEXT,
+    ReturnedAt TEXT,
+    IsActive INTEGER NOT NULL DEFAULT 1,
+    CreatedBy TEXT NOT NULL,
+    CreatedDateTime TEXT NOT NULL,
+    ModifiedBy TEXT NOT NULL,
+    ModifiedDateTime TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_manual_loans_owner ON ManualLoans(OwnerUserID, ReturnedAt);
+  CREATE INDEX IF NOT EXISTS idx_manual_loans_book ON ManualLoans(BookID);
+`);
+try {
+  sqlite.exec(`ALTER TABLE BookLists ADD COLUMN SortOrder INTEGER NOT NULL DEFAULT 0`);
+} catch {
+  /* column exists */
+}
 try {
   sqlite.exec(
     `CREATE INDEX IF NOT EXISTS idx_books_queue ON Books(LibraryID, QueuePriority)`,
