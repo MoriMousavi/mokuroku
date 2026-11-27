@@ -16,13 +16,26 @@ import {
 import { CoverColorPicker } from "@/components/ui/cover-color-picker";
 import { BookLanguageFields } from "@/components/library/book-language-fields";
 import { JalaliDatePicker } from "@/components/ui/jalali-date-picker";
-import { BOOK_TYPES, READING_STATUSES } from "@/lib/catalogs/book-catalogs";
+import {
+  BINDING_TYPES,
+  BOOK_FORMATS,
+  BOOK_TYPES,
+  GENRES,
+  LEGACY_PHYSICAL_CONDITIONS,
+  PHYSICAL_CONDITIONS,
+  PRIMARY_CATEGORIES,
+  READING_STATUSES,
+  TRIM_SIZES,
+  catalogLabel,
+} from "@/lib/catalogs/book-catalogs";
+import { AuthorLinks, authorHref } from "@/components/library/book-links";
+import { formatMoneyAmount, formatTomanWords, rialsToToman } from "@/lib/money";
 import {
   coverInkClass,
   getCoverColor,
   hashCoverTone,
 } from "@/lib/catalogs/cover-colors";
-import { compareIsoDates } from "@/lib/dates/jalali";
+import { compareIsoDates, formatJalaliDisplay } from "@/lib/dates/jalali";
 import type { Messages } from "@/lib/i18n";
 import { DEFAULT_LANGUAGE_CODE } from "@/lib/languages";
 import type { BookPlacementView } from "@/lib/placements";
@@ -71,6 +84,7 @@ export type BookDetailView = {
   BindingType?: string;
   TrimSize?: string;
   PageCount?: number | null;
+  DurationMinutes?: number | null;
   AcquiredDate?: string;
   PurchasePriceAmount?: number | null;
   PurchasePriceCurrency?: string;
@@ -152,12 +166,46 @@ type ReadingForm = {
   charactersList: BookCharacter[];
 };
 
-function statusLabel(status: string, messages: Messages) {
-  if (status === "read") return messages.readingStatusRead;
-  if (status === "reading") return messages.readingStatusReading;
-  if (status === "abandoned") return messages.readingStatusAbandoned;
-  if (status === "paused") return messages.readingStatusPaused;
-  return messages.readingStatusUnread;
+function formatDuration(minutes: number | null | undefined): string {
+  if (!minutes || minutes <= 0) return "";
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return [
+    h ? `${h.toLocaleString("fa-IR")} ساعت` : "",
+    m ? `${m.toLocaleString("fa-IR")} دقیقه` : "",
+  ]
+    .filter(Boolean)
+    .join(" و ");
+}
+
+function priceText(rials: number | null | undefined): string {
+  if (rials === null || rials === undefined || rials <= 0) return "";
+  const toman = rialsToToman(rials);
+  return `${formatMoneyAmount(toman, "fa")} تومان (${formatTomanWords(toman)})`;
+}
+
+/** What the reader is actually doing with the book, for the compact header pill. */
+function realStatus(
+  book: BookDetailView,
+  messages: Messages,
+): { text: string; tone: string } {
+  const s = book.ReadingStatus;
+  if (s === "read") {
+    const d = formatJalaliDisplay(book.ReadingFinishedAt);
+    return { text: d ? `${messages.readingStatusRead} · ${d}` : messages.readingStatusRead, tone: "read" };
+  }
+  if (s === "reading") {
+    const p = book.ReadingProgressPercent ?? 0;
+    return {
+      text: p > 0 ? `${messages.readingStatusReading} · ${p.toLocaleString("fa-IR")}٪` : messages.readingStatusReading,
+      tone: "reading",
+    };
+  }
+  if (s === "abandoned") return { text: messages.readingStatusAbandoned, tone: "abandoned" };
+  if (s === "paused") return { text: messages.readingStatusPaused, tone: "paused" };
+  if (book.QueuePriority !== null) return { text: messages.studyStatusQueued, tone: "queued" };
+  if (book.PurchaseQueuePriority !== null) return { text: "در صف خرید", tone: "queued" };
+  return { text: messages.readingStatusUnread, tone: "unread" };
 }
 
 function coverFallbackClass(book: BookDetailView) {
@@ -230,23 +278,106 @@ function BookViewSummary({
   book: BookDetailView;
   messages: Messages;
 }) {
+  const [showAll, setShowAll] = useState(false);
   const rating = normalizeRating(book.UserRating);
-  const rows: Array<{ label: string; value: string }> = [];
-  const push = (label: string, value: string | number | null | undefined) => {
-    const text = value === null || value === undefined ? "" : String(value).trim();
-    if (text) rows.push({ label, value: text });
+  type Row = { label: string; value: React.ReactNode; key: string };
+  const make = () => {
+    const list: Row[] = [];
+    const push = (
+      label: string,
+      value: string | number | null | undefined,
+      node?: React.ReactNode,
+    ) => {
+      const text =
+        value === null || value === undefined ? "" : String(value).trim();
+      if (text) list.push({ label, value: node ?? text, key: label });
+    };
+    return { list, push };
   };
-  push(messages.bookPublisher, book.Publisher);
-  push(messages.bookTranslator, book.Translator);
-  push(messages.bookYear, book.PublishYear);
-  push(messages.bookPageCount, book.PageCount);
-  push(messages.bookIsbn, book.ISBN);
+
+  const main = make();
+  main.push(messages.bookPublisher, book.Publisher);
+  main.push(
+    messages.bookTranslator,
+    book.Translator,
+    <AuthorLinks names={book.Translator} />,
+  );
+  main.push(messages.bookYear, book.PublishYear);
+  if (book.BookFormat === "audiobook") {
+    main.push("مدت زمان اثر", formatDuration(book.DurationMinutes));
+  } else {
+    main.push(
+      messages.bookPageCount,
+      book.PageCount ? book.PageCount.toLocaleString("fa-IR") : "",
+    );
+  }
+  main.push(
+    messages.bookPrimaryCategory,
+    book.PrimaryCategory
+      ? catalogLabel(PRIMARY_CATEGORIES, book.PrimaryCategory)
+      : "",
+  );
   if (rating !== null) {
-    push(
+    main.push(
       messages.bookUserRating,
       `${rating.toLocaleString("fa-IR")} ${messages.bookViewRatingValue}`,
     );
   }
+
+  const extra = make();
+  extra.push(messages.bookTitleEn, book.TitleEn);
+  extra.push(messages.bookTitleOriginal, book.TitleOriginal);
+  extra.push(messages.bookIsbn, book.ISBN);
+  extra.push(messages.bookTopics, (book.Topics ?? []).join("، "));
+  extra.push(messages.bookKeywords, (book.Keywords ?? []).join("، "));
+  extra.push(
+    messages.bookGenres,
+    (book.Genres ?? []).map((g) => catalogLabel(GENRES, g)).join("، "),
+  );
+  extra.push(messages.bookPrintRun, book.PrintRun);
+  extra.push(messages.bookEditionNumber, book.EditionNumber);
+  extra.push(messages.bookEdition, book.EditionNote);
+  if (book.VolumeNumber || book.TotalVolumes) {
+    extra.push(
+      "جلد",
+      [book.VolumeNumber, book.TotalVolumes].filter(Boolean).join(" از "),
+    );
+  }
+  extra.push(
+    messages.bookFormat,
+    book.BookFormat ? catalogLabel(BOOK_FORMATS, book.BookFormat) : "",
+  );
+  if (book.BookFormat !== "ebook" && book.BookFormat !== "audiobook") {
+    extra.push(
+      messages.bookBinding,
+      book.BindingType ? catalogLabel(BINDING_TYPES, book.BindingType) : "",
+    );
+    extra.push(
+      messages.bookTrimSize,
+      book.TrimSize ? catalogLabel(TRIM_SIZES, book.TrimSize) : "",
+    );
+  }
+  extra.push(messages.bookCoverPrice, priceText(book.CoverPriceAmount));
+  extra.push(
+    book.IsGift ? messages.bookAcquisitionGift : messages.bookPurchasePrice,
+    book.IsGift ? book.GiftFrom || "✓" : priceText(book.PurchasePriceAmount),
+  );
+  extra.push(messages.bookAcquiredDate, formatJalaliDisplay(book.AcquiredDate));
+  extra.push(messages.bookBookstore, book.Bookstore);
+  extra.push(messages.bookStorageLocation, book.StorageLocation);
+  extra.push(
+    messages.bookPhysicalCondition,
+    book.PhysicalCondition
+      ? catalogLabel(
+          [...PHYSICAL_CONDITIONS, ...LEGACY_PHYSICAL_CONDITIONS],
+          book.PhysicalCondition,
+        )
+      : "",
+  );
+  extra.push(messages.bookReadingStartedAt, formatJalaliDisplay(book.ReadingStartedAt));
+  extra.push(messages.bookReadingFinishedAt, formatJalaliDisplay(book.ReadingFinishedAt));
+  extra.push(messages.bookLookupSource, book.EnrichmentSource);
+
   const notes: Array<{ label: string; value: string }> = [];
   if (book.Description?.trim()) {
     notes.push({ label: messages.bookDescription, value: book.Description });
@@ -255,24 +386,38 @@ function BookViewSummary({
     notes.push({ label: messages.bookPersonalNote, value: book.PersonalNote });
   }
 
+  const renderFacts = (rows: Row[]) => (
+    <dl className="book-sheet__view-facts">
+      {rows.map((row) => (
+        <div key={row.key} className="book-sheet__view-fact">
+          <dt>{row.label}</dt>
+          <dd>{row.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+
   return (
     <div className="book-sheet__view">
-      {rows.length > 0 ? (
-        <dl className="book-sheet__view-facts">
-          {rows.map((row) => (
-            <div key={row.label} className="book-sheet__view-fact">
-              <dt>{row.label}</dt>
-              <dd>{row.value}</dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
-      {notes.map((note) => (
+      {main.list.length > 0 ? renderFacts(main.list) : null}
+      {notes.slice(0, showAll ? notes.length : 1).map((note) => (
         <section key={note.label} className="book-sheet__view-note">
           <h3>{note.label}</h3>
           <p>{note.value}</p>
         </section>
       ))}
+      {showAll && extra.list.length > 0 ? renderFacts(extra.list) : null}
+      {extra.list.length > 0 || notes.length > 1 ? (
+        <button
+          type="button"
+          className="book-sheet__more"
+          aria-expanded={showAll}
+          onClick={() => setShowAll((v) => !v)}
+        >
+          {showAll ? "بستن جزئیات" : "جزئیات"}
+          {showAll ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -642,7 +787,7 @@ export function BookDetailSheet({
         return;
       }
       applyBook(data.book);
-      onClose();
+      setEditing(false);
     } catch {
       setBibError(messages.bookEditError);
     } finally {
@@ -673,7 +818,7 @@ export function BookDetailSheet({
         return;
       }
       applyBook(data.book);
-      onClose();
+      setEditing(false);
     } catch {
       setReadingError(messages.bookEditError);
     } finally {
@@ -850,14 +995,26 @@ export function BookDetailSheet({
                 <p className="book-sheet__inline-error">{coverError}</p>
               ) : null}
               <div className="book-sheet__hero-text">
-                <h2 id={titleId} className="book-sheet__title">
-                  {book.Title}
-                </h2>
+                <div className="book-sheet__title-row">
+                  <h2 id={titleId} className="book-sheet__title">
+                    {book.Title}
+                  </h2>
+                  {(() => {
+                    const st = realStatus(book, messages);
+                    return (
+                      <span className={cn("book-sheet__pill", `is-${st.tone}`)}>
+                        {st.text}
+                      </span>
+                    );
+                  })()}
+                </div>
                 {book.Author &&
                 !(book.People ?? []).some(
                   (p) => p.Role === "author" || p.Role === "poet",
                 ) ? (
-                  <p className="book-sheet__author">{book.Author}</p>
+                  <p className="book-sheet__author">
+                    <AuthorLinks names={book.Author} />
+                  </p>
                 ) : null}
                 {(book.People && book.People.length > 0) ||
                 book.PublisherInfo ||
@@ -875,7 +1032,10 @@ export function BookDetailSheet({
                             : messages.bookAuthor;
                       return (
                         <li key={`${person.PersonID}:${person.Role}`}>
-                          <a href="/people" className="book-sheet__credit-link">
+                          <a
+                            href={authorHref(person.Name)}
+                            className="book-sheet__credit-link"
+                          >
                             <span
                               className={cn(
                                 "book-sheet__credit-avatar",
@@ -962,12 +1122,12 @@ export function BookDetailSheet({
                     ) : null}
                   </ul>
                 ) : null}
-                <p className="book-sheet__status-pill">
-                  {statusLabel(book.ReadingStatus, messages)}
-                </p>
-                <p className="book-sheet__shelf-summary">
-                  {messages.bookShelf}: {currentShelfSummary}
-                </p>
+                {currentShelfSummary &&
+                currentShelfSummary !== messages.bookShelfNone ? (
+                  <p className="book-sheet__shelf-summary">
+                    {messages.bookShelf}: {currentShelfSummary}
+                  </p>
+                ) : null}
               </div>
             </div>
 
@@ -1162,14 +1322,7 @@ export function BookDetailSheet({
                   {bibError ? (
                     <p className="book-sheet__inline-error">{bibError}</p>
                   ) : null}
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={savingBib}
-                    onClick={() => void saveBib()}
-                  >
-                    {savingBib ? messages.bookSaving : messages.bookEditSave}
-                  </Button>
+
                 </div>
               ) : null}
             </div>
@@ -1236,13 +1389,28 @@ export function BookDetailSheet({
 
             <div className="book-sheet__footer">
               {editing ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => setEditing(false)}
-                >
-                  {messages.bookEditBack}
-                </Button>
+                <>
+                  <Button
+                    type="button"
+                    disabled={savingBib}
+                    onClick={() => void saveBib()}
+                  >
+                    {savingBib ? messages.bookSaving : "ذخیره"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={savingBib}
+                    onClick={() => {
+                      setBibForm(toBibForm(book));
+                      setReadingForm(toReadingForm(book));
+                      setBibError(null);
+                      setEditing(false);
+                    }}
+                  >
+                    انصراف
+                  </Button>
+                </>
               ) : (
                 <Button type="button" onClick={() => setEditing(true)}>
                   {messages.bookEditAction}

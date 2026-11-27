@@ -83,6 +83,16 @@ type SimilarItem = {
 };
 
 type ReadingStatusValue = (typeof READING_STATUSES)[number]["value"];
+type UiStatus = ReadingStatusValue | "queued";
+
+const STATUS_CHIPS: Array<{ value: UiStatus; label: string }> = [
+  { value: "unread", label: "نخوانده" },
+  { value: "queued", label: "در صف مطالعه" },
+  { value: "reading", label: "در حال مطالعه" },
+  { value: "read", label: "خوانده‌شده" },
+  { value: "abandoned", label: "نیمه‌تمام" },
+  { value: "paused", label: "متوقف" },
+];
 
 type FormState = {
   title: string;
@@ -358,7 +368,7 @@ export function AddBookForm({
     publish: false,
     physical: false,
     acquisition: false,
-    reading: false,
+    reading: true,
   });
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [similar, setSimilar] = useState<SimilarItem[]>([]);
@@ -519,7 +529,32 @@ export function AddBookForm({
   const showStartDate =
     form.readingStatus === "reading" ||
     form.readingStatus === "read" ||
+    form.readingStatus === "paused" ||
     form.readingStatus === "abandoned";
+  const uiStatus: UiStatus =
+    form.readingStatus === "unread" && form.addToQueue
+      ? "queued"
+      : form.readingStatus;
+
+  function setUiStatus(next: UiStatus) {
+    if (next === "queued") {
+      setReadingStatus("unread");
+      patch({ addToQueue: true });
+      return;
+    }
+    setReadingStatus(next);
+    const extra: Partial<FormState> = {};
+    if (next === "unread") extra.addToQueue = false;
+    if ((next === "reading" || next === "read") && !form.readingStartedAt) {
+      extra.readingStartedAt = todayIso();
+    }
+    if (next === "read" && !form.readingFinishedAt) {
+      extra.readingFinishedAt = todayIso();
+    }
+    if (Object.keys(extra).length > 0) {
+      setForm((prev) => ({ ...prev, ...extra }));
+    }
+  }
   const showEndDate =
     form.readingStatus === "read" || form.readingStatus === "abandoned";
 
@@ -1829,47 +1864,61 @@ export function AddBookForm({
               complete={sectionComplete.reading}
             >
               <div className="add-book__grid">
-                <div className="add-book__field">
-                  <Label htmlFor="book-status">
+                <div className="add-book__field add-book__field--wide">
+                  <Label id="book-status-label">
                     {messages.bookReadingStatus}
                   </Label>
-                  <select
-                    id="book-status"
-                    className="scheme-select"
-                    value={form.readingStatus}
-                    onChange={(e) =>
-                      setReadingStatus(e.target.value as ReadingStatusValue)
-                    }
+                  <div
+                    className="study-status"
+                    role="radiogroup"
+                    aria-labelledby="book-status-label"
                   >
-                    {READING_STATUSES.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.labelFa}
-                      </option>
-                    ))}
-                  </select>
+                    {STATUS_CHIPS.map((s) => {
+                      const active = uiStatus === s.value;
+                      return (
+                        <button
+                          key={s.value}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          disabled={busy}
+                          className={cn(
+                            "study-status__chip",
+                            active && "is-active",
+                          )}
+                          onClick={() => setUiStatus(s.value)}
+                        >
+                          {s.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-                <div className="add-book__field">
-                  <Label htmlFor="book-progress">
-                    {messages.bookReadingProgress}
-                  </Label>
-                  <Input
-                    id="book-progress"
-                    type="number"
-                    min={0}
-                    max={100}
-                    dir="ltr"
-                    value={form.readingProgressPercent}
-                    disabled={form.readingStatus === "unread"}
-                    onChange={(e) =>
-                      patch({
-                        readingProgressPercent: Math.max(
-                          0,
-                          Math.min(100, Number(e.target.value) || 0),
-                        ),
-                      })
-                    }
-                  />
-                </div>
+                {form.readingStatus === "reading" ||
+                form.readingStatus === "paused" ||
+                form.readingStatus === "abandoned" ? (
+                  <div className="add-book__field">
+                    <Label htmlFor="book-progress">
+                      {messages.bookReadingProgress}
+                    </Label>
+                    <Input
+                      id="book-progress"
+                      type="number"
+                      min={0}
+                      max={100}
+                      dir="ltr"
+                      value={form.readingProgressPercent}
+                      onChange={(e) =>
+                        patch({
+                          readingProgressPercent: Math.max(
+                            0,
+                            Math.min(100, Number(e.target.value) || 0),
+                          ),
+                        })
+                      }
+                    />
+                  </div>
+                ) : null}
                 {showStartDate ? (
                   <div className="add-book__field">
                     <Label>{messages.bookReadingStartedAt}</Label>
@@ -1884,8 +1933,7 @@ export function AddBookForm({
                     />
                   </div>
                 ) : null}
-                {showEndDate || form.readingStatus === "reading" ? (
-                  <div className="add-book__field">
+                {showEndDate ? (                  <div className="add-book__field">
                     <Label>{messages.bookReadingFinishedAt}</Label>
                     <JalaliDatePicker
                       value={form.readingFinishedAt}
