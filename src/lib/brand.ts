@@ -9,6 +9,7 @@ export const brand = {
   APP_NAME_EN: "Mokuroku",
   APP_TAGLINE_FA: "فهرست کتابخانهٔ شخصی شما",
   APP_TAGLINE_EN: "Your personal library catalog",
+  LOGIN_SLOGAN_FA: "سیاهه‌ای به وسعت یک کتابخانه، و فراتر از آن.",
   APP_LOGO: "/brand/mokuroku-mark.svg",
   DEFAULT_LIBRARY_NAME: "کتابخانه من",
   DEFAULT_LOCALE: "fa" as const,

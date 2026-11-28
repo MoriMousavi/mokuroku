@@ -7456,3 +7456,66 @@ button.study-chip { border: 0; font: inherit; font-size: 0.72rem; cursor: pointe
 .book-sheet__edit-row--wide {
   grid-column: 1 / -1;
 }
+
+.auth-brand__tag {
+  max-width: 22rem;
+  margin-inline: auto;
+  font-family: var(--font-literary);
+  font-size: 0.98rem;
+  line-height: 1.85;
+}
+
+.login-about {
+  margin-top: 0.35rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--color-border);
+}
+.login-about > summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+  cursor: pointer;
+  list-style: none;
+  color: var(--color-accent);
+  font-size: 0.92rem;
+  font-weight: var(--font-weight-semibold);
+}
+.login-about > summary::-webkit-details-marker {
+  display: none;
+}
+.login-about > summary::after {
+  content: "";
+  width: 0.42rem;
+  height: 0.42rem;
+  border-inline-end: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg) translateY(-1px);
+}
+.login-about[open] > summary::after {
+  transform: rotate(-135deg) translateY(-1px);
+}
+.login-about__body {
+  padding-top: 0.2rem;
+  font-size: 0.9rem;
+  line-height: 1.9;
+  color: var(--color-foreground);
+}
+.login-about__body h2 {
+  margin: 0 0 0.65rem;
+  font-family: var(--font-literary);
+  font-size: 1.05rem;
+  font-weight: var(--font-weight-semibold);
+  text-align: center;
+  color: var(--color-primary);
+}
+.login-about__body p {
+  margin: 0 0 0.7rem;
+}
+.login-about__mail {
+  direction: ltr;
+  unicode-bidi: isolate;
+  color: var(--color-accent);
+  text-underline-offset: 3px;
+}

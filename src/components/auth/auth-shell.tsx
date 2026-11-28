@@ -4,10 +4,12 @@ import { brand } from "@/lib/brand";
 export function AuthShell({
   title,
   subtitle,
+  slogan,
   children,
 }: {
   title?: string;
   subtitle?: string;
+  slogan?: string;
   children: React.ReactNode;
   hint?: string;
 }) {
@@ -23,6 +25,7 @@ export function AuthShell({
         <p className="auth-brand__name-en" lang="en" dir="ltr">
           {brand.APP_NAME_EN}
         </p>
+        {slogan ? <p className="auth-brand__tag">{slogan}</p> : null}
       </header>
 
       <section className="auth-panel">
