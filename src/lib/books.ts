@@ -178,12 +178,46 @@ const SAMPLE_BOOKS: Array<{
   },
 ];
 
-/** Seed demo titles once per library so search/queue have content. */
+/**
+ * Soft-remove demo seeds. Hosted Postgres must stay empty until the user adds
+ * real books — auto-seed made shelf counts look like "8 books I never added".
+ */
+async function retireSampleBooks(
+  libraryID: string,
+  actorUserID: string,
+): Promise<void> {
+  const now = new Date().toISOString();
+  await db
+    .update(books)
+    .set({
+      IsActive: false,
+      ShelfID: null,
+      QueuePriority: null,
+      PurchaseQueuePriority: null,
+      ModifiedBy: actorUserID,
+      ModifiedDateTime: now,
+    })
+    .where(
+      and(
+        eq(books.LibraryID, libraryID),
+        eq(books.EnrichmentSource, "sample"),
+        eq(books.IsActive, true),
+      ),
+    );
+}
+
+/** Seed demo titles once per local library so search/queue have content. */
 export async function ensureSampleBooks(
   libraryID: string,
   actorUserID: string,
   preferredShelfIDs: string[] = [],
 ): Promise<void> {
+  // Cloud / hosted: never invent catalog rows; retire any leftover samples.
+  if (process.env.DATABASE_URL?.trim()) {
+    await retireSampleBooks(libraryID, actorUserID);
+    return;
+  }
+
   const existing = await db
     .select({ BookID: books.BookID })
     .from(books)
