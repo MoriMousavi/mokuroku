@@ -30,6 +30,8 @@ export async function ensureBuiltinBookstores(
       Name: name,
       Notes: "",
       PhotoPath: null,
+      Address: "",
+      IsOnline: false,
       UserRating: null,
       IsBuiltin: true,
       IsActive: true,
@@ -76,6 +78,8 @@ export async function createBookstore(params: {
   ownerUserID: string;
   name: string;
   notes?: string;
+  address?: string;
+  isOnline?: boolean;
   isBuiltin?: boolean;
 }): Promise<Bookstore> {
   const name = params.name.trim();
@@ -87,6 +91,8 @@ export async function createBookstore(params: {
     Name: name,
     Notes: (params.notes ?? "").trim(),
     PhotoPath: null,
+    Address: (params.address ?? "").trim(),
+    IsOnline: params.isOnline ?? false,
     UserRating: null,
     IsBuiltin: params.isBuiltin ?? false,
     IsActive: true,
@@ -161,6 +167,8 @@ export async function findBookstoreByName(
 export async function ensureBookstoreByName(params: {
   ownerUserID: string;
   name: string;
+  address?: string;
+  isOnline?: boolean;
 }): Promise<Bookstore> {
   const name = params.name.trim();
   if (!name) throw new Error("name_required");
@@ -188,6 +196,8 @@ export async function ensureBookstoreByName(params: {
   return createBookstore({
     ownerUserID: params.ownerUserID,
     name,
+    address: params.address,
+    isOnline: params.isOnline,
     isBuiltin,
   });
 }
@@ -197,6 +207,8 @@ export async function updateBookstoreFields(params: {
   ownerUserID: string;
   bookstoreID: string;
   notes?: string;
+  address?: string;
+  isOnline?: boolean;
   userRating?: number | null;
   photoPath?: string | null;
 }): Promise<Bookstore> {
@@ -206,6 +218,10 @@ export async function updateBookstoreFields(params: {
   const next = {
     Notes:
       params.notes !== undefined ? params.notes.trim() : owned.Notes,
+    Address:
+      params.address !== undefined ? params.address.trim() : owned.Address,
+    IsOnline:
+      params.isOnline !== undefined ? params.isOnline : owned.IsOnline,
     UserRating:
       params.userRating !== undefined
         ? params.userRating
@@ -222,10 +238,19 @@ export async function updateBookstoreFields(params: {
   return { ...owned, ...next };
 }
 
+export type BookstoreBookRow = {
+  BookID: string;
+  Title: string;
+  Author: string;
+  AcquiredDate: string;
+  PurchasePriceAmount: number | null;
+  PurchasePriceCurrency: string;
+};
+
 /** Owner's books grouped by the bookstore name recorded on each book. */
 export async function listBooksByBookstore(
   ownerUserID: string,
-): Promise<Record<string, Array<{ BookID: string; Title: string; Author: string; AcquiredDate: string }>>> {
+): Promise<Record<string, BookstoreBookRow[]>> {
   const rows = await db
     .select({
       BookID: books.BookID,
@@ -233,6 +258,8 @@ export async function listBooksByBookstore(
       Author: books.Author,
       Bookstore: books.Bookstore,
       AcquiredDate: books.AcquiredDate,
+      PurchasePriceAmount: books.PurchasePriceAmount,
+      PurchasePriceCurrency: books.PurchasePriceCurrency,
     })
     .from(books)
     .innerJoin(libraries, eq(libraries.LibraryID, books.LibraryID))
@@ -243,7 +270,7 @@ export async function listBooksByBookstore(
         eq(libraries.OwnerUserID, ownerUserID),
       ),
     );
-  const out: Record<string, Array<{ BookID: string; Title: string; Author: string; AcquiredDate: string }>> = {};
+  const out: Record<string, BookstoreBookRow[]> = {};
   for (const r of rows) {
     const key = (r.Bookstore ?? "").trim();
     if (!key) continue;
@@ -252,6 +279,8 @@ export async function listBooksByBookstore(
       Title: r.Title,
       Author: r.Author,
       AcquiredDate: r.AcquiredDate ?? "",
+      PurchasePriceAmount: r.PurchasePriceAmount ?? null,
+      PurchasePriceCurrency: r.PurchasePriceCurrency || "IRR",
     });
   }
   return out;

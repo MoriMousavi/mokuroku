@@ -8,10 +8,16 @@ type RouteContext = { params: Promise<{ bookstoreId: string }> };
 const patchSchema = z
   .object({
     notes: z.string().max(2000).optional(),
+    address: z.string().max(500).optional(),
+    isOnline: z.boolean().optional(),
     userRating: z.number().min(0).max(10).nullable().optional(),
   })
   .refine(
-    (v) => v.notes !== undefined || v.userRating !== undefined,
+    (v) =>
+      v.notes !== undefined ||
+      v.address !== undefined ||
+      v.isOnline !== undefined ||
+      v.userRating !== undefined,
     { message: "empty" },
   );
 
@@ -40,6 +46,8 @@ export async function PATCH(request: Request, context: RouteContext) {
       ownerUserID: session.user.id,
       bookstoreID: bookstoreId,
       notes: parsed.data.notes,
+      address: parsed.data.address,
+      isOnline: parsed.data.isOnline,
       userRating: parsed.data.userRating,
     });
     return NextResponse.json({ ok: true, bookstore });

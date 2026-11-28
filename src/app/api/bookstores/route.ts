@@ -10,6 +10,8 @@ import {
 const createSchema = z.object({
   name: z.string().min(1).max(300),
   notes: z.string().max(2000).optional(),
+  address: z.string().max(500).optional(),
+  isOnline: z.boolean().optional(),
 });
 
 export async function GET(request: Request) {
@@ -56,6 +58,8 @@ export async function POST(request: Request) {
     const bookstore = await ensureBookstoreByName({
       ownerUserID: session.user.id,
       name: parsed.data.name,
+      address: parsed.data.address,
+      isOnline: parsed.data.isOnline,
     });
     return NextResponse.json({ ok: true, bookstore });
   } catch (err) {

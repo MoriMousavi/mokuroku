@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronUp, Pencil, X } from "lucide-react";
+import { BookRating } from "@/components/ui/book-rating";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -219,6 +220,7 @@ type BibForm = {
   storageLocation: string;
   physicalCondition: string;
   personalNote: string;
+  userRating: number | null;
 };
 
 type ReadingForm = {
@@ -328,6 +330,7 @@ function toBibForm(book: BookDetailView): BibForm {
     storageLocation: book.StorageLocation || "",
     physicalCondition: book.PhysicalCondition || DEFAULT_PHYSICAL_CONDITION,
     personalNote: book.PersonalNote || "",
+    userRating: normalizeRating(book.UserRating),
   };
 }
 
@@ -369,7 +372,6 @@ function BookViewSummary({
   messages: Messages;
 }) {
   const [showAll, setShowAll] = useState(false);
-  const rating = normalizeRating(book.UserRating);
   type Row = { label: string; value: React.ReactNode; key: string };
   const make = () => {
     const list: Row[] = [];
@@ -411,12 +413,6 @@ function BookViewSummary({
       ? catalogLabel(PRIMARY_CATEGORIES, book.PrimaryCategory)
       : "",
   );
-  if (rating !== null) {
-    main.push(
-      messages.bookUserRating,
-      `${rating.toLocaleString("fa-IR")} ${messages.bookViewRatingValue}`,
-    );
-  }
 
   const extra = make();
   extra.push(messages.bookTitleEn, book.TitleEn);
@@ -1046,6 +1042,8 @@ export function BookDetailSheet({
   const [savingBib, setSavingBib] = useState(false);
   const [savingReading, setSavingReading] = useState(false);
   const [bibError, setBibError] = useState<string | null>(null);
+  const [ratingBusy, setRatingBusy] = useState(false);
+  const [ratingError, setRatingError] = useState<string | null>(null);
   const [readingError, setReadingError] = useState<string | null>(null);
   const [queueBusy, setQueueBusy] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
@@ -1211,6 +1209,10 @@ export function BookDetailSheet({
           storageLocation: bibForm.storageLocation,
           physicalCondition: bibForm.physicalCondition,
           personalNote: bibForm.personalNote,
+          ...(normalizeRating(bibForm.userRating) !==
+          normalizeRating(book.UserRating)
+            ? { userRating: normalizeRating(bibForm.userRating) }
+            : {}),
         }),
       });
       const data = (await res.json()) as {
@@ -1231,6 +1233,29 @@ export function BookDetailSheet({
       setBibError(messages.bookEditError);
     } finally {
       setSavingBib(false);
+    }
+  }
+
+  async function rateBook(next: number | null) {
+    if (!book) return;
+    setRatingBusy(true);
+    setRatingError(null);
+    try {
+      const res = await fetch(`/api/books/${encodeURIComponent(book.BookID)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userRating: normalizeRating(next) }),
+      });
+      const data = (await res.json()) as { book?: BookDetailView };
+      if (!res.ok || !data.book) {
+        setRatingError(messages.bookEditError);
+        return;
+      }
+      applyBook(data.book);
+    } catch {
+      setRatingError(messages.bookEditError);
+    } finally {
+      setRatingBusy(false);
     }
   }
 
@@ -1582,6 +1607,18 @@ export function BookDetailSheet({
                   <Pencil size={14} aria-hidden /> ویرایش اطلاعات
                 </Button>
               </div>
+              <div className="book-sheet__rating">
+                <Label>{messages.bookUserRating}</Label>
+                <BookRating
+                  value={normalizeRating(book.UserRating)}
+                  disabled={ratingBusy}
+                  clearLabel={messages.bookUserRatingClear}
+                  onChange={(next) => void rateBook(next)}
+                />
+                {ratingError ? (
+                  <p className="book-sheet__inline-error">{ratingError}</p>
+                ) : null}
+              </div>
               <BookViewSummary book={book} messages={messages} />
               <BookStudyPanel
                 book={book}
@@ -1602,6 +1639,15 @@ export function BookDetailSheet({
               {bibOpen ? (
                 <div className="book-sheet__section-body">
                   <div className="book-sheet__edit-grid">
+                    <div className="book-sheet__edit-row book-sheet__edit-row--wide">
+                      <Label>{messages.bookUserRating}</Label>
+                      <BookRating
+                        value={bibForm.userRating}
+                        disabled={savingBib}
+                        clearLabel={messages.bookUserRatingClear}
+                        onChange={(next) => setBib({ userRating: next })}
+                      />
+                    </div>
                     <div className="book-sheet__edit-row">
                       <Label>{messages.bookTitleFa}</Label>
                       <Input

@@ -459,6 +459,9 @@ export const bookstores = sqliteTable("Bookstores", {
   Name: text("Name").notNull(),
   Notes: text("Notes").notNull().default(""),
   PhotoPath: text("PhotoPath"),
+  Address: text("Address").notNull().default(""),
+  /** True for online stores, false for physical (in-person) stores. */
+  IsOnline: integer("IsOnline", { mode: "boolean" }).notNull().default(false),
   /** User rating 0–10 in 0.5 steps; null = unrated. */
   UserRating: real("UserRating"),
   IsBuiltin: integer("IsBuiltin", { mode: "boolean" }).notNull().default(false),

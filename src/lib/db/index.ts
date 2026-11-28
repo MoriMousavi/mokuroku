@@ -538,6 +538,20 @@ sqlite.exec(`
   } catch {
     /* exists */
   }
+  try {
+    sqlite.exec(
+      `ALTER TABLE Bookstores ADD COLUMN Address TEXT NOT NULL DEFAULT ''`,
+    );
+  } catch {
+    /* exists */
+  }
+  try {
+    sqlite.exec(
+      `ALTER TABLE Bookstores ADD COLUMN IsOnline INTEGER NOT NULL DEFAULT 0`,
+    );
+  } catch {
+    /* exists */
+  }
 }
 
 /** Backfill placements from legacy Books.ShelfID / LibraryID once. */
@@ -638,6 +652,9 @@ sqlite.exec(`
     Name TEXT NOT NULL,
     Notes TEXT NOT NULL DEFAULT '',
     PhotoPath TEXT,
+    Address TEXT NOT NULL DEFAULT '',
+    IsOnline INTEGER NOT NULL DEFAULT 0,
+    UserRating REAL,
     IsBuiltin INTEGER NOT NULL DEFAULT 0,
     IsActive INTEGER NOT NULL DEFAULT 1,
     CreatedBy TEXT NOT NULL,

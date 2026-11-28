@@ -179,6 +179,7 @@ type LibPlacement = {
 };
 
 type OpenSections = {
+  main: boolean;
   language: boolean;
   category: boolean;
   publish: boolean;
@@ -320,6 +321,7 @@ export function AddBookForm({
     enrichmentSource: "",
   });
   const [open, setOpen] = useState<OpenSections>({
+    main: true,
     language: false,
     category: false,
     publish: false,
@@ -753,6 +755,9 @@ export function AddBookForm({
 
   async function save() {
     setError(null);
+    if (!form.title.trim() || !form.author.trim()) {
+      setOpen((prev) => ({ ...prev, main: true }));
+    }
     if (!form.title.trim()) {
       setError(messages.bookTitleRequired);
       return;
@@ -924,6 +929,7 @@ export function AddBookForm({
   const progressPct = Math.round(((essentialsDone + enrichDone) / 5) * 100);
 
   const sectionComplete = {
+    main: Boolean(form.title.trim() && form.author.trim()),
     language:
       form.isTranslation ||
       form.originalLanguage !== DEFAULT_LANGUAGE_CODE ||
@@ -994,6 +1000,7 @@ export function AddBookForm({
     const el = document.getElementById(`sec-${id}`);
     el?.scrollIntoView({ behavior: "smooth", block: "start" });
     if (
+      id === "main" ||
       id === "language" ||
       id === "category" ||
       id === "publish" ||
@@ -1256,12 +1263,13 @@ export function AddBookForm({
               </div>
             ) : null}
 
-            <div id="sec-main" className="add-book__block">
-              <div className="add-book__block-head">
-                <h2 className="add-book__section-title type-section">
-                  {messages.sectionMain}
-                </h2>
-              </div>
+            <CollapsibleSection
+              id="sec-main"
+              title={messages.sectionMain}
+              open={open.main}
+              onToggle={() => toggleSection("main")}
+              complete={sectionComplete.main}
+            >
 
               <div className="add-book__hero-fields">
                 <div className="add-book__field add-book__field--title">
@@ -1383,7 +1391,7 @@ export function AddBookForm({
                   />
                 </div>
               </div>
-            </div>
+            </CollapsibleSection>
 
             <CollapsibleSection
               id="sec-language"

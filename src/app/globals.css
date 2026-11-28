@@ -3855,6 +3855,7 @@ button.shelf-book.shelf-book--spine {
 }
 
 .book-rating__icons {
+  direction: rtl;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -3906,7 +3907,10 @@ button.shelf-book.shelf-book--spine {
 
 .book-rating__half {
   position: absolute;
-  inset: 0 auto 0 0;
+  top: 0;
+  bottom: 0;
+  left: auto;
+  right: 0;
   width: 50%;
   overflow: hidden;
   pointer-events: none;
@@ -3917,7 +3921,9 @@ button.shelf-book.shelf-book--spine {
   max-width: none;
   height: 100%;
   object-fit: contain;
-  object-position: left center;
+  object-position: right center;
+  margin-left: auto;
+  margin-right: 0;
   opacity: 1 !important;
   filter: none !important;
 }
@@ -7360,3 +7366,93 @@ button.study-chip { border: 0; font: inherit; font-size: 0.72rem; cursor: pointe
 
 .book-sheet__footer button { flex: 1 1 0; min-width: 0; max-width: 12rem; }
 .book-sheet__edit-entry { display: flex; justify-content: flex-start; margin: 0.25rem 0 0.5rem; }
+
+/* ---- Bookstores: tags, kind switch, details ---- */
+.stores__add {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.stores__add input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.stores__kind {
+  flex: 0 0 auto;
+  width: auto;
+}
+.stores__title {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+.stores__title .stores__name {
+  flex: none;
+}
+.stores__tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+.stores__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  background: var(--color-muted);
+  color: var(--color-muted-foreground);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.stores__tag.stores__total {
+  color: var(--color-primary);
+  font-weight: var(--font-weight-medium);
+}
+.stores__body {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0 0.95rem 0.9rem;
+}
+.stores__edit {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+.stores__fields {
+  flex: 1 1 14rem;
+  min-width: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+.stores__field {
+  display: grid;
+  gap: 0.3rem;
+}
+.stores__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.stores__msg {
+  font-size: 0.82rem;
+  color: var(--color-muted-foreground);
+}
+.stores__body .stores__books,
+.stores__body .stores__empty {
+  padding: 0;
+}
+.book-sheet__rating {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.75rem 0.9rem;
+  margin-bottom: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: 0.9rem;
+  background: var(--color-surface-solid);
+}
+.book-sheet__edit-row--wide {
+  grid-column: 1 / -1;
+}
