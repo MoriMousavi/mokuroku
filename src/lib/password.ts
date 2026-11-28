@@ -15,13 +15,13 @@ export function tempPasswordExpiresAt(hours = 24): string {
   return new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
 }
 
-function isHostedDatabase(): boolean {
+export function isHostedDatabase(): boolean {
   return Boolean(process.env.DATABASE_URL?.trim());
 }
 
 /**
  * Forgot-password reveal on screen is local-only (no DATABASE_URL).
- * Hosted always delivers via SMTP — never echo the temp password in the API.
+ * Hosted never echoes temporary passwords in the API.
  */
 export function isResetRevealEnabled(): boolean {
   if (isHostedDatabase() || process.env.NODE_ENV === "production") return false;
@@ -33,17 +33,12 @@ export function isResetRevealEnabled(): boolean {
 /**
  * Self-service invite / reset:
  * - Local (no DATABASE_URL): on by default for personal/LAN use.
- * - Hosted Postgres: off unless AUTH_INVITE_ENABLED=true AND SMTP_HOST is set
- *   (proof-of-email delivery). Console reveal is never used on hosted.
+ * - Hosted Postgres: always off. Bootstrap comes from BOOTSTRAP_* secrets;
+ *   there is no real SMTP delivery, so unauthenticated reset must not run.
  */
 export function isInviteEnabled(): boolean {
+  if (isHostedDatabase()) return false;
   if (process.env.AUTH_INVITE_ENABLED === "false") return false;
-  if (isHostedDatabase()) {
-    return (
-      process.env.AUTH_INVITE_ENABLED === "true" &&
-      Boolean(process.env.SMTP_HOST?.trim())
-    );
-  }
   if (process.env.AUTH_INVITE_ENABLED === "true") return true;
   return true;
 }

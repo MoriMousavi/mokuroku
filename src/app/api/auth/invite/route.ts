@@ -3,12 +3,14 @@ import { hash } from "bcryptjs";
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { clientIpFromRequest } from "@/lib/client-ip";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { deliverTempPassword } from "@/lib/mail";
 import {
   generateTempPassword,
   isDevRevealEnabled,
+  isHostedDatabase,
   isInviteEnabled,
   isResetRevealEnabled,
   tempPasswordExpiresAt,
@@ -20,9 +22,28 @@ const bodySchema = z.object({
   reset: z.boolean().optional(),
 });
 
+function genericTempIssued(expiresAt: string) {
+  return NextResponse.json({
+    ok: true,
+    status: "temp_issued" as const,
+    expiresAt,
+    channel: "console" as const,
+  });
+}
+
 export async function POST(request: Request) {
-  if (!isInviteEnabled()) {
+  // Belt-and-suspenders: hosted never runs unauthenticated invite/reset.
+  if (isHostedDatabase() || !isInviteEnabled()) {
     return NextResponse.json({ error: "invite_disabled" }, { status: 403 });
+  }
+
+  const ip = clientIpFromRequest(request);
+  const ipLimit = takeToken(`invite-ip:${ip}`, 10, 15 * 60 * 1000);
+  if (!ipLimit.ok) {
+    return NextResponse.json(
+      { error: "rate_limited", retryAfterSec: ipLimit.retryAfterSec },
+      { status: 429 },
+    );
   }
 
   let json: unknown;
@@ -38,10 +59,10 @@ export async function POST(request: Request) {
   }
 
   const email = parsed.data.email.trim().toLowerCase();
-  const limited = takeToken(`invite:${email}`, 5, 15 * 60 * 1000);
-  if (!limited.ok) {
+  const emailLimit = takeToken(`invite-email:${email}`, 3, 15 * 60 * 1000);
+  if (!emailLimit.ok) {
     return NextResponse.json(
-      { error: "rate_limited", retryAfterSec: limited.retryAfterSec },
+      { error: "rate_limited", retryAfterSec: emailLimit.retryAfterSec },
       { status: 429 },
     );
   }
@@ -54,9 +75,11 @@ export async function POST(request: Request) {
     .then((rows) => rows[0]);
 
   const isReset = parsed.data.reset === true;
+  const placeholderExpires = tempPasswordExpiresAt(24);
 
+  // Anti-enumeration: unknown reset looks like a successful issue.
   if (isReset && !existing) {
-    return NextResponse.json({ error: "no_account" }, { status: 404 });
+    return genericTempIssued(placeholderExpires);
   }
 
   if (existing && !existing.MustChangePassword && !isReset) {
@@ -116,7 +139,7 @@ export async function POST(request: Request) {
   };
 
   const mayReveal =
-    !process.env.DATABASE_URL?.trim() &&
+    !isHostedDatabase() &&
     process.env.NODE_ENV !== "production" &&
     (isReset ? isResetRevealEnabled() : isDevRevealEnabled());
   if (mayReveal) {

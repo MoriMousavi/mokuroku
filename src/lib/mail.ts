@@ -1,22 +1,18 @@
+import { isHostedDatabase } from "@/lib/password";
+
 /**
  * Delivery stub for invite / temp passwords.
  * Local & free path: log clearly to the server console (no paid SMS/OTP).
- * Hosted / production: never log the password itself (SMTP should deliver it).
+ * Hosted: refused — no real SMTP transporter is wired, so callers must not
+ * change passwords relying on this channel.
  */
 export async function deliverTempPassword(params: {
   email: string;
   tempPassword: string;
   expiresAt: string;
 }): Promise<{ channel: "console" }> {
-  const hosted =
-    Boolean(process.env.DATABASE_URL?.trim()) ||
-    process.env.NODE_ENV === "production";
-
-  if (hosted) {
-    console.log(
-      `[mokuroku] Temporary password issued for ${params.email} (expires ${params.expiresAt}; value not logged)`,
-    );
-    return { channel: "console" };
+  if (isHostedDatabase() || process.env.NODE_ENV === "production") {
+    throw new Error("email_delivery_unavailable");
   }
 
   const banner = [
