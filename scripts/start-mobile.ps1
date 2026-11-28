@@ -1,5 +1,7 @@
 # Start Mokuroku for phone use on the same Wi-Fi / hotspot.
 # Binds 0.0.0.0:3000, opens firewall, prints LAN URL.
+# Pass -AuthUrl http://127.0.0.1:3000 to keep Auth.js callbacks on localhost (e.g. in-Cursor browser).
+param([string]$AuthUrl = "")
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot\..
 
@@ -39,7 +41,7 @@ if (-not $existing) {
 }
 
 $env:AUTH_TRUST_HOST = "true"
-$env:AUTH_URL = $url
+$env:AUTH_URL = if ($AuthUrl) { $AuthUrl } else { $url }
 $env:AUTH_DEV_REVEAL_TEMP = "false"
 $env:NODE_ENV = "production"
 
@@ -48,6 +50,7 @@ Write-Host "========================================"
 Write-Host " Mokuroku mobile"
 Write-Host " Open on phone (same Wi-Fi/hotspot):"
 Write-Host "   $url"
+Write-Host " AUTH_URL: $($env:AUTH_URL)"
 Write-Host " Login: demo@mokuroku.local / MokurokuMobile1!"
 Write-Host "========================================"
 Write-Host ""
