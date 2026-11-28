@@ -134,19 +134,46 @@ async function applySchema(boot: Bootstrap) {
   });
 }
 
-/** First-run account for hosted deployments; credentials come from env only and are never overwritten. */
+/**
+ * Hosted bootstrap account from BOOTSTRAP_USER_* env.
+ * Creates the user when missing; if CreatedBy=bootstrap, re-syncs the password
+ * hash from env so secret updates take effect without manual DB edits.
+ */
 async function ensureBootstrapUser(boot: Bootstrap) {
   const email = process.env.BOOTSTRAP_USER_EMAIL?.trim().toLowerCase();
   const password = process.env.BOOTSTRAP_USER_PASSWORD;
   if (!email || !password) return;
+  if (password.length < 8) {
+    console.error(
+      "[mokuroku] BOOTSTRAP_USER_PASSWORD must be at least 8 characters",
+    );
+    return;
+  }
 
   const existing = await boot.query(
-    `SELECT "UserID" FROM "Users" WHERE lower("Email") = $1 LIMIT 1`,
+    `SELECT "UserID", "CreatedBy" FROM "Users" WHERE lower("Email") = $1 LIMIT 1`,
     [email],
   );
-  if (existing.length > 0) return;
-
   const now = new Date().toISOString();
+  const passwordHash = await hash(password, 12);
+
+  if (existing.length > 0) {
+    const row = existing[0] as { UserID: string; CreatedBy: string };
+    if (row.CreatedBy !== "bootstrap") return;
+    await boot.query(
+      `UPDATE "Users" SET
+         "PasswordHash" = $1,
+         "IsActive" = true,
+         "MustChangePassword" = false,
+         "TempPasswordExpiresAt" = NULL,
+         "ModifiedBy" = 'bootstrap',
+         "ModifiedDateTime" = $2
+       WHERE "UserID" = $3`,
+      [passwordHash, now, row.UserID],
+    );
+    return;
+  }
+
   const displayName =
     process.env.BOOTSTRAP_USER_NAME?.trim() || email.split("@")[0] || "user";
   await boot.query(
@@ -154,7 +181,7 @@ async function ensureBootstrapUser(boot: Bootstrap) {
       ("UserID", "Email", "PasswordHash", "DisplayName", "IsActive", "MustChangePassword",
        "CreatedBy", "CreatedDateTime", "ModifiedBy", "ModifiedDateTime")
      VALUES ($1, $2, $3, $4, true, false, 'bootstrap', $5, 'bootstrap', $5)`,
-    [randomUUID(), email, await hash(password, 12), displayName, now],
+    [randomUUID(), email, passwordHash, displayName, now],
   );
 }
 
