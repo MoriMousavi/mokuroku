@@ -34,7 +34,13 @@ export async function POST(request: Request, context: RouteContext) {
 
   let coverPath: string;
   try {
-    coverPath = (await saveCoverBuffer({ buffer, mimeType })).CoverPath;
+    coverPath = (
+      await saveCoverBuffer({
+        buffer,
+        mimeType,
+        ownerUserID: session.user.id,
+      })
+    ).CoverPath;
   } catch (err) {
     const message = err instanceof Error ? err.message : "invalid_image";
     return NextResponse.json({ error: message }, { status: 400 });

@@ -115,7 +115,11 @@ export async function POST(request: Request) {
     channel: "console",
   };
 
-  if (isReset ? isResetRevealEnabled() : isDevRevealEnabled()) {
+  const mayReveal =
+    !process.env.DATABASE_URL?.trim() &&
+    process.env.NODE_ENV !== "production" &&
+    (isReset ? isResetRevealEnabled() : isDevRevealEnabled());
+  if (mayReveal) {
     payload.devTempPassword = tempPassword;
   }
 

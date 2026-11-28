@@ -62,6 +62,7 @@ const INDEX_STATEMENTS = [
   `CREATE INDEX IF NOT EXISTS idx_lending_book ON "LendingRequests"("BookID")`,
   `CREATE INDEX IF NOT EXISTS idx_manual_loans_owner ON "ManualLoans"("OwnerUserID", "ReturnedAt")`,
   `CREATE INDEX IF NOT EXISTS idx_manual_loans_book ON "ManualLoans"("BookID")`,
+  `CREATE INDEX IF NOT EXISTS idx_storedimages_owner ON "StoredImages"("OwnerUserID")`,
 ];
 
 function sqlLiteral(value: unknown): string {

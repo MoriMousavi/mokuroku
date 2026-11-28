@@ -61,7 +61,11 @@ export async function POST(request: Request) {
       .trim()
       .toLowerCase();
     const buffer = Buffer.from(await res.arrayBuffer());
-    const saved = await saveCoverBuffer({ buffer, mimeType });
+    const saved = await saveCoverBuffer({
+      buffer,
+      mimeType,
+      ownerUserID: session.user.id,
+    });
     return NextResponse.json({ ok: true, coverPath: saved.CoverPath });
   } catch (err) {
     const message = err instanceof Error ? err.message : "download_failed";

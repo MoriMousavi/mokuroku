@@ -625,6 +625,8 @@ export const storedImages = pgTable("StoredImages", {
   FileName: text("FileName").primaryKey(),
   MimeType: text("MimeType").notNull(),
   Data: bytea("Data").notNull(),
+  /** Uploader; used for per-user cover authorization. Empty for legacy rows. */
+  OwnerUserID: text("OwnerUserID").notNull().default(""),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
   ModifiedBy: text("ModifiedBy").notNull(),

@@ -15,29 +15,42 @@ export function tempPasswordExpiresAt(hours = 24): string {
   return new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
 }
 
+function isHostedDatabase(): boolean {
+  return Boolean(process.env.DATABASE_URL?.trim());
+}
+
 /**
- * Forgot-password flow: without SMTP the temp password is shown on screen
- * (personal / LAN use). Set AUTH_RESET_REVEAL=false to disable.
+ * Forgot-password reveal on screen is local-only (no DATABASE_URL).
+ * Hosted always delivers via SMTP — never echo the temp password in the API.
  */
 export function isResetRevealEnabled(): boolean {
+  if (isHostedDatabase() || process.env.NODE_ENV === "production") return false;
   if (process.env.AUTH_RESET_REVEAL === "true") return true;
   if (process.env.AUTH_RESET_REVEAL === "false") return false;
   return isInviteEnabled() && !process.env.SMTP_HOST;
 }
 
 /**
- * Self-service invite / reset needs a trusted delivery channel (the console stub is
- * not one). On a hosted database it stays off unless AUTH_INVITE_ENABLED=true, so
- * strangers cannot reset or create accounts.
+ * Self-service invite / reset:
+ * - Local (no DATABASE_URL): on by default for personal/LAN use.
+ * - Hosted Postgres: off unless AUTH_INVITE_ENABLED=true AND SMTP_HOST is set
+ *   (proof-of-email delivery). Console reveal is never used on hosted.
  */
 export function isInviteEnabled(): boolean {
-  if (process.env.AUTH_INVITE_ENABLED === "true") return true;
   if (process.env.AUTH_INVITE_ENABLED === "false") return false;
-  return !process.env.DATABASE_URL;
+  if (isHostedDatabase()) {
+    return (
+      process.env.AUTH_INVITE_ENABLED === "true" &&
+      Boolean(process.env.SMTP_HOST?.trim())
+    );
+  }
+  if (process.env.AUTH_INVITE_ENABLED === "true") return true;
+  return true;
 }
 
 export function isDevRevealEnabled(): boolean {
+  if (isHostedDatabase() || process.env.NODE_ENV === "production") return false;
   if (process.env.AUTH_DEV_REVEAL_TEMP === "true") return true;
   if (process.env.AUTH_DEV_REVEAL_TEMP === "false") return false;
-  return process.env.NODE_ENV !== "production";
+  return true;
 }
