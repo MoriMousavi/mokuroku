@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, like, or } from "drizzle-orm";
+import { and, asc, eq, ilike, or } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   bookPeople,
@@ -81,11 +81,11 @@ export async function listPeopleForUser(
     const pattern = `%${queryRaw}%`;
     clauses.push(
       or(
-        like(people.Name, pattern),
-        like(people.NameFa, pattern),
-        like(people.NameEn, pattern),
-        like(people.NameOriginal, pattern),
-        like(people.Residence, pattern),
+        ilike(people.Name, pattern),
+        ilike(people.NameFa, pattern),
+        ilike(people.NameEn, pattern),
+        ilike(people.NameOriginal, pattern),
+        ilike(people.Residence, pattern),
       )!,
     );
   }

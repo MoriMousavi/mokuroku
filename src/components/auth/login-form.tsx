@@ -47,7 +47,13 @@ function buildSchema(m: Messages) {
 
 type FormValues = z.infer<ReturnType<typeof buildSchema>>;
 
-export function LoginForm({ messages }: { messages: Messages }) {
+export function LoginForm({
+  messages,
+  inviteEnabled = true,
+}: {
+  messages: Messages;
+  inviteEnabled?: boolean;
+}) {
   const [formError, setFormError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [devTemp, setDevTemp] = useState<string | null>(null);
@@ -203,14 +209,16 @@ export function LoginForm({ messages }: { messages: Messages }) {
             <input type="checkbox" {...register("remember")} />
             <span>{messages.rememberMe}</span>
           </label>
-          <button
-            type="button"
-            className="login-forgot"
-            disabled={isSubmitting || inviting}
-            onClick={() => void onRequestTemp(true)}
-          >
-            {inviting ? messages.forgotPasswordSending : messages.forgotPassword}
-          </button>
+          {inviteEnabled ? (
+            <button
+              type="button"
+              className="login-forgot"
+              disabled={isSubmitting || inviting}
+              onClick={() => void onRequestTemp(true)}
+            >
+              {inviting ? messages.forgotPasswordSending : messages.forgotPassword}
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -248,15 +256,17 @@ export function LoginForm({ messages }: { messages: Messages }) {
         {isSubmitting ? messages.loggingIn : messages.submit}
       </Button>
 
-      <Button
-        type="button"
-        variant="outline"
-        disabled={isSubmitting || inviting}
-        className="w-full"
-        onClick={() => void onRequestTemp(false)}
-      >
-        {inviting ? messages.requestingTemp : messages.requestTemp}
-      </Button>
+      {inviteEnabled ? (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={isSubmitting || inviting}
+          className="w-full"
+          onClick={() => void onRequestTemp(false)}
+        >
+          {inviting ? messages.requestingTemp : messages.requestTemp}
+        </Button>
+      ) : null}
     </form>
   );
 }

@@ -1,4 +1,4 @@
-import { and, eq, like } from "drizzle-orm";
+import { and, eq, ilike } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { books, libraries } from "@/lib/db/schema";
 import {
@@ -54,7 +54,7 @@ async function ownerKeywordRows(ownerUserID: string, contains?: string) {
     eq(libraries.IsActive, true),
     eq(libraries.OwnerUserID, ownerUserID),
   ];
-  if (contains) conditions.push(like(books.KeywordsJson, `%${contains}%`));
+  if (contains) conditions.push(ilike(books.KeywordsJson, `%${contains}%`));
   return db
     .select({ BookID: books.BookID, KeywordsJson: books.KeywordsJson })
     .from(books)

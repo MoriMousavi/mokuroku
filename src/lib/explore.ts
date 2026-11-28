@@ -1,4 +1,4 @@
-import { and, asc, eq, like, or, sql } from "drizzle-orm";
+import { and, asc, eq, ilike, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { books, libraries, users } from "@/lib/db/schema";
 
@@ -22,9 +22,9 @@ export async function listPublicLibraries(): Promise<PublicLibraryCard[]> {
       OwnerDisplayName: users.DisplayName,
       OwnerReputation: users.ReputationScore,
       BookCount: sql<number>`(
-        select count(*) from Books b
-        where b.LibraryID = ${libraries.LibraryID}
-          and b.IsActive = 1
+        select count(*) from "Books" b
+        where b."LibraryID" = ${libraries.LibraryID}
+          and b."IsActive" = true
       )`,
     })
     .from(libraries)
@@ -96,9 +96,9 @@ export async function searchPublicBooks(params: {
         eq(libraries.AccessLevel, "public"),
         eq(users.IsActive, true),
         or(
-          like(books.Title, pattern),
-          like(books.Author, pattern),
-          like(books.Translator, pattern),
+          ilike(books.Title, pattern),
+          ilike(books.Author, pattern),
+          ilike(books.Translator, pattern),
         ),
       ),
     )

@@ -8,7 +8,7 @@ Independent personal library catalog. **Never** connect to other databases or wo
 
 - Next.js App Router + TypeScript + Tailwind + shadcn-style UI
 - Auth.js credentials + invite temporary password (no paid SMS/OTP)
-- Drizzle + SQLite (`data/mokuroku.dev.sqlite`)
+- Drizzle + PostgreSQL: `DATABASE_URL` in production (Cursor hosting, see `cursor-app.json`); embedded Postgres (PGlite, `data/pglite`) locally when it is unset
 - Libraries + default shelves; Vazirmatn typography
 
 ## Run (Windows)
@@ -16,8 +16,8 @@ Independent personal library catalog. **Never** connect to other databases or wo
 ```powershell
 cd <mokuroku-app>
 pnpm install
-pnpm db:setup
-pnpm start
+pnpm db:seed
+pnpm build && pnpm start
 ```
 
 
@@ -38,3 +38,10 @@ Name moderation: local FA/EN denylist now; real AI check later (documented in UI
 
 **In:** brand, login, libraries create/list/open, default shelf, drawer.  
 **Out:** register UI, books CRUD, lending, paid OTP, shelf-lock UI.
+
+## Hosting (Cursor)
+
+- `cursor-app.json` asks the platform for a Postgres database; tables are created automatically on first request.
+- Secrets (names only, values set in the Cursor UI): AUTH_SECRET, BOOTSTRAP_USER_EMAIL, BOOTSTRAP_USER_PASSWORD, optional OPENAI_API_KEY, GOOGLE_BOOKS_API_KEY.
+- Self-service invite / forgot-password is disabled on a hosted database unless AUTH_INVITE_ENABLED=true.
+- Move local data with `pnpm db:import-sqlite` (legacy SQLite file and covers into the active database).

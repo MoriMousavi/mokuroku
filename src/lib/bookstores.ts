@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, like } from "drizzle-orm";
+import { and, asc, eq, ilike } from "drizzle-orm";
 import { BUILTIN_BOOKSTORE_NAMES } from "@/lib/catalogs/bookstores";
 import { db } from "@/lib/db";
 import { books, bookstores, libraries, type Bookstore } from "@/lib/db/schema";
@@ -54,7 +54,7 @@ export async function listBookstoresForUser(
     eq(bookstores.IsActive, true),
   ];
   if (query?.trim()) {
-    clauses.push(like(bookstores.Name, `%${query.trim()}%`));
+    clauses.push(ilike(bookstores.Name, `%${query.trim()}%`));
   }
 
   const rows = await db

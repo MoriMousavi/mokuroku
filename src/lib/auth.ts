@@ -7,6 +7,7 @@ import { z } from "zod";
 import { authConfig } from "./auth.config";
 import { db } from "./db";
 import { users } from "./db/schema";
+import { takeToken } from "./rate-limit";
 
 const credentialsSchema = z.object({
   email: z.string().email().max(320),
@@ -34,7 +35,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         password: { label: "Password", type: "password" },
         remember: { label: "Remember", type: "text" },
       },
-      async authorize(raw) {
+      async authorize(raw, request) {
         const parsed = credentialsSchema.safeParse({
           email: String(raw?.email ?? "").trim().toLowerCase(),
           password: raw?.password,
@@ -42,6 +43,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!parsed.success) return null;
 
         const email = parsed.data.email.trim().toLowerCase();
+        const forwarded = request?.headers?.get("x-forwarded-for") ?? "";
+        const clientIp = forwarded.split(",")[0]?.trim() || "unknown";
+        const windowMs = 15 * 60 * 1000;
+        if (
+          !takeToken(`login:${clientIp}`, 40, windowMs).ok ||
+          !takeToken(`login:${clientIp}:${email}`, 10, windowMs).ok
+        ) {
+          return null;
+        }
+
         const row = await db
           .select()
           .from(users)

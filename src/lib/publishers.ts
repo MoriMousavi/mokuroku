@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, like } from "drizzle-orm";
+import { and, asc, eq, ilike } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { books, libraries, publishers, type Publisher } from "@/lib/db/schema";
 import { workIdentityKey } from "@/lib/work-identity";
@@ -85,7 +85,7 @@ export async function listPublishersForUser(
     eq(publishers.IsActive, true),
   ];
   if (query?.trim()) {
-    clauses.push(like(publishers.Name, `%${query.trim()}%`));
+    clauses.push(ilike(publishers.Name, `%${query.trim()}%`));
   }
   const rows = await db
     .select()

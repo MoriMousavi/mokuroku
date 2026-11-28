@@ -44,3 +44,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# embedded local database, logs and local secrets
+/data/pglite/
+/data/covers/
+*.log
+/verify*.mjs

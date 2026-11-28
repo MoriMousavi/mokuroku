@@ -51,7 +51,7 @@ Write-Host " Mokuroku mobile"
 Write-Host " Open on phone (same Wi-Fi/hotspot):"
 Write-Host "   $url"
 Write-Host " AUTH_URL: $($env:AUTH_URL)"
-Write-Host " Login: demo@mokuroku.local / MokurokuMobile1!"
+Write-Host " Login: demo@mokuroku.local (password unchanged)"
 Write-Host "========================================"
 Write-Host ""
 

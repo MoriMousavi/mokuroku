@@ -22,7 +22,18 @@ export function tempPasswordExpiresAt(hours = 24): string {
 export function isResetRevealEnabled(): boolean {
   if (process.env.AUTH_RESET_REVEAL === "true") return true;
   if (process.env.AUTH_RESET_REVEAL === "false") return false;
-  return !process.env.SMTP_HOST;
+  return isInviteEnabled() && !process.env.SMTP_HOST;
+}
+
+/**
+ * Self-service invite / reset needs a trusted delivery channel (the console stub is
+ * not one). On a hosted database it stays off unless AUTH_INVITE_ENABLED=true, so
+ * strangers cannot reset or create accounts.
+ */
+export function isInviteEnabled(): boolean {
+  if (process.env.AUTH_INVITE_ENABLED === "true") return true;
+  if (process.env.AUTH_INVITE_ENABLED === "false") return false;
+  return !process.env.DATABASE_URL;
 }
 
 export function isDevRevealEnabled(): boolean {

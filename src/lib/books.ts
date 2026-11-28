@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, inArray, isNotNull, like, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, ilike, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   books,
@@ -313,9 +313,9 @@ export async function searchBooks(params: {
         eq(books.IsActive, true),
         inArray(books.LibraryID, libIds),
         or(
-          like(books.Title, pattern),
-          like(books.Author, pattern),
-          like(books.KeywordsJson, pattern),
+          ilike(books.Title, pattern),
+          ilike(books.Author, pattern),
+          ilike(books.KeywordsJson, pattern),
         ),
       ),
     )
@@ -1327,10 +1327,10 @@ export async function findSimilarBooks(params: {
     const match =
       title.length >= 2
         ? or(
-            like(books.ISBN, `%${escapeLike(isbn)}%`),
-            like(books.Title, `%${escapeLike(title)}%`),
+            ilike(books.ISBN, `%${escapeLike(isbn)}%`),
+            ilike(books.Title, `%${escapeLike(title)}%`),
           )
-        : like(books.ISBN, `%${escapeLike(isbn)}%`);
+        : ilike(books.ISBN, `%${escapeLike(isbn)}%`);
     const rows = await db
       .select({
         BookID: books.BookID,
@@ -1361,10 +1361,10 @@ export async function findSimilarBooks(params: {
   const where = author
     ? and(
         ...clauses,
-        like(books.Title, pattern),
-        like(books.Author, `%${escapeLike(author)}%`),
+        ilike(books.Title, pattern),
+        ilike(books.Author, `%${escapeLike(author)}%`),
       )
-    : and(...clauses, like(books.Title, pattern));
+    : and(...clauses, ilike(books.Title, pattern));
   const rows = await db
     .select({
       BookID: books.BookID,

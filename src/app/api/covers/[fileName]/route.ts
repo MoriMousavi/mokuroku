@@ -1,17 +1,8 @@
-import fs from "node:fs";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { resolveCoverFile } from "@/lib/covers";
+import { readCoverFile } from "@/lib/covers";
 
 type RouteContext = { params: Promise<{ fileName: string }> };
-
-const MIME: Record<string, string> = {
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  png: "image/png",
-  webp: "image/webp",
-  gif: "image/gif",
-};
 
 export async function GET(_request: Request, context: RouteContext) {
   const session = await auth();
@@ -20,17 +11,16 @@ export async function GET(_request: Request, context: RouteContext) {
   }
 
   const { fileName } = await context.params;
-  const full = resolveCoverFile(fileName);
-  if (!full) {
+  const file = await readCoverFile(fileName);
+  if (!file) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
 
-  const ext = fileName.split(".").pop()?.toLowerCase() ?? "jpg";
-  const body = fs.readFileSync(full);
-  return new NextResponse(body, {
+  return new NextResponse(new Uint8Array(file.data), {
     headers: {
-      "Content-Type": MIME[ext] ?? "application/octet-stream",
+      "Content-Type": file.mimeType,
       "Cache-Control": "private, max-age=86400",
+      "X-Content-Type-Options": "nosniff",
     },
   });
 }

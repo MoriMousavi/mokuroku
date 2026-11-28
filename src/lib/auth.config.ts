@@ -7,6 +7,10 @@ import type { NextAuthConfig } from "next-auth";
 export const authConfig = {
   // Allow phone / LAN / tunnel hosts (Auth.js derives URL from request Host).
   trustHost: true,
+  // AUTH_SECRET wins; a hosted database URL is a private, stable fallback so sessions survive restarts.
+  secret:
+    process.env.AUTH_SECRET ||
+    (process.env.DATABASE_URL ? `mokuroku:${process.env.DATABASE_URL}` : undefined),
   pages: {
     signIn: "/login",
   },

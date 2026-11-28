@@ -1,8 +1,8 @@
 import { hashSync } from "bcryptjs";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { brand } from "../src/lib/brand";
-import { db, sqlitePath } from "../src/lib/db";
+import { db, dbDriver } from "../src/lib/db";
 import { users } from "../src/lib/db/schema";
 import { ensureDefaultLibrary } from "../src/lib/libraries";
 import { ensureDefaultScheme, listSchemeShelves } from "../src/lib/schemes";
@@ -11,27 +11,7 @@ import { generateTempPassword, tempPasswordExpiresAt } from "../src/lib/password
 const DEMO_EMAIL = "demo@mokuroku.local";
 const DEMO_NAME = "کاربر نمونه";
 
-function ensureSchema() {
-  db.run(sql`
-    CREATE TABLE IF NOT EXISTS Users (
-      UserID TEXT PRIMARY KEY NOT NULL,
-      Email TEXT NOT NULL UNIQUE,
-      PasswordHash TEXT NOT NULL,
-      DisplayName TEXT NOT NULL,
-      IsActive INTEGER NOT NULL DEFAULT 1,
-      MustChangePassword INTEGER NOT NULL DEFAULT 1,
-      TempPasswordExpiresAt TEXT,
-      CreatedBy TEXT NOT NULL,
-      CreatedDateTime TEXT NOT NULL,
-      ModifiedBy TEXT NOT NULL,
-      ModifiedDateTime TEXT NOT NULL
-    )
-  `);
-}
-
 async function main() {
-  ensureSchema();
-
   const now = new Date().toISOString();
   const tempPassword = generateTempPassword(12);
   const expiresAt = tempPasswordExpiresAt(24);
@@ -121,7 +101,7 @@ async function main() {
   console.log(`Default lib:   ${defaultLib.Name}`);
   console.log(`Default scheme:${defaultScheme.Name}`);
   console.log(`Shelves:       ${shelves.map((s) => s.Name).join(", ")}`);
-  console.log(`SQLite:        ${sqlitePath}`);
+  console.log(`Database:      ${dbDriver}`);
   console.log("========================================");
   console.log("");
 }

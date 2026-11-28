@@ -9,6 +9,7 @@ import { deliverTempPassword } from "@/lib/mail";
 import {
   generateTempPassword,
   isDevRevealEnabled,
+  isInviteEnabled,
   isResetRevealEnabled,
   tempPasswordExpiresAt,
 } from "@/lib/password";
@@ -20,6 +21,10 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request) {
+  if (!isInviteEnabled()) {
+    return NextResponse.json({ error: "invite_disabled" }, { status: 403 });
+  }
+
   let json: unknown;
   try {
     json = await request.json();

@@ -1,16 +1,23 @@
-import { sqliteTable, text, integer, real } from "drizzle-orm/sqlite-core";
+import {
+  pgTable,
+  text,
+  integer,
+  boolean,
+  doublePrecision,
+  customType,
+} from "drizzle-orm/pg-core";
 
 /**
  * Auth + libraries + shelf schemes + shelves + catalog + lending.
  * Column names are PascalCase per project convention.
  */
-export const users = sqliteTable("Users", {
+export const users = pgTable("Users", {
   UserID: text("UserID").primaryKey(),
   Email: text("Email").notNull().unique(),
   PasswordHash: text("PasswordHash").notNull(),
   DisplayName: text("DisplayName").notNull(),
-  IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
-  MustChangePassword: integer("MustChangePassword", { mode: "boolean" })
+  IsActive: boolean("IsActive").notNull().default(true),
+  MustChangePassword: boolean("MustChangePassword")
     .notNull()
     .default(true),
   TempPasswordExpiresAt: text("TempPasswordExpiresAt"),
@@ -27,7 +34,7 @@ export const users = sqliteTable("Users", {
 });
 
 /** LibraryAccessLevel: private | restricted | public */
-export const libraries = sqliteTable("Libraries", {
+export const libraries = pgTable("Libraries", {
   LibraryID: text("LibraryID").primaryKey(),
   OwnerUserID: text("OwnerUserID")
     .notNull()
@@ -35,8 +42,8 @@ export const libraries = sqliteTable("Libraries", {
   Name: text("Name").notNull(),
   NameModerationStatus: text("NameModerationStatus").notNull().default("ok"),
   AccessLevel: text("AccessLevel").notNull().default("private"),
-  IsDefault: integer("IsDefault", { mode: "boolean" }).notNull().default(false),
-  IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
+  IsDefault: boolean("IsDefault").notNull().default(false),
+  IsActive: boolean("IsActive").notNull().default(true),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
   ModifiedBy: text("ModifiedBy").notNull(),
@@ -55,32 +62,32 @@ export const SHELF_SCHEME_KINDS = [
 ] as const;
 export type ShelfSchemeKind = (typeof SHELF_SCHEME_KINDS)[number];
 
-export const shelfSchemes = sqliteTable("ShelfSchemes", {
+export const shelfSchemes = pgTable("ShelfSchemes", {
   ShelfSchemeID: text("ShelfSchemeID").primaryKey(),
   LibraryID: text("LibraryID")
     .notNull()
     .references(() => libraries.LibraryID),
   Name: text("Name").notNull(),
   SchemeKind: text("SchemeKind").notNull().default("custom"),
-  IsDefault: integer("IsDefault", { mode: "boolean" }).notNull().default(false),
+  IsDefault: boolean("IsDefault").notNull().default(false),
   GridColumns: integer("GridColumns").notNull().default(1),
   GridRows: integer("GridRows").notNull().default(0),
-  IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
+  IsActive: boolean("IsActive").notNull().default(true),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
   ModifiedBy: text("ModifiedBy").notNull(),
   ModifiedDateTime: text("ModifiedDateTime").notNull(),
 });
 
-export const shelves = sqliteTable("Shelves", {
+export const shelves = pgTable("Shelves", {
   ShelfID: text("ShelfID").primaryKey(),
   ShelfSchemeID: text("ShelfSchemeID")
     .notNull()
     .references(() => shelfSchemes.ShelfSchemeID),
   Name: text("Name").notNull(),
   SortOrder: integer("SortOrder").notNull().default(0),
-  IsLocked: integer("IsLocked", { mode: "boolean" }).notNull().default(false),
-  IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
+  IsLocked: boolean("IsLocked").notNull().default(false),
+  IsActive: boolean("IsActive").notNull().default(true),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
   ModifiedBy: text("ModifiedBy").notNull(),
@@ -130,7 +137,7 @@ export type BookWorkKind = (typeof BOOK_WORK_KINDS)[number];
  * - UserBook: acquisition, purchase price, storage, condition, personal note
  * - Reading: denormalized active record; full history in ReadingRecords
  */
-export const books = sqliteTable("Books", {
+export const books = pgTable("Books", {
   BookID: text("BookID").primaryKey(),
   LibraryID: text("LibraryID")
     .notNull()
@@ -161,7 +168,7 @@ export const books = sqliteTable("Books", {
   /** Language the translator worked from (ISO 639-1); empty when not a translation. */
   SourceLanguage: text("SourceLanguage").notNull().default(""),
   /** Whether this edition is a translation of the work. */
-  IsTranslation: integer("IsTranslation", { mode: "boolean" })
+  IsTranslation: boolean("IsTranslation")
     .notNull()
     .default(false),
   EditionNote: text("EditionNote").notNull().default(""),
@@ -199,7 +206,7 @@ export const books = sqliteTable("Books", {
   /** Bookstore / purchase source name (links to Bookstores by name). */
   Bookstore: text("Bookstore").notNull().default(""),
   /** True when the book was received as a gift (disables purchase price / bookstore). */
-  IsGift: integer("IsGift", { mode: "boolean" }).notNull().default(false),
+  IsGift: boolean("IsGift").notNull().default(false),
   /** Gift giver name when IsGift is true. */
   GiftFrom: text("GiftFrom").notNull().default(""),
   StorageLocation: text("StorageLocation").notNull().default(""),
@@ -229,14 +236,14 @@ export const books = sqliteTable("Books", {
   ShelfID: text("ShelfID"),
   ReadingStatus: text("ReadingStatus").notNull().default("unread"),
   /** User rating 0–10 in 0.5 steps; null = unrated. */
-  UserRating: real("UserRating"),
+  UserRating: doublePrecision("UserRating"),
   /** Reading queue priority; null = not in reading queue. */
   QueuePriority: integer("QueuePriority"),
   /** Purchase queue priority; null = not in purchase queue. */
   PurchaseQueuePriority: integer("PurchaseQueuePriority"),
   /** When set, book left the purchase queue as bought. */
   PurchasedDateTime: text("PurchasedDateTime"),
-  IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
+  IsActive: boolean("IsActive").notNull().default(true),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
   ModifiedBy: text("ModifiedBy").notNull(),
@@ -247,7 +254,7 @@ export const books = sqliteTable("Books", {
  * Historical reading sessions for a book.
  * UI currently edits the active (IsActive=1) row; multiple rows are supported.
  */
-export const readingRecords = sqliteTable("ReadingRecords", {
+export const readingRecords = pgTable("ReadingRecords", {
   ReadingRecordID: text("ReadingRecordID").primaryKey(),
   BookID: text("BookID")
     .notNull()
@@ -257,10 +264,10 @@ export const readingRecords = sqliteTable("ReadingRecords", {
   FinishedAt: text("FinishedAt").notNull().default(""),
   ProgressPercent: integer("ProgressPercent").notNull().default(0),
   /** 0–10 in 0.5 steps; null = unrated. */
-  Rating: real("Rating"),
+  Rating: doublePrecision("Rating"),
   Notes: text("Notes").notNull().default(""),
   Quotes: text("Quotes").notNull().default(""),
-  IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
+  IsActive: boolean("IsActive").notNull().default(true),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
   ModifiedBy: text("ModifiedBy").notNull(),
@@ -268,7 +275,7 @@ export const readingRecords = sqliteTable("ReadingRecords", {
 });
 
 /** Content structure node (book/part/chapter/topic/idea/...); ParentEntryID builds the hierarchy. */
-export const bookContentEntries = sqliteTable("BookContentEntries", {
+export const bookContentEntries = pgTable("BookContentEntries", {
   BookContentEntryID: text("BookContentEntryID").primaryKey(),
   BookID: text("BookID")
     .notNull()
@@ -290,7 +297,7 @@ export const bookContentEntries = sqliteTable("BookContentEntries", {
 });
 
 /** Reader note on a book; optionally linked to one content map entry. */
-export const bookNotes = sqliteTable("BookNotes", {
+export const bookNotes = pgTable("BookNotes", {
   BookNoteID: text("BookNoteID").primaryKey(),
   BookID: text("BookID")
     .notNull()
@@ -310,7 +317,7 @@ export const bookNotes = sqliteTable("BookNotes", {
 });
 
 /** Quote saved from a book. */
-export const bookQuotes = sqliteTable("BookQuotes", {
+export const bookQuotes = pgTable("BookQuotes", {
   BookQuoteID: text("BookQuoteID").primaryKey(),
   BookID: text("BookID")
     .notNull()
@@ -330,7 +337,7 @@ export const bookQuotes = sqliteTable("BookQuotes", {
   ModifiedDateTime: text("ModifiedDateTime").notNull(),
 });
 /** Character appearing in a specific book (not shared across books). */
-export const bookCharacters = sqliteTable("BookCharacters", {
+export const bookCharacters = pgTable("BookCharacters", {
   BookCharacterID: text("BookCharacterID").primaryKey(),
   BookID: text("BookID")
     .notNull()
@@ -353,7 +360,7 @@ export const bookCharacters = sqliteTable("BookCharacters", {
   ModifiedDateTime: text("ModifiedDateTime").notNull(),
 });
 /** Cross-link between study items of one book (node↔node, element↔node, note/quote↔element). */
-export const bookStudyLinks = sqliteTable("BookStudyLinks", {
+export const bookStudyLinks = pgTable("BookStudyLinks", {
   BookStudyLinkID: text("BookStudyLinkID").primaryKey(),
   BookID: text("BookID")
     .notNull()
@@ -372,7 +379,7 @@ export const bookStudyLinks = sqliteTable("BookStudyLinks", {
  * Per-library shelf placement for a book.
  * A book owned in one library can appear on shelves of other libraries the owner controls.
  */
-export const bookPlacements = sqliteTable("BookPlacements", {
+export const bookPlacements = pgTable("BookPlacements", {
   BookPlacementID: text("BookPlacementID").primaryKey(),
   BookID: text("BookID")
     .notNull()
@@ -400,7 +407,7 @@ export const PERSON_KINDS = [
 export type PersonKind = (typeof PERSON_KINDS)[number];
 
 /** Personal directory of people (authors, poets, translators…). */
-export const people = sqliteTable("People", {
+export const people = pgTable("People", {
   PersonID: text("PersonID").primaryKey(),
   OwnerUserID: text("OwnerUserID")
     .notNull()
@@ -425,15 +432,15 @@ export const people = sqliteTable("People", {
   Notes: text("Notes").notNull().default(""),
   PhotoPath: text("PhotoPath"),
   /** User rating 0–10 in 0.5 steps; null = unrated. */
-  UserRating: real("UserRating"),
-  IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
+  UserRating: doublePrecision("UserRating"),
+  IsActive: boolean("IsActive").notNull().default(true),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
   ModifiedBy: text("ModifiedBy").notNull(),
   ModifiedDateTime: text("ModifiedDateTime").notNull(),
 });
 
-export const publishers = sqliteTable("Publishers", {
+export const publishers = pgTable("Publishers", {
   PublisherID: text("PublisherID").primaryKey(),
   OwnerUserID: text("OwnerUserID")
     .notNull()
@@ -442,8 +449,8 @@ export const publishers = sqliteTable("Publishers", {
   Notes: text("Notes").notNull().default(""),
   PhotoPath: text("PhotoPath"),
   /** User rating 0–10 in 0.5 steps; null = unrated. */
-  UserRating: real("UserRating"),
-  IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
+  UserRating: doublePrecision("UserRating"),
+  IsActive: boolean("IsActive").notNull().default(true),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
   ModifiedBy: text("ModifiedBy").notNull(),
@@ -451,7 +458,7 @@ export const publishers = sqliteTable("Publishers", {
 });
 
 /** Personal directory of bookstores / purchase sources. */
-export const bookstores = sqliteTable("Bookstores", {
+export const bookstores = pgTable("Bookstores", {
   BookstoreID: text("BookstoreID").primaryKey(),
   OwnerUserID: text("OwnerUserID")
     .notNull()
@@ -461,11 +468,11 @@ export const bookstores = sqliteTable("Bookstores", {
   PhotoPath: text("PhotoPath"),
   Address: text("Address").notNull().default(""),
   /** True for online stores, false for physical (in-person) stores. */
-  IsOnline: integer("IsOnline", { mode: "boolean" }).notNull().default(false),
+  IsOnline: boolean("IsOnline").notNull().default(false),
   /** User rating 0–10 in 0.5 steps; null = unrated. */
-  UserRating: real("UserRating"),
-  IsBuiltin: integer("IsBuiltin", { mode: "boolean" }).notNull().default(false),
-  IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
+  UserRating: doublePrecision("UserRating"),
+  IsBuiltin: boolean("IsBuiltin").notNull().default(false),
+  IsActive: boolean("IsActive").notNull().default(true),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
   ModifiedBy: text("ModifiedBy").notNull(),
@@ -480,7 +487,7 @@ export const BOOK_PERSON_ROLES = [
 ] as const;
 export type BookPersonRole = (typeof BOOK_PERSON_ROLES)[number];
 
-export const bookPeople = sqliteTable("BookPeople", {
+export const bookPeople = pgTable("BookPeople", {
   BookPersonID: text("BookPersonID").primaryKey(),
   BookID: text("BookID")
     .notNull()
@@ -494,7 +501,7 @@ export const bookPeople = sqliteTable("BookPeople", {
   CreatedDateTime: text("CreatedDateTime").notNull(),
 });
 
-export const bookLists = sqliteTable("BookLists", {
+export const bookLists = pgTable("BookLists", {
   BookListID: text("BookListID").primaryKey(),
   LibraryID: text("LibraryID")
     .notNull()
@@ -502,14 +509,14 @@ export const bookLists = sqliteTable("BookLists", {
   Name: text("Name").notNull(),
   ListKind: text("ListKind").notNull().default("custom"),
   SortOrder: integer("SortOrder").notNull().default(0),
-  IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
+  IsActive: boolean("IsActive").notNull().default(true),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
   ModifiedBy: text("ModifiedBy").notNull(),
   ModifiedDateTime: text("ModifiedDateTime").notNull(),
 });
 
-export const bookListItems = sqliteTable("BookListItems", {
+export const bookListItems = pgTable("BookListItems", {
   BookListItemID: text("BookListItemID").primaryKey(),
   BookListID: text("BookListID")
     .notNull()
@@ -532,7 +539,7 @@ export const LENDING_STATUSES = [
 ] as const;
 export type LendingStatus = (typeof LENDING_STATUSES)[number];
 
-export const lendingRequests = sqliteTable("LendingRequests", {
+export const lendingRequests = pgTable("LendingRequests", {
   LendingRequestID: text("LendingRequestID").primaryKey(),
   BookID: text("BookID")
     .notNull()
@@ -579,7 +586,7 @@ export type LendingRequest = typeof lendingRequests.$inferSelect;
 export const LIBRARY_ACCESS_LEVELS = ["private", "restricted", "public"] as const;
 export type LibraryAccessLevel = (typeof LIBRARY_ACCESS_LEVELS)[number];
 
-export const manualLoans = sqliteTable("ManualLoans", {
+export const manualLoans = pgTable("ManualLoans", {
   ManualLoanID: text("ManualLoanID").primaryKey(),
   OwnerUserID: text("OwnerUserID").notNull(),
   BookID: text("BookID").notNull(),
@@ -593,10 +600,38 @@ export const manualLoans = sqliteTable("ManualLoans", {
   LentAt: text("LentAt").notNull(),
   DueAt: text("DueAt"),
   ReturnedAt: text("ReturnedAt"),
-  IsActive: integer("IsActive", { mode: "boolean" }).notNull().default(true),
+  IsActive: boolean("IsActive").notNull().default(true),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
   ModifiedBy: text("ModifiedBy").notNull(),
   ModifiedDateTime: text("ModifiedDateTime").notNull(),
 });
 export type ManualLoan = typeof manualLoans.$inferSelect;
+
+const bytea = customType<{ data: Buffer; driverData: Buffer | Uint8Array }>({
+  dataType() {
+    return "bytea";
+  },
+  toDriver(value) {
+    return value;
+  },
+  fromDriver(value) {
+    return Buffer.from(value);
+  },
+});
+
+/** Uploaded covers and photos live in the database so hosted deployments need no writable disk. */
+export const storedImages = pgTable("StoredImages", {
+  FileName: text("FileName").primaryKey(),
+  MimeType: text("MimeType").notNull(),
+  Data: bytea("Data").notNull(),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
+export const appMeta = pgTable("AppMeta", {
+  Key: text("Key").primaryKey(),
+  Value: text("Value").notNull(),
+});
