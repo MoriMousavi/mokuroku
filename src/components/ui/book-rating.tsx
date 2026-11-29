@@ -21,12 +21,15 @@ function fillForIcon(index1: number, value: number | null): Fill {
   return "empty";
 }
 
+/**
+ * Icons use row-reverse so fill grows from the right (RTL start).
+ * Within each icon, the right half is the first half of that unit.
+ */
 function scoreFromPointer(index1: number, clientX: number, el: HTMLElement) {
   const rect = el.getBoundingClientRect();
-  const rtl = getComputedStyle(el).direction === "rtl";
-  const fromStart = rtl ? rect.right - clientX : clientX - rect.left;
-  const ratio = fromStart / Math.max(rect.width, 1);
-  return ratio < 0.5 ? index1 - 0.5 : index1;
+  const fromLeft = clientX - rect.left;
+  const ratio = fromLeft / Math.max(rect.width, 1);
+  return ratio >= 0.5 ? index1 - 0.5 : index1;
 }
 
 export function BookRating({
@@ -64,6 +67,7 @@ export function BookRating({
     <div className={cn("book-rating", className)}>
       <div
         className="book-rating__icons"
+        dir="ltr"
         role="slider"
         aria-labelledby={labelId}
         aria-valuemin={RATING_MIN}

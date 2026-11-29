@@ -178,6 +178,26 @@ function PersonCard({
     }
   }
 
+  async function remove() {
+    if (!window.confirm(messages.personDeleteConfirm)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/people/${person.PersonID}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        setError(messages.personDeleteError);
+        return;
+      }
+      onUpdated();
+    } catch {
+      setError(messages.personDeleteError);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function uploadPhoto(file: File) {
     setUploading(true);
     try {
@@ -364,6 +384,14 @@ function PersonCard({
                 </button>
                 <button
                   type="button"
+                  className="directory-card__text-btn is-danger"
+                  disabled={busy}
+                  onClick={() => void remove()}
+                >
+                  {messages.personDelete}
+                </button>
+                <button
+                  type="button"
                   className="directory-card__text-btn"
                   aria-expanded={open}
                   onClick={() => void toggle()}
@@ -372,6 +400,11 @@ function PersonCard({
                   {open ? messages.listHideItems : messages.listViewItems}
                 </button>
               </div>
+              {error && !editing ? (
+                <p className="directory-card__status" role="alert">
+                  {error}
+                </p>
+              ) : null}
             </>
           )}
         </div>

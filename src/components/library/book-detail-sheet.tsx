@@ -69,7 +69,7 @@ import { compareIsoDates, formatJalaliDisplay } from "@/lib/dates/jalali";
 import type { Messages } from "@/lib/i18n";
 import { DEFAULT_LANGUAGE_CODE } from "@/lib/languages";
 import type { BookPlacementView } from "@/lib/placements";
-import { normalizeRating } from "@/lib/rating";
+import { formatRatingDisplay, normalizeRating } from "@/lib/rating";
 import { workKindLabel } from "@/lib/work-kind-labels";
 import { cn } from "@/lib/utils";
 
@@ -1552,9 +1552,16 @@ export function BookDetailSheet({
                               <span className="book-sheet__credit-role">
                                 {role}
                                 {person.Role === "translator" &&
-                                person.UserRating != null
-                                  ? ` · ${person.UserRating}/۱۰`
-                                  : ""}
+                                person.UserRating != null ? (
+                                  <span className="book-sheet__credit-rating">
+                                    {" · "}
+                                    {formatRatingDisplay(
+                                      person.UserRating,
+                                      "fa",
+                                    )}
+                                    /۱۰
+                                  </span>
+                                ) : null}
                               </span>
                             </span>
                           </a>

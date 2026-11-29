@@ -44,6 +44,7 @@ function PublisherCard({
   );
   const [photoPath, setPhotoPath] = useState(publisher.PhotoPath ?? null);
   const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setName(publisher.Name);
@@ -97,6 +98,26 @@ function PublisherCard({
       body: JSON.stringify({ userRating: normalizeRating(userRating) }),
     });
     if (res.ok) onUpdated();
+  }
+
+  async function remove() {
+    if (!window.confirm(messages.publisherDeleteConfirm)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/publishers/${publisher.PublisherID}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        setError(messages.publisherDeleteError);
+        return;
+      }
+      onUpdated();
+    } catch {
+      setError(messages.publisherDeleteError);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function uploadPhoto(file: File) {
@@ -227,6 +248,14 @@ function PublisherCard({
                 </button>
                 <button
                   type="button"
+                  className="directory-card__text-btn is-danger"
+                  disabled={busy}
+                  onClick={() => void remove()}
+                >
+                  {messages.publisherDelete}
+                </button>
+                <button
+                  type="button"
                   className="directory-card__text-btn"
                   aria-expanded={open}
                   onClick={() => void toggle()}
@@ -235,6 +264,11 @@ function PublisherCard({
                   {open ? messages.listHideItems : messages.listViewItems}
                 </button>
               </div>
+              {error && !editing ? (
+                <p className="directory-card__status" role="alert">
+                  {error}
+                </p>
+              ) : null}
             </>
           )}
         </div>

@@ -206,15 +206,32 @@ async function retireSampleBooks(
     );
 }
 
+/** Skip repeat sample-retire probes within a warm process. */
+const sampleRetireChecked = new Set<string>();
+
 /** Seed demo titles once per local library so search/queue have content. */
 export async function ensureSampleBooks(
   libraryID: string,
   actorUserID: string,
   preferredShelfIDs: string[] = [],
 ): Promise<void> {
-  // Cloud / hosted: never invent catalog rows; retire any leftover samples.
+  // Cloud / hosted: never invent catalog rows; retire leftovers only if any remain.
   if (process.env.DATABASE_URL?.trim()) {
-    await retireSampleBooks(libraryID, actorUserID);
+    if (sampleRetireChecked.has(libraryID)) return;
+    const leftover = await db
+      .select({ BookID: books.BookID })
+      .from(books)
+      .where(
+        and(
+          eq(books.LibraryID, libraryID),
+          eq(books.EnrichmentSource, "sample"),
+          eq(books.IsActive, true),
+        ),
+      )
+      .limit(1)
+      .then((rows) => rows[0]);
+    if (leftover) await retireSampleBooks(libraryID, actorUserID);
+    sampleRetireChecked.add(libraryID);
     return;
   }
 
@@ -474,6 +491,21 @@ export async function countActiveBooksInLibrary(
     })
     .from(books)
     .where(and(eq(books.LibraryID, libraryID), eq(books.IsActive, true)))
+    .then((rows) => rows[0]);
+  return Number(row?.count ?? 0);
+}
+
+export async function countReadingQueue(libraryID: string): Promise<number> {
+  const row = await db
+    .select({ count: sql<number>`count(*)` })
+    .from(books)
+    .where(
+      and(
+        eq(books.LibraryID, libraryID),
+        eq(books.IsActive, true),
+        isNotNull(books.QueuePriority),
+      ),
+    )
     .then((rows) => rows[0]);
   return Number(row?.count ?? 0);
 }
@@ -1736,16 +1768,26 @@ export async function ensureLibraryCatalog(
     );
   if (unassigned.length === 0) return;
   const now = new Date().toISOString();
+  // One round-trip per shelf bucket instead of per book.
+  const buckets = new Map<string, string[]>();
   for (let i = 0; i < unassigned.length; i++) {
-    await db
-      .update(books)
-      .set({
-        ShelfID: shelfIDs[i % shelfIDs.length]!,
-        ModifiedBy: actorUserID,
-        ModifiedDateTime: now,
-      })
-      .where(eq(books.BookID, unassigned[i]!.BookID));
+    const shelfID = shelfIDs[i % shelfIDs.length]!;
+    const list = buckets.get(shelfID) ?? [];
+    list.push(unassigned[i]!.BookID);
+    buckets.set(shelfID, list);
   }
+  await Promise.all(
+    [...buckets.entries()].map(([shelfID, ids]) =>
+      db
+        .update(books)
+        .set({
+          ShelfID: shelfID,
+          ModifiedBy: actorUserID,
+          ModifiedDateTime: now,
+        })
+        .where(inArray(books.BookID, ids)),
+    ),
+  );
 }
 
 

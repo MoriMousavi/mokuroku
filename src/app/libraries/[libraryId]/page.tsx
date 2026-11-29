@@ -68,9 +68,10 @@ export default async function LibraryPage({ params }: PageProps) {
   const allSchemes = schemes.length > 0 ? schemes : [defaultScheme];
 
   const shelfRows = await listSchemeShelves(defaultScheme.ShelfSchemeID);
+  const shelfIDs = shelfRows.map((s) => s.ShelfID);
   const [counts, books] = await Promise.all([
-    countBooksByShelfIDs(shelfRows.map((s) => s.ShelfID)),
-    listShelfBooksForLibrary(library.LibraryID),
+    countBooksByShelfIDs(shelfIDs),
+    listShelfBooksForLibrary(library.LibraryID, shelfIDs),
   ]);
 
   return (

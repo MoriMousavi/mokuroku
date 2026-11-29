@@ -3854,10 +3854,12 @@ button.shelf-book.shelf-book--spine {
 }
 
 .book-sheet__rating {
-  display: inline-flex;
-  flex-wrap: wrap;
+  display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 0.25rem;
+  min-width: 0;
+  overflow-x: auto;
 }
 
 .book-sheet__star {
@@ -3877,25 +3879,35 @@ button.shelf-book.shelf-book--spine {
 
 .book-rating {
   display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.4rem;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  white-space: nowrap;
 }
 
 .book-rating__icons {
-  direction: rtl;
+  direction: ltr;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: row-reverse;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 0.2rem;
+  gap: 0.04rem;
+  flex: 0 0 auto;
 }
 
 .book-rating__btn {
   appearance: none;
   border: 0;
   background: transparent;
-  padding: 0.1rem;
+  padding: 0.04rem;
   cursor: pointer;
   line-height: 0;
+  flex: 0 0 auto;
 }
 
 .book-rating__btn:disabled {
@@ -3906,8 +3918,8 @@ button.shelf-book.shelf-book--spine {
 .book-rating__glyph {
   position: relative;
   display: block;
-  width: 1.45rem;
-  height: 1.45rem;
+  width: 1.05rem;
+  height: 1.05rem;
 }
 
 .book-rating__glyph img {
@@ -3932,12 +3944,13 @@ button.shelf-book.shelf-book--spine {
   filter: grayscale(1);
 }
 
+/* Right half = first half of the unit (RTL fill grows from the right). */
 .book-rating__half {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: auto;
   right: 0;
+  left: auto;
   width: 50%;
   overflow: hidden;
   pointer-events: none;
@@ -3949,7 +3962,7 @@ button.shelf-book.shelf-book--spine {
   height: 100%;
   object-fit: contain;
   object-position: right center;
-  margin-left: auto;
+  margin-left: -100%;
   margin-right: 0;
   opacity: 1 !important;
   filter: none !important;
@@ -3963,28 +3976,35 @@ button.shelf-book.shelf-book--spine {
 
 .book-rating__value-row {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.35rem;
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .book-rating__value {
-  font-size: 0.95rem;
+  font-size: 0.88rem;
   font-weight: var(--font-weight-semibold);
   color: var(--color-primary);
-  min-width: 3.2rem;
+  min-width: 2.4rem;
+  white-space: nowrap;
+  display: inline-block;
 }
 
 .book-rating__of {
-  margin-inline-start: 0.15rem;
-  font-size: 0.78rem;
+  margin-inline-start: 0.1rem;
+  font-size: 0.72rem;
   font-weight: var(--font-weight-medium);
   color: var(--color-muted-foreground);
 }
 
 .book-rating__input {
-  width: 4.5rem;
+  width: 3.4rem;
+  min-height: 1.85rem;
+  padding: 0.2rem 0.3rem;
   text-align: center;
+  font-size: 0.85rem;
 }
 
 .book-rating__clear {
@@ -4923,6 +4943,10 @@ button.shelf-book.shelf-book--spine {
   font-size: 0.68rem;
   color: var(--color-muted-foreground);
 }
+.book-sheet__credit-rating {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 
 .directory-panel {
   display: flex;
@@ -5257,6 +5281,9 @@ button.shelf-book.shelf-book--spine {
 
 .directory-card__text-btn:hover {
   color: var(--color-accent);
+}
+.directory-card__text-btn.is-danger:hover {
+  color: #b3261e;
 }
 
 .directory-card__edit {
@@ -5769,6 +5796,11 @@ button.shelf-book.shelf-book--spine {
 
 .directory-card__rating {
   margin: 0.35rem 0 0.15rem;
+  min-width: 0;
+  overflow-x: auto;
+}
+.directory-card__rating .book-rating {
+  width: max-content;
 }
 
 .bookstore-select {
@@ -6468,15 +6500,7 @@ html[data-theme="library"] .shelf-board.is-dragging {
   color: var(--color-muted, var(--muted-foreground));
 }
 
-[dir="rtl"] .book-rating__half {
-  left: auto;
-  right: 0;
-}
-[dir="rtl"] .book-rating__half img {
-  margin-right: 0;
-  margin-left: auto;
-  object-position: right center;
-}
+/* Rating control forces its own LTR geometry; do not flip half-fill in RTL. */
 
 .has-close {
   position: relative;
@@ -7494,6 +7518,12 @@ button.study-chip { border: 0; font: inherit; font-size: 0.72rem; cursor: pointe
   border: 1px solid var(--color-border);
   border-radius: 0.9rem;
   background: var(--color-surface-solid);
+  min-width: 0;
+}
+.book-sheet__rating .book-rating,
+.translator-ratings__item .book-rating,
+.bookstore-select__rating .book-rating {
+  max-width: 100%;
 }
 .book-sheet__edit-row--wide {
   grid-column: 1 / -1;

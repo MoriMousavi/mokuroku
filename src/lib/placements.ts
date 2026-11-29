@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, max } from "drizzle-orm";
+import { and, asc, eq, inArray, max, or, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   bookPlacements,
@@ -208,7 +208,11 @@ export async function removeBookPlacement(params: {
   return listPlacementsForBook(params.bookID);
 }
 
-export async function listShelfBooksForLibrary(libraryID: string) {
+export async function listShelfBooksForLibrary(
+  libraryID: string,
+  /** When set, only return placements on these shelves (current scheme). */
+  schemeShelfIDs?: string[],
+) {
   const placed = await db
     .select({
       BookID: books.BookID,
@@ -222,16 +226,27 @@ export async function listShelfBooksForLibrary(libraryID: string) {
     .from(bookPlacements)
     .innerJoin(books, eq(books.BookID, bookPlacements.BookID))
     .where(
-      and(eq(bookPlacements.LibraryID, libraryID), eq(books.IsActive, true)),
+      and(
+        eq(bookPlacements.LibraryID, libraryID),
+        eq(books.IsActive, true),
+        schemeShelfIDs && schemeShelfIDs.length > 0
+          ? or(
+              isNull(bookPlacements.ShelfID),
+              inArray(bookPlacements.ShelfID, schemeShelfIDs),
+            )
+          : undefined,
+      ),
     )
     .orderBy(asc(bookPlacements.SortOrder), asc(books.Title));
+
+  const scoped = placed;
 
   if (placed.length > 0) {
     // Keep one row per shelf (multi-scheme), but drop null placements when
     // the book already sits on a real shelf — those ghosts become duplicates
     // after client metadata updates rewrite ShelfID.
     const shelvedBookIDs = new Set(
-      placed.filter((r) => r.ShelfID).map((r) => r.BookID),
+      scoped.filter((r) => r.ShelfID).map((r) => r.BookID),
     );
     const seenNull = new Set<string>();
     const seenShelf = new Set<string>();
@@ -244,7 +259,7 @@ export async function listShelfBooksForLibrary(libraryID: string) {
       ShelfID: string | null;
       SortOrder: number;
     }> = [];
-    for (const r of placed) {
+    for (const r of scoped) {
       if (!r.ShelfID) {
         if (shelvedBookIDs.has(r.BookID) || seenNull.has(r.BookID)) continue;
         seenNull.add(r.BookID);
