@@ -63,12 +63,15 @@ export default async function LibraryPage({ params }: PageProps) {
     defaultScheme.ShelfSchemeID,
   );
 
-  await syncAutoSchemes(library.LibraryID, session.user.id);
-  const allSchemes = await listLibrarySchemes(library.LibraryID);
+  // Don't block first paint on auto author/publisher shelf sync (mobile hosted).
+  void syncAutoSchemes(library.LibraryID, session.user.id);
+  const allSchemes = schemes.length > 0 ? schemes : [defaultScheme];
 
   const shelfRows = await listSchemeShelves(defaultScheme.ShelfSchemeID);
-  const counts = await countBooksByShelfIDs(shelfRows.map((s) => s.ShelfID));
-  const books = await listShelfBooksForLibrary(library.LibraryID);
+  const [counts, books] = await Promise.all([
+    countBooksByShelfIDs(shelfRows.map((s) => s.ShelfID)),
+    listShelfBooksForLibrary(library.LibraryID),
+  ]);
 
   return (
     <AppShell

@@ -28,7 +28,8 @@ export const en = {
   themeHint: "Pick the app colors; saved to your account.",
   settingsTitle: "Settings",
   settingsSubtitle: "Shelf layout and display preferences.",
-  settingsGridHint: "Shelf rows and columns for the active layout",
+  settingsGridHint:
+    "Rows × columns sets how many shelves the active layout should have (creates missing shelves; never deletes extras)",
   settingsSave: "Save",
   settingsSaving: "Saving…",
   settingsSaved: "Saved",

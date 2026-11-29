@@ -347,6 +347,23 @@ export async function updateSchemeGrid(params: {
     })
     .where(eq(shelfSchemes.ShelfSchemeID, params.shelfSchemeID));
 
+  // Rows×cols is how users set shelf count in Settings; create missing shelves
+  // (never delete — books may already sit on extras).
+  if (gridRows > 0) {
+    const target = gridRows * gridColumns;
+    const existing = await listSchemeShelves(params.shelfSchemeID);
+    for (let i = existing.length; i < target; i += 1) {
+      const name = i === 0 ? DEFAULT_SHELF_NAME : `قفسه ${i + 1}`;
+      await createShelfInScheme({
+        shelfSchemeID: params.shelfSchemeID,
+        name,
+        actorUserID: params.actorUserID,
+        sortOrder: i,
+        libraryID: scheme.LibraryID,
+      });
+    }
+  }
+
   bumpLibraryReads(scheme.LibraryID);
   return { ...scheme, GridColumns: gridColumns, GridRows: gridRows };
 }

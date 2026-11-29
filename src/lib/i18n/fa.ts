@@ -28,7 +28,8 @@ export const fa = {
   themeHint: "رنگ‌بندی برنامه را انتخاب کنید؛ برای حساب شما ذخیره می‌شود.",
   settingsTitle: "تنظیمات",
   settingsSubtitle: "چیدمان قفسه‌ها و ترجیح‌های نمایش.",
-  settingsGridHint: "تعداد سطر و ستون قفسه‌ها برای چیدمان فعال",
+  settingsGridHint:
+    "سطر × ستون = تعداد قفسه‌های چیدمان فعال (قفسه‌های کم را می‌سازد؛ قفسهٔ اضافه را پاک نمی‌کند)",
   settingsSave: "ذخیره",
   settingsSaving: "در حال ذخیره…",
   settingsSaved: "ذخیره شد",
