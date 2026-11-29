@@ -236,10 +236,15 @@ export const en = {
   bookPlacementDefault: "Default shelf for this layout",
   bookQueueNoShelfHint:
     "For a shopping/reading list that stays off shelves, pick No shelf and optionally add to the reading queue.",
-  bookUserRating: "My rating",
+  bookUserRating: "This book's rating",
   bookUserRatingClear: "No rating",
+  bookUserRatingHint: "Rates only this book — not the author or translator.",
+  bookRatingError: "Could not save this book's rating.",
+  translatorRating: "This translator's rating",
+  translatorRatingHint: "Separate score per translator (person rating, not the book).",
+  translatorRatingsTitle: "Translators and their ratings",
 
-  entityRating: "Rating",
+  entityRating: "Person / publisher rating",
   entityRatingClear: "Clear rating",
   bookCharactersEmpty: "No characters yet.",
   bookCharactersAdd: "Add character",

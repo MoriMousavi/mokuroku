@@ -37,6 +37,7 @@ export function LibraryHeader({
   activeSchemeID,
   onSelectScheme,
   onSchemeCreated,
+  onSchemeUpdated,
   messages,
 }: {
   libraryID: string;
@@ -48,6 +49,7 @@ export function LibraryHeader({
   activeSchemeID: string;
   onSelectScheme: (schemeID: string) => void;
   onSchemeCreated: (scheme: SchemePanelScheme) => void;
+  onSchemeUpdated?: (scheme: SchemePanelScheme) => void;
   messages: Messages;
 }) {
   const router = useRouter();
@@ -82,9 +84,18 @@ export function LibraryHeader({
   const [makeSchemeDefault, setMakeSchemeDefault] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [gridCols, setGridCols] = useState(1);
+  const [gridRows, setGridRows] = useState(0);
+  const [gridSaved, setGridSaved] = useState(false);
 
   const activeScheme =
     schemes.find((s) => s.ShelfSchemeID === activeSchemeID) ?? schemes[0];
+
+  useEffect(() => {
+    setGridCols(Math.min(6, Math.max(1, activeScheme?.GridColumns ?? 1)));
+    setGridRows(Math.min(8, Math.max(0, activeScheme?.GridRows ?? 0)));
+    setGridSaved(false);
+  }, [activeScheme?.ShelfSchemeID, activeScheme?.GridColumns, activeScheme?.GridRows]);
 
   async function saveRename() {
     setError(null);
@@ -184,6 +195,38 @@ export function LibraryHeader({
       }
       setShowSettings(false);
       router.push("/");
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveGrid() {
+    if (!activeScheme) return;
+    setBusy(true);
+    setError(null);
+    setGridSaved(false);
+    try {
+      const res = await fetch(`/api/schemes/${activeScheme.ShelfSchemeID}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ gridColumns: gridCols, gridRows }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        scheme?: SchemePanelScheme;
+      };
+      if (!res.ok || !data.scheme) {
+        setError(messages.schemeCreateError);
+        return;
+      }
+      onSchemeUpdated?.({
+        ...data.scheme,
+        IsDefault: !!data.scheme.IsDefault,
+        GridColumns: data.scheme.GridColumns ?? gridCols,
+        GridRows: data.scheme.GridRows ?? gridRows,
+      });
+      setGridSaved(true);
       router.refresh();
     } finally {
       setBusy(false);
@@ -442,6 +485,72 @@ export function LibraryHeader({
                 ))}
               </select>
             </div>
+            {activeScheme ? (
+              <div className="flex flex-col gap-2">
+                <Label>{messages.shelfGridLabel}</Label>
+                <p className="settings-card__meta">
+                  {messages.settingsGridHint} — {activeScheme.Name}
+                </p>
+                <div className="settings-grid-fields">
+                  <label className="settings-field">
+                    <Label htmlFor="library-grid-cols">
+                      {messages.shelfGridCols}
+                    </Label>
+                    <select
+                      id="library-grid-cols"
+                      className="scheme-select"
+                      value={gridCols}
+                      disabled={busy}
+                      onChange={(e) => {
+                        setGridCols(Number(e.target.value));
+                        setGridSaved(false);
+                      }}
+                    >
+                      {[1, 2, 3, 4, 5, 6].map((n) => (
+                        <option key={n} value={n}>
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="settings-field">
+                    <Label htmlFor="library-grid-rows">
+                      {messages.shelfGridRows}
+                    </Label>
+                    <select
+                      id="library-grid-rows"
+                      className="scheme-select"
+                      value={gridRows}
+                      disabled={busy}
+                      onChange={(e) => {
+                        setGridRows(Number(e.target.value));
+                        setGridSaved(false);
+                      }}
+                    >
+                      <option value={0}>{messages.shelfGridRowsAuto}</option>
+                      {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                        <option key={n} value={n}>
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <div className="library-settings__row">
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => void saveGrid()}
+                  >
+                    {busy ? messages.settingsSaving : messages.settingsSave}
+                  </Button>
+                  {gridSaved ? (
+                    <span className="settings-saved">{messages.settingsSaved}</span>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
             {!isDefault ? (
               <Button
                 type="button"

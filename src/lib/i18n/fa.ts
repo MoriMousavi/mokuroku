@@ -236,10 +236,15 @@ export const fa = {
   bookPlacementDefault: "قفسهٔ پیش‌فرض این چیدمان",
   bookQueueNoShelfHint:
     "برای صف خرید/مطالعه بدون قرار گرفتن روی قفسه، «بدون قفسه» را انتخاب کنید و در صورت تمایل به صف مطالعه هم تیک بزنید.",
-  bookUserRating: "امتیاز من",
+  bookUserRating: "امتیاز این کتاب",
   bookUserRatingClear: "بدون امتیاز",
+  bookUserRatingHint: "فقط برای خودِ این کتاب (نه نویسنده یا مترجم).",
+  bookRatingError: "ثبت امتیاز این کتاب ممکن نشد.",
+  translatorRating: "امتیاز این مترجم",
+  translatorRatingHint: "برای هر مترجم جداگانه؛ مربوط به شخص مترجم است نه کتاب.",
+  translatorRatingsTitle: "مترجم‌ها و امتیازشان",
 
-  entityRating: "امتیاز",
+  entityRating: "امتیاز این شخص / ناشر",
   entityRatingClear: "بدون امتیاز",
   bookCharactersEmpty: "هنوز شخصیتی اضافه نشده.",
   bookCharactersAdd: "افزودن شخصیت",

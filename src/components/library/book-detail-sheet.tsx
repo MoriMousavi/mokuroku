@@ -73,6 +73,7 @@ import { workKindLabel } from "@/lib/work-kind-labels";
 import { cn } from "@/lib/utils";
 
 export type BookPersonChip = {
+  UserRating?: number | null;
   PersonID: string;
   Name: string;
   Role: string;
@@ -1267,12 +1268,12 @@ export function BookDetailSheet({
       });
       const data = (await res.json()) as { book?: BookDetailView };
       if (!res.ok || !data.book) {
-        setRatingError(messages.bookEditError);
+        setRatingError(messages.bookRatingError);
         return;
       }
       applyBook(data.book);
     } catch {
-      setRatingError(messages.bookEditError);
+      setRatingError(messages.bookRatingError);
     } finally {
       setRatingBusy(false);
     }
@@ -1539,6 +1540,10 @@ export function BookDetailSheet({
                               </span>
                               <span className="book-sheet__credit-role">
                                 {role}
+                                {person.Role === "translator" &&
+                                person.UserRating != null
+                                  ? ` · ${person.UserRating}/۱۰`
+                                  : ""}
                               </span>
                             </span>
                           </a>
@@ -1628,6 +1633,7 @@ export function BookDetailSheet({
               </div>
               <div className="book-sheet__rating">
                 <Label>{messages.bookUserRating}</Label>
+                <p className="book-lang__hint">{messages.bookUserRatingHint}</p>
                 <BookRating
                   value={normalizeRating(book.UserRating)}
                   disabled={ratingBusy}
@@ -1660,6 +1666,7 @@ export function BookDetailSheet({
                   <div className="book-sheet__edit-grid">
                     <div className="book-sheet__edit-row book-sheet__edit-row--wide">
                       <Label>{messages.bookUserRating}</Label>
+                      <p className="book-lang__hint">{messages.bookUserRatingHint}</p>
                       <BookRating
                         value={bibForm.userRating}
                         disabled={savingBib}
@@ -1702,33 +1709,17 @@ export function BookDetailSheet({
                       }
                     />
                   </div>
-                  <div className="book-sheet__edit-grid">
-                    <div className="book-sheet__edit-row">
-                      <Label htmlFor="sheet-author">{messages.bookAuthor}</Label>
-                      <NamePicker
-                        id="sheet-author"
-                        source="people"
-                        multiple
-                        value={bibForm.author}
-                        disabled={savingBib}
-                        placeholder="جستجو در نویسندگان یا افزودن…"
-                        onChange={(author) => setBib({ author })}
-                      />
-                    </div>
-                    <div className="book-sheet__edit-row">
-                      <Label htmlFor="sheet-translator">
-                        {messages.bookTranslator}
-                      </Label>
-                      <NamePicker
-                        id="sheet-translator"
-                        source="people"
-                        multiple
-                        value={bibForm.translator}
-                        disabled={savingBib}
-                        placeholder="جستجو در مترجمان یا افزودن…"
-                        onChange={(translator) => setBib({ translator })}
-                      />
-                    </div>
+                  <div className="book-sheet__edit-row">
+                    <Label htmlFor="sheet-author">{messages.bookAuthor}</Label>
+                    <NamePicker
+                      id="sheet-author"
+                      source="people"
+                      multiple
+                      value={bibForm.author}
+                      disabled={savingBib}
+                      placeholder="جستجو در نویسندگان یا افزودن…"
+                      onChange={(author) => setBib({ author })}
+                    />
                   </div>
                   <div className="book-sheet__edit-grid">
                     <div className="book-sheet__edit-row">
@@ -1777,10 +1768,32 @@ export function BookDetailSheet({
                           originalLanguage: bibForm.originalLanguage,
                           sourceLanguage: bibForm.sourceLanguage,
                           contentLanguage: bibForm.contentLanguage,
+                          translator: bibForm.translator,
                         }}
                         onChange={(next) =>
                           setBibForm((f) => (f ? { ...f, ...next } : f))
                         }
+                        translatorPeople={(book.People ?? [])
+                          .filter((p) => p.Role === "translator")
+                          .map((p) => ({
+                            PersonID: p.PersonID,
+                            Name: p.Name,
+                            UserRating: p.UserRating ?? null,
+                          }))}
+                        onTranslatorRated={(personID, rating) => {
+                          setBook((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  People: (prev.People ?? []).map((p) =>
+                                    p.PersonID === personID
+                                      ? { ...p, UserRating: rating }
+                                      : p,
+                                  ),
+                                }
+                              : prev,
+                          );
+                        }}
                       />
                     </div>
                   </div>

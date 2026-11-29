@@ -227,15 +227,43 @@ export async function listShelfBooksForLibrary(libraryID: string) {
     .orderBy(asc(bookPlacements.SortOrder), asc(books.Title));
 
   if (placed.length > 0) {
-    return placed.map((r) => ({
-      BookID: r.BookID,
-      Title: r.Title,
-      Author: r.Author,
-      CoverPath: r.CoverPath ?? null,
-      CoverColor: r.CoverColor ?? "",
-      ShelfID: r.ShelfID ?? null,
-      SortOrder: r.SortOrder ?? 0,
-    }));
+    // Keep one row per shelf (multi-scheme), but drop null placements when
+    // the book already sits on a real shelf — those ghosts become duplicates
+    // after client metadata updates rewrite ShelfID.
+    const shelvedBookIDs = new Set(
+      placed.filter((r) => r.ShelfID).map((r) => r.BookID),
+    );
+    const seenNull = new Set<string>();
+    const seenShelf = new Set<string>();
+    const out: Array<{
+      BookID: string;
+      Title: string;
+      Author: string;
+      CoverPath: string | null;
+      CoverColor: string;
+      ShelfID: string | null;
+      SortOrder: number;
+    }> = [];
+    for (const r of placed) {
+      if (!r.ShelfID) {
+        if (shelvedBookIDs.has(r.BookID) || seenNull.has(r.BookID)) continue;
+        seenNull.add(r.BookID);
+      } else {
+        const key = `${r.BookID}:${r.ShelfID}`;
+        if (seenShelf.has(key)) continue;
+        seenShelf.add(key);
+      }
+      out.push({
+        BookID: r.BookID,
+        Title: r.Title,
+        Author: r.Author,
+        CoverPath: r.CoverPath ?? null,
+        CoverColor: r.CoverColor ?? "",
+        ShelfID: r.ShelfID ?? null,
+        SortOrder: r.SortOrder ?? 0,
+      });
+    }
+    return out;
   }
 
   const legacy = await db

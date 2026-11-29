@@ -1408,6 +1408,7 @@ export function AddBookForm({
                   originalLanguage: form.originalLanguage,
                   sourceLanguage: form.sourceLanguage,
                   contentLanguage: form.contentLanguage,
+                  translator: form.translator,
                 }}
                 onChange={(next) => patch(next)}
               />
@@ -1493,22 +1494,6 @@ export function AddBookForm({
                     onChange={(publisher) => patch({ publisher })}
                   />
                 </div>
-                {form.isTranslation ? (
-                  <div className="add-book__field">
-                    <Label htmlFor="book-translator">
-                      {messages.bookTranslator}
-                    </Label>
-                    <NamePicker
-                      id="book-translator"
-                      source="people"
-                      multiple
-                      value={form.translator}
-                      disabled={busy}
-                      placeholder="جستجو در مترجمان یا افزودن…"
-                      onChange={(translator) => patch({ translator })}
-                    />
-                  </div>
-                ) : null}
                 <div className="add-book__field">
                   <Label htmlFor="book-year">{messages.bookYear}</Label>
                   <Input

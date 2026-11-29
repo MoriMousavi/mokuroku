@@ -566,6 +566,7 @@ export async function linkPersonToBook(params: {
   bookID: string;
   personID: string;
   role?: BookPersonRole;
+  sortOrder?: number;
 }): Promise<void> {
   const role = params.role ?? "author";
   const existing = await db
@@ -580,7 +581,15 @@ export async function linkPersonToBook(params: {
     )
     .limit(1)
     .then((rows) => rows[0]);
-  if (existing) return;
+  if (existing) {
+    if (params.sortOrder !== undefined) {
+      await db
+        .update(bookPeople)
+        .set({ SortOrder: params.sortOrder })
+        .where(eq(bookPeople.BookPersonID, existing.BookPersonID));
+    }
+    return;
+  }
 
   const now = new Date().toISOString();
   await db.insert(bookPeople).values({
@@ -588,7 +597,7 @@ export async function linkPersonToBook(params: {
     BookID: params.bookID,
     PersonID: params.personID,
     Role: role,
-    SortOrder: 0,
+    SortOrder: params.sortOrder ?? 0,
     CreatedBy: params.actorUserID,
     CreatedDateTime: now,
   });
@@ -694,6 +703,7 @@ export type BookPersonView = {
   PersonKind: string;
   PhotoPath: string | null;
   Notes: string;
+  UserRating: number | null;
 };
 
 export async function listBookPeople(bookID: string): Promise<BookPersonView[]> {
@@ -709,6 +719,7 @@ export async function listBookPeople(bookID: string): Promise<BookPersonView[]> 
       PersonKind: people.PersonKind,
       PhotoPath: people.PhotoPath,
       Notes: people.Notes,
+      UserRating: people.UserRating,
     })
     .from(bookPeople)
     .innerJoin(people, eq(people.PersonID, bookPeople.PersonID))
@@ -726,5 +737,6 @@ export async function listBookPeople(bookID: string): Promise<BookPersonView[]> 
     PersonKind: r.PersonKind,
     PhotoPath: r.PhotoPath ?? null,
     Notes: r.Notes ?? "",
+    UserRating: r.UserRating ?? null,
   }));
 }

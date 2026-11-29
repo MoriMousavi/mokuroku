@@ -104,20 +104,29 @@ export function LibraryView({
   }
 
   function onBookChanged(book: BookDetailView) {
-    setBooks((prev) =>
-      prev.map((b) =>
+    setBooks((prev) => {
+      // Do not rewrite ShelfID from denormalized book.ShelfID — multi-scheme
+      // placements can disagree and briefly spawn a second spine on the shelf.
+      const next = prev.map((b) =>
         b.BookID === book.BookID
           ? {
               ...b,
               Title: book.Title,
               Author: book.Author,
-              ShelfID: book.ShelfID,
               CoverPath: book.CoverPath,
               CoverColor: book.CoverColor,
             }
           : b,
-      ),
-    );
+      );
+      // Collapse accidental duplicate rows for the same book+shelf.
+      const seen = new Set<string>();
+      return next.filter((b) => {
+        const key = `${b.BookID}:${b.ShelfID ?? ""}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    });
   }
 
   function onBooksChange(nextByShelf: Record<string, ShelfBookVisual[]>) {
@@ -158,6 +167,13 @@ export function LibraryView({
         activeSchemeID={activeSchemeID}
         onSelectScheme={(id) => void selectScheme(id)}
         onSchemeCreated={onSchemeCreated}
+        onSchemeUpdated={(scheme) => {
+          setSchemes((prev) =>
+            prev.map((s) =>
+              s.ShelfSchemeID === scheme.ShelfSchemeID ? { ...s, ...scheme } : s,
+            ),
+          );
+        }}
         messages={messages}
       />
 
