@@ -1,8 +1,10 @@
 "use client";
 
 import { useRef, type CSSProperties, type DragEvent } from "react";
+import { FitText } from "@/components/ui/fit-text";
 import {
   coverInkClass,
+  coverInkStyle,
   getCoverColor,
   hashCoverTone,
 } from "@/lib/catalogs/cover-colors";
@@ -26,16 +28,6 @@ export type BookDragPayload = {
   bookID: string;
   shelfID: string;
 };
-
-function fitTitle(title: string, maxChars: number) {
-  const t = title.trim().replace(/\s+/g, " ");
-  if (t.length <= maxChars) return t;
-  const slice = t.slice(0, maxChars - 1);
-  const lastSpace = slice.lastIndexOf(" ");
-  const base =
-    lastSpace >= Math.floor(maxChars * 0.45) ? slice.slice(0, lastSpace) : slice;
-  return `${base.trimEnd()}…`;
-}
 
 export function parseBookDrag(dataTransfer: DataTransfer): BookDragPayload | null {
   const typed = dataTransfer.getData(BOOK_DRAG_MIME);
@@ -192,6 +184,7 @@ export function ShelfBooks({
           ? `/api/covers/${book.CoverPath}`
           : null;
         const showTitle = dense || !coverUrl;
+        const inkLuminance = coverUrl ? 0.12 : tone.luminance;
         return (
           <li
             key={book.BookID}
@@ -229,9 +222,8 @@ export function ShelfBooks({
                 "shelf-book",
                 dense ? "shelf-book--spine" : "shelf-book--cover",
                 !coverUrl && tone.className,
-                !coverUrl && coverInkClass(tone.luminance),
+                coverInkClass(inkLuminance),
                 coverUrl && "has-photo",
-                coverUrl && "ink-light",
                 onSelectBook && "is-interactive",
               )}
               title={label}
@@ -253,6 +245,7 @@ export function ShelfBooks({
                     : palette
                       ? { backgroundColor: palette.hex }
                       : {}),
+                  ...coverInkStyle(inkLuminance),
                 } as CSSProperties
               }
             >
@@ -267,13 +260,17 @@ export function ShelfBooks({
               ) : null}
               {showTitle ? (
                 dense ? (
-                  <span className="shelf-book__spine-title" lang="fa">
-                    {fitTitle(book.Title, 32)}
-                  </span>
+                  <FitText
+                    className="shelf-book__spine-title"
+                    text={book.Title.trim()}
+                    minPx={5}
+                  />
                 ) : (
-                  <span className="shelf-book__cover-title" lang="fa">
-                    {fitTitle(book.Title, 20)}
-                  </span>
+                  <FitText
+                    className="shelf-book__cover-title"
+                    text={book.Title.trim()}
+                    minPx={5}
+                  />
                 )
               ) : null}
             </div>

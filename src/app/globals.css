@@ -2360,27 +2360,25 @@ button.shelf-book.shelf-book--spine {
   background: rgba(20, 18, 14, 0.55);
 }
 .shelf-book__cover-title {
-  display: -webkit-box;
-  -webkit-line-clamp: 5;
-  -webkit-box-orient: vertical;
+  display: block;
   box-sizing: border-box;
   overflow: hidden;
   width: 100%;
   max-width: 100%;
-  max-height: 100%;
   margin: 0;
   text-align: center;
   font-family: var(--font-literary);
   font-size: var(--shelf-cover-title);
   font-weight: var(--font-weight-semibold);
-  line-height: 1.28;
+  line-height: 1.15;
   letter-spacing: 0;
   color: var(--shelf-ink);
   text-shadow: var(--shelf-ink-shadow);
-  word-break: break-word;
-  overflow-wrap: anywhere;
-  white-space: normal;
-  hyphens: auto;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  word-break: normal;
+  overflow-wrap: normal;
+  hyphens: none;
 }
 
 .shelf-book--spine {
@@ -2500,7 +2498,6 @@ button.shelf-book.shelf-book--spine {
 
   .shelf-book__cover-title {
     font-size: 0.34rem;
-    -webkit-line-clamp: 4;
   }
 
   .shelf-book--spine .shelf-book__spine-title {
@@ -5970,28 +5967,39 @@ button.shelf-book.shelf-book--spine {
 }
 
 .shelf-board .shelf-board__row {
-  align-items: flex-start;
+  align-items: center;
 }
 
 .shelf-board .shelf-board__title-row {
-  align-items: flex-start;
+  align-items: center;
 }
 
 .shelf-board .shelf-board__name {
-  font-size: max(0.82rem, var(--shelf-name-size));
-  white-space: normal;
+  font-size: max(0.72rem, var(--shelf-name-size));
+  display: block;
+  white-space: nowrap;
   overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow-wrap: anywhere;
   text-overflow: ellipsis;
+  overflow-wrap: normal;
+  line-height: 1.2;
+  max-width: 100%;
 }
 
 @container shelf (max-width: 280px) {
   .shelf-board .shelf-board__name {
-    font-size: 0.82rem;
+    font-size: 0.78rem;
+  }
+}
+
+@container shelf (max-width: 200px) {
+  .shelf-board .shelf-board__name {
+    font-size: 0.68rem;
+  }
+}
+
+@container shelf (max-width: 150px) {
+  .shelf-board .shelf-board__name {
+    font-size: 0.6rem;
   }
 }
 

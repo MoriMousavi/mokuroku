@@ -491,7 +491,9 @@ export function SchemePanel({
                   </button>
                   <div className="shelf-board__main">
                     <div className="shelf-board__title-row">
-                      <h3 className="shelf-board__name">{shelf.Name}</h3>
+                      <h3 className="shelf-board__name" dir="auto" title={shelf.Name}>
+                        {shelf.Name}
+                      </h3>
                       <BookCountBadge
                         count={shelfBooks.length}
                         label={messages.shelfBookCount}
