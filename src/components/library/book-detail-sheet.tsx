@@ -1047,6 +1047,7 @@ export function BookDetailSheet({
   const [readingError, setReadingError] = useState<string | null>(null);
   const [queueBusy, setQueueBusy] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
+  const [deletingBook, setDeletingBook] = useState(false);
   const [coverError, setCoverError] = useState<string | null>(null);
 
   const placementsByLib = useMemo(() => {
@@ -1136,6 +1137,24 @@ export function BookDetailSheet({
     setBibForm(toBibForm(next));
     setReadingForm(toReadingForm(next));
     onBookChanged?.(next);
+  }
+
+  async function deleteBook() {
+    if (!bookID || !window.confirm(messages.bookDeleteConfirm)) return;
+    setDeletingBook(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/books/${bookID}`, { method: "DELETE" });
+      if (!res.ok) {
+        setError(messages.bookDeleteError);
+        return;
+      }
+      onClose();
+    } catch {
+      setError(messages.bookDeleteError);
+    } finally {
+      setDeletingBook(false);
+    }
   }
 
   async function saveBib() {
@@ -1903,8 +1922,16 @@ export function BookDetailSheet({
               </Button>
               <Button
                 type="button"
+                variant="outline"
+                disabled={savingBib || deletingBook}
+                onClick={() => void deleteBook()}
+              >
+                {deletingBook ? "…" : messages.bookDelete}
+              </Button>
+              <Button
+                type="button"
                 variant="ghost"
-                disabled={savingBib}
+                disabled={savingBib || deletingBook}
                 onClick={requestClose}
               >
                 بستن

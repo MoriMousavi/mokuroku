@@ -1128,6 +1128,26 @@ export async function updateBookFields(
 }
 
 
+export async function softDeleteBook(
+  actorUserID: string,
+  bookID: string,
+): Promise<void> {
+  const owned = await getOwnedBookForUser(actorUserID, bookID);
+  if (!owned) throw new Error("not_found");
+  const now = new Date().toISOString();
+  await db
+    .update(books)
+    .set({
+      IsActive: false,
+      ShelfID: null,
+      QueuePriority: null,
+      PurchaseQueuePriority: null,
+      ModifiedBy: actorUserID,
+      ModifiedDateTime: now,
+    })
+    .where(eq(books.BookID, bookID));
+}
+
 export async function updateBookCover(params: {
   bookID: string;
   actorUserID: string;

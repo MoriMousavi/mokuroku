@@ -167,6 +167,29 @@ export function LibraryHeader({
     }
   }
 
+  async function deleteLibrary() {
+    if (!window.confirm(messages.libraryDeleteConfirm)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/libraries/${libraryID}`, { method: "DELETE" });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(
+          data.error === "last_library"
+            ? messages.libraryDeleteLast
+            : messages.libraryDeleteError,
+        );
+        return;
+      }
+      setShowSettings(false);
+      router.push("/");
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function createScheme() {
     setError(null);
     const schemeName = newSchemeName.trim();
@@ -430,6 +453,15 @@ export function LibraryHeader({
                 {messages.librarySetDefault}
               </Button>
             ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => void deleteLibrary()}
+            >
+              {messages.libraryDelete}
+            </Button>
             <div className="flex gap-2">
               <Button
                 type="button"

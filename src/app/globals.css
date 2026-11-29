@@ -5884,6 +5884,20 @@ button.shelf-book.shelf-book--spine {
 .login-remember input { width: 1.1rem; height: 1.1rem; }
 .login-forgot { background: none; border: 0; padding: 0.4rem 0; min-height: 2.25rem; font: inherit; font-size: 0.88rem; color: var(--color-accent); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .login-forgot:disabled { opacity: 0.6; cursor: default; }
+.login-password-row { display: grid; grid-template-columns: 1fr auto; gap: 0.4rem; align-items: center; }
+.login-password-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.65rem;
+  background: var(--color-surface);
+  color: var(--color-muted-foreground);
+  cursor: pointer;
+}
+.login-password-toggle:hover { color: var(--color-primary); }
 
 .app-drawer__lib-trigger--split { padding: 0; cursor: default; overflow: hidden; }
 .app-drawer__lib-trigger--split .app-drawer__lib-trigger-main { flex: 1; padding: 0.7rem 0.65rem; min-height: 2.75rem; text-decoration: none; }

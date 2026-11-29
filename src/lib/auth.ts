@@ -2,7 +2,7 @@ import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { encode } from "next-auth/jwt";
 import { compare } from "bcryptjs";
-import { eq } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { authConfig } from "./auth.config";
 import { db } from "./db";
@@ -56,7 +56,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const row = await db
           .select()
           .from(users)
-          .where(eq(users.Email, email))
+          .where(sql`lower(${users.Email}) = ${email}`)
           .limit(1)
           .then((rows) => rows[0]);
 
