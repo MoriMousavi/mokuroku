@@ -7,6 +7,7 @@ import { clientIpFromRequest } from "@/lib/client-ip";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { ensureDefaultLibrary } from "@/lib/libraries";
+import { isRegistrationEnabled } from "@/lib/password";
 import { takeToken } from "@/lib/rate-limit";
 
 const bodySchema = z.object({
@@ -16,8 +17,13 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request) {
+  // Hosted / production: bootstrap accounts only — no public self-signup.
+  if (!isRegistrationEnabled()) {
+    return NextResponse.json({ error: "register_disabled" }, { status: 403 });
+  }
+
   const ip = clientIpFromRequest(request);
-  const ipLimit = takeToken(`register-ip:${ip}`, 8, 15 * 60 * 1000);
+  const ipLimit = takeToken(`register-ip:${ip}`, 3, 15 * 60 * 1000);
   if (!ipLimit.ok) {
     return NextResponse.json(
       { error: "rate_limited", retryAfterSec: ipLimit.retryAfterSec },
@@ -42,7 +48,7 @@ export async function POST(request: Request) {
   const displayName =
     parsed.data.displayName?.trim() || email.split("@")[0] || "user";
 
-  const emailLimit = takeToken(`register-email:${email}`, 3, 60 * 60 * 1000);
+  const emailLimit = takeToken(`register-email:${email}`, 2, 60 * 60 * 1000);
   if (!emailLimit.ok) {
     return NextResponse.json(
       { error: "rate_limited", retryAfterSec: emailLimit.retryAfterSec },

@@ -42,6 +42,6 @@ Name moderation: local FA/EN denylist now; real AI check later (documented in UI
 ## Hosting (Cursor)
 
 - Production DB should be yours (Neon recommended). Bind `MOKUROKU_DATABASE_URL` in app secrets; tables are created automatically on first request.
-- Secrets (names only, values set in the Cursor UI): AUTH_SECRET, BOOTSTRAP_USER_EMAIL, BOOTSTRAP_USER_PASSWORD, optional OPENAI_API_KEY, GOOGLE_BOOKS_API_KEY.
-- Self-service invite / forgot-password is disabled on a hosted database unless AUTH_INVITE_ENABLED=true.
+- Secrets (names only, values set in the Cursor UI): AUTH_SECRET, BOOTSTRAP_USER_EMAIL, BOOTSTRAP_USER_PASSWORD, MOKUROKU_DATABASE_URL, optional OPENAI_API_KEY, GOOGLE_BOOKS_API_KEY.
+- Self-service register / invite / forgot-password are always off on hosted Postgres and in production. First account comes from BOOTSTRAP_* secrets.
 - Move local data with `pnpm db:import-sqlite` (legacy SQLite file and covers into the active database).

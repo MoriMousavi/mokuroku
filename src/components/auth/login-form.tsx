@@ -60,9 +60,11 @@ type FormValues = z.infer<ReturnType<typeof buildSchema>>;
 export function LoginForm({
   messages,
   inviteEnabled = true,
+  registerEnabled = true,
 }: {
   messages: Messages;
   inviteEnabled?: boolean;
+  registerEnabled?: boolean;
 }) {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [formError, setFormError] = useState<string | null>(null);
@@ -95,6 +97,10 @@ export function LoginForm({
     setDevTemp(null);
   }, [mode]);
 
+  useEffect(() => {
+    if (!registerEnabled && mode === "register") setMode("login");
+  }, [registerEnabled, mode]);
+
   async function finishSignIn(email: string, password: string, remember: boolean) {
     const result = await signIn("credentials", {
       email,
@@ -122,6 +128,10 @@ export function LoginForm({
     const email = values.email.trim().toLowerCase();
 
     if (mode === "register") {
+      if (!registerEnabled) {
+        setMode("login");
+        return;
+      }
       try {
         const res = await fetch("/api/auth/register", {
           method: "POST",
@@ -351,15 +361,17 @@ export function LoginForm({
             : messages.submit}
       </Button>
 
-      <Button
-        type="button"
-        variant="outline"
-        disabled={isSubmitting || inviting}
-        className="w-full"
-        onClick={() => setMode((m) => (m === "login" ? "register" : "login"))}
-      >
-        {mode === "login" ? messages.goToRegister : messages.goToLogin}
-      </Button>
+      {registerEnabled ? (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={isSubmitting || inviting}
+          className="w-full"
+          onClick={() => setMode((m) => (m === "login" ? "register" : "login"))}
+        >
+          {mode === "login" ? messages.goToRegister : messages.goToLogin}
+        </Button>
+      ) : null}
 
       {mode === "login" && inviteEnabled ? (
         <Button

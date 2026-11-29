@@ -13,6 +13,7 @@ import {
   isHostedDatabase,
   isInviteEnabled,
   isResetRevealEnabled,
+  isTempPasswordDeliveryAvailable,
   tempPasswordExpiresAt,
 } from "@/lib/password";
 import { takeToken } from "@/lib/rate-limit";
@@ -32,13 +33,18 @@ function genericTempIssued(expiresAt: string) {
 }
 
 export async function POST(request: Request) {
-  // Belt-and-suspenders: hosted never runs unauthenticated invite/reset.
-  if (isHostedDatabase() || !isInviteEnabled()) {
+  // Fail closed: production / hosted / disabled never rotate passwords.
+  if (
+    isHostedDatabase() ||
+    process.env.NODE_ENV === "production" ||
+    !isInviteEnabled() ||
+    !isTempPasswordDeliveryAvailable()
+  ) {
     return NextResponse.json({ error: "invite_disabled" }, { status: 403 });
   }
 
   const ip = clientIpFromRequest(request);
-  const ipLimit = takeToken(`invite-ip:${ip}`, 10, 15 * 60 * 1000);
+  const ipLimit = takeToken(`invite-ip:${ip}`, 5, 15 * 60 * 1000);
   if (!ipLimit.ok) {
     return NextResponse.json(
       { error: "rate_limited", retryAfterSec: ipLimit.retryAfterSec },
@@ -59,7 +65,7 @@ export async function POST(request: Request) {
   }
 
   const email = parsed.data.email.trim().toLowerCase();
-  const emailLimit = takeToken(`invite-email:${email}`, 3, 15 * 60 * 1000);
+  const emailLimit = takeToken(`invite-email:${email}`, 2, 15 * 60 * 1000);
   if (!emailLimit.ok) {
     return NextResponse.json(
       { error: "rate_limited", retryAfterSec: emailLimit.retryAfterSec },
@@ -87,6 +93,11 @@ export async function POST(request: Request) {
       ok: true,
       status: "has_password" as const,
     });
+  }
+
+  // Delivery must be available before any password hash change (no lockouts).
+  if (!isTempPasswordDeliveryAvailable()) {
+    return NextResponse.json({ error: "invite_disabled" }, { status: 403 });
   }
 
   const tempPassword = generateTempPassword(12);
@@ -139,8 +150,7 @@ export async function POST(request: Request) {
   };
 
   const mayReveal =
-    !isHostedDatabase() &&
-    process.env.NODE_ENV !== "production" &&
+    isTempPasswordDeliveryAvailable() &&
     (isReset ? isResetRevealEnabled() : isDevRevealEnabled());
   if (mayReveal) {
     payload.devTempPassword = tempPassword;
