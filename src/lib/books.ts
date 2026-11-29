@@ -216,7 +216,10 @@ export async function ensureSampleBooks(
   preferredShelfIDs: string[] = [],
 ): Promise<void> {
   // Cloud / hosted: never invent catalog rows; retire leftovers only if any remain.
-  if (process.env.DATABASE_URL?.trim()) {
+  if (
+    process.env.MOKUROKU_DATABASE_URL?.trim() ||
+    process.env.DATABASE_URL?.trim()
+  ) {
     if (sampleRetireChecked.has(libraryID)) return;
     const leftover = await db
       .select({ BookID: books.BookID })

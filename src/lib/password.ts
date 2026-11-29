@@ -1,4 +1,7 @@
 import { randomBytes } from "node:crypto";
+import { isHostedDatabase } from "@/lib/db-url";
+
+export { isHostedDatabase } from "@/lib/db-url";
 
 /** Cryptographically strong temporary password (no ambiguous chars). */
 export function generateTempPassword(length = 12): string {
@@ -15,12 +18,8 @@ export function tempPasswordExpiresAt(hours = 24): string {
   return new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
 }
 
-export function isHostedDatabase(): boolean {
-  return Boolean(process.env.DATABASE_URL?.trim());
-}
-
 /**
- * Forgot-password reveal on screen is local-only (no DATABASE_URL).
+ * Forgot-password reveal on screen is local-only (no remote Postgres).
  * Hosted never echoes temporary passwords in the API.
  */
 export function isResetRevealEnabled(): boolean {
@@ -32,7 +31,7 @@ export function isResetRevealEnabled(): boolean {
 
 /**
  * Self-service invite / reset:
- * - Local (no DATABASE_URL): on by default for personal/LAN use.
+ * - Local (embedded DB): on by default for personal/LAN use.
  * - Hosted Postgres: always off. Bootstrap comes from BOOTSTRAP_* secrets;
  *   there is no real SMTP delivery, so unauthenticated reset must not run.
  */

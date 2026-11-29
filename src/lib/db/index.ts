@@ -9,11 +9,12 @@ import {
 import { drizzle as drizzlePglite } from "drizzle-orm/pglite";
 import { getTableConfig, PgTable, type PgColumn } from "drizzle-orm/pg-core";
 import { Pool } from "pg";
+import { resolveDatabaseUrl } from "@/lib/db-url";
 import * as schema from "./schema";
 
 /**
- * Production: PostgreSQL via DATABASE_URL (Cursor hosting injects it).
- * Local fallback (no DATABASE_URL): embedded Postgres (PGlite) in ./data/pglite.
+ * Production: PostgreSQL via MOKUROKU_DATABASE_URL (owner Neon/etc.)
+ * or DATABASE_URL. Local fallback: embedded Postgres (PGlite) in ./data/pglite.
  * Tables, columns and indexes are created idempotently on first use.
  */
 
@@ -284,7 +285,7 @@ function createEmbeddedDatabase(): Database {
 
 const globalForDb = globalThis as unknown as { __mokurokuDb?: Database };
 
-const databaseUrl = process.env.DATABASE_URL?.trim();
+const databaseUrl = resolveDatabaseUrl();
 
 export const dbDriver: "postgres" | "embedded" = databaseUrl ? "postgres" : "embedded";
 

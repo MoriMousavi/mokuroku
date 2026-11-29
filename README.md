@@ -8,7 +8,7 @@ Independent personal library catalog. **Never** connect to other databases or wo
 
 - Next.js App Router + TypeScript + Tailwind + shadcn-style UI
 - Auth.js credentials + invite temporary password (no paid SMS/OTP)
-- Drizzle + PostgreSQL: `DATABASE_URL` in production (Cursor hosting, see `cursor-app.json`); embedded Postgres (PGlite, `data/pglite`) locally when it is unset
+- Drizzle + PostgreSQL: prefer `MOKUROKU_DATABASE_URL` (your Neon/Supabase); optional `DATABASE_URL`; embedded Postgres (PGlite, `data/pglite`) locally when neither is set
 - Libraries + default shelves; Vazirmatn typography
 
 ## Run (Windows)
@@ -41,7 +41,7 @@ Name moderation: local FA/EN denylist now; real AI check later (documented in UI
 
 ## Hosting (Cursor)
 
-- `cursor-app.json` asks the platform for a Postgres database; tables are created automatically on first request.
+- Production DB should be yours (Neon recommended). Bind `MOKUROKU_DATABASE_URL` in app secrets; tables are created automatically on first request.
 - Secrets (names only, values set in the Cursor UI): AUTH_SECRET, BOOTSTRAP_USER_EMAIL, BOOTSTRAP_USER_PASSWORD, optional OPENAI_API_KEY, GOOGLE_BOOKS_API_KEY.
 - Self-service invite / forgot-password is disabled on a hosted database unless AUTH_INVITE_ENABLED=true.
 - Move local data with `pnpm db:import-sqlite` (legacy SQLite file and covers into the active database).

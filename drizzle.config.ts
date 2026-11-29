@@ -5,6 +5,9 @@ export default defineConfig({
   out: "./drizzle",
   dialect: "postgresql",
   dbCredentials: {
-    url: process.env.DATABASE_URL ?? "",
+    url:
+      process.env.MOKUROKU_DATABASE_URL?.trim() ||
+      process.env.DATABASE_URL?.trim() ||
+      "",
   },
 });
