@@ -1,4 +1,5 @@
 import type { NextAuthConfig } from "next-auth";
+import { isDeploymentHost, resolvePublicOrigin } from "@/lib/public-origin";
 
 /**
  * Edge-safe auth config (no DB / Node-only imports).
@@ -19,6 +20,25 @@ export const authConfig = {
   },
   providers: [],
   callbacks: {
+    redirect({ url, baseUrl }) {
+      const base =
+        baseUrl && !isDeploymentHost(new URL(baseUrl).host)
+          ? baseUrl
+          : resolvePublicOrigin(new Headers());
+      if (url.startsWith("/")) return `${base}${url}`;
+      try {
+        const target = new URL(url);
+        if (isDeploymentHost(target.host) || target.origin === new URL(base).origin) {
+          const next = new URL(base);
+          target.protocol = next.protocol;
+          target.host = next.host;
+          return target.toString();
+        }
+      } catch {
+        /* fall through */
+      }
+      return base;
+    },
     authorized({ auth, request }) {
       const { pathname } = request.nextUrl;
       const isLoggedIn = !!auth?.user;
@@ -26,21 +46,22 @@ export const authConfig = {
       const isLogin = pathname.startsWith("/login");
       const isSetPassword = pathname.startsWith("/set-password");
       const isAuthApi = pathname.startsWith("/api/auth");
+      const origin = resolvePublicOrigin(request.headers);
 
       if (isAuthApi) return true;
 
       if (isLoggedIn && mustChange && !isSetPassword) {
-        return Response.redirect(new URL("/set-password", request.nextUrl));
+        return Response.redirect(new URL("/set-password", origin));
       }
 
       if (isLoggedIn && !mustChange && isSetPassword) {
-        return Response.redirect(new URL("/", request.nextUrl));
+        return Response.redirect(new URL("/", origin));
       }
 
       if (isLogin) {
         if (isLoggedIn) {
           const dest = mustChange ? "/set-password" : "/";
-          return Response.redirect(new URL(dest, request.nextUrl));
+          return Response.redirect(new URL(dest, origin));
         }
         return true;
       }
