@@ -186,6 +186,7 @@ type OpenSections = {
   physical: boolean;
   acquisition: boolean;
   reading: boolean;
+  placement: boolean;
 };
 
 function libraryReturnHref(library: LibraryOption | undefined) {
@@ -328,6 +329,7 @@ export function AddBookForm({
     physical: false,
     acquisition: false,
     reading: true,
+    placement: false,
   });
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [similar, setSimilar] = useState<SimilarItem[]>([]);
@@ -920,13 +922,74 @@ export function AddBookForm({
     }
   }
 
-  const essentialsDone =
-    (form.title.trim() ? 1 : 0) + (form.author.trim() ? 1 : 0);
-  const enrichDone =
-    (form.description.trim() ? 1 : 0) +
-    (form.coverPath ? 1 : 0) +
-    (form.publisher.trim() || form.isbn.trim() ? 1 : 0);
-  const progressPct = Math.round(((essentialsDone + enrichDone) / 5) * 100);
+  const digitalFormat = isDigitalFormat(form.bookFormat);
+  const progressFields: Array<{ active: boolean; filled: boolean }> = [
+    { active: true, filled: Boolean(form.title.trim()) },
+    { active: true, filled: Boolean(form.author.trim()) },
+    { active: true, filled: Boolean(form.titleEn.trim()) },
+    { active: true, filled: Boolean(form.titleOriginal.trim()) },
+    { active: true, filled: Boolean(form.description.trim()) },
+    { active: true, filled: Boolean(form.coverPath || form.coverColor) },
+    { active: true, filled: Boolean(form.originalLanguage) },
+    { active: form.isTranslation, filled: Boolean(form.sourceLanguage.trim()) },
+    { active: form.isTranslation, filled: Boolean(form.contentLanguage.trim()) },
+    { active: form.isTranslation, filled: Boolean(form.translator.trim()) },
+    { active: true, filled: Boolean(form.primaryCategory) },
+    { active: true, filled: form.genres.length > 0 },
+    { active: true, filled: form.topics.length > 0 },
+    { active: true, filled: form.keywords.length > 0 },
+    { active: true, filled: Boolean(form.publisher.trim()) },
+    { active: true, filled: Boolean(form.publishYear.trim()) },
+    { active: true, filled: Boolean(form.isbn.trim()) },
+    { active: true, filled: Boolean(form.printRun.trim()) },
+    { active: true, filled: Boolean(form.editionNumber.trim() || form.editionNote.trim()) },
+    { active: form.isMultiVolume, filled: Boolean(form.volumeNumber.trim()) },
+    { active: form.isMultiVolume, filled: Boolean(form.totalVolumes.trim()) },
+    { active: true, filled: form.bookFormat !== "print" },
+    { active: !digitalFormat, filled: form.bindingType !== "paperback" },
+    { active: !digitalFormat, filled: Boolean(form.trimSize.trim()) },
+    {
+      active: form.bookFormat === "audiobook",
+      filled: Boolean(durationMinutes && durationMinutes > 0),
+    },
+    {
+      active: form.bookFormat !== "audiobook",
+      filled: Boolean(form.pageCount.trim()),
+    },
+    { active: true, filled: Boolean(form.chapterCount.trim()) },
+    { active: true, filled: Boolean(form.coverPriceText.trim()) },
+    { active: !form.isGift, filled: Boolean(form.purchasePriceText.trim()) },
+    { active: !form.isGift, filled: Boolean(form.bookstore.trim()) },
+    { active: form.isGift, filled: Boolean(form.giftFrom.trim()) },
+    { active: true, filled: Boolean(form.acquiredDate.trim()) },
+    {
+      active: true,
+      filled: Boolean(
+        form.storageLocation.trim() &&
+          form.storageLocation.trim() !== defaultStorageName,
+      ),
+    },
+    {
+      active: true,
+      filled: form.physicalCondition !== DEFAULT_PHYSICAL_CONDITION,
+    },
+    { active: true, filled: Boolean(form.personalNote.trim()) },
+    { active: true, filled: form.readingStatus !== "unread" },
+    { active: true, filled: form.userRating != null },
+    { active: true, filled: Boolean(form.readingNotes.trim()) },
+    { active: true, filled: Boolean(form.quotes.trim()) },
+    { active: true, filled: Boolean(form.plotSummary.trim()) },
+    { active: true, filled: Boolean(form.readerTakeaways.trim()) },
+    { active: true, filled: form.addToQueue || form.addToPurchaseQueue },
+  ];
+  const activeProgress = progressFields.filter((f) => f.active);
+  const progressPct =
+    activeProgress.length === 0
+      ? 0
+      : Math.round(
+          (activeProgress.filter((f) => f.filled).length / activeProgress.length) *
+            100,
+        );
 
   const sectionComplete = {
     main: Boolean(form.title.trim() && form.author.trim()),
@@ -943,12 +1006,15 @@ export function AddBookForm({
       form.publisher.trim() ||
         form.publishYear.trim() ||
         form.isbn.trim() ||
-        form.translator.trim() ||
+        (form.isTranslation && form.translator.trim()) ||
         form.printRun.trim() ||
         form.editionNumber.trim() ||
         form.editionNote.trim() ||
         form.volumeNumber.trim() ||
         form.totalVolumes.trim(),
+    ),
+    placement: Object.values(placements).some((p) =>
+      p.schemes.some((s) => s.enabled),
     ),
     physical: Boolean(
       form.pageCount.trim() ||
@@ -1006,7 +1072,8 @@ export function AddBookForm({
       id === "publish" ||
       id === "physical" ||
       id === "acquisition" ||
-      id === "reading"
+      id === "reading" ||
+      id === "placement"
     ) {
       setOpen((prev) => ({ ...prev, [id]: true }));
     }
@@ -2148,10 +2215,15 @@ export function AddBookForm({
               </div>
             </CollapsibleSection>
 
-            <div id="sec-placement" className="add-book__placement">
-              <p className="add-book__placement-title">
-                {messages.bookPlacementTitle}
-              </p>
+            <CollapsibleSection
+              id="sec-placement"
+              title={messages.bookPlacementTitle}
+              open={open.placement}
+              onToggle={() => toggleSection("placement")}
+              complete={Object.values(placements).some((p) =>
+                p.schemes.some((s) => s.enabled),
+              )}
+            >
               <p className="add-book__placement-hint">
                 {messages.bookPlacementHint}
               </p>
@@ -2277,28 +2349,28 @@ export function AddBookForm({
                   );
                 })}
               </ul>
-            </div>
 
-            <div className="add-book__queues">
-              <label className="add-book__check">
-                <input
-                  type="checkbox"
-                  checked={form.addToQueue}
-                  onChange={(e) => patch({ addToQueue: e.target.checked })}
-                />
-                {messages.bookAddToQueue}
-              </label>
-              <label className="add-book__check">
-                <input
-                  type="checkbox"
-                  checked={form.addToPurchaseQueue}
-                  onChange={(e) =>
-                    patch({ addToPurchaseQueue: e.target.checked })
-                  }
-                />
-                {messages.bookAddToPurchaseQueue}
-              </label>
-            </div>
+              <div className="add-book__queues">
+                <label className="add-book__check">
+                  <input
+                    type="checkbox"
+                    checked={form.addToQueue}
+                    onChange={(e) => patch({ addToQueue: e.target.checked })}
+                  />
+                  {messages.bookAddToQueue}
+                </label>
+                <label className="add-book__check">
+                  <input
+                    type="checkbox"
+                    checked={form.addToPurchaseQueue}
+                    onChange={(e) =>
+                      patch({ addToPurchaseQueue: e.target.checked })
+                    }
+                  />
+                  {messages.bookAddToPurchaseQueue}
+                </label>
+              </div>
+            </CollapsibleSection>
           </section>
         </div>
 

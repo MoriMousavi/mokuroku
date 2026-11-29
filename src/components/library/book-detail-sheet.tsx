@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { ChevronDown, ChevronUp, Pencil, X } from "lucide-react";
 import { BookRating } from "@/components/ui/book-rating";
 import { Button } from "@/components/ui/button";
+import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BookCharactersEditor } from "@/components/library/book-characters-editor";
@@ -343,36 +344,19 @@ function toReadingForm(book: BookDetailView): ReadingForm {
   };
 }
 
-function SectionToggle({
-  title,
-  open,
-  onToggle,
-}: {
-  title: string;
-  open: boolean;
-  onToggle: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      className="book-sheet__section-toggle"
-      aria-expanded={open}
-      onClick={onToggle}
-    >
-      <span>{title}</span>
-      {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-    </button>
-  );
-}
-
 function BookViewSummary({
   book,
   messages,
+  expanded = false,
 }: {
   book: BookDetailView;
   messages: Messages;
+  expanded?: boolean;
 }) {
-  const [showAll, setShowAll] = useState(false);
+  const [showAll, setShowAll] = useState(expanded);
+  useEffect(() => {
+    setShowAll(expanded);
+  }, [expanded]);
   type Row = { label: string; value: React.ReactNode; key: string };
   const make = () => {
     const list: Row[] = [];
@@ -513,25 +497,29 @@ function BookViewSummary({
   );
 }
 
-/** Edit-mode fields shared in shape with the add-book form. */
+type ExtraSection = "category" | "publish" | "physical" | "acquisition";
+
+/** Edit-mode fields shared in shape with the add-book form, one section at a time. */
 function BookExtraEditFields({
   form,
   disabled,
   messages,
   onChange,
+  section,
 }: {
   form: BibForm;
   disabled: boolean;
   messages: Messages;
   onChange: (next: Partial<BibForm>) => void;
+  section: ExtraSection;
 }) {
   const { categoryOptions, topicOptions, keywordOptions, genreOptions } =
     useTagOptions();
   const { storageOptions } = useStorageOptions();
   const digital = isDigitalFormat(form.bookFormat);
-  return (
-    <div className="add-book book-sheet__extra">
-      <h3 className="book-sheet__extra-title">{messages.sectionCategory}</h3>
+
+  if (section === "category") {
+    return (
       <div className="add-book__grid">
         <div className="add-book__field">
           <Label htmlFor="sheet-primary-cat">{messages.bookPrimaryCategory}</Label>
@@ -580,8 +568,11 @@ function BookExtraEditFields({
           />
         </div>
       </div>
+    );
+  }
 
-      <h3 className="book-sheet__extra-title">{messages.sectionPublish}</h3>
+  if (section === "publish") {
+    return (
       <div className="add-book__grid add-book__grid--compact">
         <div className="add-book__field">
           <Label htmlFor="sheet-print-run">{messages.bookPrintRun}</Label>
@@ -603,6 +594,13 @@ function BookExtraEditFields({
             onChange={(e) => onChange({ editionNumber: e.target.value })}
           />
         </div>
+        <div className="add-book__field">
+          <Label>{messages.bookEdition}</Label>
+          <Input
+            value={form.editionNote}
+            onChange={(e) => onChange({ editionNote: e.target.value })}
+          />
+        </div>
         <MultiVolumeFields
           idPrefix="sheet"
           enabled={form.isMultiVolume}
@@ -620,8 +618,11 @@ function BookExtraEditFields({
           }
         />
       </div>
+    );
+  }
 
-      <h3 className="book-sheet__extra-title">{messages.sectionPhysical}</h3>
+  if (section === "physical") {
+    return (
       <div className="add-book__grid">
         <div className="add-book__field">
           <Label htmlFor="sheet-format">{messages.bookFormat}</Label>
@@ -696,123 +697,124 @@ function BookExtraEditFields({
           />
         </div>
       </div>
+    );
+  }
 
-      <h3 className="book-sheet__extra-title">{messages.sectionAcquisition}</h3>
-      <div className="add-book__grid">
-        <div className="add-book__field add-book__field--wide">
-          <div className="scheme-segment add-book__acq-mode" role="radiogroup">
-            {(
-              [
-                [false, messages.bookAcquisitionPurchase],
-                [true, messages.bookAcquisitionGift],
-              ] as const
-            ).map(([gift, label]) => (
-              <button
-                key={String(gift)}
-                type="button"
-                role="radio"
-                aria-checked={form.isGift === gift}
-                className={
-                  form.isGift === gift
-                    ? "scheme-segment__item is-active"
-                    : "scheme-segment__item"
-                }
-                disabled={disabled}
-                onClick={() =>
-                  onChange(
-                    gift
-                      ? { isGift: true, purchasePriceText: "", bookstore: "" }
-                      : { isGift: false, giftFrom: "" },
-                  )
-                }
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <TomanField
-          id="sheet-cover-price"
-          label={messages.bookCoverPrice}
-          value={form.coverPriceText}
-          disabled={disabled}
-          onChange={(coverPriceText) => onChange({ coverPriceText })}
-        />
-        {!form.isGift ? (
-          <TomanField
-            id="sheet-buy-price"
-            label={messages.bookPurchasePrice}
-            value={form.purchasePriceText}
-            disabled={disabled}
-            onChange={(purchasePriceText) => onChange({ purchasePriceText })}
-          />
-        ) : (
-          <div className="add-book__field">
-            <Label htmlFor="sheet-gift-from">{messages.bookGiftFrom}</Label>
-            <Input
-              id="sheet-gift-from"
-              value={form.giftFrom}
-              maxLength={300}
-              placeholder={messages.bookGiftFromPlaceholder}
-              onChange={(e) => onChange({ giftFrom: e.target.value })}
-            />
-          </div>
-        )}
-        <AcquiredDateField
-          label={messages.bookAcquiredDate}
-          mode={form.acquiredMode}
-          value={form.acquiredDate}
-          isGift={form.isGift}
-          disabled={disabled}
-          placeholder={messages.bookDatePlaceholder}
-          clearLabel={messages.bookDateClear}
-          onChange={({ mode, date }) =>
-            onChange({ acquiredMode: mode, acquiredDate: date })
-          }
-        />
-        {!form.isGift ? (
-          <div className="add-book__field">
-            <Label htmlFor="sheet-bookstore">{messages.bookBookstore}</Label>
-            <BookstoreSelect
-              id="sheet-bookstore"
-              value={form.bookstore}
+  return (
+    <div className="add-book__grid">
+      <div className="add-book__field add-book__field--wide">
+        <div className="scheme-segment add-book__acq-mode" role="radiogroup">
+          {(
+            [
+              [false, messages.bookAcquisitionPurchase],
+              [true, messages.bookAcquisitionGift],
+            ] as const
+          ).map(([gift, label]) => (
+            <button
+              key={String(gift)}
+              type="button"
+              role="radio"
+              aria-checked={form.isGift === gift}
+              className={
+                form.isGift === gift
+                  ? "scheme-segment__item is-active"
+                  : "scheme-segment__item"
+              }
               disabled={disabled}
-              messages={messages}
-              onChange={(bookstore) => onChange({ bookstore })}
-            />
-          </div>
-        ) : null}
-        <div className="add-book__field">
-          <Label htmlFor="sheet-storage">{messages.bookStorageLocation}</Label>
-          <CreatableSearchSelect
-            id="sheet-storage"
-            value={form.storageLocation}
-            options={storageOptions}
-            disabled={disabled}
-            placeholder="انتخاب کتابخانه یا محل نگهداری…"
-            searchPlaceholder="جستجو یا نوشتن محل تازه…"
-            emptyLabel="موردی نیست؛ بنویسید تا اضافه شود."
-            addLabel={(q) => `افزودن «${q}»`}
-            onChange={(storageLocation) => onChange({ storageLocation })}
-          />
+              onClick={() =>
+                onChange(
+                  gift
+                    ? { isGift: true, purchasePriceText: "", bookstore: "" }
+                    : { isGift: false, giftFrom: "" },
+                )
+              }
+            >
+              {label}
+            </button>
+          ))}
         </div>
-        <ConditionField
-          id="sheet-condition"
-          label={messages.bookPhysicalCondition}
-          value={form.physicalCondition}
-          onChange={(physicalCondition) => onChange({ physicalCondition })}
+      </div>
+      <TomanField
+        id="sheet-cover-price"
+        label={messages.bookCoverPrice}
+        value={form.coverPriceText}
+        disabled={disabled}
+        onChange={(coverPriceText) => onChange({ coverPriceText })}
+      />
+      {!form.isGift ? (
+        <TomanField
+          id="sheet-buy-price"
+          label={messages.bookPurchasePrice}
+          value={form.purchasePriceText}
+          disabled={disabled}
+          onChange={(purchasePriceText) => onChange({ purchasePriceText })}
         />
-        <div className="add-book__field add-book__field--wide">
-          <Label htmlFor="sheet-personal-note">{messages.bookPersonalNote}</Label>
-          <textarea
-            id="sheet-personal-note"
-            className="add-book__textarea"
-            rows={3}
-            value={form.personalNote}
-            maxLength={8000}
-            onChange={(e) => onChange({ personalNote: e.target.value })}
+      ) : (
+        <div className="add-book__field">
+          <Label htmlFor="sheet-gift-from">{messages.bookGiftFrom}</Label>
+          <Input
+            id="sheet-gift-from"
+            value={form.giftFrom}
+            maxLength={300}
+            placeholder={messages.bookGiftFromPlaceholder}
+            onChange={(e) => onChange({ giftFrom: e.target.value })}
           />
         </div>
+      )}
+      <AcquiredDateField
+        label={messages.bookAcquiredDate}
+        mode={form.acquiredMode}
+        value={form.acquiredDate}
+        isGift={form.isGift}
+        disabled={disabled}
+        placeholder={messages.bookDatePlaceholder}
+        clearLabel={messages.bookDateClear}
+        onChange={({ mode, date }) =>
+          onChange({ acquiredMode: mode, acquiredDate: date })
+        }
+      />
+      {!form.isGift ? (
+        <div className="add-book__field">
+          <Label htmlFor="sheet-bookstore">{messages.bookBookstore}</Label>
+          <BookstoreSelect
+            id="sheet-bookstore"
+            value={form.bookstore}
+            disabled={disabled}
+            messages={messages}
+            onChange={(bookstore) => onChange({ bookstore })}
+          />
+        </div>
+      ) : null}
+      <div className="add-book__field">
+        <Label htmlFor="sheet-storage">{messages.bookStorageLocation}</Label>
+        <CreatableSearchSelect
+          id="sheet-storage"
+          value={form.storageLocation}
+          options={storageOptions}
+          disabled={disabled}
+          placeholder="انتخاب کتابخانه یا محل نگهداری…"
+          searchPlaceholder="جستجو یا نوشتن محل تازه…"
+          emptyLabel="موردی نیست؛ بنویسید تا اضافه شود."
+          addLabel={(q) => `افزودن «${q}»`}
+          onChange={(storageLocation) => onChange({ storageLocation })}
+        />
+      </div>
+      <ConditionField
+        id="sheet-condition"
+        label={messages.bookPhysicalCondition}
+        value={form.physicalCondition}
+        onChange={(physicalCondition) => onChange({ physicalCondition })}
+      />
+      <div className="add-book__field add-book__field--wide">
+        <Label htmlFor="sheet-personal-note">{messages.bookPersonalNote}</Label>
+        <textarea
+          id="sheet-personal-note"
+          className="add-book__textarea"
+          rows={3}
+          value={form.personalNote}
+          maxLength={8000}
+          onChange={(e) => onChange({ personalNote: e.target.value })}
+        />
       </div>
     </div>
   );
@@ -891,36 +893,6 @@ function PlacementRow({
     };
   }, [schemeID]);
 
-  async function save() {
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await fetch(`/api/books/${encodeURIComponent(bookID)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          placement: {
-            libraryID: library.LibraryID,
-            shelfID: shelfID.trim() ? shelfID : null,
-          },
-        }),
-      });
-      const data = (await res.json()) as {
-        book?: BookDetailView;
-        error?: string;
-      };
-      if (!res.ok || !data.book) {
-        setError(messages.bookMoveError);
-        return;
-      }
-      onUpdated(data.book);
-    } catch {
-      setError(messages.bookMoveError);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function remove() {
     if (!placement) return;
     setBusy(true);
@@ -978,7 +950,38 @@ function PlacementRow({
           className="scheme-select"
           value={shelfID}
           disabled={busy}
-          onChange={(e) => setShelfID(e.target.value)}
+          onChange={(e) => {
+            const next = e.target.value;
+            setShelfID(next);
+            void (async () => {
+              setBusy(true);
+              setError(null);
+              try {
+                const res = await fetch(`/api/books/${encodeURIComponent(bookID)}`, {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    placement: {
+                      libraryID: library.LibraryID,
+                      shelfID: next.trim() ? next : null,
+                    },
+                  }),
+                });
+                const data = (await res.json()) as {
+                  book?: BookDetailView;
+                };
+                if (!res.ok || !data.book) {
+                  setError(messages.bookMoveError);
+                  return;
+                }
+                onUpdated(data.book);
+              } catch {
+                setError(messages.bookMoveError);
+              } finally {
+                setBusy(false);
+              }
+            })();
+          }}
         >
           <option value="">{messages.bookPlacementNone}</option>
           {shelves.map((s) => (
@@ -989,11 +992,8 @@ function PlacementRow({
         </select>
       </div>
       {error ? <p className="book-sheet__inline-error">{error}</p> : null}
-      <div className="book-sheet__placement-actions">
-        <Button type="button" size="sm" disabled={busy} onClick={() => void save()}>
-          {busy ? messages.bookMoving : messages.bookPlacementSave}
-        </Button>
-        {placement ? (
+      {placement ? (
+        <div className="book-sheet__placement-actions">
           <Button
             type="button"
             size="sm"
@@ -1003,8 +1003,8 @@ function PlacementRow({
           >
             {messages.bookPlacementRemove}
           </Button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -1034,10 +1034,21 @@ export function BookDetailSheet({
   const [book, setBook] = useState<BookDetailView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [editing, setEditing] = useState(false);
-  const [bibOpen, setBibOpen] = useState(true);
-  const [readingOpen, setReadingOpen] = useState(true);
-  const [placementsOpen, setPlacementsOpen] = useState(true);
+  const [panelMode, setPanelMode] = useState<"details" | "edit" | null>(null);
+  const editing = panelMode === "edit";
+  const [sheetOpen, setSheetOpen] = useState({
+    main: true,
+    language: false,
+    category: false,
+    publish: false,
+    physical: false,
+    acquisition: false,
+    reading: true,
+    placement: false,
+  });
+  function toggleSheetSection(key: keyof typeof sheetOpen) {
+    setSheetOpen((prev) => ({ ...prev, [key]: !prev[key] }));
+  }
   const [bibForm, setBibForm] = useState<BibForm | null>(null);
   const [readingForm, setReadingForm] = useState<ReadingForm | null>(null);
   const [savingBib, setSavingBib] = useState(false);
@@ -1248,7 +1259,7 @@ export function BookDetailSheet({
         return;
       }
       applyBook(data.book);
-      setEditing(false);
+      setPanelMode("details");
     } catch {
       setBibError(messages.bookEditError);
     } finally {
@@ -1302,7 +1313,7 @@ export function BookDetailSheet({
         return;
       }
       applyBook(data.book);
-      setEditing(false);
+      setPanelMode("details");
     } catch {
       setReadingError(messages.bookEditError);
     } finally {
@@ -1619,50 +1630,151 @@ export function BookDetailSheet({
               </div>
             </div>
 
-            {!editing ? (
-              <>
-              <div className="book-sheet__edit-entry">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setEditing(true)}
-                >
-                  <Pencil size={14} aria-hidden /> ویرایش اطلاعات
-                </Button>
-              </div>
-              <div className="book-sheet__rating">
-                <Label>{messages.bookUserRating}</Label>
-                <p className="book-lang__hint">{messages.bookUserRatingHint}</p>
-                <BookRating
-                  value={normalizeRating(book.UserRating)}
-                  disabled={ratingBusy}
-                  clearLabel={messages.bookUserRatingClear}
-                  onChange={(next) => void rateBook(next)}
-                />
-                {ratingError ? (
-                  <p className="book-sheet__inline-error">{ratingError}</p>
-                ) : null}
-              </div>
-              <BookViewSummary book={book} messages={messages} />
-              <BookStudyPanel
-                book={book}
-                messages={messages}
-                onBookChanged={(next) => applyBook(next as BookDetailView)}
+            <div className="book-sheet__edit-entry">
+              <Button
+                type="button"
+                variant={panelMode === "details" ? "default" : "outline"}
+                size="sm"
+                onClick={() =>
+                  setPanelMode((m) => (m === "details" ? null : "details"))
+                }
+              >
+                {messages.bookDetails}
+              </Button>
+              <Button
+                type="button"
+                variant={panelMode === "edit" ? "default" : "outline"}
+                size="sm"
+                onClick={() => {
+                  setPanelMode((m) => (m === "edit" ? null : "edit"));
+                  setSheetOpen((prev) => ({ ...prev, main: true }));
+                }}
+              >
+                <Pencil size={14} aria-hidden /> {messages.bookEdit}
+              </Button>
+            </div>
+
+            <div className="book-sheet__rating">
+              <Label>{messages.bookUserRating}</Label>
+              <p className="book-lang__hint">{messages.bookUserRatingHint}</p>
+              <BookRating
+                value={normalizeRating(book.UserRating)}
+                disabled={ratingBusy || editing}
+                clearLabel={messages.bookUserRatingClear}
+                onChange={(next) => void rateBook(next)}
               />
-              </>
+              {ratingError ? (
+                <p className="book-sheet__inline-error">{ratingError}</p>
+              ) : null}
+            </div>
+
+            {panelMode === "details" ? (
+              <div className="add-book book-sheet__tabs">
+                <CollapsibleSection
+                  title={messages.sectionMain}
+                  open={sheetOpen.main}
+                  onToggle={() => toggleSheetSection("main")}
+                  complete
+                >
+                  <BookViewSummary book={book} messages={messages} expanded />
+                </CollapsibleSection>
+                <CollapsibleSection
+                  title={messages.sectionLanguage}
+                  open={sheetOpen.language}
+                  onToggle={() => toggleSheetSection("language")}
+                  complete={Boolean(book.IsTranslation || book.Translator)}
+                >
+                  <dl className="book-sheet__view-facts">
+                    <div className="book-sheet__view-fact">
+                      <dt>{messages.bookOriginalLanguage}</dt>
+                      <dd>{book.OriginalLanguage || book.Language}</dd>
+                    </div>
+                    {book.IsTranslation ? (
+                      <>
+                        <div className="book-sheet__view-fact">
+                          <dt>{messages.bookSourceLanguage}</dt>
+                          <dd>{book.SourceLanguage || "—"}</dd>
+                        </div>
+                        <div className="book-sheet__view-fact">
+                          <dt>{messages.bookContentLanguage}</dt>
+                          <dd>{book.Language || "—"}</dd>
+                        </div>
+                      </>
+                    ) : null}
+                    {book.Translator ? (
+                      <div className="book-sheet__view-fact">
+                        <dt>{messages.bookTranslator}</dt>
+                        <dd>
+                          <AuthorLinks names={book.Translator} />
+                        </dd>
+                      </div>
+                    ) : null}
+                  </dl>
+                </CollapsibleSection>
+                <CollapsibleSection
+                  title={messages.sectionReading}
+                  open={sheetOpen.reading}
+                  onToggle={() => toggleSheetSection("reading")}
+                >
+                  <label className="book-sheet__queue-toggle">
+                    <input
+                      type="checkbox"
+                      disabled={queueBusy}
+                      checked={book.QueuePriority !== null}
+                      onChange={(e) =>
+                        void toggleQueue("queue", e.target.checked)
+                      }
+                    />
+                    {messages.bookDetailInQueue}
+                  </label>
+                  <label className="book-sheet__queue-toggle">
+                    <input
+                      type="checkbox"
+                      disabled={queueBusy}
+                      checked={book.PurchaseQueuePriority !== null}
+                      onChange={(e) =>
+                        void toggleQueue("purchaseQueue", e.target.checked)
+                      }
+                    />
+                    {messages.bookDetailInPurchaseQueue}
+                  </label>
+                </CollapsibleSection>
+                {ownerLibraries.length > 0 ? (
+                  <CollapsibleSection
+                    title={messages.bookPlacementTitle}
+                    open={sheetOpen.placement}
+                    onToggle={() => toggleSheetSection("placement")}
+                  >
+                    <div className="book-sheet__placements">
+                      {ownerLibraries.map((lib) => (
+                        <PlacementRow
+                          key={lib.LibraryID}
+                          library={lib}
+                          placement={placementsByLib.get(lib.LibraryID)}
+                          messages={messages}
+                          bookID={book.BookID}
+                          onUpdated={applyBook}
+                        />
+                      ))}
+                    </div>
+                  </CollapsibleSection>
+                ) : null}
+                <BookStudyPanel
+                  book={book}
+                  messages={messages}
+                  onBookChanged={(next) => applyBook(next as BookDetailView)}
+                />
+              </div>
             ) : null}
 
-            {editing ? (
-            <>
-            <div className="book-sheet__section">
-              <SectionToggle
-                title={messages.bookDetailBibTitle}
-                open={bibOpen}
-                onToggle={() => setBibOpen((v) => !v)}
-              />
-              {bibOpen ? (
-                <div className="book-sheet__section-body">
+            {editing && bibForm ? (
+              <div className="add-book book-sheet__tabs">
+                <CollapsibleSection
+                  title={messages.sectionMain}
+                  open={sheetOpen.main}
+                  onToggle={() => toggleSheetSection("main")}
+                  complete={Boolean(bibForm.title.trim() && bibForm.author.trim())}
+                >
                   <div className="book-sheet__edit-grid">
                     <div className="book-sheet__edit-row book-sheet__edit-row--wide">
                       <Label>{messages.bookUserRating}</Label>
@@ -1721,93 +1833,6 @@ export function BookDetailSheet({
                       onChange={(author) => setBib({ author })}
                     />
                   </div>
-                  <div className="book-sheet__edit-grid">
-                    <div className="book-sheet__edit-row">
-                      <Label htmlFor="sheet-publisher">
-                        {messages.bookPublisher}
-                      </Label>
-                      <NamePicker
-                        id="sheet-publisher"
-                        source="publishers"
-                        value={bibForm.publisher}
-                        disabled={savingBib}
-                        placeholder="جستجو در ناشران یا افزودن…"
-                        onChange={(publisher) => setBib({ publisher })}
-                      />
-                    </div>
-                    <div className="book-sheet__edit-row">
-                      <Label>{messages.bookYear}</Label>
-                      <Input
-                        value={bibForm.publishYear}
-                        onChange={(e) =>
-                          setBibForm((f) =>
-                            f ? { ...f, publishYear: e.target.value } : f,
-                          )
-                        }
-                      />
-                    </div>
-                  </div>
-                  <div className="book-sheet__edit-grid">
-                    <div className="book-sheet__edit-row">
-                      <Label>{messages.bookIsbn}</Label>
-                      <Input
-                        value={bibForm.isbn}
-                        onChange={(e) =>
-                          setBibForm((f) =>
-                            f ? { ...f, isbn: e.target.value } : f,
-                          )
-                        }
-                      />
-                    </div>
-                    <div className="book-sheet__edit-row book-sheet__edit-row--wide">
-                      <BookLanguageFields
-                        messages={messages}
-                        disabled={savingBib}
-                        values={{
-                          isTranslation: bibForm.isTranslation,
-                          originalLanguage: bibForm.originalLanguage,
-                          sourceLanguage: bibForm.sourceLanguage,
-                          contentLanguage: bibForm.contentLanguage,
-                          translator: bibForm.translator,
-                        }}
-                        onChange={(next) =>
-                          setBibForm((f) => (f ? { ...f, ...next } : f))
-                        }
-                        translatorPeople={(book.People ?? [])
-                          .filter((p) => p.Role === "translator")
-                          .map((p) => ({
-                            PersonID: p.PersonID,
-                            Name: p.Name,
-                            UserRating: p.UserRating ?? null,
-                          }))}
-                        onTranslatorRated={(personID, rating) => {
-                          setBook((prev) =>
-                            prev
-                              ? {
-                                  ...prev,
-                                  People: (prev.People ?? []).map((p) =>
-                                    p.PersonID === personID
-                                      ? { ...p, UserRating: rating }
-                                      : p,
-                                  ),
-                                }
-                              : prev,
-                          );
-                        }}
-                      />
-                    </div>
-                  </div>
-                  <div className="book-sheet__edit-row">
-                    <Label>{messages.bookEdition}</Label>
-                    <Input
-                      value={bibForm.editionNote}
-                      onChange={(e) =>
-                        setBibForm((f) =>
-                          f ? { ...f, editionNote: e.target.value } : f,
-                        )
-                      }
-                    />
-                  </div>
                   <div className="book-sheet__edit-row">
                     <Label>{messages.bookWorkKind}</Label>
                     <select
@@ -1847,32 +1872,148 @@ export function BookDetailSheet({
                       }
                     />
                   </div>
+                </CollapsibleSection>
+
+                <CollapsibleSection
+                  title={messages.sectionLanguage}
+                  open={sheetOpen.language}
+                  onToggle={() => toggleSheetSection("language")}
+                >
+                  <BookLanguageFields
+                    messages={messages}
+                    disabled={savingBib}
+                    values={{
+                      isTranslation: bibForm.isTranslation,
+                      originalLanguage: bibForm.originalLanguage,
+                      sourceLanguage: bibForm.sourceLanguage,
+                      contentLanguage: bibForm.contentLanguage,
+                      translator: bibForm.translator,
+                    }}
+                    onChange={(next) =>
+                      setBibForm((f) => (f ? { ...f, ...next } : f))
+                    }
+                    translatorPeople={(book.People ?? [])
+                      .filter((p) => p.Role === "translator")
+                      .map((p) => ({
+                        PersonID: p.PersonID,
+                        Name: p.Name,
+                        UserRating: p.UserRating ?? null,
+                      }))}
+                    onTranslatorRated={(personID, rating) => {
+                      setBook((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              People: (prev.People ?? []).map((p) =>
+                                p.PersonID === personID
+                                  ? { ...p, UserRating: rating }
+                                  : p,
+                              ),
+                            }
+                          : prev,
+                      );
+                    }}
+                  />
+                </CollapsibleSection>
+
+                <CollapsibleSection
+                  title={messages.sectionCategory}
+                  open={sheetOpen.category}
+                  onToggle={() => toggleSheetSection("category")}
+                >
                   <BookExtraEditFields
+                    section="category"
                     form={bibForm}
                     disabled={savingBib}
                     messages={messages}
                     onChange={setBib}
                   />
-                  {book.EnrichmentSource.trim() ? (                    <p className="book-sheet__source">
-                      {messages.bookLookupSource}: {book.EnrichmentSource}
-                    </p>
-                  ) : null}
-                  {bibError ? (
-                    <p className="book-sheet__inline-error">{bibError}</p>
-                  ) : null}
+                </CollapsibleSection>
 
-                </div>
-              ) : null}
-            </div>
+                <CollapsibleSection
+                  title={messages.sectionPublish}
+                  open={sheetOpen.publish}
+                  onToggle={() => toggleSheetSection("publish")}
+                >
+                  <div className="book-sheet__edit-grid">
+                    <div className="book-sheet__edit-row">
+                      <Label htmlFor="sheet-publisher">
+                        {messages.bookPublisher}
+                      </Label>
+                      <NamePicker
+                        id="sheet-publisher"
+                        source="publishers"
+                        value={bibForm.publisher}
+                        disabled={savingBib}
+                        placeholder="جستجو در ناشران یا افزودن…"
+                        onChange={(publisher) => setBib({ publisher })}
+                      />
+                    </div>
+                    <div className="book-sheet__edit-row">
+                      <Label>{messages.bookYear}</Label>
+                      <Input
+                        value={bibForm.publishYear}
+                        onChange={(e) =>
+                          setBibForm((f) =>
+                            f ? { ...f, publishYear: e.target.value } : f,
+                          )
+                        }
+                      />
+                    </div>
+                    <div className="book-sheet__edit-row">
+                      <Label>{messages.bookIsbn}</Label>
+                      <Input
+                        value={bibForm.isbn}
+                        onChange={(e) =>
+                          setBibForm((f) =>
+                            f ? { ...f, isbn: e.target.value } : f,
+                          )
+                        }
+                      />
+                    </div>
+                  </div>
+                  <BookExtraEditFields
+                    section="publish"
+                    form={bibForm}
+                    disabled={savingBib}
+                    messages={messages}
+                    onChange={setBib}
+                  />
+                </CollapsibleSection>
 
-            <div className="book-sheet__section">
-              <SectionToggle
-                title={messages.bookDetailReadingTitle}
-                open={readingOpen}
-                onToggle={() => setReadingOpen((v) => !v)}
-              />
-              {readingOpen ? (
-                <div className="book-sheet__section-body">
+                <CollapsibleSection
+                  title={messages.sectionPhysical}
+                  open={sheetOpen.physical}
+                  onToggle={() => toggleSheetSection("physical")}
+                >
+                  <BookExtraEditFields
+                    section="physical"
+                    form={bibForm}
+                    disabled={savingBib}
+                    messages={messages}
+                    onChange={setBib}
+                  />
+                </CollapsibleSection>
+
+                <CollapsibleSection
+                  title={messages.sectionAcquisition}
+                  open={sheetOpen.acquisition}
+                  onToggle={() => toggleSheetSection("acquisition")}
+                >
+                  <BookExtraEditFields
+                    section="acquisition"
+                    form={bibForm}
+                    disabled={savingBib}
+                    messages={messages}
+                    onChange={setBib}
+                  />
+                </CollapsibleSection>
+
+                <CollapsibleSection
+                  title={messages.sectionReading}
+                  open={sheetOpen.reading}
+                  onToggle={() => toggleSheetSection("reading")}
+                >
                   <label className="book-sheet__queue-toggle">
                     <input
                       type="checkbox"
@@ -1895,44 +2036,50 @@ export function BookDetailSheet({
                     />
                     {messages.bookDetailInPurchaseQueue}
                   </label>
-                </div>
-              ) : null}
-            </div>
+                </CollapsibleSection>
 
-            {ownerLibraries.length > 0 ? (
-              <div className="book-sheet__section">
-                <SectionToggle
-                  title={messages.bookDetailPlacementsTitle}
-                  open={placementsOpen}
-                  onToggle={() => setPlacementsOpen((v) => !v)}
-                />
-                {placementsOpen ? (
-                  <div className="book-sheet__placements">
-                    {ownerLibraries.map((lib) => (
-                      <PlacementRow
-                        key={lib.LibraryID}
-                        library={lib}
-                        placement={placementsByLib.get(lib.LibraryID)}
-                        messages={messages}
-                        bookID={book.BookID}
-                        onUpdated={applyBook}
-                      />
-                    ))}
-                  </div>
+                {ownerLibraries.length > 0 ? (
+                  <CollapsibleSection
+                    title={messages.bookPlacementTitle}
+                    open={sheetOpen.placement}
+                    onToggle={() => toggleSheetSection("placement")}
+                  >
+                    <div className="book-sheet__placements">
+                      {ownerLibraries.map((lib) => (
+                        <PlacementRow
+                          key={lib.LibraryID}
+                          library={lib}
+                          placement={placementsByLib.get(lib.LibraryID)}
+                          messages={messages}
+                          bookID={book.BookID}
+                          onUpdated={applyBook}
+                        />
+                      ))}
+                    </div>
+                  </CollapsibleSection>
+                ) : null}
+
+                {book.EnrichmentSource.trim() ? (
+                  <p className="book-sheet__source">
+                    {messages.bookLookupSource}: {book.EnrichmentSource}
+                  </p>
+                ) : null}
+                {bibError ? (
+                  <p className="book-sheet__inline-error">{bibError}</p>
                 ) : null}
               </div>
             ) : null}
-            </>
-            ) : null}
 
             <div className="book-sheet__footer">
-              <Button
-                type="button"
-                disabled={!editing || savingBib}
-                onClick={() => void saveBib()}
-              >
-                {savingBib ? messages.bookSaving : "ذخیره"}
-              </Button>
+              {editing ? (
+                <Button
+                  type="button"
+                  disabled={savingBib}
+                  onClick={() => void saveBib()}
+                >
+                  {savingBib ? messages.bookSaving : "ذخیره"}
+                </Button>
+              ) : null}
               <Button
                 type="button"
                 variant="outline"

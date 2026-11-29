@@ -4,9 +4,9 @@ export const THEMES = [
   { key: "navy", labelFa: "سرمه‌ای", swatch: ["#0b1224", "#1a2f55", "#3d5a8a"] },
   { key: "cream", labelFa: "کرم", swatch: ["#f7f3ec", "#7d3b40", "#c6b9a4"] },
   { key: "rainbow", labelFa: "رنگین‌کمانی", swatch: ["#e5484d", "#f5a524", "#3e9b4f"] },
-  { key: "green", labelFa: "طیف سبز", swatch: ["#e6eee4", "#2f6b4a", "#3f6b45"] },
-  { key: "yellow", labelFa: "طیف زرد", swatch: ["#f5efd9", "#9a6a00", "#a5801d"] },
-  { key: "slate", labelFa: "خاکستری آرام", swatch: ["#eaedf0", "#3d5a73", "#55636e"] },
+  { key: "green", labelFa: "طیف سبز", swatch: ["#1a2a1c", "#3d8f5c", "#243a28"] },
+  { key: "yellow", labelFa: "طیف زرد", swatch: ["#faf6ea", "#c4a04a", "#f0e6c4"] },
+  { key: "slate", labelFa: "طوسی آرام", swatch: ["#e8e8e8", "#6e6e6e", "#dcdcdc"] },
 ] as const;
 
 export type ThemeKey = (typeof THEMES)[number]["key"];
