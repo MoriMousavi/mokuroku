@@ -30,12 +30,21 @@ import {
   X,
 } from "lucide-react";
 import { signOut } from "next-auth/react";
+import dynamic from "next/dynamic";
 import { ThemePicker } from "@/components/layout/theme-picker";
-import { GlobalBookSheet } from "@/components/library/global-book-sheet";
 import { BrandLogo } from "@/components/brand/logo";
 import { brand } from "@/lib/brand";
 import type { AppShellLabels } from "@/lib/nav";
+import { NAV_REFRESH_EVENT } from "@/lib/nav-events";
 import { cn } from "@/lib/utils";
+
+const GlobalBookSheet = dynamic(
+  () =>
+    import("@/components/library/global-book-sheet").then((m) => ({
+      default: m.GlobalBookSheet,
+    })),
+  { ssr: false },
+);
 
 export type NavLibrary = {
   LibraryID: string;
@@ -191,18 +200,36 @@ export function AppShell({
       return;
     }
     let cancelled = false;
-    void fetch(`/api/nav/summary?libraryId=${encodeURIComponent(activeLibraryID)}`)
-      .then(async (res) => {
-        const data = (await res.json()) as { counts?: NavCounts };
-        if (!cancelled && res.ok && data.counts) setCounts(data.counts);
-      })
-      .catch(() => {
-        if (!cancelled) setCounts(null);
-      });
+    let lastFetchedAt = 0;
+
+    const load = (force = false) => {
+      const now = Date.now();
+      if (!force && lastFetchedAt && now - lastFetchedAt < 30_000) return;
+      lastFetchedAt = now;
+      void fetch(`/api/nav/summary?libraryId=${encodeURIComponent(activeLibraryID)}`)
+        .then(async (res) => {
+          const data = (await res.json()) as { counts?: NavCounts };
+          if (!cancelled && res.ok && data.counts) setCounts(data.counts);
+        })
+        .catch(() => {
+          if (!cancelled) setCounts(null);
+        });
+    };
+
+    load(true);
+
+    const onRefresh = () => load(true);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") load(false);
+    };
+    window.addEventListener(NAV_REFRESH_EVENT, onRefresh);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
+      window.removeEventListener(NAV_REFRESH_EVENT, onRefresh);
+      document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [activeLibraryID, pathname]);
+  }, [activeLibraryID]);
 
   const closeDrawer = () => setDrawerOpen(false);
 

@@ -1,11 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import {
-  BookDetailSheet,
-  type BookDetailView,
-} from "@/components/library/book-detail-sheet";
+import type { BookDetailView } from "@/components/library/book-detail-sheet";
 import { LibraryHeader } from "@/components/library/library-header";
 import {
   SchemePanel,
@@ -14,7 +12,16 @@ import {
 } from "@/components/library/scheme-panel";
 import type { ShelfBookVisual } from "@/components/library/shelf-books";
 import type { Messages } from "@/lib/i18n";
+import { NAV_REFRESH_EVENT } from "@/lib/nav-events";
 import { workIdentityKey } from "@/lib/work-identity";
+
+const BookDetailSheet = dynamic(
+  () =>
+    import("@/components/library/book-detail-sheet").then((m) => ({
+      default: m.BookDetailSheet,
+    })),
+  { ssr: false },
+);
 
 export function LibraryView({
   libraryID,
@@ -127,6 +134,7 @@ export function LibraryView({
         return true;
       });
     });
+    window.dispatchEvent(new Event(NAV_REFRESH_EVENT));
   }
 
   function onBooksChange(nextByShelf: Record<string, ShelfBookVisual[]>) {

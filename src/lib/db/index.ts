@@ -32,10 +32,13 @@ const SCHEMA_TABLES = (Object.values(schema) as unknown[]).filter(
 
 const INDEX_STATEMENTS = [
   `CREATE INDEX IF NOT EXISTS idx_books_library ON "Books"("LibraryID")`,
+  `CREATE INDEX IF NOT EXISTS idx_books_library_active ON "Books"("LibraryID", "IsActive")`,
+  `CREATE INDEX IF NOT EXISTS idx_books_shelf ON "Books"("ShelfID") WHERE "ShelfID" IS NOT NULL`,
   `CREATE INDEX IF NOT EXISTS idx_books_title ON "Books"("Title")`,
   `CREATE INDEX IF NOT EXISTS idx_books_author ON "Books"("Author")`,
   `CREATE INDEX IF NOT EXISTS idx_books_queue ON "Books"("LibraryID", "QueuePriority")`,
   `CREATE INDEX IF NOT EXISTS idx_books_purchase_queue ON "Books"("LibraryID", "PurchaseQueuePriority")`,
+  `CREATE INDEX IF NOT EXISTS idx_shelves_scheme_active ON "Shelves"("ShelfSchemeID", "IsActive")`,
   `CREATE INDEX IF NOT EXISTS idx_readingrecords_book ON "ReadingRecords"("BookID")`,
   `CREATE INDEX IF NOT EXISTS idx_readingrecords_active ON "ReadingRecords"("BookID", "IsActive")`,
   `CREATE INDEX IF NOT EXISTS idx_bookcontententries_book ON "BookContentEntries"("BookID", "SortOrder")`,

@@ -577,29 +577,31 @@ export async function getBookDetailForUser(
   const book = await getOwnedBookForUser(ownerUserID, bookID);
   if (!book) return null;
 
-  let shelfName: string | null = null;
-  let shelfSchemeID: string | null = null;
-  if (book.ShelfID) {
-    const shelf = await db
-      .select({
-        Name: shelves.Name,
-        ShelfSchemeID: shelves.ShelfSchemeID,
-      })
-      .from(shelves)
-      .where(and(eq(shelves.ShelfID, book.ShelfID), eq(shelves.IsActive, true)))
-      .limit(1)
-      .then((rows) => rows[0]);
-    shelfName = shelf?.Name ?? null;
-    shelfSchemeID = shelf?.ShelfSchemeID ?? null;
-  }
-
   const publisherName = book.Publisher ?? "";
-  const publisherRow = publisherName
-    ? await findPublisherByName(ownerUserID, publisherName)
-    : null;
-  const bookstoreRow = book.Bookstore
-    ? await findBookstoreByName(ownerUserID, book.Bookstore)
-    : null;
+  const [shelf, publisherRow, bookstoreRow, placements, people] =
+    await Promise.all([
+      book.ShelfID
+        ? db
+            .select({
+              Name: shelves.Name,
+              ShelfSchemeID: shelves.ShelfSchemeID,
+            })
+            .from(shelves)
+            .where(
+              and(eq(shelves.ShelfID, book.ShelfID), eq(shelves.IsActive, true)),
+            )
+            .limit(1)
+            .then((rows) => rows[0] ?? null)
+        : Promise.resolve(null),
+      publisherName
+        ? findPublisherByName(ownerUserID, publisherName)
+        : Promise.resolve(null),
+      book.Bookstore
+        ? findBookstoreByName(ownerUserID, book.Bookstore)
+        : Promise.resolve(null),
+      listPlacementsForBook(book.BookID),
+      listBookPeople(book.BookID),
+    ]);
 
   return {
     BookID: book.BookID,
@@ -672,15 +674,15 @@ export async function getBookDetailForUser(
     CoverColor: book.CoverColor ?? "",
     EnrichmentSource: book.EnrichmentSource ?? "",
     ShelfID: book.ShelfID ?? null,
-    ShelfName: shelfName,
-    ShelfSchemeID: shelfSchemeID,
+    ShelfName: shelf?.Name ?? null,
+    ShelfSchemeID: shelf?.ShelfSchemeID ?? null,
     ReadingStatus: book.ReadingStatus ?? "unread",
     UserRating: book.UserRating ?? null,
     QueuePriority: book.QueuePriority ?? null,
     PurchaseQueuePriority: book.PurchaseQueuePriority ?? null,
     PurchasedDateTime: book.PurchasedDateTime ?? null,
-    Placements: await listPlacementsForBook(book.BookID),
-    People: await listBookPeople(book.BookID),
+    Placements: placements,
+    People: people,
     PublisherInfo: publisherRow
       ? {
           PublisherID: publisherRow.PublisherID,

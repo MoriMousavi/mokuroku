@@ -1,9 +1,6 @@
 import { auth } from "@/lib/auth";
 import { t } from "@/lib/i18n";
-import {
-  countBooksByShelfIDs,
-  ensureLibraryCatalog,
-} from "@/lib/books";
+import { ensureLibraryCatalog } from "@/lib/books";
 import { listShelfBooksForLibrary } from "@/lib/placements";
 import {
   ensureDefaultLibrary,
@@ -59,10 +56,17 @@ export default async function HomePage() {
 
   const shelfRows = await listSchemeShelves(defaultScheme.ShelfSchemeID);
   const shelfIDs = shelfRows.map((s) => s.ShelfID);
-  const [counts, books] = await Promise.all([
-    countBooksByShelfIDs(shelfIDs),
-    listShelfBooksForLibrary(defaultLibrary.LibraryID, shelfIDs),
-  ]);
+  const books = await listShelfBooksForLibrary(
+    defaultLibrary.LibraryID,
+    shelfIDs,
+  );
+  const counts: Record<string, number> = {};
+  for (const id of shelfIDs) counts[id] = 0;
+  for (const book of books) {
+    if (book.ShelfID && counts[book.ShelfID] !== undefined) {
+      counts[book.ShelfID]! += 1;
+    }
+  }
 
   return (
     <AppShell
