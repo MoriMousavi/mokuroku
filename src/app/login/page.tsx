@@ -16,7 +16,7 @@ export default async function LoginPage() {
   const messages = t("fa");
 
   return (
-    <AuthShell slogan={brand.LOGIN_SLOGAN_FA}>
+    <AuthShell slogan={brand.APP_TAGLINE_EN}>
       <LoginForm messages={messages} inviteEnabled={isInviteEnabled()} />
       <LoginAbout />
     </AuthShell>
