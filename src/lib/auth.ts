@@ -15,9 +15,41 @@ const credentialsSchema = z.object({
 });
 
 const SHORT_SESSION_SECONDS = 60 * 60 * 12;
+const USER_CHECK_TTL_MS = 60_000;
+const activeUserSeen = new Map<string, number>();
+
+/**
+ * JWTs outlive database moves (e.g. Cursor Postgres → Neon). A token whose
+ * user is missing or inactive here would otherwise browse an empty ghost library.
+ */
+async function isActiveUser(userID: string): Promise<boolean> {
+  const seen = activeUserSeen.get(userID);
+  if (seen && seen > Date.now()) return true;
+  const row = await db
+    .select({ IsActive: users.IsActive })
+    .from(users)
+    .where(sql`${users.UserID} = ${userID}`)
+    .limit(1)
+    .then((rows) => rows[0]);
+  if (!row?.IsActive) {
+    activeUserSeen.delete(userID);
+    return false;
+  }
+  activeUserSeen.set(userID, Date.now() + USER_CHECK_TTL_MS);
+  return true;
+}
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
+  callbacks: {
+    ...authConfig.callbacks,
+    async jwt(params) {
+      const token = authConfig.callbacks.jwt(params);
+      if (params.user) return token;
+      if (!token.sub || !(await isActiveUser(token.sub))) return null;
+      return token;
+    },
+  },
   jwt: {
     async encode(params) {
       const ttl =

@@ -50,20 +50,16 @@ export const authConfig = {
 
       if (isAuthApi) return true;
 
+      // The login page re-checks the session against the database and redirects
+      // valid users itself; redirecting here would loop on tokens whose user is gone.
+      if (isLogin) return true;
+
       if (isLoggedIn && mustChange && !isSetPassword) {
         return Response.redirect(new URL("/set-password", origin));
       }
 
       if (isLoggedIn && !mustChange && isSetPassword) {
         return Response.redirect(new URL("/", origin));
-      }
-
-      if (isLogin) {
-        if (isLoggedIn) {
-          const dest = mustChange ? "/set-password" : "/";
-          return Response.redirect(new URL(dest, origin));
-        }
-        return true;
       }
 
       if (isSetPassword) {
