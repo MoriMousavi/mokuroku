@@ -653,6 +653,13 @@ export const entityUserData = pgTable("EntityUserData", {
   ModifiedDateTime: text("ModifiedDateTime").notNull(),
 });
 
+/** Shared fixed-window rate limit counters (work across server instances). */
+export const rateLimits = pgTable("RateLimits", {
+  LimitKey: text("LimitKey").primaryKey(),
+  Count: integer("Count").notNull().default(0),
+  ResetAt: doublePrecision("ResetAt").notNull(),
+});
+
 export const appMeta = pgTable("AppMeta", {
   Key: text("Key").primaryKey(),
   Value: text("Value").notNull(),

@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  const limited = takeToken(`lib-create:${session.user.id}`, 20, 15 * 60 * 1000);
+  const limited = await takeToken(`lib-create:${session.user.id}`, 20, 15 * 60 * 1000);
   if (!limited.ok) {
     return NextResponse.json(
       { error: "rate_limited", retryAfterSec: limited.retryAfterSec },

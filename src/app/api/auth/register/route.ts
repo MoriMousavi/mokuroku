@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   }
 
   const ip = clientIpFromRequest(request);
-  const ipLimit = takeToken(`register-ip:${ip}`, 3, 15 * 60 * 1000);
+  const ipLimit = await takeToken(`register-ip:${ip}`, 3, 15 * 60 * 1000);
   if (!ipLimit.ok) {
     return NextResponse.json(
       { error: "rate_limited", retryAfterSec: ipLimit.retryAfterSec },
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
   const displayName =
     parsed.data.displayName?.trim() || email.split("@")[0] || "user";
 
-  const emailLimit = takeToken(`register-email:${email}`, 2, 60 * 60 * 1000);
+  const emailLimit = await takeToken(`register-email:${email}`, 2, 60 * 60 * 1000);
   if (!emailLimit.ok) {
     return NextResponse.json(
       { error: "rate_limited", retryAfterSec: emailLimit.retryAfterSec },

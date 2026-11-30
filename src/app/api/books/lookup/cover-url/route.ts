@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  const limited = takeToken(
+  const limited = await takeToken(
     `book-cover-url:${session.user.id}`,
     40,
     10 * 60 * 1000,
@@ -60,6 +60,10 @@ export async function POST(request: Request) {
       .split(";")[0]!
       .trim()
       .toLowerCase();
+    const declared = Number(res.headers.get("content-length") ?? 0);
+    if (declared > 8 * 1024 * 1024) {
+      return NextResponse.json({ error: "image_too_large" }, { status: 400 });
+    }
     const buffer = Buffer.from(await res.arrayBuffer());
     const saved = await saveCoverBuffer({
       buffer,

@@ -11,7 +11,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  const limited = takeToken(
+  const limited = await takeToken(
     `book-create:${session.user.id}`,
     40,
     15 * 60 * 1000,

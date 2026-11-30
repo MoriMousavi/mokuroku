@@ -9,7 +9,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  const limited = takeToken(
+  const limited = await takeToken(
     `book-lookup:${session.user.id}`,
     40,
     10 * 60 * 1000,
@@ -21,8 +21,20 @@ export async function GET(request: Request) {
     );
   }
 
+  const daily = await takeToken(
+    `book-lookup-day:${session.user.id}`,
+    400,
+    24 * 60 * 60 * 1000,
+  );
+  if (!daily.ok) {
+    return NextResponse.json(
+      { error: "rate_limited", retryAfterSec: daily.retryAfterSec },
+      { status: 429 },
+    );
+  }
+
   const { searchParams } = new URL(request.url);
-  const q = (searchParams.get("q") ?? "").trim();
+  const q = (searchParams.get("q") ?? "").trim().slice(0, 200);
   if (q.length < 2) {
     return NextResponse.json({ error: "query_required" }, { status: 400 });
   }

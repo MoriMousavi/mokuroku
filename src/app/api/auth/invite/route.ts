@@ -44,7 +44,7 @@ export async function POST(request: Request) {
   }
 
   const ip = clientIpFromRequest(request);
-  const ipLimit = takeToken(`invite-ip:${ip}`, 5, 15 * 60 * 1000);
+  const ipLimit = await takeToken(`invite-ip:${ip}`, 5, 15 * 60 * 1000);
   if (!ipLimit.ok) {
     return NextResponse.json(
       { error: "rate_limited", retryAfterSec: ipLimit.retryAfterSec },
@@ -65,7 +65,7 @@ export async function POST(request: Request) {
   }
 
   const email = parsed.data.email.trim().toLowerCase();
-  const emailLimit = takeToken(`invite-email:${email}`, 2, 15 * 60 * 1000);
+  const emailLimit = await takeToken(`invite-email:${email}`, 2, 15 * 60 * 1000);
   if (!emailLimit.ok) {
     return NextResponse.json(
       { error: "rate_limited", retryAfterSec: emailLimit.retryAfterSec },
