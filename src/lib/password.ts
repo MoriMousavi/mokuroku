@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { isHostedDatabase } from "@/lib/db-url";
+import { isLocalDevelopment } from "@/lib/db-url";
 
 export { isHostedDatabase } from "@/lib/db-url";
 
@@ -20,20 +20,17 @@ export function tempPasswordExpiresAt(hours = 24): string {
 
 /** True when temp-password delivery can actually reach the user (local console only). */
 export function isTempPasswordDeliveryAvailable(): boolean {
-  if (isHostedDatabase() || process.env.NODE_ENV === "production") return false;
-  return true;
+  return isLocalDevelopment();
 }
 
 /**
  * Self-service signup:
- * - Hosted Postgres / production: always off (BOOTSTRAP_* only).
- * - Local embedded DB: on by default; set AUTH_REGISTER_ENABLED=false to hide.
+ * - Anything but a local `next dev` on the embedded DB: always off (BOOTSTRAP_* only).
+ * - Local dev: on by default; set AUTH_REGISTER_ENABLED=false to hide.
  */
 export function isRegistrationEnabled(): boolean {
-  if (isHostedDatabase() || process.env.NODE_ENV === "production") return false;
-  if (process.env.AUTH_REGISTER_ENABLED === "false") return false;
-  if (process.env.AUTH_REGISTER_ENABLED === "true") return true;
-  return true;
+  if (!isLocalDevelopment()) return false;
+  return process.env.AUTH_REGISTER_ENABLED !== "false";
 }
 
 /**
@@ -53,10 +50,8 @@ export function isResetRevealEnabled(): boolean {
  * - Local embedded DB: on by default for personal/LAN use.
  */
 export function isInviteEnabled(): boolean {
-  if (isHostedDatabase() || process.env.NODE_ENV === "production") return false;
-  if (process.env.AUTH_INVITE_ENABLED === "false") return false;
-  if (process.env.AUTH_INVITE_ENABLED === "true") return true;
-  return true;
+  if (!isLocalDevelopment()) return false;
+  return process.env.AUTH_INVITE_ENABLED !== "false";
 }
 
 export function isDevRevealEnabled(): boolean {

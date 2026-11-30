@@ -1,7 +1,11 @@
 import type { NextRequest } from "next/server";
 import NextAuth from "next-auth";
 import { authConfig } from "@/lib/auth.config";
-import { resolvePublicOrigin, sanitizeAuthResponse } from "@/lib/public-origin";
+import {
+  hasUntrustedHost,
+  resolvePublicOrigin,
+  sanitizeAuthResponse,
+} from "@/lib/public-origin";
 
 // Runtime accepts a Request (see next-auth handleAuth). The published types omit that overload.
 const auth = NextAuth(authConfig).auth as unknown as (
@@ -9,6 +13,12 @@ const auth = NextAuth(authConfig).auth as unknown as (
 ) => Promise<Response>;
 
 export default async function middleware(request: NextRequest) {
+  if (
+    process.env.NODE_ENV === "production" &&
+    hasUntrustedHost(request.headers)
+  ) {
+    return new Response("Invalid host", { status: 421 });
+  }
   const result = await auth(request);
   return sanitizeAuthResponse(result, resolvePublicOrigin(request.headers));
 }

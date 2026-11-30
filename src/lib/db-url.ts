@@ -20,3 +20,21 @@ export function resolveDatabaseUrl(): string {
 export function isHostedDatabase(): boolean {
   return Boolean(resolveDatabaseUrl());
 }
+
+/** Serverless / hosted process, even if the database URL is missing. */
+export function isHostedRuntime(): boolean {
+  return Boolean(
+    process.env.VERCEL ||
+      process.env.AWS_LAMBDA_FUNCTION_NAME ||
+      process.env.MOKUROKU_REQUIRE_DATABASE === "true",
+  );
+}
+
+/** Self-service account flows exist only for a local developer machine. */
+export function isLocalDevelopment(): boolean {
+  return (
+    process.env.NODE_ENV === "development" &&
+    !isHostedDatabase() &&
+    !isHostedRuntime()
+  );
+}

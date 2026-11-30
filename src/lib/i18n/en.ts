@@ -674,7 +674,7 @@ export const en = {
   lendingReload: "Reload",
   settingsLibraryPrivacy: "Default library visibility",
   settingsLibraryPrivacyHint:
-    "Private is only you; restricted via link; public appears in Explore.",
+    "Private is only you; restricted via link; public shows in Explore to every signed-in user (title, author, cover and plot summary; never reading status or notes).",
   settingsAccessSaved: "Visibility saved.",
   settingsAccessError: "Could not save visibility.",
   libraryAccessSave: "Save visibility",

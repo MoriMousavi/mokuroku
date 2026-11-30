@@ -30,6 +30,43 @@ function isLocalNetwork(host: string): boolean {
   return a === 172 && b >= 16 && b <= 31;
 }
 
+/**
+ * Auth.js trusts the Host header (needed behind the platform proxy), so in
+ * production only known hosts may reach the auth endpoints: the published
+ * app host, deployment hosts, local/LAN hosts, APP_PUBLIC_URL and any names
+ * listed in ALLOWED_HOSTS (comma separated).
+ */
+export function isAllowedHost(host: string): boolean {
+  const name = hostnameOf(host);
+  if (!name) return false;
+  if (isLocalNetwork(host) || isDeploymentHost(host)) return true;
+  if (name === "mokuroku.apps.grok.bot" || name.endsWith(".apps.grok.bot")) {
+    return true;
+  }
+  const extra = (process.env.ALLOWED_HOSTS ?? "")
+    .split(",")
+    .map((h) => h.trim().toLowerCase())
+    .filter(Boolean);
+  if (extra.includes(name)) return true;
+  const configured = process.env.APP_PUBLIC_URL?.trim();
+  if (configured) {
+    try {
+      if (new URL(configured).hostname.toLowerCase() === name) return true;
+    } catch {
+      /* ignore malformed override */
+    }
+  }
+  return false;
+}
+
+export function hasUntrustedHost(headers: Headers): boolean {
+  const hosts = [
+    firstHost(headers.get("host")),
+    firstHost(headers.get("x-forwarded-host")),
+  ].filter(Boolean);
+  return hosts.length > 0 && !hosts.some((h) => isAllowedHost(h));
+}
+
 function defaultProto(host: string): string {
   return isLocalNetwork(host) ? "http" : "https";
 }
