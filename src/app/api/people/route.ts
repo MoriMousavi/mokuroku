@@ -9,7 +9,8 @@ import {
   isValidJalaliYear,
 } from "@/lib/dates/jalali";
 import {
-  ensurePersonByName,
+  canEditPerson,
+  ensurePersonByNameDetailed,
   isPersonKind,
   listPeopleForUser,
   updatePerson,
@@ -116,30 +117,37 @@ export async function POST(request: Request) {
   }
 
   try {
-    let person = await ensurePersonByName({
-      ownerUserID: session.user.id,
+    const { person: matched, created } = await ensurePersonByNameDetailed({
+      actorUserID: session.user.id,
       name: parsed.data.name,
       personKind:
         parsed.data.roles?.[0] ?? parsed.data.personKind ?? "author",
     });
 
-    person = await updatePerson({
+    // A person someone else already defined is reused as-is; only this
+    // user's own notes are stored (shared fields belong to the creator).
+    const isCreator = await canEditPerson(session.user.id, matched.PersonID);
+    const person = await updatePerson({
       ownerUserID: session.user.id,
-      personID: person.PersonID,
-      name: parsed.data.name,
-      nameFa: parsed.data.nameFa ?? parsed.data.name,
-      nameEn: parsed.data.nameEn,
-      nameOriginal: parsed.data.nameOriginal,
-      personKind: parsed.data.personKind,
-      roles: parsed.data.roles,
-      nationality: parsed.data.nationality ?? DEFAULT_NATIONALITY,
-      birthYearGregorian: parsed.data.birthYearGregorian,
-      birthYearJalali: parsed.data.birthYearJalali,
-      residence: parsed.data.residence,
+      personID: matched.PersonID,
+      ...(created || isCreator
+        ? {
+            name: parsed.data.name,
+            nameFa: parsed.data.nameFa ?? parsed.data.name,
+            nameEn: parsed.data.nameEn,
+            nameOriginal: parsed.data.nameOriginal,
+            personKind: parsed.data.personKind,
+            roles: parsed.data.roles,
+            nationality: parsed.data.nationality ?? DEFAULT_NATIONALITY,
+            birthYearGregorian: parsed.data.birthYearGregorian,
+            birthYearJalali: parsed.data.birthYearJalali,
+            residence: parsed.data.residence,
+          }
+        : {}),
       notes: parsed.data.notes,
     });
 
-    return NextResponse.json({ ok: true, person });
+    return NextResponse.json({ ok: true, person, existing: !created });
   } catch (err) {
     const message = err instanceof Error ? err.message : "create_failed";
     if (
@@ -149,6 +157,9 @@ export async function POST(request: Request) {
       message === "birth_years_mismatch"
     ) {
       return NextResponse.json({ error: message }, { status: 400 });
+    }
+    if (message === "duplicate_name") {
+      return NextResponse.json({ error: message }, { status: 409 });
     }
     console.error(err);
     return NextResponse.json({ error: "create_failed" }, { status: 500 });

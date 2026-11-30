@@ -136,6 +136,12 @@ export async function PATCH(request: Request, context: RouteContext) {
     if (message === "not_found") {
       return NextResponse.json({ error: message }, { status: 404 });
     }
+    if (message === "shared_readonly") {
+      return NextResponse.json({ error: message }, { status: 403 });
+    }
+    if (message === "duplicate_name") {
+      return NextResponse.json({ error: message }, { status: 409 });
+    }
     if (
       message === "name_required" ||
       message === "invalid_birth_year" ||
@@ -160,6 +166,13 @@ export async function DELETE(_request: Request, context: RouteContext) {
     await softDeletePerson(session.user.id, personId);
     return NextResponse.json({ ok: true });
   } catch (err) {
+    const message = err instanceof Error ? err.message : "delete_failed";
+    if (message === "shared_readonly") {
+      return NextResponse.json({ error: message }, { status: 403 });
+    }
+    if (message === "in_use_by_others") {
+      return NextResponse.json({ error: message }, { status: 409 });
+    }
     console.error(err);
     return NextResponse.json({ error: "delete_failed" }, { status: 500 });
   }

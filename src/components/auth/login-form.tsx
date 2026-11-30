@@ -1,5 +1,6 @@
 "use client";
 
+import { LAST_ACTIVITY_KEY } from "@/lib/idle";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -118,6 +119,7 @@ export function LoginForm({
     } else {
       window.localStorage.removeItem(LAST_EMAIL_KEY);
     }
+    window.localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
     window.location.assign("/");
     return true;
   }

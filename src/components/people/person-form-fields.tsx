@@ -84,6 +84,7 @@ export function PersonFormFields({
   onChange,
   messages,
   disabled = false,
+  coreDisabled = false,
   className,
   photoSlot,
 }: {
@@ -91,9 +92,12 @@ export function PersonFormFields({
   onChange: (next: Partial<PersonFormValues>) => void;
   messages: Messages;
   disabled?: boolean;
+  /** Lock shared identity fields; personal rating and notes stay editable. */
+  coreDisabled?: boolean;
   className?: string;
   photoSlot?: React.ReactNode;
 }) {
+  const lockCore = disabled || coreDisabled;
   const countryOptions: SearchableSelectOption[] = useMemo(
     () =>
       COUNTRIES.map((c) => ({
@@ -155,7 +159,7 @@ export function PersonFormFields({
           className="person-form__name-input"
           value={values.name}
           maxLength={300}
-          disabled={disabled}
+          disabled={lockCore}
           onChange={(e) => onChange({ name: e.target.value })}
           onBlur={onNameBlur}
           autoComplete="name"
@@ -169,7 +173,7 @@ export function PersonFormFields({
           value={values.nameEn}
           maxLength={300}
           dir="ltr"
-          disabled={disabled}
+          disabled={lockCore}
           onChange={(e) => onChange({ nameEn: e.target.value })}
           autoComplete="off"
         />
@@ -184,7 +188,7 @@ export function PersonFormFields({
             id="person-nationality"
             value={values.nationality || DEFAULT_NATIONALITY}
             options={countryOptions}
-            disabled={disabled}
+            disabled={lockCore}
             placeholder={messages.personNationality}
             searchPlaceholder={messages.personNationalitySearch}
             emptyLabel={messages.personNationalityEmpty}
@@ -204,7 +208,7 @@ export function PersonFormFields({
             id="person-residence"
             value={values.residence}
             maxLength={300}
-            disabled={disabled}
+            disabled={lockCore}
             onChange={(e) => onChange({ residence: e.target.value })}
           />
         </div>
@@ -222,7 +226,7 @@ export function PersonFormFields({
             dir="ltr"
             maxLength={4}
             placeholder="YYYY"
-            disabled={disabled}
+            disabled={lockCore}
             onChange={(e) => setGregorian(e.target.value)}
           />
         </div>
@@ -237,7 +241,7 @@ export function PersonFormFields({
             dir="ltr"
             maxLength={4}
             placeholder="YYYY"
-            disabled={disabled}
+            disabled={lockCore}
             onChange={(e) => setJalali(e.target.value)}
           />
         </div>
@@ -248,14 +252,14 @@ export function PersonFormFields({
         <MultiChipSelect
           options={PERSON_ROLE_OPTIONS}
           values={values.roles}
-          disabled={disabled}
+          disabled={lockCore}
           onChange={(roles) =>
             onChange({ roles: roles.length ? roles : ["author"] })
           }
         />
       </div>
 
-      {photoSlot ? (
+      {photoSlot && !coreDisabled ? (
         <div className="person-form__field">
           <Label>{messages.personPhoto}</Label>
           {photoSlot}

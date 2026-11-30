@@ -585,6 +585,15 @@ export const en = {
   personCreating: "Adding…",
   personFilterAll: "All",
   personEmpty: "No people yet.",
+  sharedReadOnlyNote:
+    "This entry was added to the shared directory by another user; only its creator can edit its details. Your rating and notes stay private to you.",
+  sharedDuplicateName:
+    "Another entry with the same (or a very similar) name already exists in the shared directory.",
+  sharedInUseByOthers:
+    "This entry is used by other users' libraries and cannot be deleted.",
+  sharedForbidden: "Only the creator of this entry can edit or delete it.",
+  sharedReusedNotice:
+    "This entry already existed in the shared directory; the existing record is used for you.",
   personCreateError: "Could not add the person.",
   personBirthYearsMismatch: "Gregorian and Jalali birth years do not match.",
   personBirthYearInvalid: "Invalid birth year.",

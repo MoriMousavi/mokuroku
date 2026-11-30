@@ -414,6 +414,8 @@ export const people = pgTable("People", {
     .references(() => users.UserID),
   /** Full display name (primary). */
   Name: text("Name").notNull(),
+  /** Normalized match keys of every name field, encoded as `|k1|k2|`. */
+  NameKeys: text("NameKeys").notNull().default(""),
   /** Persian writing (mirrors Name when set). */
   NameFa: text("NameFa").notNull().default(""),
   /** Latin / English name. */
@@ -442,10 +444,12 @@ export const people = pgTable("People", {
 
 export const publishers = pgTable("Publishers", {
   PublisherID: text("PublisherID").primaryKey(),
+  /** Creator; shared records are editable only by their creator. */
   OwnerUserID: text("OwnerUserID")
     .notNull()
     .references(() => users.UserID),
   Name: text("Name").notNull(),
+  NameKeys: text("NameKeys").notNull().default(""),
   Notes: text("Notes").notNull().default(""),
   PhotoPath: text("PhotoPath"),
   /** User rating 0–10 in 0.5 steps; null = unrated. */
@@ -457,13 +461,15 @@ export const publishers = pgTable("Publishers", {
   ModifiedDateTime: text("ModifiedDateTime").notNull(),
 });
 
-/** Personal directory of bookstores / purchase sources. */
+/** Shared directory of bookstores / purchase sources. */
 export const bookstores = pgTable("Bookstores", {
   BookstoreID: text("BookstoreID").primaryKey(),
+  /** Creator; shared records are editable only by their creator. */
   OwnerUserID: text("OwnerUserID")
     .notNull()
     .references(() => users.UserID),
   Name: text("Name").notNull(),
+  NameKeys: text("NameKeys").notNull().default(""),
   Notes: text("Notes").notNull().default(""),
   PhotoPath: text("PhotoPath"),
   Address: text("Address").notNull().default(""),
@@ -630,6 +636,20 @@ export const storedImages = pgTable("StoredImages", {
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
   ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
+/**
+ * Per-user rating and notes about a shared directory entity
+ * (person / publisher / bookstore). Shared rows carry identity only.
+ */
+export const entityUserData = pgTable("EntityUserData", {
+  EntryKey: text("EntryKey").primaryKey(),
+  UserID: text("UserID").notNull(),
+  EntityKind: text("EntityKind").notNull(),
+  EntityID: text("EntityID").notNull(),
+  UserRating: doublePrecision("UserRating"),
+  Notes: text("Notes").notNull().default(""),
   ModifiedDateTime: text("ModifiedDateTime").notNull(),
 });
 

@@ -56,6 +56,9 @@ export async function PATCH(request: Request, context: RouteContext) {
     if (message === "not_found") {
       return NextResponse.json({ error: message }, { status: 404 });
     }
+    if (message === "shared_readonly") {
+      return NextResponse.json({ error: message }, { status: 403 });
+    }
     console.error(err);
     return NextResponse.json({ error: "update_failed" }, { status: 500 });
   }

@@ -37,6 +37,7 @@ type PersonRow = {
   PhotoPath?: string | null;
   UserRating?: number | null;
   BookCount?: number;
+  CanEdit?: boolean;
 };
 
 type PersonBook = { BookID: string; Title: string; Author: string };
@@ -95,6 +96,8 @@ function mapFormError(
   if (code === "name_required") return messages.personNameRequired;
   if (code === "invalid_birth_year") return messages.personBirthYearInvalid;
   if (code === "birth_years_mismatch") return messages.personBirthYearsMismatch;
+  if (code === "duplicate_name") return messages.sharedDuplicateName;
+  if (code === "shared_readonly") return messages.sharedForbidden;
   return messages.personCreateError;
 }
 
@@ -164,7 +167,11 @@ function PersonCard({
       const res = await fetch(`/api/people/${person.PersonID}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payloadFromForm(form)),
+        body: JSON.stringify(
+          canEdit
+            ? payloadFromForm(form)
+            : { notes: form.notes.trim(), userRating: form.userRating },
+        ),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
@@ -187,7 +194,16 @@ function PersonCard({
         method: "DELETE",
       });
       if (!res.ok) {
-        setError(messages.personDeleteError);
+        const data = (await res.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        setError(
+          data.error === "in_use_by_others"
+            ? messages.sharedInUseByOthers
+            : data.error === "shared_readonly"
+              ? messages.sharedForbidden
+              : messages.personDeleteError,
+        );
         return;
       }
       onUpdated();
@@ -217,6 +233,7 @@ function PersonCard({
     }
   }
 
+  const canEdit = person.CanEdit !== false;
   const photoUrl = photoPath ? `/api/covers/${photoPath}` : null;
   const count = person.BookCount ?? 0;
   const roles = rolesFromPerson(person);
@@ -239,18 +256,20 @@ function PersonCard({
               displayName.slice(0, 1)
             )}
           </span>
-          <span className="directory-card__avatar-action">
-            <Camera size={14} strokeWidth={2} aria-hidden />
-            <span>
-              {uploading
-                ? messages.personPhotoUploading
-                : messages.personPhotoChange}
+          {canEdit ? (
+            <span className="directory-card__avatar-action">
+              <Camera size={14} strokeWidth={2} aria-hidden />
+              <span>
+                {uploading
+                  ? messages.personPhotoUploading
+                  : messages.personPhotoChange}
+              </span>
             </span>
-          </span>
+          ) : null}
           <input
             type="file"
             accept="image/*"
-            disabled={uploading}
+            disabled={uploading || !canEdit}
             onChange={(e) => {
               const file = e.target.files?.[0];
               if (file) void uploadPhoto(file);
@@ -266,6 +285,7 @@ function PersonCard({
                 values={form}
                 messages={messages}
                 disabled={busy}
+                coreDisabled={!canEdit}
                 onChange={(partial) =>
                   setForm((prev) => ({ ...prev, ...partial }))
                 }
@@ -291,6 +311,11 @@ function PersonCard({
                   </label>
                 }
               />
+              {!canEdit ? (
+                <p className="directory-card__status">
+                  {messages.sharedReadOnlyNote}
+                </p>
+              ) : null}
               {error ? <p className="settings-card__error">{error}</p> : null}
               <div className="directory-card__edit-actions">
                 <Button
@@ -382,14 +407,16 @@ function PersonCard({
                 >
                   {messages.personEdit}
                 </button>
-                <button
-                  type="button"
-                  className="directory-card__text-btn is-danger"
-                  disabled={busy}
-                  onClick={() => void remove()}
-                >
-                  {messages.personDelete}
-                </button>
+                {canEdit ? (
+                  <button
+                    type="button"
+                    className="directory-card__text-btn is-danger"
+                    disabled={busy}
+                    onClick={() => void remove()}
+                  >
+                    {messages.personDelete}
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   className="directory-card__text-btn"
@@ -457,6 +484,7 @@ export function PeoplePanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const params = new URLSearchParams();
@@ -498,6 +526,7 @@ export function PeoplePanel({
       const data = (await res.json().catch(() => ({}))) as {
         error?: string;
         person?: PersonRow;
+        existing?: boolean;
       };
       if (!res.ok || !data.person) {
         setError(mapFormError(data.error ?? "create_failed", messages));
@@ -514,6 +543,7 @@ export function PeoplePanel({
       setForm(emptyPersonFormValues());
       setPendingPhoto(null);
       setShowCreate(false);
+      setNotice(data.existing ? messages.sharedReusedNotice : null);
       await load();
     } finally {
       setBusy(false);
@@ -617,6 +647,8 @@ export function PeoplePanel({
           </div>
         </div>
       ) : null}
+
+      {notice ? <p className="directory-panel__hint">{notice}</p> : null}
 
       {people.length === 0 ? (
         <p className="directory-empty">{messages.personEmpty}</p>

@@ -1,4 +1,5 @@
 import type { NextAuthConfig } from "next-auth";
+import { SERVER_IDLE_LIMIT_MS } from "@/lib/idle";
 import { isDeploymentHost, resolvePublicOrigin } from "@/lib/public-origin";
 
 /**
@@ -69,18 +70,33 @@ export const authConfig = {
       return isLoggedIn;
     },
     jwt({ token, user, trigger, session }) {
+      const now = Date.now();
       if (user) {
         token.sub = user.id;
         token.name = user.name;
         token.email = user.email;
         token.mustChangePassword = !!user.mustChangePassword;
         token.remember = user.remember !== false;
+        token.lastActive = now;
+        return token;
+      }
+      // Idle backstop: the client pings via update() on real interaction.
+      // Background session reads never refresh lastActive.
+      if (typeof token.lastActive === "number") {
+        if (now - token.lastActive > SERVER_IDLE_LIMIT_MS) return null;
+      } else {
+        token.lastActive = now;
       }
       if (trigger === "update" && session && typeof session === "object") {
-        const patch = session as { mustChangePassword?: boolean };
+        const patch = session as {
+          mustChangePassword?: boolean;
+          activity?: boolean;
+        };
         if (typeof patch.mustChangePassword === "boolean") {
           token.mustChangePassword = patch.mustChangePassword;
+          token.lastActive = now;
         }
+        if (patch.activity === true) token.lastActive = now;
       }
       return token;
     },

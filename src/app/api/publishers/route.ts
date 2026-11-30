@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
-import { createPublisher, listPublishersForUser } from "@/lib/publishers";
+import {
+  ensurePublisherByNameDetailed,
+  listPublishersForUser,
+  updatePublisher,
+} from "@/lib/publishers";
 
 const createSchema = z.object({
   name: z.string().min(1).max(300),
@@ -45,12 +49,17 @@ export async function POST(request: Request) {
   }
 
   try {
-    const publisher = await createPublisher({
+    const { publisher: matched, created } =
+      await ensurePublisherByNameDetailed({
+        actorUserID: session.user.id,
+        name: parsed.data.name,
+      });
+    const publisher = await updatePublisher({
       ownerUserID: session.user.id,
-      name: parsed.data.name,
+      publisherID: matched.PublisherID,
       notes: parsed.data.notes,
     });
-    return NextResponse.json({ ok: true, publisher });
+    return NextResponse.json({ ok: true, publisher, existing: !created });
   } catch (err) {
     const message = err instanceof Error ? err.message : "create_failed";
     if (message === "name_required") {

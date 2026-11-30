@@ -7,11 +7,7 @@ import {
   type BookPersonRole,
   type PersonKind,
 } from "@/lib/db/schema";
-import {
-  dedupePeopleForOwner,
-  ensurePersonByName,
-  linkPersonToBook,
-} from "@/lib/people";
+import { ensurePersonByName, linkPersonToBook } from "@/lib/people";
 import { ensureBookstoreByName } from "@/lib/bookstores";
 import { ensurePublisherByName } from "@/lib/publishers";
 
@@ -46,9 +42,6 @@ export async function syncBookCredits(params: {
   const publisher = (params.publisher ?? "").trim();
   const bookstore = (params.bookstore ?? "").trim();
 
-  // Collapse accidental duplicate people before linking.
-  await dedupePeopleForOwner(params.actorUserID);
-
   await replaceRolePeople({
     actorUserID: params.actorUserID,
     bookID: params.bookID,
@@ -65,18 +58,30 @@ export async function syncBookCredits(params: {
     personKind: "translator",
   });
 
+  const canonical: { Publisher?: string; Bookstore?: string } = {};
+
   if (publisher) {
-    await ensurePublisherByName({
+    const shared = await ensurePublisherByName({
       ownerUserID: params.actorUserID,
       name: publisher,
     });
+    if (shared.Name !== publisher) canonical.Publisher = shared.Name;
   }
 
   if (bookstore) {
-    await ensureBookstoreByName({
+    const shared = await ensureBookstoreByName({
       ownerUserID: params.actorUserID,
       name: bookstore,
     });
+    if (shared.Name !== bookstore) canonical.Bookstore = shared.Name;
+  }
+
+  // Point this book at the shared record's spelling so everyone's counts agree.
+  if (canonical.Publisher || canonical.Bookstore) {
+    await db
+      .update(books)
+      .set(canonical)
+      .where(eq(books.BookID, params.bookID));
   }
 }
 
@@ -117,9 +122,15 @@ async function replaceRolePeople(params: {
 }
 
 /** Backfill directory rows from existing book free-text (idempotent links). */
+const DIRECTORY_SYNC_TTL_MS = 10 * 60_000;
+const lastDirectorySync = new Map<string, number>();
+
 export async function syncDirectoryFromCatalog(
   ownerUserID: string,
 ): Promise<void> {
+  const last = lastDirectorySync.get(ownerUserID) ?? 0;
+  if (Date.now() - last < DIRECTORY_SYNC_TTL_MS) return;
+  lastDirectorySync.set(ownerUserID, Date.now());
   const rows = await db
     .select({
       BookID: books.BookID,

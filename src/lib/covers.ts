@@ -98,7 +98,6 @@ export async function userCanAccessStoredImage(
     .where(
       and(
         eq(people.PhotoPath, fileName),
-        eq(people.OwnerUserID, userId),
         eq(people.IsActive, true),
       ),
     )
@@ -112,7 +111,6 @@ export async function userCanAccessStoredImage(
     .where(
       and(
         eq(publishers.PhotoPath, fileName),
-        eq(publishers.OwnerUserID, userId),
         eq(publishers.IsActive, true),
       ),
     )
@@ -126,7 +124,6 @@ export async function userCanAccessStoredImage(
     .where(
       and(
         eq(bookstores.PhotoPath, fileName),
-        eq(bookstores.OwnerUserID, userId),
         eq(bookstores.IsActive, true),
       ),
     )

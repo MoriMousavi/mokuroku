@@ -18,5 +18,6 @@ declare module "next-auth/jwt" {
   interface JWT {
     mustChangePassword?: boolean;
     remember?: boolean;
+    lastActive?: number;
   }
 }

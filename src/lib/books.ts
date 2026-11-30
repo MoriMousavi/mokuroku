@@ -600,7 +600,7 @@ export async function getBookDetailForUser(
         ? findBookstoreByName(ownerUserID, book.Bookstore)
         : Promise.resolve(null),
       listPlacementsForBook(book.BookID),
-      listBookPeople(book.BookID),
+      listBookPeople(book.BookID, ownerUserID),
     ]);
 
   return {

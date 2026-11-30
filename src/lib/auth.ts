@@ -45,7 +45,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     ...authConfig.callbacks,
     async jwt(params) {
       const token = authConfig.callbacks.jwt(params);
-      if (params.user) return token;
+      if (!token || params.user) return token;
       if (!token.sub || !(await isActiveUser(token.sub))) return null;
       return token;
     },
