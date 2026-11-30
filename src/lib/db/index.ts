@@ -253,6 +253,15 @@ function createEmbeddedDatabase(): Database {
 
   const open = () => {
     instance ??= (async () => {
+      if (
+        process.env.MOKUROKU_REQUIRE_DATABASE === "true" ||
+        process.env.VERCEL ||
+        process.env.AWS_LAMBDA_FUNCTION_NAME
+      ) {
+        throw new Error(
+          "database_not_configured: set MOKUROKU_DATABASE_URL; the embedded local database is not used on hosted runtimes",
+        );
+      }
       const { PGlite } = await import("@electric-sql/pglite");
       const dir = process.env.PGLITE_DIR?.trim()
         ? path.resolve(process.env.PGLITE_DIR.trim())

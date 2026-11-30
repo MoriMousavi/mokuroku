@@ -1,35 +1,13 @@
 import { sql } from "drizzle-orm";
 import { db } from "./db";
 
-type Bucket = { count: number; resetAt: number };
 type Result = { ok: true } | { ok: false; retryAfterSec: number };
-
-const memory = new Map<string, Bucket>();
-
-function takeFromMemory(key: string, limit: number, windowMs: number): Result {
-  const now = Date.now();
-  if (memory.size > 5000) {
-    for (const [k, b] of memory) if (b.resetAt <= now) memory.delete(k);
-  }
-  const existing = memory.get(key);
-  if (!existing || existing.resetAt <= now) {
-    memory.set(key, { count: 1, resetAt: now + windowMs });
-    return { ok: true };
-  }
-  if (existing.count >= limit) {
-    return {
-      ok: false,
-      retryAfterSec: Math.max(1, Math.ceil((existing.resetAt - now) / 1000)),
-    };
-  }
-  existing.count += 1;
-  return { ok: true };
-}
 
 /**
  * Fixed-window rate limit shared through the database so every server
- * instance sees the same counters. Falls back to per-process memory only if
- * the database call fails.
+ * instance sees the same counters. If the counter store is unreachable the
+ * call is refused (fail closed) instead of falling back to per-process counts
+ * that an attacker could spread across instances.
  */
 export async function takeToken(
   key: string,
@@ -54,7 +32,7 @@ export async function takeToken(
         : ((result as { rows?: unknown[] }).rows ?? [])
     ) as { Count: number | string; ResetAt: number | string }[];
     const row = rows[0];
-    if (!row) return takeFromMemory(key, limit, windowMs);
+    if (!row) return { ok: false, retryAfterSec: 30 };
     if (Math.random() < 0.02) {
       void db
         .execute(sql`DELETE FROM "RateLimits" WHERE "ResetAt" <= ${now}`)
@@ -72,7 +50,10 @@ export async function takeToken(
     }
     return { ok: true };
   } catch (err) {
-    console.error("rate-limit db error", err);
-    return takeFromMemory(key, limit, windowMs);
+    console.error(
+      "rate-limit store unavailable:",
+      err instanceof Error ? err.name : "error",
+    );
+    return { ok: false, retryAfterSec: 30 };
   }
 }

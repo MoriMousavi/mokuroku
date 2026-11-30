@@ -42,6 +42,9 @@ Name moderation: local FA/EN denylist now; real AI check later (documented in UI
 ## Hosting (Cursor)
 
 - Production DB should be yours (Neon recommended). Bind `MOKUROKU_DATABASE_URL` in app secrets; tables are created automatically on first request.
+- Hosted runtimes never use the embedded local database: without `MOKUROKU_DATABASE_URL` requests fail with `database_not_configured` instead of silently writing to local disk. `cursor-app.json` intentionally declares no managed database because the owner brings Neon.
+- Rate limits are stored in the database (`RateLimits`) and fail closed if the store is unreachable.
+- Person, publisher and bookstore photos belong to the shared directory and are readable by any signed-in user (file names are random UUIDs); book covers stay private to the owning library.
 - Secrets (names only, values set in the Cursor UI): AUTH_SECRET, BOOTSTRAP_USER_EMAIL, BOOTSTRAP_USER_PASSWORD, MOKUROKU_DATABASE_URL, optional OPENAI_API_KEY, GOOGLE_BOOKS_API_KEY.
 - Self-service register / invite / forgot-password are always off on hosted Postgres and in production. First account comes from BOOTSTRAP_* secrets.
 - Move local data with `pnpm db:import-sqlite` (legacy SQLite file and covers into the active database).
