@@ -23,7 +23,14 @@ const patchSchema = z
     nationality: z.string().max(8).optional(),
     birthYearGregorian: z.number().int().nullable().optional(),
     birthYearJalali: z.number().int().nullable().optional(),
+    birthPlace: z.string().max(300).optional(),
+    deathDate: z.string().max(32).optional(),
+    deathPlace: z.string().max(300).optional(),
+    residenceCountry: z.string().max(8).optional(),
+    residenceCity: z.string().max(120).optional(),
     residence: z.string().max(300).optional(),
+    awards: z.array(z.string().max(200)).max(40).optional(),
+    titles: z.array(z.string().max(200)).max(40).optional(),
     notes: z.string().max(2000).optional(),
     userRating: z.number().min(0).max(10).nullable().optional(),
   })
@@ -38,7 +45,14 @@ const patchSchema = z
       v.nationality !== undefined ||
       v.birthYearGregorian !== undefined ||
       v.birthYearJalali !== undefined ||
+      v.birthPlace !== undefined ||
+      v.deathDate !== undefined ||
+      v.deathPlace !== undefined ||
+      v.residenceCountry !== undefined ||
+      v.residenceCity !== undefined ||
       v.residence !== undefined ||
+      v.awards !== undefined ||
+      v.titles !== undefined ||
       v.notes !== undefined ||
       v.userRating !== undefined,
     { message: "empty" },
@@ -126,7 +140,14 @@ export async function PATCH(request: Request, context: RouteContext) {
       nationality: parsed.data.nationality,
       birthYearGregorian: parsed.data.birthYearGregorian,
       birthYearJalali: parsed.data.birthYearJalali,
+      birthPlace: parsed.data.birthPlace,
+      deathDate: parsed.data.deathDate,
+      deathPlace: parsed.data.deathPlace,
+      residenceCountry: parsed.data.residenceCountry,
+      residenceCity: parsed.data.residenceCity,
       residence: parsed.data.residence,
+      awards: parsed.data.awards,
+      titles: parsed.data.titles,
       notes: parsed.data.notes,
       userRating: parsed.data.userRating,
     });
@@ -145,7 +166,8 @@ export async function PATCH(request: Request, context: RouteContext) {
     if (
       message === "name_required" ||
       message === "invalid_birth_year" ||
-      message === "birth_years_mismatch"
+      message === "birth_years_mismatch" ||
+      message === "invalid_death_date"
     ) {
       return NextResponse.json({ error: message }, { status: 400 });
     }

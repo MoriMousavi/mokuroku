@@ -7,6 +7,12 @@ export const PERSON_ROLE_OPTIONS: readonly CatalogOption[] = [
   { value: "author", labelFa: "نویسنده", labelEn: "Author" },
   { value: "poet", labelFa: "شاعر", labelEn: "Poet" },
   { value: "translator", labelFa: "مترجم", labelEn: "Translator" },
+  { value: "playwright", labelFa: "نمایشنامه‌نویس", labelEn: "Playwright" },
+  {
+    value: "screenwriter",
+    labelFa: "فیلمنامه‌نویس",
+    labelEn: "Screenwriter",
+  },
   { value: "corrector", labelFa: "مصحح", labelEn: "Corrector" },
   { value: "compiler", labelFa: "گردآورنده", labelEn: "Compiler / collector" },
   { value: "editor", labelFa: "ویراستار", labelEn: "Editor" },

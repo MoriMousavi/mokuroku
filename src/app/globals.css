@@ -7599,3 +7599,89 @@ button.study-chip { border: 0; font: inherit; font-size: 0.72rem; cursor: pointe
   color: var(--color-accent);
   text-underline-offset: 3px;
 }
+
+.directory-card__flag {
+  position: sticky;
+  top: 0.35rem;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  line-height: 1;
+  margin-inline-start: auto;
+  padding: 0.15rem 0.35rem;
+  border-radius: 0.4rem;
+  background: color-mix(in oklab, var(--surface, #fff) 88%, transparent);
+  box-shadow: 0 1px 0 color-mix(in oklab, #000 8%, transparent);
+}
+
+.directory-card__titles,
+.directory-card__awards {
+  margin: 0.15rem 0 0;
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+
+.directory-card__notes.is-collapsed {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.directory-card__notes-wrap {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 0.35rem;
+}
+
+.person-form__age {
+  margin: 0;
+  min-height: 2.4rem;
+  display: flex;
+  align-items: center;
+  padding: 0.45rem 0.7rem;
+  border-radius: 0.5rem;
+  background: color-mix(in oklab, var(--surface-2, #f3f0ea) 80%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+
+.purchase-bought {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: color-mix(in oklab, #000 45%, transparent);
+}
+
+.purchase-bought__panel {
+  width: min(26rem, 100%);
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 1.1rem 1.1rem;
+  border-radius: 0.85rem;
+  background: var(--surface, #fff);
+  color: inherit;
+  box-shadow: 0 16px 40px color-mix(in oklab, #000 25%, transparent);
+}
+
+.purchase-bought__title {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.purchase-bought__hint {
+  margin: 0;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+.purchase-bought__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}

@@ -860,10 +860,11 @@ export function AddBookForm({
           enrichmentSource: form.enrichmentSource,
           shelfID: (() => {
             const home = placements[libraryID];
-            const picked = home?.schemes.find(
-              (s) => s.enabled && (s.shelfID || s.shelves[0]?.ShelfID),
-            );
-            return picked?.shelfID || picked?.shelves[0]?.ShelfID || null;
+            // Explicit empty shelfID = unshelved (queue / list only).
+            const picked = home?.schemes.find((s) => s.enabled);
+            if (!picked) return null;
+            if (picked.shelfID === "") return null;
+            return picked.shelfID || picked.shelves[0]?.ShelfID || null;
           })(),
           placements: libraries.flatMap((lib) => {
             const row = placements[lib.LibraryID];
@@ -874,16 +875,29 @@ export function AddBookForm({
               schemeID: string | null;
             }> =
               enabled.length === 0
-                ? [
-                    {
-                      libraryID: lib.LibraryID,
-                      shelfID: null,
-                      schemeID: null,
-                    },
-                  ]
+                ? form.addToPurchaseQueue || form.addToQueue
+                  ? [
+                      {
+                        libraryID: lib.LibraryID,
+                        shelfID: null,
+                        schemeID: null,
+                      },
+                    ]
+                  : lib.LibraryID === libraryID
+                    ? [
+                        {
+                          libraryID: lib.LibraryID,
+                          shelfID: null,
+                          schemeID: null,
+                        },
+                      ]
+                    : []
                 : enabled.map((s) => ({
                     libraryID: lib.LibraryID,
-                    shelfID: s.shelfID || s.shelves[0]?.ShelfID || null,
+                    shelfID:
+                      s.shelfID === ""
+                        ? null
+                        : s.shelfID || s.shelves[0]?.ShelfID || null,
                     schemeID: s.schemeID,
                   }));
             return rows;
@@ -2294,16 +2308,11 @@ export function AddBookForm({
                               <select
                                 id={`shelf-${lib.LibraryID}-${scheme.schemeID}`}
                                 className="scheme-select"
-                                value={
-                                  scheme.shelfID ||
-                                  scheme.shelves[0]?.ShelfID ||
-                                  ""
-                                }
+                                value={scheme.shelfID}
                                 disabled={
                                   busy ||
                                   !scheme.enabled ||
-                                  scheme.loadingShelves ||
-                                  scheme.shelves.length === 0
+                                  scheme.loadingShelves
                                 }
                                 onFocus={() => {
                                   if (scheme.shelves.length === 0) {
@@ -2321,8 +2330,11 @@ export function AddBookForm({
                                   )
                                 }
                               >
+                                <option value="">
+                                  {messages.bookShelfNone}
+                                </option>
                                 {scheme.shelves.length === 0 ? (
-                                  <option value="">
+                                  <option value="__loading" disabled>
                                     {scheme.loadingShelves
                                       ? "…"
                                       : messages.bookSchemeEmpty}
@@ -2363,12 +2375,34 @@ export function AddBookForm({
                   <input
                     type="checkbox"
                     checked={form.addToPurchaseQueue}
-                    onChange={(e) =>
-                      patch({ addToPurchaseQueue: e.target.checked })
-                    }
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      patch({ addToPurchaseQueue: checked });
+                      if (checked) {
+                        // Buy-queue books may stay unshelved until purchased.
+                        setPlacements((prev) => {
+                          const next: typeof prev = {};
+                          for (const [libID, row] of Object.entries(prev)) {
+                            next[libID] = {
+                              ...row,
+                              schemes: row.schemes.map((s) => ({
+                                ...s,
+                                shelfID: "",
+                              })),
+                            };
+                          }
+                          return next;
+                        });
+                      }
+                    }}
                   />
                   {messages.bookAddToPurchaseQueue}
                 </label>
+                {form.addToPurchaseQueue ? (
+                  <p className="add-book__placement-hint">
+                    {messages.bookQueueNoShelfHint}
+                  </p>
+                ) : null}
               </div>
             </CollapsibleSection>
           </section>

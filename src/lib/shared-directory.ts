@@ -354,6 +354,21 @@ async function mergeDuplicatePeople() {
       }
       if (!keeper.PhotoPath && dupe.PhotoPath) patch.PhotoPath = dupe.PhotoPath;
       if (!keeper.Residence && dupe.Residence) patch.Residence = dupe.Residence;
+      if (!keeper.ResidenceCountry && dupe.ResidenceCountry) {
+        patch.ResidenceCountry = dupe.ResidenceCountry;
+      }
+      if (!keeper.ResidenceCity && dupe.ResidenceCity) {
+        patch.ResidenceCity = dupe.ResidenceCity;
+      }
+      if (!keeper.BirthPlace && dupe.BirthPlace) patch.BirthPlace = dupe.BirthPlace;
+      if (!keeper.DeathDate && dupe.DeathDate) patch.DeathDate = dupe.DeathDate;
+      if (!keeper.DeathPlace && dupe.DeathPlace) patch.DeathPlace = dupe.DeathPlace;
+      if ((keeper.Awards === "[]" || !keeper.Awards) && dupe.Awards && dupe.Awards !== "[]") {
+        patch.Awards = dupe.Awards;
+      }
+      if ((keeper.Titles === "[]" || !keeper.Titles) && dupe.Titles && dupe.Titles !== "[]") {
+        patch.Titles = dupe.Titles;
+      }
       if (keeper.BirthYearGregorian == null && dupe.BirthYearGregorian != null) {
         patch.BirthYearGregorian = dupe.BirthYearGregorian;
       }

@@ -5,6 +5,8 @@ import { BookLink } from "@/components/library/book-links";
 import { Camera, ChevronDown, ChevronUp, Plus, Search } from "lucide-react";
 import { BookCountBadge } from "@/components/library/book-count-badge";
 import {
+  deathDateFromForm,
+  deathYearsFromDeathDate,
   emptyPersonFormValues,
   parseYearInput,
   PersonFormFields,
@@ -16,6 +18,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { normalizeRating } from "@/lib/rating";
 import { PERSON_KINDS, type PersonKind } from "@/lib/db/schema";
+import {
+  countryFlagEmoji,
+  ageAtDeath,
+  parseAwardList,
+  parseTitleList,
+} from "@/lib/catalogs/person-fields";
 import { countryLabel, DEFAULT_NATIONALITY } from "@/lib/catalogs/countries";
 import { rolesFromPerson } from "@/lib/catalogs/person-roles";
 import type { Messages } from "@/lib/i18n";
@@ -32,7 +40,14 @@ type PersonRow = {
   Nationality?: string;
   BirthYearGregorian?: number | null;
   BirthYearJalali?: number | null;
+  BirthPlace?: string;
+  DeathDate?: string;
+  DeathPlace?: string;
+  ResidenceCountry?: string;
+  ResidenceCity?: string;
   Residence?: string;
+  Awards?: string;
+  Titles?: string;
   Notes: string;
   PhotoPath?: string | null;
   UserRating?: number | null;
@@ -45,6 +60,8 @@ type PersonBook = { BookID: string; Title: string; Author: string };
 function personKindLabel(kind: string, messages: Messages) {
   if (kind === "poet") return messages.personKindPoet;
   if (kind === "translator") return messages.personKindTranslator;
+  if (kind === "playwright") return messages.personKindPlaywright;
+  if (kind === "screenwriter") return messages.personKindScreenwriter;
   if (kind === "corrector") return messages.personKindCorrector;
   if (kind === "compiler") return messages.personKindCompiler;
   if (kind === "editor") return messages.personKindEditor;
@@ -53,6 +70,7 @@ function personKindLabel(kind: string, messages: Messages) {
 }
 
 function formFromPerson(person: PersonRow): PersonFormValues {
+  const death = deathYearsFromDeathDate(person.DeathDate);
   return {
     name: person.NameFa || person.Name,
     nameEn: person.NameEn || "",
@@ -63,8 +81,16 @@ function formFromPerson(person: PersonRow): PersonFormValues {
         : "",
     birthYearJalali:
       person.BirthYearJalali != null ? String(person.BirthYearJalali) : "",
+    birthPlace: person.BirthPlace || "",
+    deathYearGregorian: death.deathYearGregorian,
+    deathYearJalali: death.deathYearJalali,
+    deathPlace: person.DeathPlace || "",
+    residenceCountry: person.ResidenceCountry || "",
+    residenceCity: person.ResidenceCity || "",
     residence: person.Residence || "",
     roles: rolesFromPerson(person),
+    awards: parseAwardList(person.Awards),
+    titles: parseTitleList(person.Titles),
     notes: person.Notes || "",
     userRating: person.UserRating ?? null,
   };
@@ -82,7 +108,14 @@ function payloadFromForm(values: PersonFormValues) {
     nationality: values.nationality || DEFAULT_NATIONALITY,
     birthYearGregorian: gy,
     birthYearJalali: jy,
+    birthPlace: values.birthPlace.trim(),
+    deathDate: deathDateFromForm(values),
+    deathPlace: values.deathPlace.trim(),
+    residenceCountry: values.residenceCountry.trim(),
+    residenceCity: values.residenceCity.trim(),
     residence: values.residence.trim(),
+    awards: values.awards,
+    titles: values.titles,
     notes: values.notes.trim(),
     userRating: values.userRating,
   };
@@ -96,9 +129,43 @@ function mapFormError(
   if (code === "name_required") return messages.personNameRequired;
   if (code === "invalid_birth_year") return messages.personBirthYearInvalid;
   if (code === "birth_years_mismatch") return messages.personBirthYearsMismatch;
+  if (code === "invalid_death_date") return messages.personDeathDateInvalid;
   if (code === "duplicate_name") return messages.sharedDuplicateName;
   if (code === "shared_readonly") return messages.sharedForbidden;
   return messages.personCreateError;
+}
+
+function CollapsibleNotes({
+  text,
+  messages,
+}: {
+  text: string;
+  messages: Messages;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const long = text.length > 160 || text.split("\n").length > 3;
+  if (!long) {
+    return <p className="directory-card__notes">{text}</p>;
+  }
+  return (
+    <div className="directory-card__notes-wrap">
+      <p
+        className={cn(
+          "directory-card__notes",
+          !expanded && "is-collapsed",
+        )}
+      >
+        {text}
+      </p>
+      <button
+        type="button"
+        className="directory-card__text-btn"
+        onClick={() => setExpanded((v) => !v)}
+      >
+        {expanded ? messages.personNotesLess : messages.personNotesMore}
+      </button>
+    </div>
+  );
 }
 
 function PersonCard({
@@ -238,6 +305,10 @@ function PersonCard({
   const count = person.BookCount ?? 0;
   const roles = rolesFromPerson(person);
   const displayName = person.NameFa || person.Name;
+  const flag = countryFlagEmoji(person.Nationality || DEFAULT_NATIONALITY);
+  const titles = parseTitleList(person.Titles);
+  const awards = parseAwardList(person.Awards);
+  const age = ageAtDeath(person.BirthYearGregorian, person.DeathDate);
 
   return (
     <article className="directory-card">
@@ -281,11 +352,15 @@ function PersonCard({
         <div className="directory-card__main">
           {editing ? (
             <div className="directory-card__edit">
+              <h4 className="directory-create__title">
+                {messages.personFormTitle}
+              </h4>
               <PersonFormFields
                 values={form}
                 messages={messages}
                 disabled={busy}
                 coreDisabled={!canEdit}
+                autoFocusName
                 onChange={(partial) =>
                   setForm((prev) => ({ ...prev, ...partial }))
                 }
@@ -345,12 +420,30 @@ function PersonCard({
             <>
               <div className="directory-card__title-row">
                 <h3 className="directory-card__name">{displayName}</h3>
+                {flag ? (
+                  <span
+                    className="directory-card__flag"
+                    title={countryLabel(
+                      person.Nationality || DEFAULT_NATIONALITY,
+                    )}
+                    aria-label={countryLabel(
+                      person.Nationality || DEFAULT_NATIONALITY,
+                    )}
+                  >
+                    {flag}
+                  </span>
+                ) : null}
               </div>
               {roles.length > 0 ? (
                 <p className="directory-card__roles">
                   {roles
                     .map((r) => personKindLabel(r, messages))
                     .join(" · ")}
+                </p>
+              ) : null}
+              {titles.length > 0 ? (
+                <p className="directory-card__titles">
+                  {titles.join(" · ")}
                 </p>
               ) : null}
               {person.NameEn ? (
@@ -383,17 +476,36 @@ function PersonCard({
                 {[
                   countryLabel(person.Nationality || DEFAULT_NATIONALITY),
                   person.Residence?.trim() || null,
+                  person.BirthPlace?.trim()
+                    ? `${messages.personBirthPlace}: ${person.BirthPlace.trim()}`
+                    : null,
                   person.BirthYearJalali != null
                     ? `${person.BirthYearJalali}`
                     : person.BirthYearGregorian != null
                       ? String(person.BirthYearGregorian)
                       : null,
+                  person.DeathDate
+                    ? `${messages.personDeathYearGregorian}: ${person.DeathDate}${
+                        person.DeathPlace?.trim()
+                          ? ` · ${person.DeathPlace.trim()}`
+                          : ""
+                      }${
+                        age != null
+                          ? ` · ${messages.personAgeAtDeathValue.replace("{n}", String(age))}`
+                          : ""
+                      }`
+                    : null,
                 ]
                   .filter(Boolean)
                   .join(" · ")}
               </p>
+              {awards.length > 0 ? (
+                <p className="directory-card__awards">
+                  {messages.personAwards}: {awards.join(" · ")}
+                </p>
+              ) : null}
               {person.Notes.trim() ? (
-                <p className="directory-card__notes">{person.Notes}</p>
+                <CollapsibleNotes text={person.Notes} messages={messages} />
               ) : null}
               <div className="directory-card__meta">
                 <BookCountBadge
@@ -561,9 +673,9 @@ export function PeoplePanel({
           <Search size={16} aria-hidden />
           <Input
             value={query}
-            placeholder={messages.searchPlaceholder}
+            placeholder={messages.personSearchPlaceholder}
             onChange={(e) => setQuery(e.target.value)}
-            aria-label={messages.searchPlaceholder}
+            aria-label={messages.personSearchPlaceholder}
           />
         </div>
         <div className="directory-toolbar__filters" role="group">
@@ -597,11 +709,12 @@ export function PeoplePanel({
 
       {showCreate ? (
         <div className="directory-create">
-          <h2 className="directory-create__title">{messages.personCreate}</h2>
+          <h2 className="directory-create__title">{messages.personFormTitle}</h2>
           <PersonFormFields
             values={form}
             messages={messages}
             disabled={busy}
+            autoFocusName
             onChange={(partial) =>
               setForm((prev) => ({ ...prev, ...partial }))
             }

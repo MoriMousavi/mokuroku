@@ -27,7 +27,14 @@ const createSchema = z
     nationality: z.string().max(8).optional(),
     birthYearGregorian: z.number().int().nullable().optional(),
     birthYearJalali: z.number().int().nullable().optional(),
+    birthPlace: z.string().max(300).optional(),
+    deathDate: z.string().max(32).optional(),
+    deathPlace: z.string().max(300).optional(),
+    residenceCountry: z.string().max(8).optional(),
+    residenceCity: z.string().max(120).optional(),
     residence: z.string().max(300).optional(),
+    awards: z.array(z.string().max(200)).max(40).optional(),
+    titles: z.array(z.string().max(200)).max(40).optional(),
     notes: z.string().max(2000).optional(),
   })
   .superRefine((v, ctx) => {
@@ -141,7 +148,14 @@ export async function POST(request: Request) {
             nationality: parsed.data.nationality ?? DEFAULT_NATIONALITY,
             birthYearGregorian: parsed.data.birthYearGregorian,
             birthYearJalali: parsed.data.birthYearJalali,
+            birthPlace: parsed.data.birthPlace,
+            deathDate: parsed.data.deathDate,
+            deathPlace: parsed.data.deathPlace,
+            residenceCountry: parsed.data.residenceCountry,
+            residenceCity: parsed.data.residenceCity,
             residence: parsed.data.residence,
+            awards: parsed.data.awards,
+            titles: parsed.data.titles,
           }
         : {}),
       notes: parsed.data.notes,
@@ -154,7 +168,8 @@ export async function POST(request: Request) {
       message === "name_required" ||
       message === "not_found" ||
       message === "invalid_birth_year" ||
-      message === "birth_years_mismatch"
+      message === "birth_years_mismatch" ||
+      message === "invalid_death_date"
     ) {
       return NextResponse.json({ error: message }, { status: 400 });
     }

@@ -21,6 +21,12 @@ import {
   isCountryCode,
 } from "@/lib/catalogs/countries";
 import {
+  composeResidence,
+  normalizeDeathDate,
+  serializeAwardList,
+  serializeTitleList,
+} from "@/lib/catalogs/person-fields";
+import {
   birthYearsCompatible,
   isValidGregorianYear,
   isValidJalaliYear,
@@ -95,12 +101,22 @@ export async function listPeopleForUser(
   const queryRaw = opts?.query?.trim() ?? "";
   if (queryRaw) {
     const qKey = normalizeNameKey(queryRaw);
-    rows = rows.filter(
-      (row) =>
-        nameKeysMatchQuery(row.NameKeys, queryRaw) ||
-        (qKey !== "" &&
-          normalizeNameKey(row.Residence).includes(qKey)),
-    );
+    rows = rows.filter((row) => {
+      if (nameKeysMatchQuery(row.NameKeys, queryRaw)) return true;
+      if (!qKey) return false;
+      const blob = normalizeNameKey(
+        [
+          row.Residence,
+          row.ResidenceCity,
+          row.BirthPlace,
+          row.DeathPlace,
+          row.Awards,
+          row.Titles,
+          row.Notes,
+        ].join(" "),
+      );
+      return blob.includes(qKey);
+    });
   }
 
   if (opts?.kind) {
@@ -208,7 +224,14 @@ type PersonCoreInput = {
   nationality?: string;
   birthYearGregorian?: number | null;
   birthYearJalali?: number | null;
+  birthPlace?: string;
+  deathDate?: string;
+  deathPlace?: string;
+  residenceCountry?: string;
+  residenceCity?: string;
   residence?: string;
+  awards?: string[];
+  titles?: string[];
   photoPath?: string | null;
 };
 
@@ -260,7 +283,21 @@ async function createPersonRow(
     Nationality: nationality,
     BirthYearGregorian: gy,
     BirthYearJalali: jy,
-    Residence: (params.residence ?? "").trim(),
+    BirthPlace: (params.birthPlace ?? "").trim(),
+    DeathDate: normalizeDeathDate(params.deathDate),
+    DeathPlace: (params.deathPlace ?? "").trim(),
+    ResidenceCountry: isCountryCode(params.residenceCountry)
+      ? (params.residenceCountry ?? "")
+      : (params.residenceCountry ?? "").trim(),
+    ResidenceCity: (params.residenceCity ?? "").trim(),
+    Residence: composeResidence({
+      residenceCountry: params.residenceCountry,
+      residenceCity: params.residenceCity,
+      birthPlace: params.birthPlace,
+      residence: params.residence,
+    }),
+    Awards: serializeAwardList(params.awards ?? []),
+    Titles: serializeTitleList(params.titles ?? []),
     Notes: "",
     PhotoPath: params.photoPath ?? null,
     UserRating: null,
@@ -363,7 +400,14 @@ const CORE_PERSON_FIELDS = [
   "Nationality",
   "BirthYearGregorian",
   "BirthYearJalali",
+  "BirthPlace",
+  "DeathDate",
+  "DeathPlace",
+  "ResidenceCountry",
+  "ResidenceCity",
   "Residence",
+  "Awards",
+  "Titles",
   "PhotoPath",
 ] as const;
 
@@ -379,7 +423,14 @@ export async function updatePerson(params: {
   nationality?: string;
   birthYearGregorian?: number | null;
   birthYearJalali?: number | null;
+  birthPlace?: string;
+  deathDate?: string;
+  deathPlace?: string;
+  residenceCountry?: string;
+  residenceCity?: string;
   residence?: string;
+  awards?: string[];
+  titles?: string[];
   notes?: string;
   photoPath?: string | null;
   userRating?: number | null;
@@ -465,6 +516,58 @@ export async function updatePerson(params: {
     throw new Error("birth_years_mismatch");
   }
 
+  const birthPlace =
+    params.birthPlace !== undefined
+      ? params.birthPlace.trim()
+      : existing.BirthPlace;
+  const deathDate =
+    params.deathDate !== undefined
+      ? normalizeDeathDate(params.deathDate)
+      : existing.DeathDate;
+  const deathPlace =
+    params.deathPlace !== undefined
+      ? params.deathPlace.trim()
+      : existing.DeathPlace;
+  const residenceCountry =
+    params.residenceCountry !== undefined
+      ? isCountryCode(params.residenceCountry)
+        ? params.residenceCountry
+        : params.residenceCountry.trim()
+      : existing.ResidenceCountry;
+  const residenceCity =
+    params.residenceCity !== undefined
+      ? params.residenceCity.trim()
+      : existing.ResidenceCity;
+  const awards =
+    params.awards !== undefined
+      ? serializeAwardList(params.awards)
+      : existing.Awards;
+  const titles =
+    params.titles !== undefined
+      ? serializeTitleList(params.titles)
+      : existing.Titles;
+  const residence = composeResidence({
+    residenceCountry,
+    residenceCity,
+    birthPlace,
+    residence:
+      params.residence !== undefined
+        ? params.residence.trim()
+        : existing.Residence,
+  });
+
+  // Validate death year against birth when both present.
+  const deathYear = deathDate
+    ? Number((/^(\d{1,4})/.exec(deathDate) ?? [])[1] ?? NaN)
+    : null;
+  if (
+    deathYear != null &&
+    Number.isInteger(deathYear) &&
+    gy != null &&
+    deathYear < gy
+  ) {
+    throw new Error("invalid_death_date");
+  }
   const core = {
     Name: names.name,
     NameFa: names.nameFa,
@@ -475,10 +578,14 @@ export async function updatePerson(params: {
     Nationality: nationality,
     BirthYearGregorian: gy,
     BirthYearJalali: jy,
-    Residence:
-      params.residence !== undefined
-        ? params.residence.trim()
-        : existing.Residence,
+    BirthPlace: birthPlace,
+    DeathDate: deathDate,
+    DeathPlace: deathPlace,
+    ResidenceCountry: residenceCountry,
+    ResidenceCity: residenceCity,
+    Residence: residence,
+    Awards: awards,
+    Titles: titles,
     PhotoPath:
       params.photoPath !== undefined
         ? params.photoPath

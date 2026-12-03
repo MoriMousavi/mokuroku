@@ -399,6 +399,8 @@ export const PERSON_KINDS = [
   "author",
   "poet",
   "translator",
+  "playwright",
+  "screenwriter",
   "corrector",
   "compiler",
   "editor",
@@ -430,7 +432,24 @@ export const people = pgTable("People", {
   Nationality: text("Nationality").notNull().default("IR"),
   BirthYearGregorian: integer("BirthYearGregorian"),
   BirthYearJalali: integer("BirthYearJalali"),
+  /** Place of birth (free text). */
+  BirthPlace: text("BirthPlace").notNull().default(""),
+  /**
+   * Death date: Gregorian year (`980`) or ISO date (`0980-01-01` / `2020-05-01`).
+   * Empty when unknown / still living.
+   */
+  DeathDate: text("DeathDate").notNull().default(""),
+  DeathPlace: text("DeathPlace").notNull().default(""),
+  /** ISO country for residence (optional). */
+  ResidenceCountry: text("ResidenceCountry").notNull().default(""),
+  /** City / locality for residence (optional). */
+  ResidenceCity: text("ResidenceCity").notNull().default(""),
+  /** Composed residence label (country + city, or BirthPlace fallback). */
   Residence: text("Residence").notNull().default(""),
+  /** JSON string array of awards won. */
+  Awards: text("Awards").notNull().default("[]"),
+  /** JSON string array of titles / epithets. */
+  Titles: text("Titles").notNull().default("[]"),
   Notes: text("Notes").notNull().default(""),
   PhotoPath: text("PhotoPath"),
   /** User rating 0–10 in 0.5 steps; null = unrated. */
