@@ -135,6 +135,26 @@ function mapFormError(
   return messages.personCreateError;
 }
 
+function DetailRow({
+  label,
+  value,
+  empty,
+  dir,
+}: {
+  label: string;
+  value?: string | null;
+  empty: string;
+  dir?: "ltr" | "rtl";
+}) {
+  const text = (value ?? "").trim();
+  return (
+    <div className="person-detail__row">
+      <dt>{label}</dt>
+      <dd dir={dir}>{text || empty}</dd>
+    </div>
+  );
+}
+
 function CollapsibleNotes({
   text,
   messages,
@@ -200,13 +220,12 @@ function PersonCard({
   useEffect(() => {
     if (autoOpen && !autoOpened.current) {
       autoOpened.current = true;
-      void toggle();
+      void expand(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoOpen]);
 
-  async function toggle() {
-    const next = !open;
+  async function expand(next: boolean) {
     setOpen(next);
     if (next && books === null) {
       setLoading(true);
@@ -305,15 +324,41 @@ function PersonCard({
   const count = person.BookCount ?? 0;
   const roles = rolesFromPerson(person);
   const displayName = person.NameFa || person.Name;
-  const flag = countryFlagEmoji(person.Nationality || DEFAULT_NATIONALITY);
+  const nationality = person.Nationality || DEFAULT_NATIONALITY;
+  const flag = countryFlagEmoji(nationality);
   const titles = parseTitleList(person.Titles);
   const awards = parseAwardList(person.Awards);
   const age = ageAtDeath(person.BirthYearGregorian, person.DeathDate);
+  const deathLabel = person.DeathDate
+    ? [
+        person.DeathDate,
+        person.DeathPlace?.trim() || null,
+        age != null
+          ? messages.personAgeAtDeathValue.replace("{n}", String(age))
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
+  const residenceLabel =
+    person.Residence?.trim() ||
+    [person.ResidenceCity, countryLabel(person.ResidenceCountry || "")]
+      .filter(Boolean)
+      .join("، ");
 
   return (
-    <article className="directory-card">
-      <div className="directory-card__top">
-        <label className="directory-card__avatar-wrap">
+    <article
+      className={cn(
+        "person-accordion",
+        open && "is-open",
+        editing && "is-editing",
+      )}
+    >
+      <div className="person-accordion__summary">
+        <label
+          className="directory-card__avatar-wrap person-accordion__avatar"
+          onClick={(e) => e.stopPropagation()}
+        >
           <span
             className={cn(
               "directory-card__avatar",
@@ -349,231 +394,317 @@ function PersonCard({
           />
         </label>
 
-        <div className="directory-card__main">
-          {editing ? (
-            <div className="directory-card__edit">
-              <h4 className="directory-create__title">
-                {messages.personFormTitle}
-              </h4>
-              <PersonFormFields
-                values={form}
-                messages={messages}
-                disabled={busy}
-                coreDisabled={!canEdit}
-                autoFocusName
-                onChange={(partial) =>
-                  setForm((prev) => ({ ...prev, ...partial }))
-                }
-                photoSlot={
-                  <label className="person-form__photo">
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="sr-only"
-                      disabled={uploading || busy}
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) void uploadPhoto(file);
-                        e.target.value = "";
-                      }}
-                    />
-                    {photoUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={photoUrl} alt="" />
-                    ) : (
-                      <span>{messages.personPhoto}</span>
-                    )}
-                  </label>
-                }
-              />
-              {!canEdit ? (
-                <p className="directory-card__status">
-                  {messages.sharedReadOnlyNote}
-                </p>
-              ) : null}
-              {error ? <p className="settings-card__error">{error}</p> : null}
-              <div className="directory-card__edit-actions">
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => void save()}
-                >
-                  {messages.personSave}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => {
-                    setEditing(false);
-                    setError(null);
-                    setForm(formFromPerson(person));
-                  }}
-                >
-                  {messages.cancel}
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <>
-              <div className="directory-card__title-row">
-                <h3 className="directory-card__name">{displayName}</h3>
-                {flag ? (
-                  <span
-                    className="directory-card__flag"
-                    title={countryLabel(
-                      person.Nationality || DEFAULT_NATIONALITY,
-                    )}
-                    aria-label={countryLabel(
-                      person.Nationality || DEFAULT_NATIONALITY,
-                    )}
-                  >
-                    {flag}
-                  </span>
-                ) : null}
-              </div>
-              {roles.length > 0 ? (
-                <p className="directory-card__roles">
-                  {roles
-                    .map((r) => personKindLabel(r, messages))
-                    .join(" · ")}
-                </p>
-              ) : null}
-              {titles.length > 0 ? (
-                <p className="directory-card__titles">
-                  {titles.join(" · ")}
-                </p>
-              ) : null}
-              {person.NameEn ? (
-                <p className="directory-card__alt-names" dir="ltr">
-                  {person.NameEn}
-                </p>
-              ) : null}
-              <div className="directory-card__rating">
-                <BookRating
-                  value={person.UserRating ?? null}
-                  clearLabel={messages.entityRatingClear}
-                  onChange={(userRating) => {
-                    void (async () => {
-                      const res = await fetch(
-                        `/api/people/${person.PersonID}`,
-                        {
-                          method: "PATCH",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({
-                            userRating: normalizeRating(userRating),
-                          }),
-                        },
-                      );
-                      if (res.ok) onUpdated();
-                    })();
-                  }}
-                />
-              </div>
-              <p className="directory-card__meta-line">
-                {[
-                  countryLabel(person.Nationality || DEFAULT_NATIONALITY),
-                  person.Residence?.trim() || null,
-                  person.BirthPlace?.trim()
-                    ? `${messages.personBirthPlace}: ${person.BirthPlace.trim()}`
-                    : null,
-                  person.BirthYearJalali != null
-                    ? `${person.BirthYearJalali}`
-                    : person.BirthYearGregorian != null
-                      ? String(person.BirthYearGregorian)
-                      : null,
-                  person.DeathDate
-                    ? `${messages.personDeathYearGregorian}: ${person.DeathDate}${
-                        person.DeathPlace?.trim()
-                          ? ` · ${person.DeathPlace.trim()}`
-                          : ""
-                      }${
-                        age != null
-                          ? ` · ${messages.personAgeAtDeathValue.replace("{n}", String(age))}`
-                          : ""
-                      }`
-                    : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-              {awards.length > 0 ? (
-                <p className="directory-card__awards">
-                  {messages.personAwards}: {awards.join(" · ")}
-                </p>
-              ) : null}
-              {person.Notes.trim() ? (
-                <CollapsibleNotes text={person.Notes} messages={messages} />
-              ) : null}
-              <div className="directory-card__meta">
-                <BookCountBadge
-                  count={count}
-                  label={messages.personBooksLabel}
-                />
-                <button
-                  type="button"
-                  className="directory-card__text-btn"
-                  onClick={() => setEditing(true)}
-                >
-                  {messages.personEdit}
-                </button>
-                {canEdit ? (
-                  <button
-                    type="button"
-                    className="directory-card__text-btn is-danger"
-                    disabled={busy}
-                    onClick={() => void remove()}
-                  >
-                    {messages.personDelete}
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  className="directory-card__text-btn"
-                  aria-expanded={open}
-                  onClick={() => void toggle()}
-                >
-                  {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                  {open ? messages.listHideItems : messages.listViewItems}
-                </button>
-              </div>
-              {error && !editing ? (
-                <p className="directory-card__status" role="alert">
-                  {error}
-                </p>
-              ) : null}
-            </>
-          )}
-        </div>
+        <button
+          type="button"
+          className="person-accordion__toggle"
+          aria-expanded={open}
+          onClick={() => void expand(!open)}
+        >
+          <div className="person-accordion__heading">
+            <h3 className="directory-card__name">{displayName}</h3>
+            {flag ? (
+              <span
+                className="directory-card__flag person-accordion__flag"
+                title={countryLabel(nationality)}
+                aria-label={countryLabel(nationality)}
+              >
+                {flag}
+                <span className="person-accordion__flag-label">
+                  {countryLabel(nationality)}
+                </span>
+              </span>
+            ) : null}
+          </div>
+          {roles.length > 0 ? (
+            <p className="directory-card__roles person-accordion__roles">
+              {roles.map((r) => personKindLabel(r, messages)).join(" · ")}
+            </p>
+          ) : null}
+          {person.NameEn ? (
+            <p className="directory-card__alt-names" dir="ltr">
+              {person.NameEn}
+            </p>
+          ) : null}
+          <div className="person-accordion__summary-meta">
+            <BookCountBadge count={count} label={messages.personBooksLabel} />
+            <span className="person-accordion__hint">
+              {open
+                ? messages.personCollapseDetails
+                : messages.personExpandDetails}
+            </span>
+            {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          </div>
+        </button>
       </div>
 
-      {open ? (
-        <div className="directory-card__books">
-          {loading ? (
+      {editing ? (
+        <div className="person-accordion__panel directory-card__edit">
+          <h4 className="directory-create__title">{messages.personFormTitle}</h4>
+          <PersonFormFields
+            values={form}
+            messages={messages}
+            disabled={busy}
+            coreDisabled={!canEdit}
+            autoFocusName
+            onChange={(partial) =>
+              setForm((prev) => ({ ...prev, ...partial }))
+            }
+            photoSlot={
+              <label className="person-form__photo">
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  disabled={uploading || busy}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void uploadPhoto(file);
+                    e.target.value = "";
+                  }}
+                />
+                {photoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={photoUrl} alt="" />
+                ) : (
+                  <span>{messages.personPhoto}</span>
+                )}
+              </label>
+            }
+          />
+          {!canEdit ? (
             <p className="directory-card__status">
-              {messages.personBooksLoading}
+              {messages.sharedReadOnlyNote}
             </p>
-          ) : books && books.length === 0 ? (
-            <p className="directory-card__status">
-              {messages.personBooksEmpty}
+          ) : null}
+          {error ? <p className="settings-card__error">{error}</p> : null}
+          <div className="directory-card__edit-actions">
+            <Button
+              type="button"
+              size="sm"
+              disabled={busy}
+              onClick={() => void save()}
+            >
+              {messages.personSave}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => {
+                setEditing(false);
+                setError(null);
+                setForm(formFromPerson(person));
+              }}
+            >
+              {messages.cancel}
+            </Button>
+          </div>
+        </div>
+      ) : open ? (
+        <div className="person-accordion__panel">
+          <div className="person-accordion__rating">
+            <BookRating
+              value={person.UserRating ?? null}
+              clearLabel={messages.entityRatingClear}
+              onChange={(userRating) => {
+                void (async () => {
+                  const res = await fetch(`/api/people/${person.PersonID}`, {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      userRating: normalizeRating(userRating),
+                    }),
+                  });
+                  if (res.ok) onUpdated();
+                })();
+              }}
+            />
+          </div>
+
+          <section className="person-detail">
+            <h4 className="person-detail__title">
+              {messages.personLifeSection}
+            </h4>
+            <dl className="person-detail__list">
+              <DetailRow
+                label={messages.personBirthPlace}
+                value={person.BirthPlace}
+                empty={messages.personDetailEmpty}
+              />
+              <DetailRow
+                label={messages.personBirthYearGregorian}
+                value={
+                  person.BirthYearGregorian != null
+                    ? String(person.BirthYearGregorian)
+                    : ""
+                }
+                empty={messages.personDetailEmpty}
+                dir="ltr"
+              />
+              <DetailRow
+                label={messages.personBirthYearJalali}
+                value={
+                  person.BirthYearJalali != null
+                    ? String(person.BirthYearJalali)
+                    : ""
+                }
+                empty={messages.personDetailEmpty}
+                dir="ltr"
+              />
+              <DetailRow
+                label={messages.personDeathYearGregorian}
+                value={deathLabel || person.DeathDate}
+                empty={messages.personDetailEmpty}
+              />
+              <DetailRow
+                label={messages.personDeathPlace}
+                value={person.DeathPlace}
+                empty={messages.personDetailEmpty}
+              />
+              <DetailRow
+                label={messages.personAgeAtDeath}
+                value={
+                  age != null
+                    ? messages.personAgeAtDeathValue.replace(
+                        "{n}",
+                        String(age),
+                      )
+                    : ""
+                }
+                empty={messages.personDetailEmpty}
+              />
+            </dl>
+          </section>
+
+          <section className="person-detail">
+            <h4 className="person-detail__title">
+              {messages.personResidenceSection}
+            </h4>
+            <dl className="person-detail__list">
+              <DetailRow
+                label={messages.personNationality}
+                value={countryLabel(nationality)}
+                empty={messages.personDetailEmpty}
+              />
+              <DetailRow
+                label={messages.personResidenceCountry}
+                value={
+                  person.ResidenceCountry
+                    ? countryLabel(person.ResidenceCountry)
+                    : ""
+                }
+                empty={messages.personDetailEmpty}
+              />
+              <DetailRow
+                label={messages.personResidenceCity}
+                value={person.ResidenceCity}
+                empty={messages.personDetailEmpty}
+              />
+              <DetailRow
+                label={messages.personResidence}
+                value={residenceLabel}
+                empty={messages.personDetailEmpty}
+              />
+            </dl>
+          </section>
+
+          <section className="person-detail">
+            <h4 className="person-detail__title">
+              {messages.personHonorsSection}
+            </h4>
+            <dl className="person-detail__list">
+              <DetailRow
+                label={messages.personRoles}
+                value={roles
+                  .map((r) => personKindLabel(r, messages))
+                  .join(" · ")}
+                empty={messages.personDetailEmpty}
+              />
+              <DetailRow
+                label={messages.personTitles}
+                value={titles.join(" · ")}
+                empty={messages.personDetailEmpty}
+              />
+              <DetailRow
+                label={messages.personAwards}
+                value={awards.join(" · ")}
+                empty={messages.personDetailEmpty}
+              />
+            </dl>
+          </section>
+
+          <section className="person-detail">
+            <h4 className="person-detail__title">
+              {messages.personAboutSection}
+            </h4>
+            {person.Notes.trim() ? (
+              <CollapsibleNotes text={person.Notes} messages={messages} />
+            ) : (
+              <p className="directory-card__status">
+                {messages.personDetailEmpty}
+              </p>
+            )}
+          </section>
+
+          <section className="person-detail">
+            <h4 className="person-detail__title">
+              {messages.personBooksSection}
+            </h4>
+            <div className="directory-card__books person-accordion__books">
+              {loading ? (
+                <p className="directory-card__status">
+                  {messages.personBooksLoading}
+                </p>
+              ) : books && books.length === 0 ? (
+                <p className="directory-card__status">
+                  {messages.personBooksEmpty}
+                </p>
+              ) : (
+                <ul>
+                  {books?.map((b) => (
+                    <li key={b.BookID}>
+                      <BookLink
+                        bookID={b.BookID}
+                        className="directory-card__book-link"
+                      >
+                        {b.Title}
+                        {b.Author.trim() ? ` — ${b.Author}` : ""}
+                      </BookLink>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
+
+          <div className="directory-card__meta person-accordion__actions">
+            <button
+              type="button"
+              className="directory-card__text-btn"
+              onClick={() => {
+                setEditing(true);
+                if (!open) void expand(true);
+              }}
+            >
+              {messages.personEdit}
+            </button>
+            {canEdit ? (
+              <button
+                type="button"
+                className="directory-card__text-btn is-danger"
+                disabled={busy}
+                onClick={() => void remove()}
+              >
+                {messages.personDelete}
+              </button>
+            ) : null}
+          </div>
+          {error ? (
+            <p className="directory-card__status" role="alert">
+              {error}
             </p>
-          ) : (
-            <ul>
-              {books?.map((b) => (
-                <li key={b.BookID}>
-                  <BookLink
-                    bookID={b.BookID}
-                    className="directory-card__book-link"
-                  >
-                    {b.Title}
-                    {b.Author.trim() ? ` — ${b.Author}` : ""}
-                  </BookLink>
-                </li>
-              ))}
-            </ul>
-          )}
+          ) : null}
         </div>
       ) : null}
     </article>
@@ -766,7 +897,7 @@ export function PeoplePanel({
       {people.length === 0 ? (
         <p className="directory-empty">{messages.personEmpty}</p>
       ) : (
-        <div className="directory-grid">
+        <div className="directory-grid person-accordion-list">
           {people.map((p) => (
             <PersonCard
               key={p.PersonID}

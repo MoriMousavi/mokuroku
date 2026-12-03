@@ -7685,3 +7685,152 @@ button.study-chip { border: 0; font: inherit; font-size: 0.72rem; cursor: pointe
   gap: 0.5rem;
   justify-content: flex-end;
 }
+
+.person-accordion-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.person-accordion {
+  display: flex;
+  flex-direction: column;
+  border-radius: calc(var(--radius) + 0.1rem);
+  border: 1px solid rgba(40, 40, 36, 0.1);
+  background:
+    linear-gradient(165deg, rgba(255, 255, 255, 0.96), rgba(248, 244, 236, 0.88));
+  box-shadow: 0 10px 24px rgba(40, 40, 36, 0.04);
+  overflow: hidden;
+}
+
+.person-accordion.is-open {
+  box-shadow: 0 14px 32px rgba(40, 40, 36, 0.07);
+}
+
+.person-accordion__summary {
+  display: flex;
+  gap: 0.85rem;
+  align-items: flex-start;
+  padding: 0.85rem 1rem;
+}
+
+.person-accordion__avatar {
+  margin-top: 0.15rem;
+}
+
+.person-accordion__toggle {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 0.3rem;
+  text-align: start;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+}
+
+.person-accordion__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.65rem;
+}
+
+.person-accordion__flag {
+  position: sticky;
+  top: 0.5rem;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid rgba(40, 40, 36, 0.1);
+  background: color-mix(in oklab, var(--surface, #fff) 92%, transparent);
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.person-accordion__flag-label {
+  font-size: 0.72rem;
+  opacity: 0.85;
+}
+
+.person-accordion__roles {
+  margin: 0;
+}
+
+.person-accordion__summary-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.7rem;
+  margin-top: 0.2rem;
+  color: color-mix(in oklab, var(--color-primary) 70%, transparent);
+  font-size: 0.78rem;
+}
+
+.person-accordion__hint {
+  margin-inline-start: auto;
+}
+
+.person-accordion__panel {
+  display: grid;
+  gap: 0.9rem;
+  padding: 0 1rem 1rem;
+  border-top: 1px solid rgba(40, 40, 36, 0.08);
+  background: color-mix(in oklab, #fff 55%, transparent);
+}
+
+.person-accordion__rating {
+  padding-top: 0.75rem;
+}
+
+.person-detail__title {
+  margin: 0 0 0.4rem;
+  font-size: 0.82rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-primary);
+}
+
+.person-detail__list {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+}
+
+.person-detail__row {
+  display: grid;
+  grid-template-columns: minmax(7rem, 34%) 1fr;
+  gap: 0.5rem;
+  align-items: baseline;
+  font-size: 0.86rem;
+}
+
+.person-detail__row dt {
+  margin: 0;
+  opacity: 0.72;
+}
+
+.person-detail__row dd {
+  margin: 0;
+  word-break: break-word;
+}
+
+.person-accordion__books {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.person-accordion__actions {
+  padding-top: 0.25rem;
+}
+
+@media (max-width: 640px) {
+  .person-detail__row {
+    grid-template-columns: 1fr;
+    gap: 0.1rem;
+  }
+}
