@@ -90,6 +90,7 @@ export async function POST(request: Request) {
       storageLocation: d.storageLocation,
       physicalCondition: d.physicalCondition,
       personalNote: d.personalNote,
+      relatedLinks: d.relatedLinks,
       readingStartedAt: d.readingStartedAt,
       readingFinishedAt: d.readingFinishedAt,
       readingProgressPercent: d.readingProgressPercent,

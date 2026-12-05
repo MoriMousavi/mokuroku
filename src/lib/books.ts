@@ -100,6 +100,7 @@ export type BookDetail = {
   StorageLocation: string;
   PhysicalCondition: string;
   PersonalNote: string;
+  RelatedLinks: string;
   ReadingStartedAt: string;
   ReadingFinishedAt: string;
   ReadingProgressPercent: number;
@@ -656,6 +657,7 @@ export async function getBookDetailForUser(
     StorageLocation: book.StorageLocation ?? "",
     PhysicalCondition: book.PhysicalCondition ?? "",
     PersonalNote: book.PersonalNote ?? "",
+    RelatedLinks: book.RelatedLinks ?? "[]",
     ReadingStartedAt: book.ReadingStartedAt ?? "",
     ReadingFinishedAt: book.ReadingFinishedAt ?? "",
     ReadingProgressPercent: book.ReadingProgressPercent ?? 0,
@@ -780,6 +782,7 @@ export type UpdateBookFieldsInput = {
   storageLocation?: string;
   physicalCondition?: string;
   personalNote?: string;
+  relatedLinks?: string;
   readingStartedAt?: string;
   readingFinishedAt?: string;
   readingProgressPercent?: number;
@@ -1063,6 +1066,10 @@ export async function updateBookFields(
         params.personalNote !== undefined
           ? params.personalNote.trim()
           : book.PersonalNote ?? "",
+      RelatedLinks:
+        params.relatedLinks !== undefined
+          ? params.relatedLinks.trim() || "[]"
+          : book.RelatedLinks ?? "[]",
       CoverColor:
         params.coverColor !== undefined
           ? params.coverColor.trim()
@@ -1526,6 +1533,7 @@ export type CreateBookInput = {
   storageLocation?: string;
   physicalCondition?: string;
   personalNote?: string;
+  relatedLinks?: string;
   readingStartedAt?: string;
   readingFinishedAt?: string;
   readingProgressPercent?: number;
@@ -1671,6 +1679,7 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     StorageLocation: (input.storageLocation ?? "").trim(),
     PhysicalCondition: (input.physicalCondition ?? "").trim(),
     PersonalNote: (input.personalNote ?? "").trim(),
+    RelatedLinks: (input.relatedLinks ?? "").trim() || "[]",
     Characters: (input.characters ?? "").trim(),
     PlotSummary: (input.plotSummary ?? "").trim(),
     ReaderTakeaways: (input.readerTakeaways ?? "").trim(),

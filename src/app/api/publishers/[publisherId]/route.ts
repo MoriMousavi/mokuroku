@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
+import { isAdminUser, ensureAdminBootstrap } from "@/lib/admin";
+import { submitCatalogChange } from "@/lib/catalog-approvals";
 import {
   softDeletePublisher,
   updatePublisher,
@@ -43,12 +45,44 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 
   try {
+    await ensureAdminBootstrap().catch(() => undefined);
+    const admin = await isAdminUser(session.user.id);
+    // Shared core edits (name) by non-admins go to the approval queue.
+    if (!admin && parsed.data.name !== undefined) {
+      const queued = await submitCatalogChange({
+        actorUserID: session.user.id,
+        entityKind: "publisher",
+        entityID: publisherId,
+        action: "update",
+        payload: parsed.data as Record<string, unknown>,
+      });
+      if (queued.queued) {
+        // Still allow personal notes/rating immediately.
+        if (
+          parsed.data.notes !== undefined ||
+          parsed.data.userRating !== undefined
+        ) {
+          await updatePublisher({
+            ownerUserID: session.user.id,
+            publisherID: publisherId,
+            notes: parsed.data.notes,
+            userRating: parsed.data.userRating,
+          });
+        }
+        return NextResponse.json({
+          ok: true,
+          queued: true,
+          ChangeRequestID: queued.ChangeRequestID,
+        });
+      }
+    }
     const publisher = await updatePublisher({
       ownerUserID: session.user.id,
       publisherID: publisherId,
       name: parsed.data.name,
       notes: parsed.data.notes,
       userRating: parsed.data.userRating,
+      adminForce: admin,
     });
     return NextResponse.json({ ok: true, publisher });
   } catch (err) {

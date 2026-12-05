@@ -141,6 +141,8 @@ async function applySchema(boot: Bootstrap) {
   });
 }
 
+// Admin promotion runs after DB handle exists (see getDb).
+
 /**
  * Hosted bootstrap account from BOOTSTRAP_USER_* env.
  * Creates the user when missing; if CreatedBy=bootstrap, re-syncs the password
@@ -173,6 +175,7 @@ async function ensureBootstrapUser(boot: Bootstrap) {
          "IsActive" = true,
          "MustChangePassword" = false,
          "TempPasswordExpiresAt" = NULL,
+         "Role" = 'admin',
          "ModifiedBy" = 'bootstrap',
          "ModifiedDateTime" = $2
        WHERE "UserID" = $3`,
@@ -186,8 +189,8 @@ async function ensureBootstrapUser(boot: Bootstrap) {
   await boot.query(
     `INSERT INTO "Users"
       ("UserID", "Email", "PasswordHash", "DisplayName", "IsActive", "MustChangePassword",
-       "CreatedBy", "CreatedDateTime", "ModifiedBy", "ModifiedDateTime")
-     VALUES ($1, $2, $3, $4, true, false, 'bootstrap', $5, 'bootstrap', $5)`,
+       "Role", "CreatedBy", "CreatedDateTime", "ModifiedBy", "ModifiedDateTime")
+     VALUES ($1, $2, $3, $4, true, false, 'admin', 'bootstrap', $5, 'bootstrap', $5)`,
     [randomUUID(), email, passwordHash, displayName, now],
   );
 }

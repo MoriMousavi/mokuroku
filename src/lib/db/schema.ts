@@ -212,6 +212,8 @@ export const books = pgTable("Books", {
   StorageLocation: text("StorageLocation").notNull().default(""),
   PhysicalCondition: text("PhysicalCondition").notNull().default(""),
   PersonalNote: text("PersonalNote").notNull().default(""),
+  /** JSON array of { Label, Url } related links. */
+  RelatedLinks: text("RelatedLinks").notNull().default("[]"),
   /** Active reading window — ISO dates, independent of CreatedDateTime. */
   ReadingStartedAt: text("ReadingStartedAt").notNull().default(""),
   ReadingFinishedAt: text("ReadingFinishedAt").notNull().default(""),
@@ -401,6 +403,13 @@ export const PERSON_KINDS = [
   "translator",
   "playwright",
   "screenwriter",
+  "philosopher",
+  "literary_critic",
+  "historian",
+  "sociologist",
+  "psychologist",
+  "composer",
+  "traveler",
   "corrector",
   "compiler",
   "editor",
@@ -450,6 +459,16 @@ export const people = pgTable("People", {
   Awards: text("Awards").notNull().default("[]"),
   /** JSON string array of titles / epithets. */
   Titles: text("Titles").notNull().default("[]"),
+  /** JSON string array of work titles (catalog works, not library copies). */
+  Works: text("Works").notNull().default("[]"),
+  /** JSON array of { Label, Url } related links (podcasts, etc.). */
+  RelatedLinks: text("RelatedLinks").notNull().default("[]"),
+  /** Shared mythic tier for legends: gold | silver | bronze | "". */
+  MythicTier: text("MythicTier").notNull().default(""),
+  BirthCountry: text("BirthCountry").notNull().default(""),
+  BirthCity: text("BirthCity").notNull().default(""),
+  DeathCountry: text("DeathCountry").notNull().default(""),
+  DeathCity: text("DeathCity").notNull().default(""),
   Notes: text("Notes").notNull().default(""),
   PhotoPath: text("PhotoPath"),
   /** User rating 0–10 in 0.5 steps; null = unrated. */
@@ -470,6 +489,7 @@ export const publishers = pgTable("Publishers", {
   Name: text("Name").notNull(),
   NameKeys: text("NameKeys").notNull().default(""),
   Notes: text("Notes").notNull().default(""),
+  RelatedLinks: text("RelatedLinks").notNull().default("[]"),
   PhotoPath: text("PhotoPath"),
   /** User rating 0–10 in 0.5 steps; null = unrated. */
   UserRating: doublePrecision("UserRating"),
@@ -682,4 +702,47 @@ export const rateLimits = pgTable("RateLimits", {
 export const appMeta = pgTable("AppMeta", {
   Key: text("Key").primaryKey(),
   Value: text("Value").notNull(),
+});
+
+export const MYTHIC_TIERS = ["gold", "silver", "bronze"] as const;
+export type MythicTier = (typeof MYTHIC_TIERS)[number];
+
+export const CATALOG_ENTITY_KINDS = ["person", "publisher", "book"] as const;
+export type CatalogEntityKind = (typeof CATALOG_ENTITY_KINDS)[number];
+
+export const CATALOG_CHANGE_STATUSES = [
+  "pending",
+  "approved",
+  "rejected",
+] as const;
+export type CatalogChangeStatus = (typeof CATALOG_CHANGE_STATUSES)[number];
+
+/** Pending create/edit proposals for shared catalog entities. */
+export const catalogChangeRequests = pgTable("CatalogChangeRequests", {
+  ChangeRequestID: text("ChangeRequestID").primaryKey(),
+  EntityKind: text("EntityKind").notNull(),
+  /** Null for create proposals. */
+  EntityID: text("EntityID"),
+  Action: text("Action").notNull().default("update"),
+  /** JSON payload of proposed fields. */
+  PayloadJson: text("PayloadJson").notNull().default("{}"),
+  Status: text("Status").notNull().default("pending"),
+  SubmittedByUserID: text("SubmittedByUserID")
+    .notNull()
+    .references(() => users.UserID),
+  ReviewedByUserID: text("ReviewedByUserID"),
+  ReviewNote: text("ReviewNote").notNull().default(""),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
+/** How often a country/city code was chosen (for picker sorting). */
+export const placeUsageStats = pgTable("PlaceUsageStats", {
+  PlaceUsageID: text("PlaceUsageID").primaryKey(),
+  PlaceKind: text("PlaceKind").notNull(),
+  PlaceKey: text("PlaceKey").notNull(),
+  UseCount: integer("UseCount").notNull().default(0),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
 });

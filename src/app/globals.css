@@ -7834,3 +7834,110 @@ button.study-chip { border: 0; font: inherit; font-size: 0.72rem; cursor: pointe
     gap: 0.1rem;
   }
 }
+
+.person-form__check {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0.35rem 0;
+  font-size: 0.9rem;
+}
+
+.person-form__links {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.person-form__link-row {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr auto;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.person-form__actions {
+  margin: 0.35rem 0 0.75rem;
+}
+
+.person-mythic {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: var(--font-weight-semibold);
+  border: 1px solid rgba(40, 40, 36, 0.12);
+}
+
+.person-mythic.is-gold {
+  background: color-mix(in oklab, #d4a017 28%, #fff);
+}
+.person-mythic.is-silver {
+  background: color-mix(in oklab, #9aa0a6 28%, #fff);
+}
+.person-mythic.is-bronze {
+  background: color-mix(in oklab, #b87333 28%, #fff);
+}
+
+.person-links {
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.86rem;
+}
+
+.person-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1rem;
+}
+
+.person-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+}
+
+.admin-queue {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.admin-queue__item {
+  padding: 0.75rem;
+  border: 1px solid rgba(40, 40, 36, 0.1);
+  border-radius: 0.65rem;
+  background: color-mix(in oklab, #fff 70%, transparent);
+}
+
+.admin-queue__payload {
+  margin: 0.4rem 0;
+  max-height: 8rem;
+  overflow: auto;
+  font-size: 0.72rem;
+  direction: ltr;
+  text-align: left;
+  white-space: pre-wrap;
+}
+
+.admin-queue__death {
+  display: grid;
+  grid-template-columns: 1fr 6rem;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+@media (max-width: 640px) {
+  .person-form__link-row {
+    grid-template-columns: 1fr;
+  }
+}

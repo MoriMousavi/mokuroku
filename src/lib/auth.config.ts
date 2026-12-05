@@ -77,6 +77,7 @@ export const authConfig = {
         token.email = user.email;
         token.mustChangePassword = !!user.mustChangePassword;
         token.remember = user.remember !== false;
+        token.role = user.role || "user";
         token.lastActive = now;
         return token;
       }
@@ -106,6 +107,7 @@ export const authConfig = {
         session.user.name = token.name ?? "";
         session.user.email = token.email ?? "";
         session.user.mustChangePassword = !!token.mustChangePassword;
+        session.user.role = token.role || "user";
       }
       return session;
     },

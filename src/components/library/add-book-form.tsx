@@ -43,6 +43,10 @@ import {
   parseMoneyAmount,
 } from "@/lib/money";
 import { normalizeRating } from "@/lib/rating";
+import {
+  type RelatedLink,
+  serializeRelatedLinks,
+} from "@/lib/catalogs/related-links";
 import { workKindLabel } from "@/lib/work-kind-labels";
 import { cn } from "@/lib/utils";
 import { BookRating } from "@/components/ui/book-rating";
@@ -147,6 +151,7 @@ type FormState = {
   storageLocation: string;
   physicalCondition: string;
   personalNote: string;
+  relatedLinks: RelatedLink[];
   plotSummary: string;
   readerTakeaways: string;
   readingStatus: ReadingStatusValue;
@@ -306,6 +311,7 @@ export function AddBookForm({
     storageLocation: libraries.find((l) => l.IsDefault)?.Name ?? libraries[0]?.Name ?? "",
     physicalCondition: DEFAULT_PHYSICAL_CONDITION,
     personalNote: "",
+    relatedLinks: [],
     plotSummary: "",
     readerTakeaways: "",
     readingStatus: "unread",
@@ -755,7 +761,7 @@ export function AddBookForm({
     });
   }
 
-  async function save() {
+  async function save(andAdd = false) {
     setError(null);
     if (!form.title.trim() || !form.author.trim()) {
       setOpen((prev) => ({ ...prev, main: true }));
@@ -844,6 +850,7 @@ export function AddBookForm({
           storageLocation: form.storageLocation,
           physicalCondition: form.physicalCondition,
           personalNote: form.personalNote,
+          relatedLinks: serializeRelatedLinks(form.relatedLinks),
           plotSummary: form.plotSummary,
           readerTakeaways: form.readerTakeaways,
           readingStatus: form.readingStatus,
@@ -922,12 +929,30 @@ export function AddBookForm({
       const created = (await res.json().catch(() => ({}))) as {
         book?: { BookID?: string; Title?: string };
       };
-      setSaved({
-        bookID: created.book?.BookID ?? "",
-        title: created.book?.Title ?? form.title.trim(),
-        queued: form.addToQueue,
-        purchaseQueued: form.addToPurchaseQueue,
-      });
+      if (andAdd) {
+        setForm((prev) => ({
+          ...prev,
+          title: "",
+          titleEn: "",
+          titleOriginal: "",
+          author: "",
+          isbn: "",
+          description: "",
+          plotSummary: "",
+          relatedLinks: [],
+          coverPath: "",
+          addToQueue: false,
+          addToPurchaseQueue: false,
+        }));
+        setSaved(null);
+      } else {
+        setSaved({
+          bookID: created.book?.BookID ?? "",
+          title: created.book?.Title ?? form.title.trim(),
+          queued: form.addToQueue,
+          purchaseQueued: form.addToPurchaseQueue,
+        });
+      }
       router.refresh();
     } catch {
       setError(messages.bookSaveError);
@@ -1179,7 +1204,7 @@ export function AddBookForm({
               variant="outline"
               onClick={() => window.location.assign("/books/new")}
             >
-              افزودن کتاب دیگر
+              {messages.saveAndAdd}
             </Button>
           </div>
         </section>
@@ -2004,6 +2029,73 @@ export function AddBookForm({
                     }
                   />
                 </div>
+                <div className="add-book__field add-book__field--wide">
+                  <Label>{messages.personRelatedLinks}</Label>
+                  <div className="person-form__links">
+                    {form.relatedLinks.map((link, index) => (
+                      <div key={index} className="person-form__link-row">
+                        <Input
+                          value={link.Label}
+                          disabled={busy}
+                          placeholder={messages.personLinkLabel}
+                          onChange={(e) =>
+                            patch({
+                              relatedLinks: form.relatedLinks.map((l, i) =>
+                                i === index
+                                  ? { ...l, Label: e.target.value }
+                                  : l,
+                              ),
+                            })
+                          }
+                        />
+                        <Input
+                          value={link.Url}
+                          disabled={busy}
+                          dir="ltr"
+                          placeholder={messages.personLinkUrl}
+                          onChange={(e) =>
+                            patch({
+                              relatedLinks: form.relatedLinks.map((l, i) =>
+                                i === index
+                                  ? { ...l, Url: e.target.value }
+                                  : l,
+                              ),
+                            })
+                          }
+                        />
+                        <button
+                          type="button"
+                          className="directory-card__text-btn is-danger"
+                          disabled={busy}
+                          onClick={() =>
+                            patch({
+                              relatedLinks: form.relatedLinks.filter(
+                                (_, i) => i !== index,
+                              ),
+                            })
+                          }
+                        >
+                          {messages.personLinkRemove}
+                        </button>
+                      </div>
+                    ))}
+                    <button
+                      type="button"
+                      className="directory-card__text-btn"
+                      disabled={busy || form.relatedLinks.length >= 20}
+                      onClick={() =>
+                        patch({
+                          relatedLinks: [
+                            ...form.relatedLinks,
+                            { Label: "", Url: "" },
+                          ],
+                        })
+                      }
+                    >
+                      {messages.personLinkAdd}
+                    </button>
+                  </div>
+                </div>
               </div>
             </CollapsibleSection>
 
@@ -2489,9 +2581,17 @@ export function AddBookForm({
             type="button"
             disabled={busy || blockedBySimilar}
             className={cn(blockedBySimilar && "is-blocked")}
-            onClick={() => void save()}
+            onClick={() => void save(false)}
           >
             {busy ? messages.bookSaving : messages.bookSave}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={busy || blockedBySimilar}
+            onClick={() => void save(true)}
+          >
+            {messages.saveAndAdd}
           </Button>
         </div>
       </footer>

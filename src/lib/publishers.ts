@@ -236,6 +236,7 @@ async function createPublisherRow(
     Name: name,
     NameKeys: encodeNameKeys([normalizeNameKey(name)]),
     Notes: "",
+    RelatedLinks: "[]",
     PhotoPath: photoPath ?? null,
     UserRating: null,
     IsActive: true,
@@ -316,6 +317,8 @@ export async function updatePublisher(params: {
   notes?: string;
   photoPath?: string | null;
   userRating?: number | null;
+  /** When true, admins may edit shared publisher core fields. */
+  adminForce?: boolean;
 }): Promise<PublisherView> {
   await ensureSharedDirectory();
   const actor = params.ownerUserID;
@@ -331,7 +334,11 @@ export async function updatePublisher(params: {
     params.photoPath !== undefined ? params.photoPath : existing.PhotoPath;
 
   const coreChanged = name !== existing.Name || photoPath !== existing.PhotoPath;
-  if (coreChanged && existing.OwnerUserID !== actor) {
+  if (
+    coreChanged &&
+    existing.OwnerUserID !== actor &&
+    !params.adminForce
+  ) {
     throw new Error("shared_readonly");
   }
 

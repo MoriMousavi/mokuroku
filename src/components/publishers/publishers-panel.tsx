@@ -88,10 +88,17 @@ function PublisherCard({
             : { notes: notes.trim(), userRating: normalizeRating(rating) },
         ),
       });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        queued?: boolean;
+      };
+      if (data.queued) {
+        setError(messages.personQueuedNotice);
+        setEditing(false);
+        onUpdated();
+        return;
+      }
       if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as {
-          error?: string;
-        };
         setError(
           data.error === "duplicate_name"
             ? messages.sharedDuplicateName
@@ -366,7 +373,7 @@ export function PublishersPanel({ messages }: { messages: Messages }) {
     void load();
   }, [load]);
 
-  async function create() {
+  async function create(andAdd = false) {
     if (!name.trim()) return;
     setBusy(true);
     setError(null);
@@ -381,6 +388,7 @@ export function PublishersPanel({ messages }: { messages: Messages }) {
       });
       const data = (await res.json().catch(() => ({}))) as {
         existing?: boolean;
+        queued?: boolean;
       };
       if (!res.ok) {
         setError(messages.publisherCreateError);
@@ -388,8 +396,14 @@ export function PublishersPanel({ messages }: { messages: Messages }) {
       }
       setName("");
       setNotes("");
-      setShowCreate(false);
-      setNotice(data.existing ? messages.sharedReusedNotice : null);
+      if (!andAdd) setShowCreate(false);
+      setNotice(
+        data.queued
+          ? messages.personQueuedNotice
+          : data.existing
+            ? messages.sharedReusedNotice
+            : null,
+      );
       await load();
     } finally {
       setBusy(false);
@@ -447,8 +461,20 @@ export function PublishersPanel({ messages }: { messages: Messages }) {
           </div>
           {error ? <p className="settings-card__error">{error}</p> : null}
           <div className="directory-create__actions">
-            <Button type="button" disabled={busy} onClick={() => void create()}>
+            <Button
+              type="button"
+              disabled={busy}
+              onClick={() => void create(false)}
+            >
               {busy ? messages.publisherCreating : messages.publisherCreate}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => void create(true)}
+            >
+              {messages.saveAndAdd}
             </Button>
             <Button
               type="button"

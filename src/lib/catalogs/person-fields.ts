@@ -20,6 +20,21 @@ export function composeResidence(input: {
   return (input.birthPlace ?? "").trim();
 }
 
+export function composePlace(input: {
+  city?: string | null;
+  country?: string | null;
+  fallback?: string | null;
+}): string {
+  const city = (input.city ?? "").trim();
+  const countryCode = (input.country ?? "").trim();
+  const country = isCountryCode(countryCode)
+    ? countryLabel(countryCode)
+    : countryCode;
+  const parts = [city, country].filter(Boolean);
+  if (parts.length > 0) return parts.join("، ");
+  return (input.fallback ?? "").trim();
+}
+
 export function parseAwardList(raw: string | null | undefined): string[] {
   return parseStringList(raw);
 }
@@ -86,9 +101,12 @@ export function ageAtDeath(
   return age;
 }
 
-/** Regional-indicator flag emoji from ISO 3166-1 alpha-2. */
+/** Regional-indicator flag emoji from ISO 3166-1 alpha-2 (and ENG/SCT). */
 export function countryFlagEmoji(code: string | null | undefined): string {
   const c = (code ?? "").trim().toUpperCase();
+  if (c === "ENG" || c === "SCT") {
+    return countryFlagEmoji("GB");
+  }
   if (!/^[A-Z]{2}$/.test(c)) return "";
   return String.fromCodePoint(
     ...[...c].map((ch) => 0x1f1e6 - 65 + ch.charCodeAt(0)),

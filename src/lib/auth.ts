@@ -114,6 +114,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           name: row.DisplayName,
           mustChangePassword: !!row.MustChangePassword,
           remember: String(raw?.remember ?? "true") !== "false",
+          role: row.Role || "user",
         };
       },
     }),

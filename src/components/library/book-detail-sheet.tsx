@@ -33,6 +33,11 @@ import {
   isDigitalFormat,
 } from "@/lib/catalogs/book-catalogs";
 import { AuthorLinks, authorHref } from "@/components/library/book-links";
+import {
+  type RelatedLink,
+  parseRelatedLinks,
+  serializeRelatedLinks,
+} from "@/lib/catalogs/related-links";
 import { NamePicker } from "@/components/library/name-picker";
 import { BookstoreSelect } from "@/components/library/bookstore-select";
 import { MultiCreatableSelect } from "@/components/ui/multi-creatable-select";
@@ -130,6 +135,7 @@ export type BookDetailView = {
   StorageLocation?: string;
   PhysicalCondition?: string;
   PersonalNote?: string;
+  RelatedLinks?: string;
   ReadingStartedAt?: string;
   ReadingFinishedAt?: string;
   ReadingProgressPercent?: number;
@@ -222,6 +228,7 @@ type BibForm = {
   storageLocation: string;
   physicalCondition: string;
   personalNote: string;
+  relatedLinks: RelatedLink[];
   userRating: number | null;
 };
 
@@ -332,6 +339,7 @@ function toBibForm(book: BookDetailView): BibForm {
     storageLocation: book.StorageLocation || "",
     physicalCondition: book.PhysicalCondition || DEFAULT_PHYSICAL_CONDITION,
     personalNote: book.PersonalNote || "",
+    relatedLinks: parseRelatedLinks(book.RelatedLinks),
     userRating: normalizeRating(book.UserRating),
   };
 }
@@ -816,6 +824,64 @@ function BookExtraEditFields({
           onChange={(e) => onChange({ personalNote: e.target.value })}
         />
       </div>
+      <div className="add-book__field add-book__field--wide">
+        <Label>{messages.personRelatedLinks}</Label>
+        <div className="person-form__links">
+          {form.relatedLinks.map((link, index) => (
+            <div key={index} className="person-form__link-row">
+              <Input
+                value={link.Label}
+                disabled={disabled}
+                placeholder={messages.personLinkLabel}
+                onChange={(e) =>
+                  onChange({
+                    relatedLinks: form.relatedLinks.map((l, i) =>
+                      i === index ? { ...l, Label: e.target.value } : l,
+                    ),
+                  })
+                }
+              />
+              <Input
+                value={link.Url}
+                disabled={disabled}
+                dir="ltr"
+                placeholder={messages.personLinkUrl}
+                onChange={(e) =>
+                  onChange({
+                    relatedLinks: form.relatedLinks.map((l, i) =>
+                      i === index ? { ...l, Url: e.target.value } : l,
+                    ),
+                  })
+                }
+              />
+              <button
+                type="button"
+                className="directory-card__text-btn is-danger"
+                disabled={disabled}
+                onClick={() =>
+                  onChange({
+                    relatedLinks: form.relatedLinks.filter((_, i) => i !== index),
+                  })
+                }
+              >
+                {messages.personLinkRemove}
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            className="directory-card__text-btn"
+            disabled={disabled || form.relatedLinks.length >= 20}
+            onClick={() =>
+              onChange({
+                relatedLinks: [...form.relatedLinks, { Label: "", Url: "" }],
+              })
+            }
+          >
+            {messages.personLinkAdd}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -1240,6 +1306,7 @@ export function BookDetailSheet({
           storageLocation: bibForm.storageLocation,
           physicalCondition: bibForm.physicalCondition,
           personalNote: bibForm.personalNote,
+          relatedLinks: serializeRelatedLinks(bibForm.relatedLinks),
           ...(normalizeRating(bibForm.userRating) !==
           normalizeRating(book.UserRating)
             ? { userRating: normalizeRating(bibForm.userRating) }

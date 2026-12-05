@@ -15,6 +15,9 @@ import {
   listPeopleForUser,
   updatePerson,
 } from "@/lib/people";
+import { isAdminUser, ensureAdminBootstrap } from "@/lib/admin";
+import { submitCatalogChange } from "@/lib/catalog-approvals";
+import { bumpPlaceUsage } from "@/lib/place-usage";
 
 const createSchema = z
   .object({
@@ -35,6 +38,13 @@ const createSchema = z
     residence: z.string().max(300).optional(),
     awards: z.array(z.string().max(200)).max(40).optional(),
     titles: z.array(z.string().max(200)).max(40).optional(),
+    works: z.array(z.string().max(200)).max(40).optional(),
+    relatedLinksJson: z.string().max(8000).optional(),
+    mythicTier: z.string().max(20).optional(),
+    birthCountry: z.string().max(8).optional(),
+    birthCity: z.string().max(120).optional(),
+    deathCountry: z.string().max(8).optional(),
+    deathCity: z.string().max(120).optional(),
     notes: z.string().max(2000).optional(),
   })
   .superRefine((v, ctx) => {
@@ -85,12 +95,29 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const kindRaw = url.searchParams.get("kind");
   const query = url.searchParams.get("q") ?? undefined;
+  const sortRaw = url.searchParams.get("sort") ?? "rating";
+  const sort =
+    sortRaw === "name" || sortRaw === "country" || sortRaw === "rating"
+      ? sortRaw
+      : "rating";
+  const page = Math.max(Number(url.searchParams.get("page") ?? "1") || 1, 1);
+  const pageSize = Math.min(
+    Math.max(Number(url.searchParams.get("pageSize") ?? "20") || 20, 1),
+    100,
+  );
 
   const kind = kindRaw && isPersonKind(kindRaw) ? kindRaw : undefined;
 
   try {
-    const people = await listPeopleForUser(session.user.id, { kind, query });
-    return NextResponse.json({ ok: true, people });
+    await ensureAdminBootstrap().catch(() => undefined);
+    const { items: people, total } = await listPeopleForUser(session.user.id, {
+      kind,
+      query,
+      sort,
+      page,
+      pageSize,
+    });
+    return NextResponse.json({ ok: true, people, total, page, pageSize });
   } catch (err) {
     console.error(err);
     return NextResponse.json({ error: "list_failed" }, { status: 500 });
@@ -124,11 +151,24 @@ export async function POST(request: Request) {
   }
 
   try {
+    const admin = await isAdminUser(session.user.id);
+    if (!admin) {
+      const queued = await submitCatalogChange({
+        actorUserID: session.user.id,
+        entityKind: "person",
+        action: "create",
+        payload: parsed.data as Record<string, unknown>,
+      });
+      if (queued.queued) {
+        return NextResponse.json({ ok: true, queued: true, ChangeRequestID: queued.ChangeRequestID });
+      }
+    }
     const { person: matched, created } = await ensurePersonByNameDetailed({
       actorUserID: session.user.id,
       name: parsed.data.name,
       personKind:
         parsed.data.roles?.[0] ?? parsed.data.personKind ?? "author",
+      core: parsed.data as never,
     });
 
     // A person someone else already defined is reused as-is; only this
@@ -156,10 +196,32 @@ export async function POST(request: Request) {
             residence: parsed.data.residence,
             awards: parsed.data.awards,
             titles: parsed.data.titles,
+            works: parsed.data.works,
+            relatedLinksJson: parsed.data.relatedLinksJson,
+            mythicTier: parsed.data.mythicTier,
+            birthCountry: parsed.data.birthCountry,
+            birthCity: parsed.data.birthCity,
+            deathCountry: parsed.data.deathCountry,
+            deathCity: parsed.data.deathCity,
           }
         : {}),
       notes: parsed.data.notes,
     });
+    for (const code of [
+      parsed.data.nationality,
+      parsed.data.birthCountry,
+      parsed.data.residenceCountry,
+      parsed.data.deathCountry,
+    ]) {
+      if (code) await bumpPlaceUsage("country", code);
+    }
+    for (const city of [
+      parsed.data.birthCity,
+      parsed.data.residenceCity,
+      parsed.data.deathCity,
+    ]) {
+      if (city) await bumpPlaceUsage("city", city);
+    }
 
     return NextResponse.json({ ok: true, person, existing: !created });
   } catch (err) {

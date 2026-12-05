@@ -107,6 +107,10 @@ export const COUNTRIES: readonly CountryOption[] = [
   c("VE", "ونزوئلا", "Venezuela"),
   c("VN", "ویتنام", "Vietnam"),
   c("YE", "یمن", "Yemen"),
+  c("SD", "سودان", "Sudan"),
+  c("KP", "کره شمالی", "North Korea"),
+  c("ENG", "انگلیس", "England"),
+  c("SCT", "اسکاتلند", "Scotland"),
 ] as const;
 
 export const DEFAULT_NATIONALITY = "IR";
@@ -128,11 +132,17 @@ export function countryLabel(
 export function searchCountries(
   query: string,
   limit = 40,
+  usage?: Record<string, number>,
 ): CountryOption[] {
   const q = query.trim().toLowerCase();
-  if (!q) return COUNTRIES.slice(0, limit);
-  return COUNTRIES.filter((x) => {
-    const blob = `${x.labelFa} ${x.labelEn} ${x.code}`.toLowerCase();
-    return blob.includes(q);
-  }).slice(0, limit);
+  const base = !q
+    ? [...COUNTRIES]
+    : COUNTRIES.filter((x) => {
+        const blob = `${x.labelFa} ${x.labelEn} ${x.code}`.toLowerCase();
+        return blob.includes(q);
+      });
+  if (usage) {
+    base.sort((a, b) => (usage[b.code] ?? 0) - (usage[a.code] ?? 0) || a.labelFa.localeCompare(b.labelFa, "fa"));
+  }
+  return base.slice(0, limit);
 }

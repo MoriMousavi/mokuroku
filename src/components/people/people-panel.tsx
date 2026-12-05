@@ -21,9 +21,14 @@ import { PERSON_KINDS, type PersonKind } from "@/lib/db/schema";
 import {
   countryFlagEmoji,
   ageAtDeath,
+  composePlace,
   parseAwardList,
   parseTitleList,
 } from "@/lib/catalogs/person-fields";
+import {
+  parseRelatedLinks,
+  serializeRelatedLinks,
+} from "@/lib/catalogs/related-links";
 import { countryLabel, DEFAULT_NATIONALITY } from "@/lib/catalogs/countries";
 import { rolesFromPerson } from "@/lib/catalogs/person-roles";
 import type { Messages } from "@/lib/i18n";
@@ -48,6 +53,13 @@ type PersonRow = {
   Residence?: string;
   Awards?: string;
   Titles?: string;
+  Works?: string;
+  RelatedLinks?: string;
+  MythicTier?: string;
+  BirthCountry?: string;
+  BirthCity?: string;
+  DeathCountry?: string;
+  DeathCity?: string;
   Notes: string;
   PhotoPath?: string | null;
   UserRating?: number | null;
@@ -62,6 +74,13 @@ function personKindLabel(kind: string, messages: Messages) {
   if (kind === "translator") return messages.personKindTranslator;
   if (kind === "playwright") return messages.personKindPlaywright;
   if (kind === "screenwriter") return messages.personKindScreenwriter;
+  if (kind === "philosopher") return messages.personKindPhilosopher;
+  if (kind === "literary_critic") return messages.personKindLiteraryCritic;
+  if (kind === "historian") return messages.personKindHistorian;
+  if (kind === "sociologist") return messages.personKindSociologist;
+  if (kind === "psychologist") return messages.personKindPsychologist;
+  if (kind === "composer") return messages.personKindComposer;
+  if (kind === "traveler") return messages.personKindTraveler;
   if (kind === "corrector") return messages.personKindCorrector;
   if (kind === "compiler") return messages.personKindCompiler;
   if (kind === "editor") return messages.personKindEditor;
@@ -82,15 +101,23 @@ function formFromPerson(person: PersonRow): PersonFormValues {
     birthYearJalali:
       person.BirthYearJalali != null ? String(person.BirthYearJalali) : "",
     birthPlace: person.BirthPlace || "",
+    birthCountry: person.BirthCountry || "",
+    birthCity: person.BirthCity || "",
+    deathEnabled: death.deathEnabled,
     deathYearGregorian: death.deathYearGregorian,
     deathYearJalali: death.deathYearJalali,
     deathPlace: person.DeathPlace || "",
+    deathCountry: person.DeathCountry || "",
+    deathCity: person.DeathCity || "",
     residenceCountry: person.ResidenceCountry || "",
     residenceCity: person.ResidenceCity || "",
     residence: person.Residence || "",
     roles: rolesFromPerson(person),
     awards: parseAwardList(person.Awards),
     titles: parseTitleList(person.Titles),
+    works: parseTitleList(person.Works),
+    relatedLinks: parseRelatedLinks(person.RelatedLinks),
+    mythicTier: person.MythicTier || "",
     notes: person.Notes || "",
     userRating: person.UserRating ?? null,
   };
@@ -99,6 +126,18 @@ function formFromPerson(person: PersonRow): PersonFormValues {
 function payloadFromForm(values: PersonFormValues) {
   const gy = parseYearInput(values.birthYearGregorian);
   const jy = parseYearInput(values.birthYearJalali);
+  const birthPlace =
+    values.birthPlace.trim() ||
+    composePlace({
+      city: values.birthCity,
+      country: values.birthCountry,
+    });
+  const deathPlace =
+    values.deathPlace.trim() ||
+    composePlace({
+      city: values.deathCity,
+      country: values.deathCountry,
+    });
   return {
     name: values.name.trim(),
     nameFa: values.name.trim(),
@@ -108,14 +147,21 @@ function payloadFromForm(values: PersonFormValues) {
     nationality: values.nationality || DEFAULT_NATIONALITY,
     birthYearGregorian: gy,
     birthYearJalali: jy,
-    birthPlace: values.birthPlace.trim(),
+    birthPlace,
+    birthCountry: values.birthCountry.trim(),
+    birthCity: values.birthCity.trim(),
     deathDate: deathDateFromForm(values),
-    deathPlace: values.deathPlace.trim(),
+    deathPlace: values.deathEnabled ? deathPlace : "",
+    deathCountry: values.deathEnabled ? values.deathCountry.trim() : "",
+    deathCity: values.deathEnabled ? values.deathCity.trim() : "",
     residenceCountry: values.residenceCountry.trim(),
     residenceCity: values.residenceCity.trim(),
     residence: values.residence.trim(),
     awards: values.awards,
     titles: values.titles,
+    works: values.works,
+    relatedLinksJson: serializeRelatedLinks(values.relatedLinks),
+    mythicTier: values.mythicTier.trim(),
     notes: values.notes.trim(),
     userRating: values.userRating,
   };
@@ -193,11 +239,15 @@ function PersonCard({
   messages,
   onUpdated,
   autoOpen = false,
+  isAdmin = false,
+  countryUsage,
 }: {
   person: PersonRow;
   messages: Messages;
   onUpdated: () => void;
   autoOpen?: boolean;
+  isAdmin?: boolean;
+  countryUsage?: Record<string, number>;
 }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -259,7 +309,15 @@ function PersonCard({
             : { notes: form.notes.trim(), userRating: form.userRating },
         ),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        queued?: boolean;
+      };
+      if (data.queued) {
+        setEditing(false);
+        setError(messages.personQueuedNotice);
+        return;
+      }
       if (!res.ok) {
         setError(mapFormError(data.error ?? "create_failed", messages));
         return;
@@ -319,6 +377,7 @@ function PersonCard({
     }
   }
 
+  void isAdmin;
   const canEdit = person.CanEdit !== false;
   const photoUrl = photoPath ? `/api/covers/${photoPath}` : null;
   const count = person.BookCount ?? 0;
@@ -414,6 +473,20 @@ function PersonCard({
                 </span>
               </span>
             ) : null}
+            {person.MythicTier ? (
+              <span
+                className={cn(
+                  "person-mythic",
+                  `is-${person.MythicTier}`,
+                )}
+              >
+                {person.MythicTier === "gold"
+                  ? messages.personMythicGold
+                  : person.MythicTier === "silver"
+                    ? messages.personMythicSilver
+                    : messages.personMythicBronze}
+              </span>
+            ) : null}
           </div>
           {roles.length > 0 ? (
             <p className="directory-card__roles person-accordion__roles">
@@ -440,12 +513,36 @@ function PersonCard({
       {editing ? (
         <div className="person-accordion__panel directory-card__edit">
           <h4 className="directory-create__title">{messages.personFormTitle}</h4>
+          <div className="directory-card__edit-actions">
+            <Button
+              type="button"
+              size="sm"
+              disabled={busy}
+              onClick={() => void save()}
+            >
+              {messages.personSave}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => {
+                setEditing(false);
+                setError(null);
+                setForm(formFromPerson(person));
+              }}
+            >
+              {messages.personClose}
+            </Button>
+          </div>
           <PersonFormFields
             values={form}
             messages={messages}
             disabled={busy}
             coreDisabled={!canEdit}
             autoFocusName
+            countryUsage={countryUsage}
             onChange={(partial) =>
               setForm((prev) => ({ ...prev, ...partial }))
             }
@@ -497,7 +594,7 @@ function PersonCard({
                 setForm(formFromPerson(person));
               }}
             >
-              {messages.cancel}
+              {messages.personClose}
             </Button>
           </div>
         </div>
@@ -552,28 +649,32 @@ function PersonCard({
                 empty={messages.personDetailEmpty}
                 dir="ltr"
               />
-              <DetailRow
-                label={messages.personDeathYearGregorian}
-                value={deathLabel || person.DeathDate}
-                empty={messages.personDetailEmpty}
-              />
-              <DetailRow
-                label={messages.personDeathPlace}
-                value={person.DeathPlace}
-                empty={messages.personDetailEmpty}
-              />
-              <DetailRow
-                label={messages.personAgeAtDeath}
-                value={
-                  age != null
-                    ? messages.personAgeAtDeathValue.replace(
-                        "{n}",
-                        String(age),
-                      )
-                    : ""
-                }
-                empty={messages.personDetailEmpty}
-              />
+              {person.DeathDate ? (
+                <>
+                  <DetailRow
+                    label={messages.personDeathYearGregorian}
+                    value={deathLabel || person.DeathDate}
+                    empty={messages.personDetailEmpty}
+                  />
+                  <DetailRow
+                    label={messages.personDeathPlace}
+                    value={person.DeathPlace}
+                    empty={messages.personDetailEmpty}
+                  />
+                  <DetailRow
+                    label={messages.personAgeAtDeath}
+                    value={
+                      age != null
+                        ? messages.personAgeAtDeathValue.replace(
+                            "{n}",
+                            String(age),
+                          )
+                        : ""
+                    }
+                    empty={messages.personDetailEmpty}
+                  />
+                </>
+              ) : null}
             </dl>
           </section>
 
@@ -631,7 +732,27 @@ function PersonCard({
                 value={awards.join(" · ")}
                 empty={messages.personDetailEmpty}
               />
+              <DetailRow
+                label={messages.personWorks}
+                value={parseTitleList(person.Works).join(" · ")}
+                empty={messages.personDetailEmpty}
+              />
             </dl>
+            {parseRelatedLinks(person.RelatedLinks).length > 0 ? (
+              <ul className="person-links">
+                {parseRelatedLinks(person.RelatedLinks).map((link, i) => (
+                  <li key={`${link.Url}-${i}`}>
+                    {link.Url ? (
+                      <a href={link.Url} target="_blank" rel="noreferrer">
+                        {link.Label || link.Url}
+                      </a>
+                    ) : (
+                      link.Label
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </section>
 
           <section className="person-detail">
@@ -714,12 +835,18 @@ function PersonCard({
 export function PeoplePanel({
   messages,
   initialQuery = "",
+  isAdmin = false,
 }: {
   messages: Messages;
   initialQuery?: string;
+  isAdmin?: boolean;
 }) {
   const [kind, setKind] = useState<"" | PersonKind>("");
   const [query, setQuery] = useState(initialQuery);
+  const [draftQuery, setDraftQuery] = useState(initialQuery);
+  const [sort, setSort] = useState<"rating" | "name" | "country">("rating");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [people, setPeople] = useState<PersonRow[]>([]);
   const [form, setForm] = useState<PersonFormValues>(emptyPersonFormValues);
   const [pendingPhoto, setPendingPhoto] = useState<File | null>(null);
@@ -728,19 +855,48 @@ export function PeoplePanel({
   const [error, setError] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [countryUsage, setCountryUsage] = useState<Record<string, number>>({});
+  const pageSize = 20;
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+
+  useEffect(() => {
+    void fetch("/api/places/usage?kind=country")
+      .then((r) => r.json())
+      .then((data: { usage?: Record<string, number> }) => {
+        if (data.usage) setCountryUsage(data.usage);
+      })
+      .catch(() => undefined);
+  }, []);
 
   const load = useCallback(async () => {
     const params = new URLSearchParams();
     if (kind) params.set("kind", kind);
     if (query.trim()) params.set("q", query.trim());
+    params.set("sort", sort);
+    params.set("page", String(page));
+    params.set("pageSize", String(pageSize));
     const res = await fetch(`/api/people?${params.toString()}`);
-    const data = (await res.json()) as { people?: PersonRow[] };
-    if (res.ok) setPeople(data.people ?? []);
-  }, [kind, query]);
+    const data = (await res.json()) as {
+      people?: PersonRow[];
+      total?: number;
+    };
+    if (res.ok) {
+      setPeople(data.people ?? []);
+      setTotal(Number(data.total ?? data.people?.length ?? 0));
+    }
+  }, [kind, query, sort, page]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      setQuery(draftQuery);
+      setPage(1);
+    }, 250);
+    return () => window.clearTimeout(t);
+  }, [draftQuery]);
 
   useEffect(() => {
     if (!pendingPhoto) {
@@ -752,7 +908,14 @@ export function PeoplePanel({
     return () => URL.revokeObjectURL(url);
   }, [pendingPhoto]);
 
-  async function create() {
+  function clearSearch() {
+    setDraftQuery("");
+    setQuery("");
+    setKind("");
+    setPage(1);
+  }
+
+  async function create(andAdd: boolean) {
     const invalid = validatePersonForm(form);
     if (invalid) {
       setError(mapFormError(invalid, messages));
@@ -770,7 +933,15 @@ export function PeoplePanel({
         error?: string;
         person?: PersonRow;
         existing?: boolean;
+        queued?: boolean;
       };
+      if (data.queued) {
+        setNotice(messages.personQueuedNotice);
+        setForm(emptyPersonFormValues());
+        setPendingPhoto(null);
+        if (!andAdd) setShowCreate(false);
+        return;
+      }
       if (!res.ok || !data.person) {
         setError(mapFormError(data.error ?? "create_failed", messages));
         return;
@@ -785,12 +956,43 @@ export function PeoplePanel({
       }
       setForm(emptyPersonFormValues());
       setPendingPhoto(null);
-      setShowCreate(false);
       setNotice(data.existing ? messages.sharedReusedNotice : null);
+      if (!andAdd) setShowCreate(false);
       await load();
     } finally {
       setBusy(false);
     }
+  }
+
+  function FormActions({
+    onSave,
+    onSaveAdd,
+    onClose,
+  }: {
+    onSave: () => void;
+    onSaveAdd?: () => void;
+    onClose: () => void;
+  }) {
+    return (
+      <div className="directory-create__actions person-form__actions">
+        <Button type="button" disabled={busy} onClick={onSave}>
+          {busy ? messages.personCreating : messages.personSave}
+        </Button>
+        {onSaveAdd ? (
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={busy}
+            onClick={onSaveAdd}
+          >
+            {messages.saveAndAdd}
+          </Button>
+        ) : null}
+        <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
+          {messages.personClose}
+        </Button>
+      </div>
+    );
   }
 
   return (
@@ -803,17 +1005,44 @@ export function PeoplePanel({
         <div className="directory-toolbar__search">
           <Search size={16} aria-hidden />
           <Input
-            value={query}
+            value={draftQuery}
             placeholder={messages.personSearchPlaceholder}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => setDraftQuery(e.target.value)}
             aria-label={messages.personSearchPlaceholder}
           />
+          {draftQuery || query || kind ? (
+            <button
+              type="button"
+              className="directory-card__text-btn"
+              onClick={clearSearch}
+            >
+              {messages.personSearchClear}
+            </button>
+          ) : null}
         </div>
         <div className="directory-toolbar__filters" role="group">
+          <label className="person-sort">
+            <span>{messages.personSortLabel}</span>
+            <select
+              className="scheme-select"
+              value={sort}
+              onChange={(e) => {
+                setSort(e.target.value as "rating" | "name" | "country");
+                setPage(1);
+              }}
+            >
+              <option value="rating">{messages.personSortRating}</option>
+              <option value="name">{messages.personSortName}</option>
+              <option value="country">{messages.personSortCountry}</option>
+            </select>
+          </label>
           <button
             type="button"
             className={cn("directory-chip", kind === "" && "is-active")}
-            onClick={() => setKind("")}
+            onClick={() => {
+              setKind("");
+              setPage(1);
+            }}
           >
             {messages.personFilterAll}
           </button>
@@ -822,7 +1051,10 @@ export function PeoplePanel({
               key={k}
               type="button"
               className={cn("directory-chip", kind === k && "is-active")}
-              onClick={() => setKind(k)}
+              onClick={() => {
+                setKind(k);
+                setPage(1);
+              }}
             >
               {personKindLabel(k, messages)}
             </button>
@@ -841,11 +1073,22 @@ export function PeoplePanel({
       {showCreate ? (
         <div className="directory-create">
           <h2 className="directory-create__title">{messages.personFormTitle}</h2>
+          <FormActions
+            onSave={() => void create(false)}
+            onSaveAdd={() => void create(true)}
+            onClose={() => {
+              setShowCreate(false);
+              setError(null);
+              setForm(emptyPersonFormValues());
+              setPendingPhoto(null);
+            }}
+          />
           <PersonFormFields
             values={form}
             messages={messages}
             disabled={busy}
             autoFocusName
+            countryUsage={countryUsage}
             onChange={(partial) =>
               setForm((prev) => ({ ...prev, ...partial }))
             }
@@ -871,24 +1114,16 @@ export function PeoplePanel({
             }
           />
           {error ? <p className="settings-card__error">{error}</p> : null}
-          <div className="directory-create__actions">
-            <Button type="button" disabled={busy} onClick={() => void create()}>
-              {busy ? messages.personCreating : messages.personCreate}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={busy}
-              onClick={() => {
-                setShowCreate(false);
-                setError(null);
-                setForm(emptyPersonFormValues());
-                setPendingPhoto(null);
-              }}
-            >
-              {messages.cancel}
-            </Button>
-          </div>
+          <FormActions
+            onSave={() => void create(false)}
+            onSaveAdd={() => void create(true)}
+            onClose={() => {
+              setShowCreate(false);
+              setError(null);
+              setForm(emptyPersonFormValues());
+              setPendingPhoto(null);
+            }}
+          />
         </div>
       ) : null}
 
@@ -903,16 +1138,44 @@ export function PeoplePanel({
               key={p.PersonID}
               person={p}
               messages={messages}
+              isAdmin={isAdmin}
+              countryUsage={countryUsage}
               autoOpen={
-                !!initialQuery.trim() &&
-                (people.length === 1 ||
-                  p.Name.trim() === initialQuery.trim())
+                !!query.trim() &&
+                (people.length === 1 || p.Name.trim() === query.trim())
               }
               onUpdated={() => void load()}
             />
           ))}
         </div>
       )}
+
+      {total > 0 ? (
+        <div className="person-pagination">
+          <button
+            type="button"
+            className="directory-card__text-btn"
+            disabled={page <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+          >
+            {messages.personPagePrev}
+          </button>
+          <span>
+            {messages.personPageStatus
+              .replace("{page}", String(page))
+              .replace("{pages}", String(pages))
+              .replace("{total}", String(total))}
+          </span>
+          <button
+            type="button"
+            className="directory-card__text-btn"
+            disabled={page >= pages}
+            onClick={() => setPage((p) => p + 1)}
+          >
+            {messages.personPageNext}
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -88,8 +88,14 @@ export type PersonDirectoryItem = PersonView & { BookCount: number };
 
 export async function listPeopleForUser(
   viewerUserID: string,
-  opts?: { kind?: PersonKind; query?: string },
-): Promise<PersonDirectoryItem[]> {
+  opts?: {
+    kind?: PersonKind;
+    query?: string;
+    sort?: "rating" | "name" | "country";
+    page?: number;
+    pageSize?: number;
+  },
+): Promise<{ items: PersonDirectoryItem[]; total: number }> {
   await ensureSharedDirectory();
 
   let rows = await db
@@ -126,7 +132,7 @@ export async function listPeopleForUser(
     });
   }
 
-  if (rows.length === 0) return [];
+  if (rows.length === 0) return { items: [], total: 0 };
 
   const ownerLibs = eq(libraries.OwnerUserID, viewerUserID);
   const activeBook = and(eq(books.IsActive, true), eq(libraries.IsActive, true));
@@ -190,10 +196,36 @@ export async function listPeopleForUser(
   }
 
   const userData = await getUserEntityData(viewerUserID, "person");
-  return rows.map((r) => ({
+  let items = rows.map((r) => ({
     ...toPersonView(r, viewerUserID, userDataOrEmpty(userData, r.PersonID)),
     BookCount: counts.get(r.PersonID)?.size ?? 0,
   }));
+
+  const sort = opts?.sort ?? "rating";
+  items = [...items].sort((a, b) => {
+    if (sort === "name") {
+      return a.Name.localeCompare(b.Name, "fa");
+    }
+    if (sort === "country") {
+      const c = (a.Nationality || "").localeCompare(b.Nationality || "", "en");
+      return c !== 0 ? c : a.Name.localeCompare(b.Name, "fa");
+    }
+    // rating (default): mythic tier first, then numeric rating desc
+    const tierRank = (t: string) =>
+      t === "gold" ? 3 : t === "silver" ? 2 : t === "bronze" ? 1 : 0;
+    const tr = tierRank(b.MythicTier || "") - tierRank(a.MythicTier || "");
+    if (tr !== 0) return tr;
+    const ra = a.UserRating ?? -1;
+    const rb = b.UserRating ?? -1;
+    if (rb !== ra) return rb - ra;
+    return a.Name.localeCompare(b.Name, "fa");
+  });
+
+  const total = items.length;
+  const pageSize = Math.min(Math.max(opts?.pageSize ?? 20, 1), 100);
+  const page = Math.max(opts?.page ?? 1, 1);
+  const start = (page - 1) * pageSize;
+  return { items: items.slice(start, start + pageSize), total };
 }
 
 function resolvePersonNames(input: {
@@ -232,6 +264,13 @@ type PersonCoreInput = {
   residence?: string;
   awards?: string[];
   titles?: string[];
+  works?: string[];
+  relatedLinksJson?: string;
+  mythicTier?: string;
+  birthCountry?: string;
+  birthCity?: string;
+  deathCountry?: string;
+  deathCity?: string;
   photoPath?: string | null;
 };
 
@@ -284,8 +323,12 @@ async function createPersonRow(
     BirthYearGregorian: gy,
     BirthYearJalali: jy,
     BirthPlace: (params.birthPlace ?? "").trim(),
+    BirthCountry: (params.birthCountry ?? "").trim(),
+    BirthCity: (params.birthCity ?? "").trim(),
     DeathDate: normalizeDeathDate(params.deathDate),
     DeathPlace: (params.deathPlace ?? "").trim(),
+    DeathCountry: (params.deathCountry ?? "").trim(),
+    DeathCity: (params.deathCity ?? "").trim(),
     ResidenceCountry: isCountryCode(params.residenceCountry)
       ? (params.residenceCountry ?? "")
       : (params.residenceCountry ?? "").trim(),
@@ -298,6 +341,9 @@ async function createPersonRow(
     }),
     Awards: serializeAwardList(params.awards ?? []),
     Titles: serializeTitleList(params.titles ?? []),
+    Works: serializeTitleList(params.works ?? []),
+    RelatedLinks: params.relatedLinksJson ?? "[]",
+    MythicTier: params.mythicTier ?? "",
     Notes: "",
     PhotoPath: params.photoPath ?? null,
     UserRating: null,
@@ -401,19 +447,28 @@ const CORE_PERSON_FIELDS = [
   "BirthYearGregorian",
   "BirthYearJalali",
   "BirthPlace",
+  "BirthCountry",
+  "BirthCity",
   "DeathDate",
   "DeathPlace",
+  "DeathCountry",
+  "DeathCity",
   "ResidenceCountry",
   "ResidenceCity",
   "Residence",
   "Awards",
   "Titles",
+  "Works",
+  "RelatedLinks",
+  "MythicTier",
   "PhotoPath",
 ] as const;
 
 export async function updatePerson(params: {
   ownerUserID: string;
   personID: string;
+  /** Admins may edit shared core fields they did not create. */
+  adminForce?: boolean;
   name?: string;
   nameFa?: string;
   nameEn?: string;
@@ -431,6 +486,13 @@ export async function updatePerson(params: {
   residence?: string;
   awards?: string[];
   titles?: string[];
+  works?: string[];
+  relatedLinksJson?: string;
+  mythicTier?: string;
+  birthCountry?: string;
+  birthCity?: string;
+  deathCountry?: string;
+  deathCity?: string;
   notes?: string;
   photoPath?: string | null;
   userRating?: number | null;
@@ -546,6 +608,34 @@ export async function updatePerson(params: {
     params.titles !== undefined
       ? serializeTitleList(params.titles)
       : existing.Titles;
+  const works =
+    params.works !== undefined
+      ? serializeTitleList(params.works)
+      : existing.Works;
+  const relatedLinks =
+    params.relatedLinksJson !== undefined
+      ? params.relatedLinksJson
+      : existing.RelatedLinks;
+  const mythicTier =
+    params.mythicTier !== undefined
+      ? params.mythicTier.trim()
+      : existing.MythicTier;
+  const birthCountry =
+    params.birthCountry !== undefined
+      ? params.birthCountry.trim()
+      : existing.BirthCountry;
+  const birthCity =
+    params.birthCity !== undefined
+      ? params.birthCity.trim()
+      : existing.BirthCity;
+  const deathCountry =
+    params.deathCountry !== undefined
+      ? params.deathCountry.trim()
+      : existing.DeathCountry;
+  const deathCity =
+    params.deathCity !== undefined
+      ? params.deathCity.trim()
+      : existing.DeathCity;
   const residence = composeResidence({
     residenceCountry,
     residenceCity,
@@ -579,13 +669,20 @@ export async function updatePerson(params: {
     BirthYearGregorian: gy,
     BirthYearJalali: jy,
     BirthPlace: birthPlace,
+    BirthCountry: birthCountry,
+    BirthCity: birthCity,
     DeathDate: deathDate,
     DeathPlace: deathPlace,
+    DeathCountry: deathCountry,
+    DeathCity: deathCity,
     ResidenceCountry: residenceCountry,
     ResidenceCity: residenceCity,
     Residence: residence,
     Awards: awards,
     Titles: titles,
+    Works: works,
+    RelatedLinks: relatedLinks,
+    MythicTier: mythicTier,
     PhotoPath:
       params.photoPath !== undefined
         ? params.photoPath
@@ -596,7 +693,9 @@ export async function updatePerson(params: {
     (field) => core[field] !== existing[field],
   );
   const isCreator = existing.OwnerUserID === actor;
-  if (coreChanged && !isCreator) throw new Error("shared_readonly");
+  if (coreChanged && !isCreator && !params.adminForce) {
+    throw new Error("shared_readonly");
+  }
 
   let row: Person = existing;
   if (coreChanged) {

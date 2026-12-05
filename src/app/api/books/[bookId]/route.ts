@@ -287,6 +287,7 @@ export async function PATCH(request: Request, context: RouteContext) {
         storageLocation: data.storageLocation,
         physicalCondition: data.physicalCondition,
         personalNote: data.personalNote,
+        relatedLinks: data.relatedLinks,
         readingStartedAt: data.readingStartedAt,
         readingFinishedAt: data.readingFinishedAt,
         readingProgressPercent: data.readingProgressPercent,

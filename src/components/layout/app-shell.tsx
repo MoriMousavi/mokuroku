@@ -348,6 +348,12 @@ export function AppShell({
       active: pathname === "/people",
     },
     {
+      href: "/admin/catalog",
+      label: labels.adminCatalog,
+      icon: UserRound,
+      active: pathname.startsWith("/admin/catalog"),
+    },
+    {
       href: "/publishers",
       label: labels.publishers,
       icon: Building2,
