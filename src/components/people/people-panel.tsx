@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { BookLink } from "@/components/library/book-links";
 import { Camera, ChevronDown, ChevronUp, Plus, Search } from "lucide-react";
 import { BookCountBadge } from "@/components/library/book-count-badge";
@@ -456,7 +457,7 @@ function PersonCard({
       .filter(Boolean)
       .join("، ");
 
-  return (
+  const card = (
     <article
       className={cn(
         "person-accordion",
@@ -958,6 +959,11 @@ function PersonCard({
       ) : null}
     </article>
   );
+
+  if (open && typeof document !== "undefined") {
+    return createPortal(card, document.body);
+  }
+  return card;
 }
 
 export function PeoplePanel({

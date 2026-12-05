@@ -7718,13 +7718,18 @@ button.study-chip { border: 0; font: inherit; font-size: 0.72rem; cursor: pointe
 .person-accordion.is-open {
   position: fixed;
   inset: 0;
-  z-index: 80;
+  z-index: 200;
   width: auto;
   max-width: none;
   margin: 0;
   overflow: auto;
   border-radius: 0;
   box-shadow: none;
+  background: var(--color-background);
+}
+
+body:has(.person-accordion.is-open) {
+  overflow: hidden;
 }
 
 .person-accordion.is-open .person-accordion__summary,
@@ -7749,6 +7754,7 @@ button.study-chip { border: 0; font: inherit; font-size: 0.72rem; cursor: pointe
   overflow: visible;
   white-space: normal;
   overflow-wrap: anywhere;
+  background: transparent;
 }
 
 .person-accordion__summary {
