@@ -140,6 +140,29 @@ export function rewriteCallbackCookie(cookie: string, publicOrigin: string): str
   return `${cookie.slice(0, eq + 1)}${encodeURIComponent(rewritten)}${cookie.slice(valueEnd)}`;
 }
 
+/** Rewrite any *.vercel.app / *.vercel.sh absolute URLs onto the public app origin. */
+export function rewriteDeploymentHostsInText(
+  text: string,
+  publicOrigin: string,
+): string {
+  if (!text.includes("vercel.")) return text;
+  const pub = new URL(publicOrigin);
+  return text.replace(
+    /https?:\/\/[a-z0-9.-]+\.vercel\.(?:app|sh)(?::\d+)?/gi,
+    (match) => {
+      try {
+        const url = new URL(match);
+        url.protocol = pub.protocol;
+        url.host = pub.host;
+        return url.origin;
+      } catch {
+        return match;
+      }
+    },
+  );
+}
+
+/** Middleware-safe: rewrite Location + auth cookies only (sync). */
 export function sanitizeAuthResponse(result: Response, publicOrigin: string): Response {
   const headers = new Headers(result.headers);
   const location = headers.get("location");
@@ -153,6 +176,50 @@ export function sanitizeAuthResponse(result: Response, publicOrigin: string): Re
     }
   }
   return new Response(result.body, {
+    status: result.status,
+    statusText: result.statusText,
+    headers,
+  });
+}
+
+/**
+ * Route-handler wrapper: also rewrite Auth.js JSON bodies that embed AUTH_URL
+ * (*.vercel.app), so /api/auth/providers never sends clients to a locked host.
+ */
+export async function sanitizeAuthHandlerResponse(
+  result: Response,
+  publicOrigin: string,
+): Promise<Response> {
+  const headers = new Headers(result.headers);
+  const location = headers.get("location");
+  if (location) headers.set("location", rewriteInternalUrl(location, publicOrigin));
+  const cookies =
+    typeof headers.getSetCookie === "function" ? headers.getSetCookie() : [];
+  if (cookies.length > 0) {
+    headers.delete("set-cookie");
+    for (const cookie of cookies) {
+      headers.append("set-cookie", rewriteCallbackCookie(cookie, publicOrigin));
+    }
+  }
+
+  const contentType = headers.get("content-type") ?? "";
+  const rewriteBody =
+    contentType.includes("application/json") ||
+    contentType.includes("text/plain") ||
+    contentType.includes("text/html");
+
+  if (!rewriteBody) {
+    return new Response(result.body, {
+      status: result.status,
+      statusText: result.statusText,
+      headers,
+    });
+  }
+
+  const text = await result.text();
+  const next = rewriteDeploymentHostsInText(text, publicOrigin);
+  if (next !== text) headers.delete("content-length");
+  return new Response(next, {
     status: result.status,
     statusText: result.statusText,
     headers,
