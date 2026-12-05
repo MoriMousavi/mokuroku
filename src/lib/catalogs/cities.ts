@@ -42,7 +42,15 @@ export const IRAN_CITIES: readonly string[] = [
   "قائم‌شهر",
 ] as const;
 
-export function citiesForCountry(countryCode: string | null | undefined): string[] {
-  if ((countryCode ?? "").toUpperCase() === "IR") return [...IRAN_CITIES];
-  return [];
+export function citiesForCountry(
+  countryCode: string | null | undefined,
+  usage?: Record<string, number>,
+): string[] {
+  const base =
+    (countryCode ?? "").toUpperCase() === "IR" ? [...IRAN_CITIES] : [];
+  if (!usage) return base;
+  return base.sort(
+    (a, b) =>
+      (usage[b] ?? 0) - (usage[a] ?? 0) || a.localeCompare(b, "fa"),
+  );
 }

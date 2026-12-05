@@ -5050,6 +5050,11 @@ button.shelf-book.shelf-book--spine {
   gap: 0.35rem;
 }
 
+.person-form__hint {
+  margin: -0.35rem 0 0;
+  font-size: var(--text-meta);
+}
+
 .person-form__field--hero .person-form__name-input {
   min-height: 2.75rem;
   font-size: 1.05rem;

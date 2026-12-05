@@ -241,6 +241,7 @@ function PersonCard({
   autoOpen = false,
   isAdmin = false,
   countryUsage,
+  cityUsage,
 }: {
   person: PersonRow;
   messages: Messages;
@@ -248,6 +249,7 @@ function PersonCard({
   autoOpen?: boolean;
   isAdmin?: boolean;
   countryUsage?: Record<string, number>;
+  cityUsage?: Record<string, number>;
 }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -543,6 +545,7 @@ function PersonCard({
             coreDisabled={!canEdit}
             autoFocusName
             countryUsage={countryUsage}
+            cityUsage={cityUsage}
             onChange={(partial) =>
               setForm((prev) => ({ ...prev, ...partial }))
             }
@@ -856,15 +859,21 @@ export function PeoplePanel({
   const [showCreate, setShowCreate] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [countryUsage, setCountryUsage] = useState<Record<string, number>>({});
+  const [cityUsage, setCityUsage] = useState<Record<string, number>>({});
   const pageSize = 20;
   const pages = Math.max(1, Math.ceil(total / pageSize));
 
   useEffect(() => {
-    void fetch("/api/places/usage?kind=country")
-      .then((r) => r.json())
-      .then((data: { usage?: Record<string, number> }) => {
-        if (data.usage) setCountryUsage(data.usage);
-      })
+    void Promise.all([
+      fetch("/api/places/usage?kind=country").then((r) => r.json()),
+      fetch("/api/places/usage?kind=city").then((r) => r.json()),
+    ])
+      .then(
+        ([countries, cities]: Array<{ usage?: Record<string, number> }>) => {
+          if (countries.usage) setCountryUsage(countries.usage);
+          if (cities.usage) setCityUsage(cities.usage);
+        },
+      )
       .catch(() => undefined);
   }, []);
 
@@ -1089,6 +1098,7 @@ export function PeoplePanel({
             disabled={busy}
             autoFocusName
             countryUsage={countryUsage}
+            cityUsage={cityUsage}
             onChange={(partial) =>
               setForm((prev) => ({ ...prev, ...partial }))
             }
@@ -1140,6 +1150,7 @@ export function PeoplePanel({
               messages={messages}
               isAdmin={isAdmin}
               countryUsage={countryUsage}
+              cityUsage={cityUsage}
               autoOpen={
                 !!query.trim() &&
                 (people.length === 1 || p.Name.trim() === query.trim())

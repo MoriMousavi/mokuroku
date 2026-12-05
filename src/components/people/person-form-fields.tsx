@@ -130,22 +130,56 @@ export function suggestLatinFromName(name: string): string {
   return "";
 }
 
+const EASTERN_DIGITS: Record<string, string> = {
+  "۰": "0",
+  "۱": "1",
+  "۲": "2",
+  "۳": "3",
+  "۴": "4",
+  "۵": "5",
+  "۶": "6",
+  "۷": "7",
+  "۸": "8",
+  "۹": "9",
+  "٠": "0",
+  "١": "1",
+  "٢": "2",
+  "٣": "3",
+  "٤": "4",
+  "٥": "5",
+  "٦": "6",
+  "٧": "7",
+  "٨": "8",
+  "٩": "9",
+};
+
 function digitsOnly(raw: string, max = 4): string {
-  return raw.replace(/\D/g, "").slice(0, max);
+  let out = "";
+  for (const ch of raw) {
+    const mapped = EASTERN_DIGITS[ch] ?? (/[0-9]/.test(ch) ? ch : "");
+    if (mapped) out += mapped;
+    if (out.length >= max) break;
+  }
+  return out;
 }
 
 function syncYearPair(
   digits: string,
   from: "g" | "j",
 ): { g?: string; j?: string } {
+  if (!digits) return from === "g" ? { j: "" } : { g: "" };
   if (!/^\d{1,4}$/.test(digits)) return {};
   const n = Number(digits);
+  // Convert only on a finished year: 4 digits, or a short year (<1000) with
+  // 3–4 digits. Partial prefixes like "1"/"19"/"194" must not call jalaali-js.
+  const ready = digits.length === 4 || (n < 1000 && digits.length >= 3);
+  if (!ready) return {};
   if (from === "g") {
-    if (!isValidGregorianYear(n) || !(digits.length === 4 || n < 1000)) return {};
+    if (!isValidGregorianYear(n)) return {};
     const jy = gregorianYearToJalaliYear(n);
     return jy != null ? { j: String(jy) } : {};
   }
-  if (!isValidJalaliYear(n) || !(digits.length === 4 || n < 1000)) return {};
+  if (!isValidJalaliYear(n)) return {};
   const gy = jalaliYearToGregorianYear(n);
   return gy != null ? { g: String(gy) } : {};
 }
@@ -160,6 +194,7 @@ export function PersonFormFields({
   photoSlot,
   autoFocusName = false,
   countryUsage,
+  cityUsage,
 }: {
   values: PersonFormValues;
   onChange: (next: Partial<PersonFormValues>) => void;
@@ -170,6 +205,7 @@ export function PersonFormFields({
   photoSlot?: React.ReactNode;
   autoFocusName?: boolean;
   countryUsage?: Record<string, number>;
+  cityUsage?: Record<string, number>;
 }) {
   const lockCore = disabled || coreDisabled;
   const nameRef = useRef<HTMLInputElement>(null);
@@ -201,7 +237,7 @@ export function PersonFormFields({
   );
 
   const cityOptionsFor = (country: string) =>
-    citiesForCountry(country || values.nationality).map((city) => ({
+    citiesForCountry(country || values.nationality, cityUsage).map((city) => ({
       value: city,
       label: city,
     }));
@@ -393,28 +429,6 @@ export function PersonFormFields({
 
       <div className="person-form__row">
         <div className="person-form__field">
-          <Label htmlFor="person-birth-g">
-            {messages.personBirthYearGregorian}
-          </Label>
-          <Input
-            id="person-birth-g"
-            value={values.birthYearGregorian}
-            inputMode="numeric"
-            dir="ltr"
-            maxLength={4}
-            placeholder={messages.personYearPlaceholder}
-            disabled={lockCore}
-            onChange={(e) => {
-              const digits = digitsOnly(e.target.value);
-              const sync = syncYearPair(digits, "g");
-              onChange({
-                birthYearGregorian: digits,
-                ...(sync.j ? { birthYearJalali: sync.j } : {}),
-              });
-            }}
-          />
-        </div>
-        <div className="person-form__field">
           <Label htmlFor="person-birth-j">
             {messages.personBirthYearJalali}
           </Label>
@@ -424,19 +438,44 @@ export function PersonFormFields({
             inputMode="numeric"
             dir="ltr"
             maxLength={4}
-            placeholder={messages.personYearPlaceholder}
+            placeholder="۱۳۱۹ / 1319"
             disabled={lockCore}
             onChange={(e) => {
               const digits = digitsOnly(e.target.value);
               const sync = syncYearPair(digits, "j");
               onChange({
                 birthYearJalali: digits,
-                ...(sync.g ? { birthYearGregorian: sync.g } : {}),
+                ...(sync.g !== undefined ? { birthYearGregorian: sync.g } : {}),
+              });
+            }}
+          />
+        </div>
+        <div className="person-form__field">
+          <Label htmlFor="person-birth-g">
+            {messages.personBirthYearGregorian}
+          </Label>
+          <Input
+            id="person-birth-g"
+            value={values.birthYearGregorian}
+            inputMode="numeric"
+            dir="ltr"
+            maxLength={4}
+            placeholder="1940"
+            disabled={lockCore}
+            onChange={(e) => {
+              const digits = digitsOnly(e.target.value);
+              const sync = syncYearPair(digits, "g");
+              onChange({
+                birthYearGregorian: digits,
+                ...(sync.j !== undefined ? { birthYearJalali: sync.j } : {}),
               });
             }}
           />
         </div>
       </div>
+      <p className="person-form__hint type-secondary">
+        {messages.personYearConvertHint}
+      </p>
 
       <div className="person-form__row">
         <div className="person-form__field">
@@ -519,28 +558,6 @@ export function PersonFormFields({
         <>
           <div className="person-form__row">
             <div className="person-form__field">
-              <Label htmlFor="person-death-g">
-                {messages.personDeathYearGregorian}
-              </Label>
-              <Input
-                id="person-death-g"
-                value={values.deathYearGregorian}
-                inputMode="numeric"
-                dir="ltr"
-                maxLength={4}
-                placeholder={messages.personYearPlaceholder}
-                disabled={lockCore}
-                onChange={(e) => {
-                  const digits = digitsOnly(e.target.value);
-                  const sync = syncYearPair(digits, "g");
-                  onChange({
-                    deathYearGregorian: digits,
-                    ...(sync.j ? { deathYearJalali: sync.j } : {}),
-                  });
-                }}
-              />
-            </div>
-            <div className="person-form__field">
               <Label htmlFor="person-death-j">
                 {messages.personDeathYearJalali}
               </Label>
@@ -550,19 +567,48 @@ export function PersonFormFields({
                 inputMode="numeric"
                 dir="ltr"
                 maxLength={4}
-                placeholder={messages.personYearPlaceholder}
+                placeholder="۱۴۰۰ / 1400"
                 disabled={lockCore}
                 onChange={(e) => {
                   const digits = digitsOnly(e.target.value);
                   const sync = syncYearPair(digits, "j");
                   onChange({
                     deathYearJalali: digits,
-                    ...(sync.g ? { deathYearGregorian: sync.g } : {}),
+                    ...(sync.g !== undefined
+                      ? { deathYearGregorian: sync.g }
+                      : {}),
+                  });
+                }}
+              />
+            </div>
+            <div className="person-form__field">
+              <Label htmlFor="person-death-g">
+                {messages.personDeathYearGregorian}
+              </Label>
+              <Input
+                id="person-death-g"
+                value={values.deathYearGregorian}
+                inputMode="numeric"
+                dir="ltr"
+                maxLength={4}
+                placeholder="2021"
+                disabled={lockCore}
+                onChange={(e) => {
+                  const digits = digitsOnly(e.target.value);
+                  const sync = syncYearPair(digits, "g");
+                  onChange({
+                    deathYearGregorian: digits,
+                    ...(sync.j !== undefined
+                      ? { deathYearJalali: sync.j }
+                      : {}),
                   });
                 }}
               />
             </div>
           </div>
+          <p className="person-form__hint type-secondary">
+            {messages.personYearConvertHint}
+          </p>
           <div className="person-form__row">
             <div className="person-form__field">
               <Label>{messages.personDeathCountry}</Label>

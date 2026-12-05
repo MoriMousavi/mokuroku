@@ -468,6 +468,7 @@ function BookViewSummary({
   if (book.PersonalNote?.trim()) {
     notes.push({ label: messages.bookPersonalNote, value: book.PersonalNote });
   }
+  const relatedLinks = parseRelatedLinks(book.RelatedLinks);
 
   const renderFacts = (rows: Row[]) => (
     <dl className="book-sheet__view-facts">
@@ -489,6 +490,24 @@ function BookViewSummary({
           <p>{note.value}</p>
         </section>
       ))}
+      {relatedLinks.length > 0 ? (
+        <section className="book-sheet__view-note">
+          <h3>{messages.personRelatedLinks}</h3>
+          <ul className="person-links">
+            {relatedLinks.map((link, i) => (
+              <li key={`${link.Url}-${i}`}>
+                {link.Url ? (
+                  <a href={link.Url} target="_blank" rel="noreferrer">
+                    {link.Label || link.Url}
+                  </a>
+                ) : (
+                  link.Label
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {showAll && extra.list.length > 0 ? renderFacts(extra.list) : null}
       {extra.list.length > 0 || notes.length > 1 ? (
         <button
