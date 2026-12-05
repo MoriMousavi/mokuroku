@@ -87,6 +87,7 @@ export function normalizeDeathDate(
 export function ageAtDeath(
   birthYearGregorian: number | null | undefined,
   deathDate: string | null | undefined,
+  flags?: { birthBeforeChrist?: boolean; deathBeforeChrist?: boolean },
 ): number | null {
   const deathYear = deathYearFromDate(deathDate);
   if (
@@ -96,7 +97,13 @@ export function ageAtDeath(
   ) {
     return null;
   }
-  const age = deathYear - birthYearGregorian;
+  const birthBce = flags?.birthBeforeChrist === true;
+  const deathBce = flags?.deathBeforeChrist === true;
+  let age: number;
+  if (birthBce && deathBce) age = birthYearGregorian - deathYear;
+  else if (birthBce && !deathBce) age = birthYearGregorian + deathYear - 1;
+  else if (!birthBce && deathBce) return null;
+  else age = deathYear - birthYearGregorian;
   if (age < 0 || age > 200) return null;
   return age;
 }

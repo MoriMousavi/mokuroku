@@ -26,11 +26,16 @@ import {
 import { PERSON_ROLE_OPTIONS } from "@/lib/catalogs/person-roles";
 import type { RelatedLink } from "@/lib/catalogs/related-links";
 import {
-  birthYearsCompatible,
+  gregorianYearToHijriYear,
+  hijriYearToGregorianYear,
+  isValidHijriYear,
+} from "@/lib/dates/hijri";
+import {
   gregorianYearToJalaliYear,
   isValidGregorianYear,
   isValidJalaliYear,
   jalaliYearToGregorianYear,
+  yearsCompatible,
 } from "@/lib/dates/jalali";
 import type { Messages } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -41,12 +46,16 @@ export type PersonFormValues = {
   nationality: string;
   birthYearGregorian: string;
   birthYearJalali: string;
+  birthYearHijri: string;
+  birthBeforeChrist: boolean;
   birthPlace: string;
   birthCountry: string;
   birthCity: string;
   deathEnabled: boolean;
   deathYearGregorian: string;
   deathYearJalali: string;
+  deathYearHijri: string;
+  deathBeforeChrist: boolean;
   deathPlace: string;
   deathCountry: string;
   deathCity: string;
@@ -70,12 +79,16 @@ export function emptyPersonFormValues(): PersonFormValues {
     nationality: DEFAULT_NATIONALITY,
     birthYearGregorian: "",
     birthYearJalali: "",
+    birthYearHijri: "",
+    birthBeforeChrist: false,
     birthPlace: "",
     birthCountry: "",
     birthCity: "",
     deathEnabled: false,
     deathYearGregorian: "",
     deathYearJalali: "",
+    deathYearHijri: "",
+    deathBeforeChrist: false,
     deathPlace: "",
     deathCountry: "",
     deathCity: "",
@@ -101,23 +114,64 @@ export function parseYearInput(raw: string): number | null {
   return Number(t);
 }
 
+function checkYearTrio(
+  gregorianRaw: string,
+  jalaliRaw: string,
+  hijriRaw: string,
+  beforeChrist: boolean,
+  kind: "birth" | "death",
+): string | null {
+  const bad = kind === "birth" ? "invalid_birth_year" : "invalid_death_date";
+  const mismatch = kind === "birth" ? "birth_years_mismatch" : "invalid_death_date";
+  const gy = parseYearInput(gregorianRaw);
+  if (beforeChrist) {
+    if (Number.isNaN(gy)) return bad;
+    if (gy != null && !isValidGregorianYear(gy)) return bad;
+    return null;
+  }
+  const jy = parseYearInput(jalaliRaw);
+  const hy = parseYearInput(hijriRaw);
+  if (Number.isNaN(gy) || Number.isNaN(jy) || Number.isNaN(hy)) return bad;
+  if (gy != null && !isValidGregorianYear(gy)) return bad;
+  if (jy != null && !isValidJalaliYear(jy)) return bad;
+  if (hy != null && !isValidHijriYear(hy)) return bad;
+  if (!yearsCompatible(gy, jy, hy)) return mismatch;
+  return null;
+}
+
 export function validatePersonForm(values: PersonFormValues): string | null {
   if (!values.name.trim()) return "name_required";
-  const gy = parseYearInput(values.birthYearGregorian);
-  const jy = parseYearInput(values.birthYearJalali);
-  if (Number.isNaN(gy) || Number.isNaN(jy)) return "invalid_birth_year";
-  if (gy != null && !isValidGregorianYear(gy)) return "invalid_birth_year";
-  if (jy != null && !isValidJalaliYear(jy)) return "invalid_birth_year";
-  if (!birthYearsCompatible(gy, jy)) return "birth_years_mismatch";
+  const birthError = checkYearTrio(
+    values.birthYearGregorian,
+    values.birthYearJalali,
+    values.birthYearHijri,
+    values.birthBeforeChrist,
+    "birth",
+  );
+  if (birthError) return birthError;
 
   if (values.deathEnabled) {
+    const deathError = checkYearTrio(
+      values.deathYearGregorian,
+      values.deathYearJalali,
+      values.deathYearHijri,
+      values.deathBeforeChrist,
+      "death",
+    );
+    if (deathError) return deathError;
+    const gy = parseYearInput(values.birthYearGregorian);
     const dgy = parseYearInput(values.deathYearGregorian);
-    const djy = parseYearInput(values.deathYearJalali);
-    if (Number.isNaN(dgy) || Number.isNaN(djy)) return "invalid_death_date";
-    if (dgy != null && !isValidGregorianYear(dgy)) return "invalid_death_date";
-    if (djy != null && !isValidJalaliYear(djy)) return "invalid_death_date";
-    if (!birthYearsCompatible(dgy, djy)) return "invalid_death_date";
-    if (dgy != null && gy != null && dgy < gy) return "invalid_death_date";
+    if (gy != null && dgy != null) {
+      if (!values.birthBeforeChrist && values.deathBeforeChrist) {
+        return "invalid_death_date";
+      }
+      if (
+        values.birthBeforeChrist === values.deathBeforeChrist &&
+        (values.birthBeforeChrist ? dgy > gy : dgy < gy)
+      ) {
+        return "invalid_death_date";
+      }
+    }
   }
   return null;
 }
@@ -163,25 +217,202 @@ function digitsOnly(raw: string, max = 4): string {
   return out;
 }
 
-function syncYearPair(
+function syncCalendars(
   digits: string,
-  from: "g" | "j",
-): { g?: string; j?: string } {
-  if (!digits) return from === "g" ? { j: "" } : { g: "" };
-  if (!/^\d{1,4}$/.test(digits)) return {};
+  from: "g" | "j" | "h",
+): { g?: string; j?: string; h?: string } {
+  if (!digits) {
+    if (from === "g") return { j: "", h: "" };
+    if (from === "j") return { g: "", h: "" };
+    return { g: "", j: "" };
+  }
+  // 1–2 digits are still being typed (prefix of a longer year).
+  // 3- and 4-digit years are complete and convert.
+  if (digits.length < 3) return {};
   const n = Number(digits);
-  // Convert only on a finished year: 4 digits, or a short year (<1000) with
-  // 3–4 digits. Partial prefixes like "1"/"19"/"194" must not call jalaali-js.
-  const ready = digits.length === 4 || (n < 1000 && digits.length >= 3);
-  if (!ready) return {};
   if (from === "g") {
     if (!isValidGregorianYear(n)) return {};
     const jy = gregorianYearToJalaliYear(n);
-    return jy != null ? { j: String(jy) } : {};
+    const hy = gregorianYearToHijriYear(n);
+    return {
+      j: jy != null ? String(jy) : "",
+      h: hy != null ? String(hy) : "",
+    };
   }
-  if (!isValidJalaliYear(n)) return {};
-  const gy = jalaliYearToGregorianYear(n);
-  return gy != null ? { g: String(gy) } : {};
+  if (from === "j") {
+    if (!isValidJalaliYear(n)) return {};
+    const gy = jalaliYearToGregorianYear(n);
+    if (gy == null) return {};
+    const hy = gregorianYearToHijriYear(gy);
+    return { g: String(gy), h: hy != null ? String(hy) : "" };
+  }
+  if (!isValidHijriYear(n)) return {};
+  const gy = hijriYearToGregorianYear(n);
+  if (gy == null) return {};
+  const jy = gregorianYearToJalaliYear(gy);
+  return { g: String(gy), j: jy != null ? String(jy) : "" };
+}
+
+function CalendarYearFields({
+  kind,
+  idPrefix,
+  beforeChrist,
+  gregorian,
+  jalali,
+  hijri,
+  disabled,
+  messages,
+  onChange,
+}: {
+  kind: "birth" | "death";
+  idPrefix: string;
+  beforeChrist: boolean;
+  gregorian: string;
+  jalali: string;
+  hijri: string;
+  disabled: boolean;
+  messages: Messages;
+  onChange: (next: Partial<PersonFormValues>) => void;
+}) {
+  const jalaliLabel =
+    kind === "birth"
+      ? messages.personBirthYearJalali
+      : messages.personDeathYearJalali;
+  const gregorianLabel =
+    kind === "birth"
+      ? messages.personBirthYearGregorian
+      : messages.personDeathYearGregorian;
+  const hijriLabel =
+    kind === "birth"
+      ? messages.personBirthYearHijri
+      : messages.personDeathYearHijri;
+
+  function edit(from: "g" | "j" | "h", raw: string) {
+    const digits = digitsOnly(raw);
+    const sync = syncCalendars(digits, from);
+    onChange(
+      yearPatch(kind, {
+        g: from === "g" ? digits : sync.g,
+        j: from === "j" ? digits : sync.j,
+        h: from === "h" ? digits : sync.h,
+      }),
+    );
+  }
+
+  return (
+    <>
+      <label className="person-form__check">
+        <input
+          type="checkbox"
+          checked={beforeChrist}
+          disabled={disabled}
+          onChange={(e) => {
+            const on = e.target.checked;
+            if (on) {
+              onChange(yearPatch(kind, { bce: true, j: "", h: "" }));
+              return;
+            }
+            const sync = syncCalendars(gregorian, "g");
+            onChange(
+              yearPatch(kind, { bce: false, j: sync.j ?? "", h: sync.h ?? "" }),
+            );
+          }}
+        />
+        {messages.personBeforeChrist}
+      </label>
+      {beforeChrist ? (
+        <>
+          <div className="person-form__field">
+            <Label htmlFor={`${idPrefix}-bce`}>
+              {messages.personBeforeChristYear}
+            </Label>
+            <Input
+              id={`${idPrefix}-bce`}
+              value={gregorian}
+              inputMode="numeric"
+              dir="ltr"
+              maxLength={4}
+              placeholder="480"
+              disabled={disabled}
+              onChange={(e) =>
+                onChange(yearPatch(kind, { g: digitsOnly(e.target.value) }))
+              }
+            />
+          </div>
+          <p className="person-form__hint type-secondary">
+            {messages.personBeforeChristHint}
+          </p>
+        </>
+      ) : (
+        <>
+          <div className="person-form__row person-form__row--years">
+            <div className="person-form__field">
+              <Label htmlFor={`${idPrefix}-j`}>{jalaliLabel}</Label>
+              <Input
+                id={`${idPrefix}-j`}
+                value={jalali}
+                inputMode="numeric"
+                dir="ltr"
+                maxLength={4}
+                placeholder="۱۳۱۹"
+                disabled={disabled}
+                onChange={(e) => edit("j", e.target.value)}
+              />
+            </div>
+            <div className="person-form__field">
+              <Label htmlFor={`${idPrefix}-g`}>{gregorianLabel}</Label>
+              <Input
+                id={`${idPrefix}-g`}
+                value={gregorian}
+                inputMode="numeric"
+                dir="ltr"
+                maxLength={4}
+                placeholder="1940"
+                disabled={disabled}
+                onChange={(e) => edit("g", e.target.value)}
+              />
+            </div>
+            <div className="person-form__field">
+              <Label htmlFor={`${idPrefix}-h`}>{hijriLabel}</Label>
+              <Input
+                id={`${idPrefix}-h`}
+                value={hijri}
+                inputMode="numeric"
+                dir="ltr"
+                maxLength={4}
+                placeholder="1359"
+                disabled={disabled}
+                onChange={(e) => edit("h", e.target.value)}
+              />
+            </div>
+          </div>
+          <p className="person-form__hint type-secondary">
+            {messages.personYearConvertHint}
+          </p>
+        </>
+      )}
+    </>
+  );
+}
+
+function yearPatch(
+  kind: "birth" | "death",
+  patch: { g?: string; j?: string; h?: string; bce?: boolean },
+): Partial<PersonFormValues> {
+  if (kind === "birth") {
+    return {
+      ...(patch.g !== undefined ? { birthYearGregorian: patch.g } : {}),
+      ...(patch.j !== undefined ? { birthYearJalali: patch.j } : {}),
+      ...(patch.h !== undefined ? { birthYearHijri: patch.h } : {}),
+      ...(patch.bce !== undefined ? { birthBeforeChrist: patch.bce } : {}),
+    };
+  }
+  return {
+    ...(patch.g !== undefined ? { deathYearGregorian: patch.g } : {}),
+    ...(patch.j !== undefined ? { deathYearJalali: patch.j } : {}),
+    ...(patch.h !== undefined ? { deathYearHijri: patch.h } : {}),
+    ...(patch.bce !== undefined ? { deathBeforeChrist: patch.bce } : {}),
+  };
 }
 
 export function PersonFormFields({
@@ -427,55 +658,17 @@ export function PersonFormFields({
         </div>
       </div>
 
-      <div className="person-form__row">
-        <div className="person-form__field">
-          <Label htmlFor="person-birth-j">
-            {messages.personBirthYearJalali}
-          </Label>
-          <Input
-            id="person-birth-j"
-            value={values.birthYearJalali}
-            inputMode="numeric"
-            dir="ltr"
-            maxLength={4}
-            placeholder="۱۳۱۹ / 1319"
-            disabled={lockCore}
-            onChange={(e) => {
-              const digits = digitsOnly(e.target.value);
-              const sync = syncYearPair(digits, "j");
-              onChange({
-                birthYearJalali: digits,
-                ...(sync.g !== undefined ? { birthYearGregorian: sync.g } : {}),
-              });
-            }}
-          />
-        </div>
-        <div className="person-form__field">
-          <Label htmlFor="person-birth-g">
-            {messages.personBirthYearGregorian}
-          </Label>
-          <Input
-            id="person-birth-g"
-            value={values.birthYearGregorian}
-            inputMode="numeric"
-            dir="ltr"
-            maxLength={4}
-            placeholder="1940"
-            disabled={lockCore}
-            onChange={(e) => {
-              const digits = digitsOnly(e.target.value);
-              const sync = syncYearPair(digits, "g");
-              onChange({
-                birthYearGregorian: digits,
-                ...(sync.j !== undefined ? { birthYearJalali: sync.j } : {}),
-              });
-            }}
-          />
-        </div>
-      </div>
-      <p className="person-form__hint type-secondary">
-        {messages.personYearConvertHint}
-      </p>
+      <CalendarYearFields
+        kind="birth"
+        idPrefix="person-birth"
+        beforeChrist={values.birthBeforeChrist}
+        gregorian={values.birthYearGregorian}
+        jalali={values.birthYearJalali}
+        hijri={values.birthYearHijri}
+        disabled={lockCore}
+        messages={messages}
+        onChange={onChange}
+      />
 
       <div className="person-form__row">
         <div className="person-form__field">
@@ -542,8 +735,10 @@ export function PersonFormFields({
                 ? { deathEnabled: true }
                 : {
                     deathEnabled: false,
+                    deathBeforeChrist: false,
                     deathYearGregorian: "",
                     deathYearJalali: "",
+                    deathYearHijri: "",
                     deathPlace: "",
                     deathCountry: "",
                     deathCity: "",
@@ -556,59 +751,17 @@ export function PersonFormFields({
 
       {values.deathEnabled ? (
         <>
-          <div className="person-form__row">
-            <div className="person-form__field">
-              <Label htmlFor="person-death-j">
-                {messages.personDeathYearJalali}
-              </Label>
-              <Input
-                id="person-death-j"
-                value={values.deathYearJalali}
-                inputMode="numeric"
-                dir="ltr"
-                maxLength={4}
-                placeholder="۱۴۰۰ / 1400"
-                disabled={lockCore}
-                onChange={(e) => {
-                  const digits = digitsOnly(e.target.value);
-                  const sync = syncYearPair(digits, "j");
-                  onChange({
-                    deathYearJalali: digits,
-                    ...(sync.g !== undefined
-                      ? { deathYearGregorian: sync.g }
-                      : {}),
-                  });
-                }}
-              />
-            </div>
-            <div className="person-form__field">
-              <Label htmlFor="person-death-g">
-                {messages.personDeathYearGregorian}
-              </Label>
-              <Input
-                id="person-death-g"
-                value={values.deathYearGregorian}
-                inputMode="numeric"
-                dir="ltr"
-                maxLength={4}
-                placeholder="2021"
-                disabled={lockCore}
-                onChange={(e) => {
-                  const digits = digitsOnly(e.target.value);
-                  const sync = syncYearPair(digits, "g");
-                  onChange({
-                    deathYearGregorian: digits,
-                    ...(sync.j !== undefined
-                      ? { deathYearJalali: sync.j }
-                      : {}),
-                  });
-                }}
-              />
-            </div>
-          </div>
-          <p className="person-form__hint type-secondary">
-            {messages.personYearConvertHint}
-          </p>
+          <CalendarYearFields
+            kind="death"
+            idPrefix="person-death"
+            beforeChrist={values.deathBeforeChrist}
+            gregorian={values.deathYearGregorian}
+            jalali={values.deathYearJalali}
+            hijri={values.deathYearHijri}
+            disabled={lockCore}
+            messages={messages}
+            onChange={onChange}
+          />
           <div className="person-form__row">
             <div className="person-form__field">
               <Label>{messages.personDeathCountry}</Label>
@@ -812,6 +965,7 @@ export function deathDateFromForm(values: PersonFormValues): string {
 export function deathYearsFromDeathDate(deathDate: string | null | undefined): {
   deathYearGregorian: string;
   deathYearJalali: string;
+  deathYearHijri: string;
   deathEnabled: boolean;
 } {
   const gy = deathYearFromDate(deathDate);
@@ -819,13 +973,16 @@ export function deathYearsFromDeathDate(deathDate: string | null | undefined): {
     return {
       deathYearGregorian: "",
       deathYearJalali: "",
+      deathYearHijri: "",
       deathEnabled: false,
     };
   }
   const jy = gregorianYearToJalaliYear(gy);
+  const hy = gregorianYearToHijriYear(gy);
   return {
     deathYearGregorian: String(gy),
     deathYearJalali: jy != null ? String(jy) : "",
+    deathYearHijri: hy != null ? String(hy) : "",
     deathEnabled: true,
   };
 }

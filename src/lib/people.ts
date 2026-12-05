@@ -26,10 +26,11 @@ import {
   serializeAwardList,
   serializeTitleList,
 } from "@/lib/catalogs/person-fields";
+import { isValidHijriYear } from "@/lib/dates/hijri";
 import {
-  birthYearsCompatible,
   isValidGregorianYear,
   isValidJalaliYear,
+  yearsCompatible,
 } from "@/lib/dates/jalali";
 import { workIdentityKey } from "@/lib/work-identity";
 import {
@@ -258,8 +259,12 @@ type PersonCoreInput = {
   nationality?: string;
   birthYearGregorian?: number | null;
   birthYearJalali?: number | null;
+  birthYearHijri?: number | null;
+  birthIsBeforeChrist?: boolean;
   birthPlace?: string;
   deathDate?: string;
+  deathYearHijri?: number | null;
+  deathIsBeforeChrist?: boolean;
   deathPlace?: string;
   residenceCountry?: string;
   residenceCity?: string;
@@ -275,6 +280,90 @@ type PersonCoreInput = {
   deathCity?: string;
   photoPath?: string | null;
 };
+
+function resolveCalendarYears(input: {
+  gy: number | null;
+  jy: number | null;
+  hy: number | null;
+  beforeChrist: boolean;
+  mismatch: "birth_years_mismatch" | "invalid_death_date";
+}): {
+  gy: number | null;
+  jy: number | null;
+  hy: number | null;
+  beforeChrist: boolean;
+} {
+  const bad =
+    input.mismatch === "birth_years_mismatch"
+      ? "invalid_birth_year"
+      : "invalid_death_date";
+  if (input.beforeChrist) {
+    if (input.gy != null && !isValidGregorianYear(input.gy)) {
+      throw new Error(bad);
+    }
+    return {
+      gy: input.gy,
+      jy: null,
+      hy: null,
+      beforeChrist: input.gy != null,
+    };
+  }
+  if (input.gy != null && !isValidGregorianYear(input.gy)) {
+    throw new Error(bad);
+  }
+  if (input.jy != null && !isValidJalaliYear(input.jy)) {
+    throw new Error(bad);
+  }
+  if (input.hy != null && !isValidHijriYear(input.hy)) {
+    throw new Error(bad);
+  }
+  if (!yearsCompatible(input.gy, input.jy, input.hy)) {
+    throw new Error(input.mismatch);
+  }
+  return {
+    gy: input.gy,
+    jy: input.jy,
+    hy: input.hy,
+    beforeChrist: false,
+  };
+}
+
+function resolveDeathCalendar(input: {
+  deathDate: string;
+  hijri: number | null;
+  beforeChrist: boolean;
+  birthYear: number | null;
+  birthBeforeChrist: boolean;
+}): { deathDate: string; hijri: number | null; beforeChrist: boolean } {
+  if (!input.deathDate) {
+    return { deathDate: "", hijri: null, beforeChrist: false };
+  }
+  const year = Number((/^(\d{1,4})/.exec(input.deathDate) ?? [])[1] ?? NaN);
+  const gy = Number.isInteger(year) ? year : null;
+  const resolved = resolveCalendarYears({
+    gy,
+    jy: null,
+    hy: input.beforeChrist ? null : input.hijri,
+    beforeChrist: input.beforeChrist,
+    mismatch: "invalid_death_date",
+  });
+  if (gy != null && input.birthYear != null) {
+    if (!input.birthBeforeChrist && resolved.beforeChrist) {
+      throw new Error("invalid_death_date");
+    }
+    if (
+      input.birthBeforeChrist === resolved.beforeChrist &&
+      (input.birthBeforeChrist ? gy > input.birthYear : gy < input.birthYear)
+    ) {
+      throw new Error("invalid_death_date");
+    }
+  }
+  return {
+    deathDate: input.deathDate,
+    hijri: resolved.hy,
+    beforeChrist: resolved.beforeChrist,
+  };
+}
 
 async function createPersonRow(
   creatorUserID: string,
@@ -293,17 +382,20 @@ async function createPersonRow(
   const nationality = isCountryCode(params.nationality)
     ? params.nationality!
     : DEFAULT_NATIONALITY;
-  const gy = params.birthYearGregorian ?? null;
-  const jy = params.birthYearJalali ?? null;
-  if (gy != null && !isValidGregorianYear(gy)) {
-    throw new Error("invalid_birth_year");
-  }
-  if (jy != null && !isValidJalaliYear(jy)) {
-    throw new Error("invalid_birth_year");
-  }
-  if (!birthYearsCompatible(gy, jy)) {
-    throw new Error("birth_years_mismatch");
-  }
+  const birth = resolveCalendarYears({
+    gy: params.birthYearGregorian ?? null,
+    jy: params.birthYearJalali ?? null,
+    hy: params.birthYearHijri ?? null,
+    beforeChrist: params.birthIsBeforeChrist === true,
+    mismatch: "birth_years_mismatch",
+  });
+  const death = resolveDeathCalendar({
+    deathDate: normalizeDeathDate(params.deathDate),
+    hijri: params.deathYearHijri ?? null,
+    beforeChrist: params.deathIsBeforeChrist === true,
+    birthYear: birth.gy,
+    birthBeforeChrist: birth.beforeChrist,
+  });
 
   const now = new Date().toISOString();
   const row: Person = {
@@ -322,12 +414,16 @@ async function createPersonRow(
     PersonKind: personKind,
     Roles: serializePersonRoles(roles),
     Nationality: nationality,
-    BirthYearGregorian: gy,
-    BirthYearJalali: jy,
+    BirthYearGregorian: birth.gy,
+    BirthYearJalali: birth.jy,
+    BirthYearHijri: birth.hy,
+    BirthIsBeforeChrist: birth.beforeChrist,
     BirthPlace: (params.birthPlace ?? "").trim(),
     BirthCountry: (params.birthCountry ?? "").trim(),
     BirthCity: (params.birthCity ?? "").trim(),
-    DeathDate: normalizeDeathDate(params.deathDate),
+    DeathDate: death.deathDate,
+    DeathYearHijri: death.hijri,
+    DeathIsBeforeChrist: death.beforeChrist,
     DeathPlace: (params.deathPlace ?? "").trim(),
     DeathCountry: (params.deathCountry ?? "").trim(),
     DeathCity: (params.deathCity ?? "").trim(),
@@ -448,10 +544,14 @@ const CORE_PERSON_FIELDS = [
   "Nationality",
   "BirthYearGregorian",
   "BirthYearJalali",
+  "BirthYearHijri",
+  "BirthIsBeforeChrist",
   "BirthPlace",
   "BirthCountry",
   "BirthCity",
   "DeathDate",
+  "DeathYearHijri",
+  "DeathIsBeforeChrist",
   "DeathPlace",
   "DeathCountry",
   "DeathCity",
@@ -480,8 +580,12 @@ export async function updatePerson(params: {
   nationality?: string;
   birthYearGregorian?: number | null;
   birthYearJalali?: number | null;
+  birthYearHijri?: number | null;
+  birthIsBeforeChrist?: boolean;
   birthPlace?: string;
   deathDate?: string;
+  deathYearHijri?: number | null;
+  deathIsBeforeChrist?: boolean;
   deathPlace?: string;
   residenceCountry?: string;
   residenceCity?: string;
@@ -562,23 +666,25 @@ export async function updatePerson(params: {
         : existing.Nationality || DEFAULT_NATIONALITY
       : existing.Nationality || DEFAULT_NATIONALITY;
 
-  const gy =
-    params.birthYearGregorian !== undefined
-      ? params.birthYearGregorian
-      : existing.BirthYearGregorian;
-  const jy =
-    params.birthYearJalali !== undefined
-      ? params.birthYearJalali
-      : existing.BirthYearJalali;
-  if (gy != null && !isValidGregorianYear(gy)) {
-    throw new Error("invalid_birth_year");
-  }
-  if (jy != null && !isValidJalaliYear(jy)) {
-    throw new Error("invalid_birth_year");
-  }
-  if (!birthYearsCompatible(gy, jy)) {
-    throw new Error("birth_years_mismatch");
-  }
+  const birth = resolveCalendarYears({
+    gy:
+      params.birthYearGregorian !== undefined
+        ? params.birthYearGregorian
+        : existing.BirthYearGregorian,
+    jy:
+      params.birthYearJalali !== undefined
+        ? params.birthYearJalali
+        : existing.BirthYearJalali,
+    hy:
+      params.birthYearHijri !== undefined
+        ? params.birthYearHijri
+        : existing.BirthYearHijri,
+    beforeChrist:
+      params.birthIsBeforeChrist !== undefined
+        ? params.birthIsBeforeChrist
+        : existing.BirthIsBeforeChrist,
+    mismatch: "birth_years_mismatch",
+  });
 
   const birthPlace =
     params.birthPlace !== undefined
@@ -648,18 +754,19 @@ export async function updatePerson(params: {
         : existing.Residence,
   });
 
-  // Validate death year against birth when both present.
-  const deathYear = deathDate
-    ? Number((/^(\d{1,4})/.exec(deathDate) ?? [])[1] ?? NaN)
-    : null;
-  if (
-    deathYear != null &&
-    Number.isInteger(deathYear) &&
-    gy != null &&
-    deathYear < gy
-  ) {
-    throw new Error("invalid_death_date");
-  }
+  const death = resolveDeathCalendar({
+    deathDate,
+    hijri:
+      params.deathYearHijri !== undefined
+        ? params.deathYearHijri
+        : existing.DeathYearHijri,
+    beforeChrist:
+      params.deathIsBeforeChrist !== undefined
+        ? params.deathIsBeforeChrist
+        : existing.DeathIsBeforeChrist,
+    birthYear: birth.gy,
+    birthBeforeChrist: birth.beforeChrist,
+  });
   const core = {
     Name: names.name,
     NameFa: names.nameFa,
@@ -668,12 +775,16 @@ export async function updatePerson(params: {
     PersonKind: personKind,
     Roles: rolesJson,
     Nationality: nationality,
-    BirthYearGregorian: gy,
-    BirthYearJalali: jy,
+    BirthYearGregorian: birth.gy,
+    BirthYearJalali: birth.jy,
+    BirthYearHijri: birth.hy,
+    BirthIsBeforeChrist: birth.beforeChrist,
     BirthPlace: birthPlace,
     BirthCountry: birthCountry,
     BirthCity: birthCity,
-    DeathDate: deathDate,
+    DeathDate: death.deathDate,
+    DeathYearHijri: death.hijri,
+    DeathIsBeforeChrist: death.beforeChrist,
     DeathPlace: deathPlace,
     DeathCountry: deathCountry,
     DeathCity: deathCity,

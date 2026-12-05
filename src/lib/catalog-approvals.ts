@@ -102,6 +102,24 @@ export async function reviewCatalogChange(params: {
             payload.birthYearJalali === null
               ? (payload.birthYearJalali as number | null)
               : undefined,
+          birthYearHijri:
+            typeof payload.birthYearHijri === "number" ||
+            payload.birthYearHijri === null
+              ? (payload.birthYearHijri as number | null)
+              : undefined,
+          birthIsBeforeChrist:
+            typeof payload.birthIsBeforeChrist === "boolean"
+              ? payload.birthIsBeforeChrist
+              : undefined,
+          deathYearHijri:
+            typeof payload.deathYearHijri === "number" ||
+            payload.deathYearHijri === null
+              ? (payload.deathYearHijri as number | null)
+              : undefined,
+          deathIsBeforeChrist:
+            typeof payload.deathIsBeforeChrist === "boolean"
+              ? payload.deathIsBeforeChrist
+              : undefined,
           birthPlace:
             typeof payload.birthPlace === "string"
               ? payload.birthPlace

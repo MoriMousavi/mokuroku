@@ -4,6 +4,11 @@ import {
   isValidJalaaliDate,
   jalaaliMonthLength,
 } from "jalaali-js";
+import {
+  gregorianYearToHijriYear,
+  hijriYearToGregorianYear,
+  isValidHijriYear,
+} from "@/lib/dates/hijri";
 
 export type JalaliParts = { jy: number; jm: number; jd: number };
 
@@ -169,4 +174,26 @@ export function birthYearsCompatible(
   const jFromG = gregorianYearToJalaliYear(gregorian!);
   const gFromJ = jalaliYearToGregorianYear(jalali!);
   return jFromG === jalali && gFromJ === gregorian;
+}
+
+/**
+ * Gregorian, Jalali, and Hijri years. Empty fields are fine.
+ * A Hijri year matches when it shares a mid-year anchor with the Gregorian year.
+ */
+export function yearsCompatible(
+  gregorian: number | null | undefined,
+  jalali: number | null | undefined,
+  hijri: number | null | undefined,
+): boolean {
+  if (!birthYearsCompatible(gregorian, jalali)) return false;
+  if (hijri == null) return true;
+  if (!isValidHijriYear(hijri)) return false;
+  const gy =
+    gregorian ??
+    (jalali != null ? jalaliYearToGregorianYear(jalali) : null);
+  if (gy == null) return true;
+  return (
+    gregorianYearToHijriYear(gy) === hijri ||
+    hijriYearToGregorianYear(hijri) === gy
+  );
 }

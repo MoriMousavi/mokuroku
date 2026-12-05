@@ -441,6 +441,9 @@ export const people = pgTable("People", {
   Nationality: text("Nationality").notNull().default("IR"),
   BirthYearGregorian: integer("BirthYearGregorian"),
   BirthYearJalali: integer("BirthYearJalali"),
+  BirthYearHijri: integer("BirthYearHijri"),
+  /** When true, BirthYearGregorian is a BCE magnitude and is not converted. */
+  BirthIsBeforeChrist: boolean("BirthIsBeforeChrist").notNull().default(false),
   /** Place of birth (free text). */
   BirthPlace: text("BirthPlace").notNull().default(""),
   /**
@@ -448,6 +451,9 @@ export const people = pgTable("People", {
    * Empty when unknown / still living.
    */
   DeathDate: text("DeathDate").notNull().default(""),
+  DeathYearHijri: integer("DeathYearHijri"),
+  /** When true, DeathDate is a BCE magnitude and is not converted. */
+  DeathIsBeforeChrist: boolean("DeathIsBeforeChrist").notNull().default(false),
   DeathPlace: text("DeathPlace").notNull().default(""),
   /** ISO country for residence (optional). */
   ResidenceCountry: text("ResidenceCountry").notNull().default(""),

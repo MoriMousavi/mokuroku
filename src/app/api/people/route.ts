@@ -3,10 +3,11 @@ import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { PERSON_KINDS } from "@/lib/db/schema";
 import { DEFAULT_NATIONALITY, isCountryCode } from "@/lib/catalogs/countries";
+import { isValidHijriYear } from "@/lib/dates/hijri";
 import {
-  birthYearsCompatible,
   isValidGregorianYear,
   isValidJalaliYear,
+  yearsCompatible,
 } from "@/lib/dates/jalali";
 import {
   canEditPerson,
@@ -30,8 +31,12 @@ const createSchema = z
     nationality: z.string().max(8).optional(),
     birthYearGregorian: z.number().int().nullable().optional(),
     birthYearJalali: z.number().int().nullable().optional(),
+    birthYearHijri: z.number().int().nullable().optional(),
+    birthIsBeforeChrist: z.boolean().optional(),
     birthPlace: z.string().max(300).optional(),
     deathDate: z.string().max(32).optional(),
+    deathYearHijri: z.number().int().nullable().optional(),
+    deathIsBeforeChrist: z.boolean().optional(),
     deathPlace: z.string().max(300).optional(),
     residenceCountry: z.string().max(8).optional(),
     residenceCity: z.string().max(120).optional(),
@@ -55,6 +60,19 @@ const createSchema = z
         path: ["nationality"],
       });
     }
+    if (v.birthIsBeforeChrist) {
+      if (
+        v.birthYearGregorian != null &&
+        !isValidGregorianYear(v.birthYearGregorian)
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message: "invalid_birth_year",
+          path: ["birthYearGregorian"],
+        });
+      }
+      return;
+    }
     if (
       v.birthYearGregorian != null &&
       !isValidGregorianYear(v.birthYearGregorian)
@@ -75,8 +93,19 @@ const createSchema = z
         path: ["birthYearJalali"],
       });
     }
+    if (v.birthYearHijri != null && !isValidHijriYear(v.birthYearHijri)) {
+      ctx.addIssue({
+        code: "custom",
+        message: "invalid_birth_year",
+        path: ["birthYearHijri"],
+      });
+    }
     if (
-      !birthYearsCompatible(v.birthYearGregorian, v.birthYearJalali)
+      !yearsCompatible(
+        v.birthYearGregorian,
+        v.birthYearJalali,
+        v.birthYearHijri,
+      )
     ) {
       ctx.addIssue({
         code: "custom",
@@ -187,6 +216,10 @@ export async function POST(request: Request) {
             nationality: parsed.data.nationality ?? DEFAULT_NATIONALITY,
             birthYearGregorian: parsed.data.birthYearGregorian,
             birthYearJalali: parsed.data.birthYearJalali,
+            birthYearHijri: parsed.data.birthYearHijri,
+            birthIsBeforeChrist: parsed.data.birthIsBeforeChrist,
+            deathYearHijri: parsed.data.deathYearHijri,
+            deathIsBeforeChrist: parsed.data.deathIsBeforeChrist,
             birthPlace: parsed.data.birthPlace,
             deathDate: parsed.data.deathDate,
             deathPlace: parsed.data.deathPlace,

@@ -3,10 +3,11 @@ import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { PERSON_KINDS } from "@/lib/db/schema";
 import { isCountryCode } from "@/lib/catalogs/countries";
+import { isValidHijriYear } from "@/lib/dates/hijri";
 import {
-  birthYearsCompatible,
   isValidGregorianYear,
   isValidJalaliYear,
+  yearsCompatible,
 } from "@/lib/dates/jalali";
 import { softDeletePerson, updatePerson } from "@/lib/people";
 import { isAdminUser } from "@/lib/admin";
@@ -26,8 +27,12 @@ const patchSchema = z
     nationality: z.string().max(8).optional(),
     birthYearGregorian: z.number().int().nullable().optional(),
     birthYearJalali: z.number().int().nullable().optional(),
+    birthYearHijri: z.number().int().nullable().optional(),
+    birthIsBeforeChrist: z.boolean().optional(),
     birthPlace: z.string().max(300).optional(),
     deathDate: z.string().max(32).optional(),
+    deathYearHijri: z.number().int().nullable().optional(),
+    deathIsBeforeChrist: z.boolean().optional(),
     deathPlace: z.string().max(300).optional(),
     residenceCountry: z.string().max(8).optional(),
     residenceCity: z.string().max(120).optional(),
@@ -55,6 +60,10 @@ const patchSchema = z
       v.nationality !== undefined ||
       v.birthYearGregorian !== undefined ||
       v.birthYearJalali !== undefined ||
+      v.birthYearHijri !== undefined ||
+      v.birthIsBeforeChrist !== undefined ||
+      v.deathYearHijri !== undefined ||
+      v.deathIsBeforeChrist !== undefined ||
       v.birthPlace !== undefined ||
       v.deathDate !== undefined ||
       v.deathPlace !== undefined ||
@@ -82,6 +91,19 @@ const patchSchema = z
         path: ["nationality"],
       });
     }
+    if (v.birthIsBeforeChrist) {
+      if (
+        v.birthYearGregorian != null &&
+        !isValidGregorianYear(v.birthYearGregorian)
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message: "invalid_birth_year",
+          path: ["birthYearGregorian"],
+        });
+      }
+      return;
+    }
     if (
       v.birthYearGregorian != null &&
       !isValidGregorianYear(v.birthYearGregorian)
@@ -102,10 +124,22 @@ const patchSchema = z
         path: ["birthYearJalali"],
       });
     }
+    if (v.birthYearHijri != null && !isValidHijriYear(v.birthYearHijri)) {
+      ctx.addIssue({
+        code: "custom",
+        message: "invalid_birth_year",
+        path: ["birthYearHijri"],
+      });
+    }
     if (
       v.birthYearGregorian !== undefined &&
       v.birthYearJalali !== undefined &&
-      !birthYearsCompatible(v.birthYearGregorian, v.birthYearJalali)
+      v.birthYearHijri !== undefined &&
+      !yearsCompatible(
+        v.birthYearGregorian,
+        v.birthYearJalali,
+        v.birthYearHijri,
+      )
     ) {
       ctx.addIssue({
         code: "custom",
@@ -147,8 +181,8 @@ export async function PATCH(request: Request, context: RouteContext) {
   try {
     const admin = await isAdminUser(session.user.id);
     const coreKeys = [
-      "name","nameFa","nameEn","roles","nationality","birthYearGregorian","birthYearJalali",
-      "birthPlace","deathDate","deathPlace","residenceCountry","residenceCity","residence",
+      "name","nameFa","nameEn","roles","nationality","birthYearGregorian","birthYearJalali","birthYearHijri","birthIsBeforeChrist",
+      "birthPlace","deathDate","deathYearHijri","deathIsBeforeChrist","deathPlace","residenceCountry","residenceCity","residence",
       "awards","titles","works","relatedLinksJson","mythicTier","birthCountry","birthCity",
       "deathCountry","deathCity",
     ] as const;
@@ -187,6 +221,10 @@ export async function PATCH(request: Request, context: RouteContext) {
       nationality: parsed.data.nationality,
       birthYearGregorian: parsed.data.birthYearGregorian,
       birthYearJalali: parsed.data.birthYearJalali,
+      birthYearHijri: parsed.data.birthYearHijri,
+      birthIsBeforeChrist: parsed.data.birthIsBeforeChrist,
+      deathYearHijri: parsed.data.deathYearHijri,
+      deathIsBeforeChrist: parsed.data.deathIsBeforeChrist,
       birthPlace: parsed.data.birthPlace,
       deathDate: parsed.data.deathDate,
       deathPlace: parsed.data.deathPlace,

@@ -5073,6 +5073,10 @@ button.shelf-book.shelf-book--spine {
   gap: var(--space-3);
 }
 
+.person-form__row--years {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 @media (max-width: 640px) {
   .person-form__row {
     grid-template-columns: 1fr;

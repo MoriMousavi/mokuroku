@@ -29,6 +29,8 @@ import {
   parseRelatedLinks,
   serializeRelatedLinks,
 } from "@/lib/catalogs/related-links";
+import { gregorianYearToHijriYear } from "@/lib/dates/hijri";
+import { gregorianYearToJalaliYear } from "@/lib/dates/jalali";
 import { countryLabel, DEFAULT_NATIONALITY } from "@/lib/catalogs/countries";
 import { rolesFromPerson } from "@/lib/catalogs/person-roles";
 import type { Messages } from "@/lib/i18n";
@@ -45,6 +47,10 @@ type PersonRow = {
   Nationality?: string;
   BirthYearGregorian?: number | null;
   BirthYearJalali?: number | null;
+  BirthYearHijri?: number | null;
+  BirthIsBeforeChrist?: boolean;
+  DeathYearHijri?: number | null;
+  DeathIsBeforeChrist?: boolean;
   BirthPlace?: string;
   DeathDate?: string;
   DeathPlace?: string;
@@ -90,22 +96,47 @@ function personKindLabel(kind: string, messages: Messages) {
 
 function formFromPerson(person: PersonRow): PersonFormValues {
   const death = deathYearsFromDeathDate(person.DeathDate);
+  const birthBeforeChrist = person.BirthIsBeforeChrist === true;
+  const deathBeforeChrist = person.DeathIsBeforeChrist === true;
+  const derivedBirthHijri =
+    !birthBeforeChrist && person.BirthYearGregorian != null
+      ? gregorianYearToHijriYear(person.BirthYearGregorian)
+      : null;
   return {
     name: person.NameFa || person.Name,
     nameEn: person.NameEn || "",
     nationality: person.Nationality || DEFAULT_NATIONALITY,
+    birthBeforeChrist,
     birthYearGregorian:
       person.BirthYearGregorian != null
         ? String(person.BirthYearGregorian)
         : "",
-    birthYearJalali:
-      person.BirthYearJalali != null ? String(person.BirthYearJalali) : "",
+    birthYearJalali: birthBeforeChrist
+      ? ""
+      : person.BirthYearJalali != null
+        ? String(person.BirthYearJalali)
+        : "",
+    birthYearHijri: birthBeforeChrist
+      ? ""
+      : person.BirthYearHijri != null
+        ? String(person.BirthYearHijri)
+        : derivedBirthHijri != null
+          ? String(derivedBirthHijri)
+          : "",
     birthPlace: person.BirthPlace || "",
     birthCountry: person.BirthCountry || "",
     birthCity: person.BirthCity || "",
-    deathEnabled: death.deathEnabled,
-    deathYearGregorian: death.deathYearGregorian,
-    deathYearJalali: death.deathYearJalali,
+    deathEnabled: death.deathEnabled || deathBeforeChrist,
+    deathBeforeChrist,
+    deathYearGregorian: deathBeforeChrist
+      ? person.DeathDate || ""
+      : death.deathYearGregorian,
+    deathYearJalali: deathBeforeChrist ? "" : death.deathYearJalali,
+    deathYearHijri: deathBeforeChrist
+      ? ""
+      : person.DeathYearHijri != null
+        ? String(person.DeathYearHijri)
+        : death.deathYearHijri,
     deathPlace: person.DeathPlace || "",
     deathCountry: person.DeathCountry || "",
     deathCity: person.DeathCity || "",
@@ -125,7 +156,16 @@ function formFromPerson(person: PersonRow): PersonFormValues {
 
 function payloadFromForm(values: PersonFormValues) {
   const gy = parseYearInput(values.birthYearGregorian);
-  const jy = parseYearInput(values.birthYearJalali);
+  const jy = values.birthBeforeChrist
+    ? null
+    : parseYearInput(values.birthYearJalali);
+  const hy = values.birthBeforeChrist
+    ? null
+    : parseYearInput(values.birthYearHijri);
+  const deathHijri =
+    !values.deathEnabled || values.deathBeforeChrist
+      ? null
+      : parseYearInput(values.deathYearHijri);
   const birthPlace =
     values.birthPlace.trim() ||
     composePlace({
@@ -147,6 +187,10 @@ function payloadFromForm(values: PersonFormValues) {
     nationality: values.nationality || DEFAULT_NATIONALITY,
     birthYearGregorian: gy,
     birthYearJalali: jy,
+    birthYearHijri: hy,
+    birthIsBeforeChrist: values.birthBeforeChrist,
+    deathYearHijri: deathHijri,
+    deathIsBeforeChrist: values.deathEnabled && values.deathBeforeChrist,
     birthPlace,
     birthCountry: values.birthCountry.trim(),
     birthCity: values.birthCity.trim(),
@@ -389,7 +433,12 @@ function PersonCard({
   const flag = countryFlagEmoji(nationality);
   const titles = parseTitleList(person.Titles);
   const awards = parseAwardList(person.Awards);
-  const age = ageAtDeath(person.BirthYearGregorian, person.DeathDate);
+  const birthBeforeChrist = person.BirthIsBeforeChrist === true;
+  const deathBeforeChrist = person.DeathIsBeforeChrist === true;
+  const age = ageAtDeath(person.BirthYearGregorian, person.DeathDate, {
+    birthBeforeChrist,
+    deathBeforeChrist,
+  });
   const deathLabel = person.DeathDate
     ? [
         person.DeathDate,
@@ -632,33 +681,109 @@ function PersonCard({
                 value={person.BirthPlace}
                 empty={messages.personDetailEmpty}
               />
-              <DetailRow
-                label={messages.personBirthYearGregorian}
-                value={
-                  person.BirthYearGregorian != null
-                    ? String(person.BirthYearGregorian)
-                    : ""
-                }
-                empty={messages.personDetailEmpty}
-                dir="ltr"
-              />
-              <DetailRow
-                label={messages.personBirthYearJalali}
-                value={
-                  person.BirthYearJalali != null
-                    ? String(person.BirthYearJalali)
-                    : ""
-                }
-                empty={messages.personDetailEmpty}
-                dir="ltr"
-              />
+              {birthBeforeChrist ? (
+                <DetailRow
+                  label={messages.personBeforeChristYear}
+                  value={
+                    person.BirthYearGregorian != null
+                      ? String(person.BirthYearGregorian)
+                      : ""
+                  }
+                  empty={messages.personDetailEmpty}
+                  dir="ltr"
+                />
+              ) : (
+                <>
+                  <DetailRow
+                    label={messages.personBirthYearGregorian}
+                    value={
+                      person.BirthYearGregorian != null
+                        ? String(person.BirthYearGregorian)
+                        : ""
+                    }
+                    empty={messages.personDetailEmpty}
+                    dir="ltr"
+                  />
+                  <DetailRow
+                    label={messages.personBirthYearJalali}
+                    value={
+                      person.BirthYearJalali != null
+                        ? String(person.BirthYearJalali)
+                        : ""
+                    }
+                    empty={messages.personDetailEmpty}
+                    dir="ltr"
+                  />
+                  <DetailRow
+                    label={messages.personBirthYearHijri}
+                    value={
+                      person.BirthYearHijri != null
+                        ? String(person.BirthYearHijri)
+                        : person.BirthYearGregorian != null
+                          ? String(
+                              gregorianYearToHijriYear(
+                                person.BirthYearGregorian,
+                              ) ?? "",
+                            )
+                          : ""
+                    }
+                    empty={messages.personDetailEmpty}
+                    dir="ltr"
+                  />
+                </>
+              )}
               {person.DeathDate ? (
                 <>
                   <DetailRow
-                    label={messages.personDeathYearGregorian}
-                    value={deathLabel || person.DeathDate}
+                    label={
+                      deathBeforeChrist
+                        ? messages.personBeforeChristYear
+                        : messages.personDeathYearGregorian
+                    }
+                    value={
+                      deathBeforeChrist
+                        ? person.DeathDate
+                        : deathLabel || person.DeathDate
+                    }
                     empty={messages.personDetailEmpty}
                   />
+                  {deathBeforeChrist ? null : (
+                    <>
+                      <DetailRow
+                        label={messages.personDeathYearJalali}
+                        value={(() => {
+                          const gy = Number(
+                            (/^(\d{1,4})/.exec(person.DeathDate) ?? [])[1],
+                          );
+                          const jy = Number.isInteger(gy)
+                            ? gregorianYearToJalaliYear(gy)
+                            : null;
+                          return jy != null ? String(jy) : "";
+                        })()}
+                        empty={messages.personDetailEmpty}
+                        dir="ltr"
+                      />
+                      <DetailRow
+                        label={messages.personDeathYearHijri}
+                        value={
+                          person.DeathYearHijri != null
+                            ? String(person.DeathYearHijri)
+                            : (() => {
+                                const gy = Number(
+                                  (/^(\d{1,4})/.exec(person.DeathDate) ??
+                                    [])[1],
+                                );
+                                const hy = Number.isInteger(gy)
+                                  ? gregorianYearToHijriYear(gy)
+                                  : null;
+                                return hy != null ? String(hy) : "";
+                              })()
+                        }
+                        empty={messages.personDetailEmpty}
+                        dir="ltr"
+                      />
+                    </>
+                  )}
                   <DetailRow
                     label={messages.personDeathPlace}
                     value={person.DeathPlace}
