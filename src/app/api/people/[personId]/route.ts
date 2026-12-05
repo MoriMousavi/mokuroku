@@ -9,6 +9,9 @@ import {
   isValidJalaliYear,
 } from "@/lib/dates/jalali";
 import { softDeletePerson, updatePerson } from "@/lib/people";
+import { isAdminUser } from "@/lib/admin";
+import { submitCatalogChange } from "@/lib/catalog-approvals";
+import { bumpPlaceUsage } from "@/lib/place-usage";
 
 type RouteContext = { params: Promise<{ personId: string }> };
 
@@ -23,7 +26,21 @@ const patchSchema = z
     nationality: z.string().max(8).optional(),
     birthYearGregorian: z.number().int().nullable().optional(),
     birthYearJalali: z.number().int().nullable().optional(),
+    birthPlace: z.string().max(300).optional(),
+    deathDate: z.string().max(32).optional(),
+    deathPlace: z.string().max(300).optional(),
+    residenceCountry: z.string().max(8).optional(),
+    residenceCity: z.string().max(120).optional(),
     residence: z.string().max(300).optional(),
+    awards: z.array(z.string().max(200)).max(40).optional(),
+    titles: z.array(z.string().max(200)).max(40).optional(),
+    works: z.array(z.string().max(200)).max(40).optional(),
+    relatedLinksJson: z.string().max(8000).optional(),
+    mythicTier: z.string().max(20).optional(),
+    birthCountry: z.string().max(8).optional(),
+    birthCity: z.string().max(120).optional(),
+    deathCountry: z.string().max(8).optional(),
+    deathCity: z.string().max(120).optional(),
     notes: z.string().max(2000).optional(),
     userRating: z.number().min(0).max(10).nullable().optional(),
   })
@@ -38,7 +55,21 @@ const patchSchema = z
       v.nationality !== undefined ||
       v.birthYearGregorian !== undefined ||
       v.birthYearJalali !== undefined ||
+      v.birthPlace !== undefined ||
+      v.deathDate !== undefined ||
+      v.deathPlace !== undefined ||
+      v.residenceCountry !== undefined ||
+      v.residenceCity !== undefined ||
       v.residence !== undefined ||
+      v.awards !== undefined ||
+      v.titles !== undefined ||
+      v.works !== undefined ||
+      v.relatedLinksJson !== undefined ||
+      v.mythicTier !== undefined ||
+      v.birthCountry !== undefined ||
+      v.birthCity !== undefined ||
+      v.deathCountry !== undefined ||
+      v.deathCity !== undefined ||
       v.notes !== undefined ||
       v.userRating !== undefined,
     { message: "empty" },
@@ -114,9 +145,39 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 
   try {
+    const admin = await isAdminUser(session.user.id);
+    const coreKeys = [
+      "name","nameFa","nameEn","roles","nationality","birthYearGregorian","birthYearJalali",
+      "birthPlace","deathDate","deathPlace","residenceCountry","residenceCity","residence",
+      "awards","titles","works","relatedLinksJson","mythicTier","birthCountry","birthCity",
+      "deathCountry","deathCity",
+    ] as const;
+    const hasCore = coreKeys.some((k) => (parsed.data as Record<string, unknown>)[k] !== undefined);
+    if (!admin && hasCore) {
+      const queued = await submitCatalogChange({
+        actorUserID: session.user.id,
+        entityKind: "person",
+        entityID: personId,
+        action: "update",
+        payload: parsed.data as Record<string, unknown>,
+      });
+      if (queued.queued) {
+        // Still allow personal notes/rating immediately
+        if (parsed.data.notes !== undefined || parsed.data.userRating !== undefined) {
+          await updatePerson({
+            ownerUserID: session.user.id,
+            personID: personId,
+            notes: parsed.data.notes,
+            userRating: parsed.data.userRating,
+          });
+        }
+        return NextResponse.json({ ok: true, queued: true, ChangeRequestID: queued.ChangeRequestID });
+      }
+    }
     const person = await updatePerson({
       ownerUserID: session.user.id,
       personID: personId,
+      adminForce: admin,
       name: parsed.data.name,
       nameFa: parsed.data.nameFa,
       nameEn: parsed.data.nameEn,
@@ -126,20 +187,56 @@ export async function PATCH(request: Request, context: RouteContext) {
       nationality: parsed.data.nationality,
       birthYearGregorian: parsed.data.birthYearGregorian,
       birthYearJalali: parsed.data.birthYearJalali,
+      birthPlace: parsed.data.birthPlace,
+      deathDate: parsed.data.deathDate,
+      deathPlace: parsed.data.deathPlace,
+      residenceCountry: parsed.data.residenceCountry,
+      residenceCity: parsed.data.residenceCity,
       residence: parsed.data.residence,
+      awards: parsed.data.awards,
+      titles: parsed.data.titles,
+      works: parsed.data.works,
+      relatedLinksJson: parsed.data.relatedLinksJson,
+      mythicTier: parsed.data.mythicTier,
+      birthCountry: parsed.data.birthCountry,
+      birthCity: parsed.data.birthCity,
+      deathCountry: parsed.data.deathCountry,
+      deathCity: parsed.data.deathCity,
       notes: parsed.data.notes,
       userRating: parsed.data.userRating,
     });
+    for (const code of [
+      parsed.data.nationality,
+      parsed.data.birthCountry,
+      parsed.data.residenceCountry,
+      parsed.data.deathCountry,
+    ]) {
+      if (code) await bumpPlaceUsage("country", code);
+    }
+    for (const city of [
+      parsed.data.birthCity,
+      parsed.data.residenceCity,
+      parsed.data.deathCity,
+    ]) {
+      if (city) await bumpPlaceUsage("city", city);
+    }
     return NextResponse.json({ ok: true, person });
   } catch (err) {
     const message = err instanceof Error ? err.message : "update_failed";
     if (message === "not_found") {
       return NextResponse.json({ error: message }, { status: 404 });
     }
+    if (message === "shared_readonly") {
+      return NextResponse.json({ error: message }, { status: 403 });
+    }
+    if (message === "duplicate_name") {
+      return NextResponse.json({ error: message }, { status: 409 });
+    }
     if (
       message === "name_required" ||
       message === "invalid_birth_year" ||
-      message === "birth_years_mismatch"
+      message === "birth_years_mismatch" ||
+      message === "invalid_death_date"
     ) {
       return NextResponse.json({ error: message }, { status: 400 });
     }
@@ -160,6 +257,13 @@ export async function DELETE(_request: Request, context: RouteContext) {
     await softDeletePerson(session.user.id, personId);
     return NextResponse.json({ ok: true });
   } catch (err) {
+    const message = err instanceof Error ? err.message : "delete_failed";
+    if (message === "shared_readonly") {
+      return NextResponse.json({ error: message }, { status: 403 });
+    }
+    if (message === "in_use_by_others") {
+      return NextResponse.json({ error: message }, { status: 409 });
+    }
     console.error(err);
     return NextResponse.json({ error: "delete_failed" }, { status: 500 });
   }

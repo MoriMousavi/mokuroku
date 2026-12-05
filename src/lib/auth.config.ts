@@ -1,4 +1,6 @@
 import type { NextAuthConfig } from "next-auth";
+import { SERVER_IDLE_LIMIT_MS } from "@/lib/idle";
+import { isDeploymentHost, resolvePublicOrigin } from "@/lib/public-origin";
 
 /**
  * Edge-safe auth config (no DB / Node-only imports).
@@ -7,10 +9,8 @@ import type { NextAuthConfig } from "next-auth";
 export const authConfig = {
   // Allow phone / LAN / tunnel hosts (Auth.js derives URL from request Host).
   trustHost: true,
-  // AUTH_SECRET wins; a hosted database URL is a private, stable fallback so sessions survive restarts.
-  secret:
-    process.env.AUTH_SECRET ||
-    (process.env.DATABASE_URL ? `mokuroku:${process.env.DATABASE_URL}` : undefined),
+  // AUTH_SECRET is always required (set in .env.local / app secrets). No fallback.
+  secret: process.env.AUTH_SECRET,
   pages: {
     signIn: "/login",
   },
@@ -21,6 +21,25 @@ export const authConfig = {
   },
   providers: [],
   callbacks: {
+    redirect({ url, baseUrl }) {
+      const base =
+        baseUrl && !isDeploymentHost(new URL(baseUrl).host)
+          ? baseUrl
+          : resolvePublicOrigin(new Headers());
+      if (url.startsWith("/")) return `${base}${url}`;
+      try {
+        const target = new URL(url);
+        if (isDeploymentHost(target.host) || target.origin === new URL(base).origin) {
+          const next = new URL(base);
+          target.protocol = next.protocol;
+          target.host = next.host;
+          return target.toString();
+        }
+      } catch {
+        /* fall through */
+      }
+      return base;
+    },
     authorized({ auth, request }) {
       const { pathname } = request.nextUrl;
       const isLoggedIn = !!auth?.user;
@@ -28,23 +47,20 @@ export const authConfig = {
       const isLogin = pathname.startsWith("/login");
       const isSetPassword = pathname.startsWith("/set-password");
       const isAuthApi = pathname.startsWith("/api/auth");
+      const origin = resolvePublicOrigin(request.headers);
 
       if (isAuthApi) return true;
 
+      // The login page re-checks the session against the database and redirects
+      // valid users itself; redirecting here would loop on tokens whose user is gone.
+      if (isLogin) return true;
+
       if (isLoggedIn && mustChange && !isSetPassword) {
-        return Response.redirect(new URL("/set-password", request.nextUrl));
+        return Response.redirect(new URL("/set-password", origin));
       }
 
       if (isLoggedIn && !mustChange && isSetPassword) {
-        return Response.redirect(new URL("/", request.nextUrl));
-      }
-
-      if (isLogin) {
-        if (isLoggedIn) {
-          const dest = mustChange ? "/set-password" : "/";
-          return Response.redirect(new URL(dest, request.nextUrl));
-        }
-        return true;
+        return Response.redirect(new URL("/", origin));
       }
 
       if (isSetPassword) {
@@ -54,18 +70,34 @@ export const authConfig = {
       return isLoggedIn;
     },
     jwt({ token, user, trigger, session }) {
+      const now = Date.now();
       if (user) {
         token.sub = user.id;
         token.name = user.name;
         token.email = user.email;
         token.mustChangePassword = !!user.mustChangePassword;
         token.remember = user.remember !== false;
+        token.role = user.role || "user";
+        token.lastActive = now;
+        return token;
+      }
+      // Idle backstop: the client pings via update() on real interaction.
+      // Background session reads never refresh lastActive.
+      if (typeof token.lastActive === "number") {
+        if (now - token.lastActive > SERVER_IDLE_LIMIT_MS) return null;
+      } else {
+        token.lastActive = now;
       }
       if (trigger === "update" && session && typeof session === "object") {
-        const patch = session as { mustChangePassword?: boolean };
+        const patch = session as {
+          mustChangePassword?: boolean;
+          activity?: boolean;
+        };
         if (typeof patch.mustChangePassword === "boolean") {
           token.mustChangePassword = patch.mustChangePassword;
+          token.lastActive = now;
         }
+        if (patch.activity === true) token.lastActive = now;
       }
       return token;
     },
@@ -75,6 +107,7 @@ export const authConfig = {
         session.user.name = token.name ?? "";
         session.user.email = token.email ?? "";
         session.user.mustChangePassword = !!token.mustChangePassword;
+        session.user.role = token.role || "user";
       }
       return session;
     },

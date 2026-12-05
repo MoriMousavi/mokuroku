@@ -1,9 +1,6 @@
 import { auth } from "@/lib/auth";
 import { t } from "@/lib/i18n";
-import {
-  countBooksByShelfIDs,
-  ensureLibraryCatalog,
-} from "@/lib/books";
+import { ensureLibraryCatalog } from "@/lib/books";
 import { listShelfBooksForLibrary } from "@/lib/placements";
 import { getOwnedLibrary, listOwnerLibraries } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
@@ -63,12 +60,20 @@ export default async function LibraryPage({ params }: PageProps) {
     defaultScheme.ShelfSchemeID,
   );
 
-  await syncAutoSchemes(library.LibraryID, session.user.id);
-  const allSchemes = await listLibrarySchemes(library.LibraryID);
+  // Don't block first paint on auto author/publisher shelf sync (mobile hosted).
+  void syncAutoSchemes(library.LibraryID, session.user.id);
+  const allSchemes = schemes.length > 0 ? schemes : [defaultScheme];
 
   const shelfRows = await listSchemeShelves(defaultScheme.ShelfSchemeID);
-  const counts = await countBooksByShelfIDs(shelfRows.map((s) => s.ShelfID));
-  const books = await listShelfBooksForLibrary(library.LibraryID);
+  const shelfIDs = shelfRows.map((s) => s.ShelfID);
+  const books = await listShelfBooksForLibrary(library.LibraryID, shelfIDs);
+  const counts: Record<string, number> = {};
+  for (const id of shelfIDs) counts[id] = 0;
+  for (const book of books) {
+    if (book.ShelfID && counts[book.ShelfID] !== undefined) {
+      counts[book.ShelfID]! += 1;
+    }
+  }
 
   return (
     <AppShell

@@ -1,11 +1,17 @@
 "use client";
 
-import { useCallback, useState, type DragEvent } from "react";
+import { useCallback, useEffect, useState, type DragEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { GripVertical, LayoutGrid, List, ListOrdered } from "lucide-react";
 import type { Messages } from "@/lib/i18n";
 import { BookCountBadge } from "@/components/library/book-count-badge";
+import { BookstoreSelect } from "@/components/library/bookstore-select";
+import { tomanToRial } from "@/components/library/book-form-fields";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { JalaliDatePicker } from "@/components/ui/jalali-date-picker";
+import { Label } from "@/components/ui/label";
 import { getCoverColor, hashCoverTone } from "@/lib/catalogs/cover-colors";
 import { cn } from "@/lib/utils";
 
@@ -18,6 +24,8 @@ export type QueueItem = {
   CoverPath?: string | null;
   CoverColor?: string | null;
 };
+
+type ShelfOption = { ShelfID: string; Name: string };
 
 function QueueThumb({ item }: { item: QueueItem }) {
   const coverUrl = item.CoverPath
@@ -59,6 +67,14 @@ function statusLabel(status: string, messages: Messages) {
   return messages.readingStatusUnread;
 }
 
+function todayIso() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 export function QueueBoard({
   libraryID,
   kind,
@@ -75,6 +91,14 @@ export function QueueBoard({
   const [view, setView] = useState<"list" | "grid">("list");
   const [busy, setBusy] = useState(false);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [buying, setBuying] = useState<QueueItem | null>(null);
+  const [shelves, setShelves] = useState<ShelfOption[]>([]);
+  const [shelvesLoading, setShelvesLoading] = useState(false);
+  const [boughtShelfID, setBoughtShelfID] = useState("");
+  const [boughtPrice, setBoughtPrice] = useState("");
+  const [boughtBookstore, setBoughtBookstore] = useState("");
+  const [boughtDate, setBoughtDate] = useState(todayIso);
+  const [boughtError, setBoughtError] = useState<string | null>(null);
 
   const title =
     kind === "purchase"
@@ -93,6 +117,50 @@ export function QueueBoard({
     if (res.ok && data.items) setItems(data.items);
   }, [libraryID, kind]);
 
+  useEffect(() => {
+    if (!buying) return;
+    let cancelled = false;
+    async function loadShelves() {
+      setShelvesLoading(true);
+      setBoughtError(null);
+      try {
+        const schemesRes = await fetch(
+          `/api/libraries/${libraryID}/schemes`,
+        );
+        const schemesData = (await schemesRes.json()) as {
+          schemes?: Array<{
+            ShelfSchemeID: string;
+            IsDefault?: boolean;
+          }>;
+        };
+        if (!schemesRes.ok || cancelled) return;
+        const schemes = schemesData.schemes ?? [];
+        const preferred =
+          schemes.find((s) => s.IsDefault) ?? schemes[0] ?? null;
+        if (!preferred) {
+          setShelves([]);
+          return;
+        }
+        const shelvesRes = await fetch(
+          `/api/schemes/${preferred.ShelfSchemeID}/shelves`,
+        );
+        const shelvesData = (await shelvesRes.json()) as {
+          shelves?: ShelfOption[];
+        };
+        if (!shelvesRes.ok || cancelled) return;
+        const list = shelvesData.shelves ?? [];
+        setShelves(list);
+        setBoughtShelfID(list[0]?.ShelfID ?? "");
+      } finally {
+        if (!cancelled) setShelvesLoading(false);
+      }
+    }
+    void loadShelves();
+    return () => {
+      cancelled = true;
+    };
+  }, [buying, libraryID]);
+
   async function patch(bookID: string, body: Record<string, unknown>) {
     setBusy(true);
     try {
@@ -101,9 +169,38 @@ export function QueueBoard({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (!res.ok) return;
+      if (!res.ok) return false;
       await refresh();
       router.refresh();
+      return true;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmBought() {
+    if (!buying) return;
+    if (!boughtShelfID) {
+      setBoughtError(messages.purchaseBoughtShelfRequired);
+      return;
+    }
+    setBusy(true);
+    setBoughtError(null);
+    try {
+      const ok = await patch(buying.BookID, {
+        purchaseQueue: "bought",
+        shelfID: boughtShelfID,
+        purchasePriceAmount: tomanToRial(boughtPrice),
+        bookstore: boughtBookstore.trim(),
+        acquiredDate: boughtDate,
+        isGift: false,
+      });
+      if (ok) {
+        setBuying(null);
+        setBoughtPrice("");
+        setBoughtBookstore("");
+        setBoughtDate(todayIso());
+      }
     } finally {
       setBusy(false);
     }
@@ -170,9 +267,13 @@ export function QueueBoard({
             type="button"
             className="shelf-board__action"
             disabled={busy}
-            onClick={() =>
-              void patch(item.BookID, { purchaseQueue: "bought" })
-            }
+            onClick={() => {
+              setBuying(item);
+              setBoughtPrice("");
+              setBoughtBookstore("");
+              setBoughtDate(todayIso());
+              setBoughtError(null);
+            }}
           >
             {messages.purchaseMarkBought}
           </button>
@@ -346,6 +447,101 @@ export function QueueBoard({
         </ol>
       )}
       <p className="queue-board__hint">{messages.queueDragHint}</p>
+
+      {buying ? (
+        <div
+          className="purchase-bought"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="purchase-bought-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !busy) setBuying(null);
+          }}
+        >
+          <div className="purchase-bought__panel" dir="rtl">
+            <h3 id="purchase-bought-title" className="purchase-bought__title">
+              {messages.purchaseBoughtTitle}
+            </h3>
+            <p className="purchase-bought__hint">
+              {buying.Title} — {messages.purchaseBoughtHint}
+            </p>
+            <div className="person-form__field">
+              <Label htmlFor="bought-price">{messages.bookPurchasePrice}</Label>
+              <Input
+                id="bought-price"
+                value={boughtPrice}
+                inputMode="numeric"
+                dir="ltr"
+                disabled={busy}
+                onChange={(e) => setBoughtPrice(e.target.value)}
+              />
+            </div>
+            <div className="person-form__field">
+              <Label>{messages.bookBookstore}</Label>
+              <BookstoreSelect
+                value={boughtBookstore}
+                disabled={busy}
+                messages={messages}
+                onChange={setBoughtBookstore}
+              />
+            </div>
+            <div className="person-form__field">
+              <Label>{messages.bookAcquiredDate}</Label>
+              <JalaliDatePicker
+                value={boughtDate}
+                onChange={setBoughtDate}
+                disabled={busy}
+              />
+            </div>
+            <div className="person-form__field">
+              <Label htmlFor="bought-shelf">
+                {messages.purchaseBoughtShelf}
+              </Label>
+              <select
+                id="bought-shelf"
+                className="scheme-select"
+                value={boughtShelfID}
+                disabled={busy || shelvesLoading}
+                onChange={(e) => setBoughtShelfID(e.target.value)}
+              >
+                {shelvesLoading ? (
+                  <option value="">…</option>
+                ) : shelves.length === 0 ? (
+                  <option value="">
+                    {messages.bookSchemeEmpty}
+                  </option>
+                ) : (
+                  shelves.map((shelf) => (
+                    <option key={shelf.ShelfID} value={shelf.ShelfID}>
+                      {shelf.Name}
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
+            {boughtError ? (
+              <p className="settings-card__error">{boughtError}</p>
+            ) : null}
+            <div className="purchase-bought__actions">
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => setBuying(null)}
+              >
+                {messages.purchaseBoughtCancel}
+              </Button>
+              <Button
+                type="button"
+                disabled={busy || shelvesLoading}
+                onClick={() => void confirmBought()}
+              >
+                {messages.purchaseBoughtConfirm}
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

@@ -212,6 +212,8 @@ export const books = pgTable("Books", {
   StorageLocation: text("StorageLocation").notNull().default(""),
   PhysicalCondition: text("PhysicalCondition").notNull().default(""),
   PersonalNote: text("PersonalNote").notNull().default(""),
+  /** JSON array of { Label, Url } related links. */
+  RelatedLinks: text("RelatedLinks").notNull().default("[]"),
   /** Active reading window — ISO dates, independent of CreatedDateTime. */
   ReadingStartedAt: text("ReadingStartedAt").notNull().default(""),
   ReadingFinishedAt: text("ReadingFinishedAt").notNull().default(""),
@@ -399,6 +401,15 @@ export const PERSON_KINDS = [
   "author",
   "poet",
   "translator",
+  "playwright",
+  "screenwriter",
+  "philosopher",
+  "literary_critic",
+  "historian",
+  "sociologist",
+  "psychologist",
+  "composer",
+  "traveler",
   "corrector",
   "compiler",
   "editor",
@@ -414,6 +425,8 @@ export const people = pgTable("People", {
     .references(() => users.UserID),
   /** Full display name (primary). */
   Name: text("Name").notNull(),
+  /** Normalized match keys of every name field, encoded as `|k1|k2|`. */
+  NameKeys: text("NameKeys").notNull().default(""),
   /** Persian writing (mirrors Name when set). */
   NameFa: text("NameFa").notNull().default(""),
   /** Latin / English name. */
@@ -428,7 +441,34 @@ export const people = pgTable("People", {
   Nationality: text("Nationality").notNull().default("IR"),
   BirthYearGregorian: integer("BirthYearGregorian"),
   BirthYearJalali: integer("BirthYearJalali"),
+  /** Place of birth (free text). */
+  BirthPlace: text("BirthPlace").notNull().default(""),
+  /**
+   * Death date: Gregorian year (`980`) or ISO date (`0980-01-01` / `2020-05-01`).
+   * Empty when unknown / still living.
+   */
+  DeathDate: text("DeathDate").notNull().default(""),
+  DeathPlace: text("DeathPlace").notNull().default(""),
+  /** ISO country for residence (optional). */
+  ResidenceCountry: text("ResidenceCountry").notNull().default(""),
+  /** City / locality for residence (optional). */
+  ResidenceCity: text("ResidenceCity").notNull().default(""),
+  /** Composed residence label (country + city, or BirthPlace fallback). */
   Residence: text("Residence").notNull().default(""),
+  /** JSON string array of awards won. */
+  Awards: text("Awards").notNull().default("[]"),
+  /** JSON string array of titles / epithets. */
+  Titles: text("Titles").notNull().default("[]"),
+  /** JSON string array of work titles (catalog works, not library copies). */
+  Works: text("Works").notNull().default("[]"),
+  /** JSON array of { Label, Url } related links (podcasts, etc.). */
+  RelatedLinks: text("RelatedLinks").notNull().default("[]"),
+  /** Shared mythic tier for legends: gold | silver | bronze | "". */
+  MythicTier: text("MythicTier").notNull().default(""),
+  BirthCountry: text("BirthCountry").notNull().default(""),
+  BirthCity: text("BirthCity").notNull().default(""),
+  DeathCountry: text("DeathCountry").notNull().default(""),
+  DeathCity: text("DeathCity").notNull().default(""),
   Notes: text("Notes").notNull().default(""),
   PhotoPath: text("PhotoPath"),
   /** User rating 0–10 in 0.5 steps; null = unrated. */
@@ -442,11 +482,14 @@ export const people = pgTable("People", {
 
 export const publishers = pgTable("Publishers", {
   PublisherID: text("PublisherID").primaryKey(),
+  /** Creator; shared records are editable only by their creator. */
   OwnerUserID: text("OwnerUserID")
     .notNull()
     .references(() => users.UserID),
   Name: text("Name").notNull(),
+  NameKeys: text("NameKeys").notNull().default(""),
   Notes: text("Notes").notNull().default(""),
+  RelatedLinks: text("RelatedLinks").notNull().default("[]"),
   PhotoPath: text("PhotoPath"),
   /** User rating 0–10 in 0.5 steps; null = unrated. */
   UserRating: doublePrecision("UserRating"),
@@ -457,13 +500,15 @@ export const publishers = pgTable("Publishers", {
   ModifiedDateTime: text("ModifiedDateTime").notNull(),
 });
 
-/** Personal directory of bookstores / purchase sources. */
+/** Shared directory of bookstores / purchase sources. */
 export const bookstores = pgTable("Bookstores", {
   BookstoreID: text("BookstoreID").primaryKey(),
+  /** Creator; shared records are editable only by their creator. */
   OwnerUserID: text("OwnerUserID")
     .notNull()
     .references(() => users.UserID),
   Name: text("Name").notNull(),
+  NameKeys: text("NameKeys").notNull().default(""),
   Notes: text("Notes").notNull().default(""),
   PhotoPath: text("PhotoPath"),
   Address: text("Address").notNull().default(""),
@@ -625,13 +670,79 @@ export const storedImages = pgTable("StoredImages", {
   FileName: text("FileName").primaryKey(),
   MimeType: text("MimeType").notNull(),
   Data: bytea("Data").notNull(),
+  /** Uploader; used for per-user cover authorization. Empty for legacy rows. */
+  OwnerUserID: text("OwnerUserID").notNull().default(""),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
   ModifiedBy: text("ModifiedBy").notNull(),
   ModifiedDateTime: text("ModifiedDateTime").notNull(),
 });
 
+/**
+ * Per-user rating and notes about a shared directory entity
+ * (person / publisher / bookstore). Shared rows carry identity only.
+ */
+export const entityUserData = pgTable("EntityUserData", {
+  EntryKey: text("EntryKey").primaryKey(),
+  UserID: text("UserID").notNull(),
+  EntityKind: text("EntityKind").notNull(),
+  EntityID: text("EntityID").notNull(),
+  UserRating: doublePrecision("UserRating"),
+  Notes: text("Notes").notNull().default(""),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
+/** Shared fixed-window rate limit counters (work across server instances). */
+export const rateLimits = pgTable("RateLimits", {
+  LimitKey: text("LimitKey").primaryKey(),
+  Count: integer("Count").notNull().default(0),
+  ResetAt: doublePrecision("ResetAt").notNull(),
+});
+
 export const appMeta = pgTable("AppMeta", {
   Key: text("Key").primaryKey(),
   Value: text("Value").notNull(),
+});
+
+export const MYTHIC_TIERS = ["gold", "silver", "bronze"] as const;
+export type MythicTier = (typeof MYTHIC_TIERS)[number];
+
+export const CATALOG_ENTITY_KINDS = ["person", "publisher", "book"] as const;
+export type CatalogEntityKind = (typeof CATALOG_ENTITY_KINDS)[number];
+
+export const CATALOG_CHANGE_STATUSES = [
+  "pending",
+  "approved",
+  "rejected",
+] as const;
+export type CatalogChangeStatus = (typeof CATALOG_CHANGE_STATUSES)[number];
+
+/** Pending create/edit proposals for shared catalog entities. */
+export const catalogChangeRequests = pgTable("CatalogChangeRequests", {
+  ChangeRequestID: text("ChangeRequestID").primaryKey(),
+  EntityKind: text("EntityKind").notNull(),
+  /** Null for create proposals. */
+  EntityID: text("EntityID"),
+  Action: text("Action").notNull().default("update"),
+  /** JSON payload of proposed fields. */
+  PayloadJson: text("PayloadJson").notNull().default("{}"),
+  Status: text("Status").notNull().default("pending"),
+  SubmittedByUserID: text("SubmittedByUserID")
+    .notNull()
+    .references(() => users.UserID),
+  ReviewedByUserID: text("ReviewedByUserID"),
+  ReviewNote: text("ReviewNote").notNull().default(""),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
+/** How often a country/city code was chosen (for picker sorting). */
+export const placeUsageStats = pgTable("PlaceUsageStats", {
+  PlaceUsageID: text("PlaceUsageID").primaryKey(),
+  PlaceKind: text("PlaceKind").notNull(),
+  PlaceKey: text("PlaceKey").notNull(),
+  UseCount: integer("UseCount").notNull().default(0),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
 });

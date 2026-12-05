@@ -11,12 +11,11 @@ export async function GET() {
   }
 
   try {
+    // Directory listing: no emails or roles — those are account-private.
     const rows = await db
       .select({
         DisplayName: users.DisplayName,
-        Email: users.Email,
         ReputationScore: users.ReputationScore,
-        Role: users.Role,
         UserID: users.UserID,
       })
       .from(users)
@@ -28,9 +27,7 @@ export async function GET() {
       users: rows.map((row) => ({
         UserID: row.UserID,
         DisplayName: row.DisplayName,
-        Email: row.Email,
         ReputationScore: row.ReputationScore,
-        Role: row.Role,
       })),
     });
   } catch (err) {

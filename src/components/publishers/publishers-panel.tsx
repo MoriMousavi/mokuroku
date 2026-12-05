@@ -19,6 +19,7 @@ type PublisherRow = {
   PhotoPath?: string | null;
   UserRating?: number | null;
   BookCount?: number;
+  CanEdit?: boolean;
 };
 
 type PublisherBook = { BookID: string; Title: string; Author: string };
@@ -44,6 +45,8 @@ function PublisherCard({
   );
   const [photoPath, setPhotoPath] = useState(publisher.PhotoPath ?? null);
   const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const canEdit = publisher.CanEdit !== false;
 
   useEffect(() => {
     setName(publisher.Name);
@@ -75,13 +78,37 @@ function PublisherCard({
       const res = await fetch(`/api/publishers/${publisher.PublisherID}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: name.trim(),
-          notes: notes.trim(),
-          userRating: normalizeRating(rating),
-        }),
+        body: JSON.stringify(
+          canEdit
+            ? {
+                name: name.trim(),
+                notes: notes.trim(),
+                userRating: normalizeRating(rating),
+              }
+            : { notes: notes.trim(), userRating: normalizeRating(rating) },
+        ),
       });
-      if (!res.ok) return;
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        queued?: boolean;
+      };
+      if (data.queued) {
+        setError(messages.personQueuedNotice);
+        setEditing(false);
+        onUpdated();
+        return;
+      }
+      if (!res.ok) {
+        setError(
+          data.error === "duplicate_name"
+            ? messages.sharedDuplicateName
+            : data.error === "shared_readonly"
+              ? messages.sharedForbidden
+              : messages.publisherCreateError,
+        );
+        return;
+      }
+      setError(null);
       setEditing(false);
       onUpdated();
     } finally {
@@ -97,6 +124,35 @@ function PublisherCard({
       body: JSON.stringify({ userRating: normalizeRating(userRating) }),
     });
     if (res.ok) onUpdated();
+  }
+
+  async function remove() {
+    if (!window.confirm(messages.publisherDeleteConfirm)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/publishers/${publisher.PublisherID}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        setError(
+          data.error === "in_use_by_others"
+            ? messages.sharedInUseByOthers
+            : data.error === "shared_readonly"
+              ? messages.sharedForbidden
+              : messages.publisherDeleteError,
+        );
+        return;
+      }
+      onUpdated();
+    } catch {
+      setError(messages.publisherDeleteError);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function uploadPhoto(file: File) {
@@ -138,18 +194,20 @@ function PublisherCard({
               publisher.Name.slice(0, 1)
             )}
           </span>
-          <span className="directory-card__avatar-action">
-            <Camera size={14} strokeWidth={2} aria-hidden />
-            <span>
-              {uploading
-                ? messages.publisherPhotoUploading
-                : messages.publisherPhotoChange}
+          {canEdit ? (
+            <span className="directory-card__avatar-action">
+              <Camera size={14} strokeWidth={2} aria-hidden />
+              <span>
+                {uploading
+                  ? messages.publisherPhotoUploading
+                  : messages.publisherPhotoChange}
+              </span>
             </span>
-          </span>
+          ) : null}
           <input
             type="file"
             accept="image/*"
-            disabled={uploading}
+            disabled={uploading || !canEdit}
             onChange={(e) => {
               const file = e.target.files?.[0];
               if (file) void uploadPhoto(file);
@@ -164,6 +222,7 @@ function PublisherCard({
               <Input
                 value={name}
                 maxLength={300}
+                disabled={!canEdit}
                 onChange={(e) => setName(e.target.value)}
                 aria-label={messages.publisherName}
               />
@@ -173,6 +232,12 @@ function PublisherCard({
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder={messages.publisherNotes}
               />
+              {!canEdit ? (
+                <p className="directory-card__status">
+                  {messages.sharedReadOnlyNote}
+                </p>
+              ) : null}
+              {error ? <p className="settings-card__error">{error}</p> : null}
               <div className="directory-card__edit-actions">
                 <Button
                   type="button"
@@ -225,6 +290,16 @@ function PublisherCard({
                 >
                   {messages.publisherEdit}
                 </button>
+                {canEdit ? (
+                  <button
+                    type="button"
+                    className="directory-card__text-btn is-danger"
+                    disabled={busy}
+                    onClick={() => void remove()}
+                  >
+                    {messages.publisherDelete}
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   className="directory-card__text-btn"
@@ -235,6 +310,11 @@ function PublisherCard({
                   {open ? messages.listHideItems : messages.listViewItems}
                 </button>
               </div>
+              {error && !editing ? (
+                <p className="directory-card__status" role="alert">
+                  {error}
+                </p>
+              ) : null}
             </>
           )}
         </div>
@@ -279,6 +359,7 @@ export function PublishersPanel({ messages }: { messages: Messages }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const params = new URLSearchParams();
@@ -292,7 +373,7 @@ export function PublishersPanel({ messages }: { messages: Messages }) {
     void load();
   }, [load]);
 
-  async function create() {
+  async function create(andAdd = false) {
     if (!name.trim()) return;
     setBusy(true);
     setError(null);
@@ -305,13 +386,24 @@ export function PublishersPanel({ messages }: { messages: Messages }) {
           notes: notes.trim() || undefined,
         }),
       });
+      const data = (await res.json().catch(() => ({}))) as {
+        existing?: boolean;
+        queued?: boolean;
+      };
       if (!res.ok) {
         setError(messages.publisherCreateError);
         return;
       }
       setName("");
       setNotes("");
-      setShowCreate(false);
+      if (!andAdd) setShowCreate(false);
+      setNotice(
+        data.queued
+          ? messages.personQueuedNotice
+          : data.existing
+            ? messages.sharedReusedNotice
+            : null,
+      );
       await load();
     } finally {
       setBusy(false);
@@ -369,8 +461,20 @@ export function PublishersPanel({ messages }: { messages: Messages }) {
           </div>
           {error ? <p className="settings-card__error">{error}</p> : null}
           <div className="directory-create__actions">
-            <Button type="button" disabled={busy} onClick={() => void create()}>
+            <Button
+              type="button"
+              disabled={busy}
+              onClick={() => void create(false)}
+            >
               {busy ? messages.publisherCreating : messages.publisherCreate}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => void create(true)}
+            >
+              {messages.saveAndAdd}
             </Button>
             <Button
               type="button"
@@ -383,6 +487,8 @@ export function PublishersPanel({ messages }: { messages: Messages }) {
           </div>
         </div>
       ) : null}
+
+      {notice ? <p className="directory-panel__hint">{notice}</p> : null}
 
       {publishers.length === 0 ? (
         <p className="directory-empty">{messages.publisherEmpty}</p>

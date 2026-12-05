@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { auth } from "@/lib/auth";
-import { countActiveBooksInLibrary, listReadingQueue } from "@/lib/books";
+import {
+  countActiveBooksInLibrary,
+  countReadingQueue,
+} from "@/lib/books";
 import { db } from "@/lib/db";
 import { lendingRequests } from "@/lib/db/schema";
 import { getOwnedLibrary } from "@/lib/libraries";
@@ -27,8 +30,8 @@ export async function GET(request: Request) {
   const openStatuses = ["requested", "approved"] as const;
 
   try {
-    const [queue, booksCount, lentRow, borrowedRow] = await Promise.all([
-      listReadingQueue(libraryId),
+    const [queueCount, booksCount, lentRow, borrowedRow] = await Promise.all([
+      countReadingQueue(libraryId),
       countActiveBooksInLibrary(libraryId),
       db
         .select({ count: sql<number>`count(*)` })
@@ -56,7 +59,7 @@ export async function GET(request: Request) {
       ok: true,
       counts: {
         books: booksCount,
-        readingQueue: queue.length,
+        readingQueue: queueCount,
         lent: Number(lentRow?.count ?? 0),
         borrowed: Number(borrowedRow?.count ?? 0),
       },

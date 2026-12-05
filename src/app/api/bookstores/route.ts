@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import {
-  ensureBookstoreByName,
+  ensureBookstoreByNameDetailed,
+  findBookstoreByName,
   listBooksByBookstore,
   listBookstoresForUser,
 } from "@/lib/bookstores";
@@ -55,13 +56,14 @@ export async function POST(request: Request) {
   }
 
   try {
-    const bookstore = await ensureBookstoreByName({
-      ownerUserID: session.user.id,
+    const { bookstore: row, created } = await ensureBookstoreByNameDetailed({
+      actorUserID: session.user.id,
       name: parsed.data.name,
       address: parsed.data.address,
       isOnline: parsed.data.isOnline,
     });
-    return NextResponse.json({ ok: true, bookstore });
+    const bookstore = await findBookstoreByName(session.user.id, row.Name);
+    return NextResponse.json({ ok: true, bookstore, existing: !created });
   } catch (err) {
     const message = err instanceof Error ? err.message : "create_failed";
     if (message === "name_required") {

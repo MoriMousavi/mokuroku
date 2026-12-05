@@ -43,6 +43,10 @@ import {
   parseMoneyAmount,
 } from "@/lib/money";
 import { normalizeRating } from "@/lib/rating";
+import {
+  type RelatedLink,
+  serializeRelatedLinks,
+} from "@/lib/catalogs/related-links";
 import { workKindLabel } from "@/lib/work-kind-labels";
 import { cn } from "@/lib/utils";
 import { BookRating } from "@/components/ui/book-rating";
@@ -147,6 +151,7 @@ type FormState = {
   storageLocation: string;
   physicalCondition: string;
   personalNote: string;
+  relatedLinks: RelatedLink[];
   plotSummary: string;
   readerTakeaways: string;
   readingStatus: ReadingStatusValue;
@@ -186,6 +191,7 @@ type OpenSections = {
   physical: boolean;
   acquisition: boolean;
   reading: boolean;
+  placement: boolean;
 };
 
 function libraryReturnHref(library: LibraryOption | undefined) {
@@ -305,6 +311,7 @@ export function AddBookForm({
     storageLocation: libraries.find((l) => l.IsDefault)?.Name ?? libraries[0]?.Name ?? "",
     physicalCondition: DEFAULT_PHYSICAL_CONDITION,
     personalNote: "",
+    relatedLinks: [],
     plotSummary: "",
     readerTakeaways: "",
     readingStatus: "unread",
@@ -328,6 +335,7 @@ export function AddBookForm({
     physical: false,
     acquisition: false,
     reading: true,
+    placement: false,
   });
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [similar, setSimilar] = useState<SimilarItem[]>([]);
@@ -753,7 +761,7 @@ export function AddBookForm({
     });
   }
 
-  async function save() {
+  async function save(andAdd = false) {
     setError(null);
     if (!form.title.trim() || !form.author.trim()) {
       setOpen((prev) => ({ ...prev, main: true }));
@@ -842,6 +850,7 @@ export function AddBookForm({
           storageLocation: form.storageLocation,
           physicalCondition: form.physicalCondition,
           personalNote: form.personalNote,
+          relatedLinks: serializeRelatedLinks(form.relatedLinks),
           plotSummary: form.plotSummary,
           readerTakeaways: form.readerTakeaways,
           readingStatus: form.readingStatus,
@@ -858,10 +867,11 @@ export function AddBookForm({
           enrichmentSource: form.enrichmentSource,
           shelfID: (() => {
             const home = placements[libraryID];
-            const picked = home?.schemes.find(
-              (s) => s.enabled && (s.shelfID || s.shelves[0]?.ShelfID),
-            );
-            return picked?.shelfID || picked?.shelves[0]?.ShelfID || null;
+            // Explicit empty shelfID = unshelved (queue / list only).
+            const picked = home?.schemes.find((s) => s.enabled);
+            if (!picked) return null;
+            if (picked.shelfID === "") return null;
+            return picked.shelfID || picked.shelves[0]?.ShelfID || null;
           })(),
           placements: libraries.flatMap((lib) => {
             const row = placements[lib.LibraryID];
@@ -872,16 +882,29 @@ export function AddBookForm({
               schemeID: string | null;
             }> =
               enabled.length === 0
-                ? [
-                    {
-                      libraryID: lib.LibraryID,
-                      shelfID: null,
-                      schemeID: null,
-                    },
-                  ]
+                ? form.addToPurchaseQueue || form.addToQueue
+                  ? [
+                      {
+                        libraryID: lib.LibraryID,
+                        shelfID: null,
+                        schemeID: null,
+                      },
+                    ]
+                  : lib.LibraryID === libraryID
+                    ? [
+                        {
+                          libraryID: lib.LibraryID,
+                          shelfID: null,
+                          schemeID: null,
+                        },
+                      ]
+                    : []
                 : enabled.map((s) => ({
                     libraryID: lib.LibraryID,
-                    shelfID: s.shelfID || s.shelves[0]?.ShelfID || null,
+                    shelfID:
+                      s.shelfID === ""
+                        ? null
+                        : s.shelfID || s.shelves[0]?.ShelfID || null,
                     schemeID: s.schemeID,
                   }));
             return rows;
@@ -906,12 +929,30 @@ export function AddBookForm({
       const created = (await res.json().catch(() => ({}))) as {
         book?: { BookID?: string; Title?: string };
       };
-      setSaved({
-        bookID: created.book?.BookID ?? "",
-        title: created.book?.Title ?? form.title.trim(),
-        queued: form.addToQueue,
-        purchaseQueued: form.addToPurchaseQueue,
-      });
+      if (andAdd) {
+        setForm((prev) => ({
+          ...prev,
+          title: "",
+          titleEn: "",
+          titleOriginal: "",
+          author: "",
+          isbn: "",
+          description: "",
+          plotSummary: "",
+          relatedLinks: [],
+          coverPath: "",
+          addToQueue: false,
+          addToPurchaseQueue: false,
+        }));
+        setSaved(null);
+      } else {
+        setSaved({
+          bookID: created.book?.BookID ?? "",
+          title: created.book?.Title ?? form.title.trim(),
+          queued: form.addToQueue,
+          purchaseQueued: form.addToPurchaseQueue,
+        });
+      }
       router.refresh();
     } catch {
       setError(messages.bookSaveError);
@@ -920,13 +961,74 @@ export function AddBookForm({
     }
   }
 
-  const essentialsDone =
-    (form.title.trim() ? 1 : 0) + (form.author.trim() ? 1 : 0);
-  const enrichDone =
-    (form.description.trim() ? 1 : 0) +
-    (form.coverPath ? 1 : 0) +
-    (form.publisher.trim() || form.isbn.trim() ? 1 : 0);
-  const progressPct = Math.round(((essentialsDone + enrichDone) / 5) * 100);
+  const digitalFormat = isDigitalFormat(form.bookFormat);
+  const progressFields: Array<{ active: boolean; filled: boolean }> = [
+    { active: true, filled: Boolean(form.title.trim()) },
+    { active: true, filled: Boolean(form.author.trim()) },
+    { active: true, filled: Boolean(form.titleEn.trim()) },
+    { active: true, filled: Boolean(form.titleOriginal.trim()) },
+    { active: true, filled: Boolean(form.description.trim()) },
+    { active: true, filled: Boolean(form.coverPath || form.coverColor) },
+    { active: true, filled: Boolean(form.originalLanguage) },
+    { active: form.isTranslation, filled: Boolean(form.sourceLanguage.trim()) },
+    { active: form.isTranslation, filled: Boolean(form.contentLanguage.trim()) },
+    { active: form.isTranslation, filled: Boolean(form.translator.trim()) },
+    { active: true, filled: Boolean(form.primaryCategory) },
+    { active: true, filled: form.genres.length > 0 },
+    { active: true, filled: form.topics.length > 0 },
+    { active: true, filled: form.keywords.length > 0 },
+    { active: true, filled: Boolean(form.publisher.trim()) },
+    { active: true, filled: Boolean(form.publishYear.trim()) },
+    { active: true, filled: Boolean(form.isbn.trim()) },
+    { active: true, filled: Boolean(form.printRun.trim()) },
+    { active: true, filled: Boolean(form.editionNumber.trim() || form.editionNote.trim()) },
+    { active: form.isMultiVolume, filled: Boolean(form.volumeNumber.trim()) },
+    { active: form.isMultiVolume, filled: Boolean(form.totalVolumes.trim()) },
+    { active: true, filled: form.bookFormat !== "print" },
+    { active: !digitalFormat, filled: form.bindingType !== "paperback" },
+    { active: !digitalFormat, filled: Boolean(form.trimSize.trim()) },
+    {
+      active: form.bookFormat === "audiobook",
+      filled: Boolean(durationMinutes && durationMinutes > 0),
+    },
+    {
+      active: form.bookFormat !== "audiobook",
+      filled: Boolean(form.pageCount.trim()),
+    },
+    { active: true, filled: Boolean(form.chapterCount.trim()) },
+    { active: true, filled: Boolean(form.coverPriceText.trim()) },
+    { active: !form.isGift, filled: Boolean(form.purchasePriceText.trim()) },
+    { active: !form.isGift, filled: Boolean(form.bookstore.trim()) },
+    { active: form.isGift, filled: Boolean(form.giftFrom.trim()) },
+    { active: true, filled: Boolean(form.acquiredDate.trim()) },
+    {
+      active: true,
+      filled: Boolean(
+        form.storageLocation.trim() &&
+          form.storageLocation.trim() !== defaultStorageName,
+      ),
+    },
+    {
+      active: true,
+      filled: form.physicalCondition !== DEFAULT_PHYSICAL_CONDITION,
+    },
+    { active: true, filled: Boolean(form.personalNote.trim()) },
+    { active: true, filled: form.readingStatus !== "unread" },
+    { active: true, filled: form.userRating != null },
+    { active: true, filled: Boolean(form.readingNotes.trim()) },
+    { active: true, filled: Boolean(form.quotes.trim()) },
+    { active: true, filled: Boolean(form.plotSummary.trim()) },
+    { active: true, filled: Boolean(form.readerTakeaways.trim()) },
+    { active: true, filled: form.addToQueue || form.addToPurchaseQueue },
+  ];
+  const activeProgress = progressFields.filter((f) => f.active);
+  const progressPct =
+    activeProgress.length === 0
+      ? 0
+      : Math.round(
+          (activeProgress.filter((f) => f.filled).length / activeProgress.length) *
+            100,
+        );
 
   const sectionComplete = {
     main: Boolean(form.title.trim() && form.author.trim()),
@@ -943,12 +1045,15 @@ export function AddBookForm({
       form.publisher.trim() ||
         form.publishYear.trim() ||
         form.isbn.trim() ||
-        form.translator.trim() ||
+        (form.isTranslation && form.translator.trim()) ||
         form.printRun.trim() ||
         form.editionNumber.trim() ||
         form.editionNote.trim() ||
         form.volumeNumber.trim() ||
         form.totalVolumes.trim(),
+    ),
+    placement: Object.values(placements).some((p) =>
+      p.schemes.some((s) => s.enabled),
     ),
     physical: Boolean(
       form.pageCount.trim() ||
@@ -1006,7 +1111,8 @@ export function AddBookForm({
       id === "publish" ||
       id === "physical" ||
       id === "acquisition" ||
-      id === "reading"
+      id === "reading" ||
+      id === "placement"
     ) {
       setOpen((prev) => ({ ...prev, [id]: true }));
     }
@@ -1098,7 +1204,7 @@ export function AddBookForm({
               variant="outline"
               onClick={() => window.location.assign("/books/new")}
             >
-              افزودن کتاب دیگر
+              {messages.saveAndAdd}
             </Button>
           </div>
         </section>
@@ -1408,6 +1514,7 @@ export function AddBookForm({
                   originalLanguage: form.originalLanguage,
                   sourceLanguage: form.sourceLanguage,
                   contentLanguage: form.contentLanguage,
+                  translator: form.translator,
                 }}
                 onChange={(next) => patch(next)}
               />
@@ -1493,22 +1600,6 @@ export function AddBookForm({
                     onChange={(publisher) => patch({ publisher })}
                   />
                 </div>
-                {form.isTranslation ? (
-                  <div className="add-book__field">
-                    <Label htmlFor="book-translator">
-                      {messages.bookTranslator}
-                    </Label>
-                    <NamePicker
-                      id="book-translator"
-                      source="people"
-                      multiple
-                      value={form.translator}
-                      disabled={busy}
-                      placeholder="جستجو در مترجمان یا افزودن…"
-                      onChange={(translator) => patch({ translator })}
-                    />
-                  </div>
-                ) : null}
                 <div className="add-book__field">
                   <Label htmlFor="book-year">{messages.bookYear}</Label>
                   <Input
@@ -1938,6 +2029,73 @@ export function AddBookForm({
                     }
                   />
                 </div>
+                <div className="add-book__field add-book__field--wide">
+                  <Label>{messages.personRelatedLinks}</Label>
+                  <div className="person-form__links">
+                    {form.relatedLinks.map((link, index) => (
+                      <div key={index} className="person-form__link-row">
+                        <Input
+                          value={link.Label}
+                          disabled={busy}
+                          placeholder={messages.personLinkLabel}
+                          onChange={(e) =>
+                            patch({
+                              relatedLinks: form.relatedLinks.map((l, i) =>
+                                i === index
+                                  ? { ...l, Label: e.target.value }
+                                  : l,
+                              ),
+                            })
+                          }
+                        />
+                        <Input
+                          value={link.Url}
+                          disabled={busy}
+                          dir="ltr"
+                          placeholder={messages.personLinkUrl}
+                          onChange={(e) =>
+                            patch({
+                              relatedLinks: form.relatedLinks.map((l, i) =>
+                                i === index
+                                  ? { ...l, Url: e.target.value }
+                                  : l,
+                              ),
+                            })
+                          }
+                        />
+                        <button
+                          type="button"
+                          className="directory-card__text-btn is-danger"
+                          disabled={busy}
+                          onClick={() =>
+                            patch({
+                              relatedLinks: form.relatedLinks.filter(
+                                (_, i) => i !== index,
+                              ),
+                            })
+                          }
+                        >
+                          {messages.personLinkRemove}
+                        </button>
+                      </div>
+                    ))}
+                    <button
+                      type="button"
+                      className="directory-card__text-btn"
+                      disabled={busy || form.relatedLinks.length >= 20}
+                      onClick={() =>
+                        patch({
+                          relatedLinks: [
+                            ...form.relatedLinks,
+                            { Label: "", Url: "" },
+                          ],
+                        })
+                      }
+                    >
+                      {messages.personLinkAdd}
+                    </button>
+                  </div>
+                </div>
               </div>
             </CollapsibleSection>
 
@@ -2163,10 +2321,15 @@ export function AddBookForm({
               </div>
             </CollapsibleSection>
 
-            <div id="sec-placement" className="add-book__placement">
-              <p className="add-book__placement-title">
-                {messages.bookPlacementTitle}
-              </p>
+            <CollapsibleSection
+              id="sec-placement"
+              title={messages.bookPlacementTitle}
+              open={open.placement}
+              onToggle={() => toggleSection("placement")}
+              complete={Object.values(placements).some((p) =>
+                p.schemes.some((s) => s.enabled),
+              )}
+            >
               <p className="add-book__placement-hint">
                 {messages.bookPlacementHint}
               </p>
@@ -2237,16 +2400,11 @@ export function AddBookForm({
                               <select
                                 id={`shelf-${lib.LibraryID}-${scheme.schemeID}`}
                                 className="scheme-select"
-                                value={
-                                  scheme.shelfID ||
-                                  scheme.shelves[0]?.ShelfID ||
-                                  ""
-                                }
+                                value={scheme.shelfID}
                                 disabled={
                                   busy ||
                                   !scheme.enabled ||
-                                  scheme.loadingShelves ||
-                                  scheme.shelves.length === 0
+                                  scheme.loadingShelves
                                 }
                                 onFocus={() => {
                                   if (scheme.shelves.length === 0) {
@@ -2264,8 +2422,11 @@ export function AddBookForm({
                                   )
                                 }
                               >
+                                <option value="">
+                                  {messages.bookShelfNone}
+                                </option>
                                 {scheme.shelves.length === 0 ? (
-                                  <option value="">
+                                  <option value="__loading" disabled>
                                     {scheme.loadingShelves
                                       ? "…"
                                       : messages.bookSchemeEmpty}
@@ -2292,28 +2453,50 @@ export function AddBookForm({
                   );
                 })}
               </ul>
-            </div>
 
-            <div className="add-book__queues">
-              <label className="add-book__check">
-                <input
-                  type="checkbox"
-                  checked={form.addToQueue}
-                  onChange={(e) => patch({ addToQueue: e.target.checked })}
-                />
-                {messages.bookAddToQueue}
-              </label>
-              <label className="add-book__check">
-                <input
-                  type="checkbox"
-                  checked={form.addToPurchaseQueue}
-                  onChange={(e) =>
-                    patch({ addToPurchaseQueue: e.target.checked })
-                  }
-                />
-                {messages.bookAddToPurchaseQueue}
-              </label>
-            </div>
+              <div className="add-book__queues">
+                <label className="add-book__check">
+                  <input
+                    type="checkbox"
+                    checked={form.addToQueue}
+                    onChange={(e) => patch({ addToQueue: e.target.checked })}
+                  />
+                  {messages.bookAddToQueue}
+                </label>
+                <label className="add-book__check">
+                  <input
+                    type="checkbox"
+                    checked={form.addToPurchaseQueue}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      patch({ addToPurchaseQueue: checked });
+                      if (checked) {
+                        // Buy-queue books may stay unshelved until purchased.
+                        setPlacements((prev) => {
+                          const next: typeof prev = {};
+                          for (const [libID, row] of Object.entries(prev)) {
+                            next[libID] = {
+                              ...row,
+                              schemes: row.schemes.map((s) => ({
+                                ...s,
+                                shelfID: "",
+                              })),
+                            };
+                          }
+                          return next;
+                        });
+                      }
+                    }}
+                  />
+                  {messages.bookAddToPurchaseQueue}
+                </label>
+                {form.addToPurchaseQueue ? (
+                  <p className="add-book__placement-hint">
+                    {messages.bookQueueNoShelfHint}
+                  </p>
+                ) : null}
+              </div>
+            </CollapsibleSection>
           </section>
         </div>
 
@@ -2398,9 +2581,17 @@ export function AddBookForm({
             type="button"
             disabled={busy || blockedBySimilar}
             className={cn(blockedBySimilar && "is-blocked")}
-            onClick={() => void save()}
+            onClick={() => void save(false)}
           >
             {busy ? messages.bookSaving : messages.bookSave}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={busy || blockedBySimilar}
+            onClick={() => void save(true)}
+          >
+            {messages.saveAndAdd}
           </Button>
         </div>
       </footer>

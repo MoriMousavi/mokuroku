@@ -296,6 +296,35 @@ export function SchemePanel({
     }
   }
 
+  async function deleteShelf(shelfID: string) {
+    if (!window.confirm(messages.shelfDeleteConfirm)) return;
+    const previous = shelves;
+    const previousBooks = booksByShelf;
+    setShelves(previous.filter((s) => s.ShelfID !== shelfID));
+    const nextBooks = { ...previousBooks };
+    delete nextBooks[shelfID];
+    setBooksByShelf(nextBooks);
+    onBooksChange?.(nextBooks);
+    setMutating(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/shelves/${shelfID}`, { method: "DELETE" });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setShelves(previous);
+        setBooksByShelf(previousBooks);
+        onBooksChange?.(previousBooks);
+        setError(
+          data.error === "last_shelf"
+            ? messages.shelfDeleteLast
+            : messages.shelfDeleteError,
+        );
+      }
+    } finally {
+      setMutating(false);
+    }
+  }
+
   async function saveShelfRename(shelfID: string) {
     setError(null);
     const name = shelfRename.trim();
@@ -462,7 +491,9 @@ export function SchemePanel({
                   </button>
                   <div className="shelf-board__main">
                     <div className="shelf-board__title-row">
-                      <h3 className="shelf-board__name">{shelf.Name}</h3>
+                      <h3 className="shelf-board__name" dir="auto" title={shelf.Name}>
+                        {shelf.Name}
+                      </h3>
                       <BookCountBadge
                         count={shelfBooks.length}
                         label={messages.shelfBookCount}
@@ -545,6 +576,17 @@ export function SchemePanel({
                             }}
                           >
                             {messages.shelfMoveDown}
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            disabled={visibleShelves.length <= 1 || mutating}
+                            onClick={() => {
+                              setShelfMenuID(null);
+                              void deleteShelf(shelf.ShelfID);
+                            }}
+                          >
+                            {messages.shelfDelete}
                           </button>
                         </div>
                       ) : null}

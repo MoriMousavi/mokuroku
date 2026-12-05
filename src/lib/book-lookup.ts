@@ -581,11 +581,37 @@ function enrichFromPeers(items: BookLookupSuggestion[]): BookLookupSuggestion[] 
   });
 }
 
+const LOOKUP_CACHE_TTL_MS = 10 * 60 * 1000;
+const LOOKUP_CACHE_MAX = 200;
+const lookupCache = new Map<
+  string,
+  { at: number; value: BookLookupSuggestion[] }
+>();
+
 export async function lookupBookMetadata(
   query: string,
 ): Promise<BookLookupSuggestion[]> {
-  const q = query.trim();
+  const q = query.trim().slice(0, 200);
   if (q.length < 2) return [];
+  const cacheKey = q.toLowerCase();
+  const cached = lookupCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < LOOKUP_CACHE_TTL_MS) {
+    return cached.value;
+  }
+  const value = await lookupBookMetadataUncached(q);
+  if (value.length > 0) {
+    if (lookupCache.size >= LOOKUP_CACHE_MAX) {
+      const oldest = lookupCache.keys().next().value;
+      if (oldest !== undefined) lookupCache.delete(oldest);
+    }
+    lookupCache.set(cacheKey, { at: Date.now(), value });
+  }
+  return value;
+}
+
+async function lookupBookMetadataUncached(
+  q: string,
+): Promise<BookLookupSuggestion[]> {
   const wantPersian = isPersianQuery(q);
 
   const settled = await Promise.allSettled([

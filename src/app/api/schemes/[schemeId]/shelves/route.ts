@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
-import { countBooksByShelfIDs } from "@/lib/books";
+import { listShelfBooksForLibrary } from "@/lib/placements";
 import {
   addShelf,
   getOwnedSchemeForUser,
@@ -32,7 +32,15 @@ export async function GET(_request: Request, context: RouteContext) {
   }
 
   const rows = await listSchemeShelves(schemeId);
-  const counts = await countBooksByShelfIDs(rows.map((s) => s.ShelfID));
+  const shelfIDs = rows.map((s) => s.ShelfID);
+  const placed = await listShelfBooksForLibrary(owned.LibraryID, shelfIDs);
+  const counts: Record<string, number> = {};
+  for (const id of shelfIDs) counts[id] = 0;
+  for (const book of placed) {
+    if (book.ShelfID && counts[book.ShelfID] !== undefined) {
+      counts[book.ShelfID]! += 1;
+    }
+  }
   return NextResponse.json({
     ok: true,
     shelves: rows.map((s) => ({

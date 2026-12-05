@@ -1,12 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { BookDetailSheet } from "@/components/library/book-detail-sheet";
 import { OPEN_BOOK_EVENT } from "@/components/library/book-links";
 import { getMessages } from "@/lib/i18n";
+import { NAV_REFRESH_EVENT } from "@/lib/nav-events";
 
 const messages = getMessages("fa");
+
+const BookDetailSheet = dynamic(
+  () =>
+    import("@/components/library/book-detail-sheet").then((m) => ({
+      default: m.BookDetailSheet,
+    })),
+  { ssr: false },
+);
 
 /** Opens the book sheet from any page (search results, study notes, people…). */
 export function GlobalBookSheet() {
@@ -37,7 +46,10 @@ export function GlobalBookSheet() {
         setBookID(null);
         router.refresh();
       }}
-      onBookChanged={() => router.refresh()}
+      onBookChanged={() => {
+        window.dispatchEvent(new Event(NAV_REFRESH_EVENT));
+        router.refresh();
+      }}
     />
   );
 }

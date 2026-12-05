@@ -17,6 +17,7 @@ type BookstoreRow = {
   PhotoPath: string | null;
   Address: string;
   IsOnline: boolean;
+  CanEdit?: boolean;
 };
 
 type StoreBook = {
@@ -106,6 +107,7 @@ function StoreItem({
     setPhotoPath(row.PhotoPath);
   }, [row]);
 
+  const canEdit = row.CanEdit !== false;
   const dirty =
     address.trim() !== (row.Address ?? "").trim() || online !== row.IsOnline;
 
@@ -119,7 +121,11 @@ function StoreItem({
         body: JSON.stringify({ address: address.trim(), isOnline: online }),
       });
       if (!res.ok) {
-        setMessage("ذخیره انجام نشد.");
+        setMessage(
+          res.status === 403
+            ? "فقط سازندهٔ این کتابفروشی می‌تواند آن را ویرایش کند."
+            : "ذخیره انجام نشد.",
+        );
         return;
       }
       setMessage("ذخیره شد.");
@@ -199,12 +205,17 @@ function StoreItem({
               busy={uploading}
               busyLabel="در حال آپلود…"
               changeLabel="عکس کتابفروشی"
+              disabled={!canEdit}
               onFile={(file) => void uploadPhoto(file)}
             />
             <div className="stores__fields">
               <div className="stores__field">
                 <Label>نوع کتابفروشی</Label>
-                <KindSwitch online={online} disabled={busy} onChange={setOnline} />
+                <KindSwitch
+                  online={online}
+                  disabled={busy || !canEdit}
+                  onChange={setOnline}
+                />
               </div>
               <div className="stores__field">
                 <Label htmlFor={`store-address-${row.BookstoreID}`}>
@@ -214,7 +225,7 @@ function StoreItem({
                   id={`store-address-${row.BookstoreID}`}
                   value={address}
                   maxLength={500}
-                  disabled={busy}
+                  disabled={busy || !canEdit}
                   placeholder={
                     online ? "مثلاً نشانی سایت یا صفحهٔ فروشگاه" : "شهر، خیابان، پلاک"
                   }
@@ -222,14 +233,20 @@ function StoreItem({
                 />
               </div>
               <div className="stores__actions">
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={busy || !dirty}
-                  onClick={() => void save()}
-                >
-                  ذخیره
-                </Button>
+                {canEdit ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={busy || !dirty}
+                    onClick={() => void save()}
+                  >
+                    ذخیره
+                  </Button>
+                ) : (
+                  <span className="stores__msg">
+                    این کتابفروشی را کاربر دیگری در فهرست مشترک ثبت کرده است؛ فقط سازنده می‌تواند مشخصات آن را ویرایش کند.
+                  </span>
+                )}
                 {message ? <span className="stores__msg">{message}</span> : null}
               </div>
             </div>
@@ -265,6 +282,7 @@ export function BookstoresPanel() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [openID, setOpenID] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/bookstores?withBooks=1");
@@ -293,10 +311,18 @@ export function BookstoresPanel() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: value, isOnline: newOnline }),
       });
+      const data = (await res.json().catch(() => ({}))) as {
+        existing?: boolean;
+      };
       if (!res.ok) {
         setError("ثبت کتابفروشی انجام نشد.");
         return;
       }
+      setNotice(
+        data.existing
+          ? "این کتابفروشی از قبل در فهرست مشترک بود؛ همان رکورد برای شما استفاده شد."
+          : null,
+      );
       setName("");
       setNewOnline(false);
       await load();
@@ -327,6 +353,7 @@ export function BookstoresPanel() {
         </Button>
       </form>
       {error ? <p className="book-sheet__inline-error">{error}</p> : null}
+      {notice ? <p className="stores__msg">{notice}</p> : null}
       {rows === null ? (
         <p className="study-hits__empty">در حال بارگذاری…</p>
       ) : (

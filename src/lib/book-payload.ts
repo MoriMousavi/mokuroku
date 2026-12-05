@@ -78,6 +78,7 @@ export const bookFieldsSchema = z.object({
   coverPath: z.string().max(200).nullable().optional(),
   coverColor: z.string().max(40).optional(),
   enrichmentSource: z.string().max(120).optional(),
+  relatedLinks: z.string().max(8000).optional(),
 });
 
 export const createBookBodySchema = bookFieldsSchema.extend({

@@ -30,12 +30,21 @@ import {
   X,
 } from "lucide-react";
 import { signOut } from "next-auth/react";
+import dynamic from "next/dynamic";
 import { ThemePicker } from "@/components/layout/theme-picker";
-import { GlobalBookSheet } from "@/components/library/global-book-sheet";
 import { BrandLogo } from "@/components/brand/logo";
 import { brand } from "@/lib/brand";
 import type { AppShellLabels } from "@/lib/nav";
+import { NAV_REFRESH_EVENT } from "@/lib/nav-events";
 import { cn } from "@/lib/utils";
+
+const GlobalBookSheet = dynamic(
+  () =>
+    import("@/components/library/global-book-sheet").then((m) => ({
+      default: m.GlobalBookSheet,
+    })),
+  { ssr: false },
+);
 
 export type NavLibrary = {
   LibraryID: string;
@@ -191,18 +200,36 @@ export function AppShell({
       return;
     }
     let cancelled = false;
-    void fetch(`/api/nav/summary?libraryId=${encodeURIComponent(activeLibraryID)}`)
-      .then(async (res) => {
-        const data = (await res.json()) as { counts?: NavCounts };
-        if (!cancelled && res.ok && data.counts) setCounts(data.counts);
-      })
-      .catch(() => {
-        if (!cancelled) setCounts(null);
-      });
+    let lastFetchedAt = 0;
+
+    const load = (force = false) => {
+      const now = Date.now();
+      if (!force && lastFetchedAt && now - lastFetchedAt < 30_000) return;
+      lastFetchedAt = now;
+      void fetch(`/api/nav/summary?libraryId=${encodeURIComponent(activeLibraryID)}`)
+        .then(async (res) => {
+          const data = (await res.json()) as { counts?: NavCounts };
+          if (!cancelled && res.ok && data.counts) setCounts(data.counts);
+        })
+        .catch(() => {
+          if (!cancelled) setCounts(null);
+        });
+    };
+
+    load(true);
+
+    const onRefresh = () => load(true);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") load(false);
+    };
+    window.addEventListener(NAV_REFRESH_EVENT, onRefresh);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
+      window.removeEventListener(NAV_REFRESH_EVENT, onRefresh);
+      document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [activeLibraryID, pathname]);
+  }, [activeLibraryID]);
 
   const closeDrawer = () => setDrawerOpen(false);
 
@@ -319,6 +346,12 @@ export function AppShell({
       label: labels.people,
       icon: UserRound,
       active: pathname === "/people",
+    },
+    {
+      href: "/admin/catalog",
+      label: labels.adminCatalog,
+      icon: UserRound,
+      active: pathname.startsWith("/admin/catalog"),
     },
     {
       href: "/publishers",
@@ -476,7 +509,9 @@ export function AppShell({
           <BrandLogo size={34} />
           <div>
             <p className="app-sidebar__title">{brand.APP_NAME}</p>
-            <p className="app-sidebar__sub">{brand.APP_TAGLINE_FA}</p>
+            <p className="app-sidebar__sub" dir="ltr">
+              {brand.APP_TAGLINE_EN}
+            </p>
           </div>
         </div>
         <nav className="app-sidebar__nav" aria-label={labels.sectionLibrary}>
@@ -499,7 +534,12 @@ export function AppShell({
           </button>
 
           <Link href="/" className="app-topbar__brand">
-            <span className="app-topbar__brand-stack"><span className="app-topbar__brand-text">{brand.APP_NAME}</span><span className="app-topbar__brand-tag">{brand.APP_TAGLINE_FA}</span></span>
+            <span className="app-topbar__brand-stack">
+              <span className="app-topbar__brand-text">{brand.APP_NAME}</span>
+              <span className="app-topbar__brand-tag" dir="ltr">
+                {brand.APP_TAGLINE_EN}
+              </span>
+            </span>
           </Link>
 
           <span className="app-topbar__spacer" aria-hidden />
@@ -532,7 +572,9 @@ export function AppShell({
                 <p id={titleId} className="app-drawer__title">
                   {brand.APP_NAME}
                 </p>
-                <p className="app-drawer__sub">{brand.APP_TAGLINE_FA}</p>
+                <p className="app-drawer__sub" dir="ltr">
+                  {brand.APP_TAGLINE_EN}
+                </p>
               </div>
             </div>
             <button

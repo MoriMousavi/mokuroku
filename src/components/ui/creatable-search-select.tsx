@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ChevronsUpDown, Search } from "lucide-react";
+import { normalizeNameKey } from "@/lib/name-key";
 import { cn } from "@/lib/utils";
 
 export type CreatableSelectOption = {
@@ -50,12 +51,13 @@ export function CreatableSearchSelect({
   const display = selected?.label ?? (value || "");
 
   const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = normalizeNameKey(query);
     if (!q) return options.slice(0, 80);
+    const tokens = q.split(" ");
     return options
       .filter((o) => {
-        const blob = `${o.label} ${o.value} ${o.meta ?? ""}`.toLowerCase();
-        return blob.includes(q);
+        const blob = normalizeNameKey(`${o.label} ${o.value} ${o.meta ?? ""}`);
+        return tokens.every((token) => blob.includes(token));
       })
       .slice(0, 80);
   }, [options, query]);
@@ -63,8 +65,12 @@ export function CreatableSearchSelect({
   const canAdd = useMemo(() => {
     const q = query.trim();
     if (!q) return false;
+    const key = normalizeNameKey(q);
     return !options.some(
-      (o) => o.value === q || o.label.toLowerCase() === q.toLowerCase(),
+      (o) =>
+        o.value === q ||
+        normalizeNameKey(o.label) === key ||
+        normalizeNameKey(o.value) === key,
     );
   }, [options, query]);
 
@@ -84,7 +90,15 @@ export function CreatableSearchSelect({
   }, [open, value]);
 
   function commit(next: string) {
-    onChange(next);
+    const key = normalizeNameKey(next);
+    const existing = key
+      ? options.find(
+          (o) =>
+            normalizeNameKey(o.value) === key ||
+            normalizeNameKey(o.label) === key,
+        )
+      : undefined;
+    onChange(existing ? existing.value : next);
     setOpen(false);
   }
 
@@ -132,7 +146,13 @@ export function CreatableSearchSelect({
                 if (e.key === "Enter") {
                   e.preventDefault();
                   const q = query.trim();
-                  if (visible[0] && (!q || visible[0].label.includes(q))) {
+                  if (
+                    visible[0] &&
+                    (!q ||
+                      normalizeNameKey(visible[0].label).includes(
+                        normalizeNameKey(q),
+                      ))
+                  ) {
                     commit(visible[0].value);
                     return;
                   }

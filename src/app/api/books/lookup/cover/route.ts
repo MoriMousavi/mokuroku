@@ -13,7 +13,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  const limited = takeToken(
+  const limited = await takeToken(
     `book-cover:${session.user.id}`,
     20,
     15 * 60 * 1000,
@@ -23,6 +23,11 @@ export async function POST(request: Request) {
       { error: "rate_limited", retryAfterSec: limited.retryAfterSec },
       { status: 429 },
     );
+  }
+
+  const declared = Number(request.headers.get("content-length") ?? 0);
+  if (declared > 8 * 1024 * 1024) {
+    return NextResponse.json({ error: "image_too_large" }, { status: 413 });
   }
 
   let form: FormData;
@@ -42,10 +47,35 @@ export async function POST(request: Request) {
 
   let coverPath: string;
   try {
-    coverPath = (await saveCoverBuffer({ buffer, mimeType })).CoverPath;
+    coverPath = (
+      await saveCoverBuffer({
+        buffer,
+        mimeType,
+        ownerUserID: session.user.id,
+      })
+    ).CoverPath;
   } catch (err) {
     const message = err instanceof Error ? err.message : "invalid_image";
     return NextResponse.json({ error: message }, { status: 400 });
+  }
+
+  const dayMs = 24 * 60 * 60 * 1000;
+  const userVision = await takeToken(
+    `vision-day:${session.user.id}`,
+    30,
+    dayMs,
+  );
+  const globalVision = userVision.ok
+    ? await takeToken("vision-day:all", 500, dayMs)
+    : userVision;
+  if (!userVision.ok || !globalVision.ok) {
+    return NextResponse.json({
+      ok: true,
+      coverPath,
+      vision: false,
+      error: "vision_limit",
+      suggestions: [],
+    });
   }
 
   const vision = await suggestFromCoverImage(

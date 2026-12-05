@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, ilike, or } from "drizzle-orm";
+import { and, asc, eq, like, ne } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   bookPeople,
@@ -21,82 +21,109 @@ import {
   isCountryCode,
 } from "@/lib/catalogs/countries";
 import {
+  composeResidence,
+  normalizeDeathDate,
+  serializeAwardList,
+  serializeTitleList,
+} from "@/lib/catalogs/person-fields";
+import {
   birthYearsCompatible,
   isValidGregorianYear,
   isValidJalaliYear,
 } from "@/lib/dates/jalali";
 import { workIdentityKey } from "@/lib/work-identity";
+import {
+  escapeLike,
+  nameKeysMatchQuery,
+  normalizeNameKey,
+} from "@/lib/name-key";
+import {
+  encodePersonKeys,
+  ensureSharedDirectory,
+  getUserEntityData,
+  personNameKeyList,
+  setUserEntityData,
+  userDataOrEmpty,
+} from "@/lib/shared-directory";
 
 export function isPersonKind(value: string): value is PersonKind {
   return (PERSON_KINDS as readonly string[]).includes(value);
 }
 
-/**
- * Normalize person names for matching (Persian + Latin).
- * Collapses whitespace, strips ZWNJ/ZWJ, unifies Arabic Yeh/Kaf variants.
- */
-export function normalizePersonNameKey(raw: string): string {
-  return raw
-    .normalize("NFKC")
-    .replace(/[\u200C\u200D\uFEFF\u00A0]/g, "")
-    .replace(/\u0640/g, "")
-    .replace(/ي/g, "ی")
-    .replace(/ك/g, "ک")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLocaleLowerCase("fa");
+export const normalizePersonNameKey = normalizeNameKey;
+
+const personNameKeys = personNameKeyList;
+
+/** A shared person as seen by one user (own rating/notes applied). */
+export type PersonView = Omit<
+  Person,
+  "OwnerUserID" | "CreatedBy" | "ModifiedBy" | "NameKeys"
+> & { CanEdit: boolean };
+
+function toPersonView(
+  row: Person,
+  viewerUserID: string,
+  data: { UserRating: number | null; Notes: string },
+): PersonView {
+  const {
+    OwnerUserID,
+    CreatedBy: _createdBy,
+    ModifiedBy: _modifiedBy,
+    NameKeys: _nameKeys,
+    ...rest
+  } = row;
+  void _createdBy;
+  void _modifiedBy;
+  void _nameKeys;
+  return {
+    ...rest,
+    PhotoPath: row.PhotoPath ?? null,
+    UserRating: data.UserRating,
+    Notes: data.Notes,
+    CanEdit: OwnerUserID === viewerUserID,
+  };
 }
 
-function personNameKeys(person: {
-  Name?: string | null;
-  NameFa?: string | null;
-  NameEn?: string | null;
-  NameOriginal?: string | null;
-}): string[] {
-  const keys = new Set<string>();
-  for (const n of [
-    person.Name,
-    person.NameFa,
-    person.NameEn,
-    person.NameOriginal,
-  ]) {
-    const key = normalizePersonNameKey(n ?? "");
-    if (key) keys.add(key);
-  }
-  return [...keys];
-}
-
-export type PersonDirectoryItem = Person & { BookCount: number };
+export type PersonDirectoryItem = PersonView & { BookCount: number };
 
 export async function listPeopleForUser(
-  ownerUserID: string,
-  opts?: { kind?: PersonKind; query?: string },
-): Promise<PersonDirectoryItem[]> {
-  const clauses = [
-    eq(people.OwnerUserID, ownerUserID),
-    eq(people.IsActive, true),
-  ];
-  const queryRaw = opts?.query?.trim() ?? "";
-  if (queryRaw) {
-    const pattern = `%${queryRaw}%`;
-    clauses.push(
-      or(
-        ilike(people.Name, pattern),
-        ilike(people.NameFa, pattern),
-        ilike(people.NameEn, pattern),
-        ilike(people.NameOriginal, pattern),
-        ilike(people.Residence, pattern),
-      )!,
-    );
-  }
-
-  await dedupePeopleForOwner(ownerUserID);
+  viewerUserID: string,
+  opts?: {
+    kind?: PersonKind;
+    query?: string;
+    sort?: "rating" | "name" | "country";
+    page?: number;
+    pageSize?: number;
+  },
+): Promise<{ items: PersonDirectoryItem[]; total: number }> {
+  await ensureSharedDirectory();
 
   let rows = await db
     .select()
     .from(people)
-    .where(and(...clauses))
+    .where(eq(people.IsActive, true))
     .orderBy(asc(people.Name));
+
+  const queryRaw = opts?.query?.trim() ?? "";
+  if (queryRaw) {
+    const qKey = normalizeNameKey(queryRaw);
+    rows = rows.filter((row) => {
+      if (nameKeysMatchQuery(row.NameKeys, queryRaw)) return true;
+      if (!qKey) return false;
+      const blob = normalizeNameKey(
+        [
+          row.Residence,
+          row.ResidenceCity,
+          row.BirthPlace,
+          row.DeathPlace,
+          row.Awards,
+          row.Titles,
+          row.Notes,
+        ].join(" "),
+      );
+      return blob.includes(qKey);
+    });
+  }
 
   if (opts?.kind) {
     rows = rows.filter((row) => {
@@ -105,9 +132,9 @@ export async function listPeopleForUser(
     });
   }
 
-  if (rows.length === 0) return [];
+  if (rows.length === 0) return { items: [], total: 0 };
 
-  const ownerLibs = eq(libraries.OwnerUserID, ownerUserID);
+  const ownerLibs = eq(libraries.OwnerUserID, viewerUserID);
   const activeBook = and(eq(books.IsActive, true), eq(libraries.IsActive, true));
 
   const linked = await db
@@ -168,11 +195,37 @@ export async function listPeopleForUser(
     }
   }
 
-  return rows.map((r) => ({
-    ...r,
-    PhotoPath: r.PhotoPath ?? null,
+  const userData = await getUserEntityData(viewerUserID, "person");
+  let items = rows.map((r) => ({
+    ...toPersonView(r, viewerUserID, userDataOrEmpty(userData, r.PersonID)),
     BookCount: counts.get(r.PersonID)?.size ?? 0,
   }));
+
+  const sort = opts?.sort ?? "rating";
+  items = [...items].sort((a, b) => {
+    if (sort === "name") {
+      return a.Name.localeCompare(b.Name, "fa");
+    }
+    if (sort === "country") {
+      const c = (a.Nationality || "").localeCompare(b.Nationality || "", "en");
+      return c !== 0 ? c : a.Name.localeCompare(b.Name, "fa");
+    }
+    // rating (default): mythic tier first, then numeric rating desc
+    const tierRank = (t: string) =>
+      t === "gold" ? 3 : t === "silver" ? 2 : t === "bronze" ? 1 : 0;
+    const tr = tierRank(b.MythicTier || "") - tierRank(a.MythicTier || "");
+    if (tr !== 0) return tr;
+    const ra = a.UserRating ?? -1;
+    const rb = b.UserRating ?? -1;
+    if (rb !== ra) return rb - ra;
+    return a.Name.localeCompare(b.Name, "fa");
+  });
+
+  const total = items.length;
+  const pageSize = Math.min(Math.max(opts?.pageSize ?? 20, 1), 100);
+  const page = Math.max(opts?.page ?? 1, 1);
+  const start = (page - 1) * pageSize;
+  return { items: items.slice(start, start + pageSize), total };
 }
 
 function resolvePersonNames(input: {
@@ -193,8 +246,7 @@ function resolvePersonNames(input: {
   };
 }
 
-export async function createPerson(params: {
-  ownerUserID: string;
+type PersonCoreInput = {
   name: string;
   nameFa?: string;
   nameEn?: string;
@@ -204,11 +256,28 @@ export async function createPerson(params: {
   nationality?: string;
   birthYearGregorian?: number | null;
   birthYearJalali?: number | null;
+  birthPlace?: string;
+  deathDate?: string;
+  deathPlace?: string;
+  residenceCountry?: string;
+  residenceCity?: string;
   residence?: string;
-  notes?: string;
+  awards?: string[];
+  titles?: string[];
+  works?: string[];
+  relatedLinksJson?: string;
+  mythicTier?: string;
+  birthCountry?: string;
+  birthCity?: string;
+  deathCountry?: string;
+  deathCity?: string;
   photoPath?: string | null;
-  userRating?: number | null;
-}): Promise<Person> {
+};
+
+async function createPersonRow(
+  creatorUserID: string,
+  params: PersonCoreInput,
+): Promise<Person> {
   const names = resolvePersonNames(params);
   if (!names.name) throw new Error("name_required");
 
@@ -237,8 +306,14 @@ export async function createPerson(params: {
   const now = new Date().toISOString();
   const row: Person = {
     PersonID: randomUUID(),
-    OwnerUserID: params.ownerUserID,
+    OwnerUserID: creatorUserID,
     Name: names.name,
+    NameKeys: encodePersonKeys({
+      Name: names.name,
+      NameFa: names.nameFa,
+      NameEn: names.nameEn,
+      NameOriginal: names.nameOriginal,
+    }),
     NameFa: names.nameFa,
     NameEn: names.nameEn,
     NameOriginal: names.nameOriginal,
@@ -247,167 +322,153 @@ export async function createPerson(params: {
     Nationality: nationality,
     BirthYearGregorian: gy,
     BirthYearJalali: jy,
-    Residence: (params.residence ?? "").trim(),
-    Notes: (params.notes ?? "").trim(),
+    BirthPlace: (params.birthPlace ?? "").trim(),
+    BirthCountry: (params.birthCountry ?? "").trim(),
+    BirthCity: (params.birthCity ?? "").trim(),
+    DeathDate: normalizeDeathDate(params.deathDate),
+    DeathPlace: (params.deathPlace ?? "").trim(),
+    DeathCountry: (params.deathCountry ?? "").trim(),
+    DeathCity: (params.deathCity ?? "").trim(),
+    ResidenceCountry: isCountryCode(params.residenceCountry)
+      ? (params.residenceCountry ?? "")
+      : (params.residenceCountry ?? "").trim(),
+    ResidenceCity: (params.residenceCity ?? "").trim(),
+    Residence: composeResidence({
+      residenceCountry: params.residenceCountry,
+      residenceCity: params.residenceCity,
+      birthPlace: params.birthPlace,
+      residence: params.residence,
+    }),
+    Awards: serializeAwardList(params.awards ?? []),
+    Titles: serializeTitleList(params.titles ?? []),
+    Works: serializeTitleList(params.works ?? []),
+    RelatedLinks: params.relatedLinksJson ?? "[]",
+    MythicTier: params.mythicTier ?? "",
+    Notes: "",
     PhotoPath: params.photoPath ?? null,
-    UserRating: params.userRating ?? null,
+    UserRating: null,
     IsActive: true,
-    CreatedBy: params.ownerUserID,
+    CreatedBy: creatorUserID,
     CreatedDateTime: now,
-    ModifiedBy: params.ownerUserID,
+    ModifiedBy: creatorUserID,
     ModifiedDateTime: now,
   };
   await db.insert(people).values(row);
   return row;
 }
 
-async function findPersonByNormalizedName(
-  ownerUserID: string,
-  name: string,
+/** Oldest active person with a name key equal to the given name. */
+async function findPersonByKey(
+  key: string,
+  excludePersonID?: string,
 ): Promise<Person | null> {
-  const needle = normalizePersonNameKey(name);
-  if (!needle) return null;
-
-  const rows = await db
+  if (!key) return null;
+  return db
     .select()
     .from(people)
     .where(
-      and(eq(people.OwnerUserID, ownerUserID), eq(people.IsActive, true)),
+      and(
+        eq(people.IsActive, true),
+        like(people.NameKeys, `%|${escapeLike(key)}|%`),
+        excludePersonID ? ne(people.PersonID, excludePersonID) : undefined,
+      ),
     )
-    .orderBy(asc(people.CreatedDateTime));
+    .orderBy(asc(people.CreatedDateTime), asc(people.PersonID))
+    .limit(1)
+    .then((rows) => rows[0] ?? null);
+}
 
-  for (const row of rows) {
-    if (personNameKeys(row).includes(needle)) return row;
-  }
-  return null;
+export async function findPersonByNormalizedName(
+  name: string,
+): Promise<Person | null> {
+  await ensureSharedDirectory();
+  return findPersonByKey(normalizeNameKey(name));
 }
 
 /**
- * Merge active people that share the same normalized name.
- * Keeps the oldest row, re-links BookPeople, soft-deletes duplicates.
+ * Reuse the shared person matching this name (any script field), or create it.
+ * `created` tells whether a new shared record was made.
  */
-export async function dedupePeopleForOwner(
-  ownerUserID: string,
-): Promise<number> {
-  const rows = await db
-    .select()
-    .from(people)
-    .where(
-      and(eq(people.OwnerUserID, ownerUserID), eq(people.IsActive, true)),
-    )
-    .orderBy(asc(people.CreatedDateTime));
+export async function ensurePersonByNameDetailed(params: {
+  actorUserID: string;
+  name: string;
+  personKind?: PersonKind;
+  core?: Omit<PersonCoreInput, "name">;
+}): Promise<{ person: Person; created: boolean }> {
+  const name = params.name.trim();
+  if (!name) throw new Error("name_required");
 
-  const groups = new Map<string, Person[]>();
-  for (const row of rows) {
-    const keys = personNameKeys(row);
-    // Prefer primary Name key; fall back to first available.
-    const primary =
-      normalizePersonNameKey(row.Name) ||
-      keys[0] ||
-      "";
-    if (!primary) continue;
-    const list = groups.get(primary) ?? [];
-    list.push(row);
-    groups.set(primary, list);
+  const existing = await findPersonByNormalizedName(name);
+  if (existing) return { person: existing, created: false };
+
+  const person = await createPersonRow(params.actorUserID, {
+    ...params.core,
+    name,
+    personKind: params.core?.personKind ?? params.personKind ?? "author",
+  });
+
+  // If two users created the same person at once, the oldest record wins.
+  const winner = await findPersonByKey(normalizeNameKey(name));
+  if (winner && winner.PersonID !== person.PersonID) {
+    await db
+      .update(people)
+      .set({
+        IsActive: false,
+        ModifiedBy: params.actorUserID,
+        ModifiedDateTime: new Date().toISOString(),
+      })
+      .where(eq(people.PersonID, person.PersonID));
+    return { person: winner, created: false };
   }
-
-  let merged = 0;
-  const now = new Date().toISOString();
-
-  for (const [, group] of groups) {
-    if (group.length < 2) continue;
-    const keeper = group[0]!;
-    const dupes = group.slice(1);
-
-    for (const dupe of dupes) {
-      const links = await db
-        .select()
-        .from(bookPeople)
-        .where(eq(bookPeople.PersonID, dupe.PersonID));
-
-      for (const link of links) {
-        const already = await db
-          .select({ BookPersonID: bookPeople.BookPersonID })
-          .from(bookPeople)
-          .where(
-            and(
-              eq(bookPeople.BookID, link.BookID),
-              eq(bookPeople.PersonID, keeper.PersonID),
-              eq(bookPeople.Role, link.Role),
-            ),
-          )
-          .limit(1)
-          .then((r) => r[0]);
-
-        if (already) {
-          await db
-            .delete(bookPeople)
-            .where(eq(bookPeople.BookPersonID, link.BookPersonID));
-        } else {
-          await db
-            .update(bookPeople)
-            .set({ PersonID: keeper.PersonID })
-            .where(eq(bookPeople.BookPersonID, link.BookPersonID));
-        }
-      }
-
-      // Absorb missing multilingual fields into keeper.
-      const patch: Partial<Person> = {};
-      if (!keeper.NameFa && dupe.NameFa) patch.NameFa = dupe.NameFa;
-      if (!keeper.NameEn && dupe.NameEn) patch.NameEn = dupe.NameEn;
-      if (!keeper.NameOriginal && dupe.NameOriginal) {
-        patch.NameOriginal = dupe.NameOriginal;
-      }
-      if (!keeper.PhotoPath && dupe.PhotoPath) patch.PhotoPath = dupe.PhotoPath;
-      if (Object.keys(patch).length > 0) {
-        await db
-          .update(people)
-          .set({
-            ...patch,
-            ModifiedBy: ownerUserID,
-            ModifiedDateTime: now,
-          })
-          .where(eq(people.PersonID, keeper.PersonID));
-        Object.assign(keeper, patch);
-      }
-
-      await db
-        .update(people)
-        .set({
-          IsActive: false,
-          ModifiedBy: ownerUserID,
-          ModifiedDateTime: now,
-        })
-        .where(eq(people.PersonID, dupe.PersonID));
-      merged += 1;
-    }
-  }
-
-  return merged;
+  return { person, created: true };
 }
 
-/** Find by normalized name (any script field) for owner, or create. */
 export async function ensurePersonByName(params: {
   ownerUserID: string;
   name: string;
   personKind?: PersonKind;
 }): Promise<Person> {
-  const name = params.name.trim();
-  if (!name) throw new Error("name_required");
-
-  const existing = await findPersonByNormalizedName(params.ownerUserID, name);
-  if (existing) return existing;
-
-  return createPerson({
-    ownerUserID: params.ownerUserID,
-    name,
-    personKind: params.personKind ?? "author",
+  const { person } = await ensurePersonByNameDetailed({
+    actorUserID: params.ownerUserID,
+    name: params.name,
+    personKind: params.personKind,
   });
+  return person;
 }
+
+const CORE_PERSON_FIELDS = [
+  "Name",
+  "NameFa",
+  "NameEn",
+  "NameOriginal",
+  "PersonKind",
+  "Roles",
+  "Nationality",
+  "BirthYearGregorian",
+  "BirthYearJalali",
+  "BirthPlace",
+  "BirthCountry",
+  "BirthCity",
+  "DeathDate",
+  "DeathPlace",
+  "DeathCountry",
+  "DeathCity",
+  "ResidenceCountry",
+  "ResidenceCity",
+  "Residence",
+  "Awards",
+  "Titles",
+  "Works",
+  "RelatedLinks",
+  "MythicTier",
+  "PhotoPath",
+] as const;
 
 export async function updatePerson(params: {
   ownerUserID: string;
   personID: string;
+  /** Admins may edit shared core fields they did not create. */
+  adminForce?: boolean;
   name?: string;
   nameFa?: string;
   nameEn?: string;
@@ -417,20 +478,32 @@ export async function updatePerson(params: {
   nationality?: string;
   birthYearGregorian?: number | null;
   birthYearJalali?: number | null;
+  birthPlace?: string;
+  deathDate?: string;
+  deathPlace?: string;
+  residenceCountry?: string;
+  residenceCity?: string;
   residence?: string;
+  awards?: string[];
+  titles?: string[];
+  works?: string[];
+  relatedLinksJson?: string;
+  mythicTier?: string;
+  birthCountry?: string;
+  birthCity?: string;
+  deathCountry?: string;
+  deathCity?: string;
   notes?: string;
   photoPath?: string | null;
   userRating?: number | null;
-}): Promise<Person> {
+}): Promise<PersonView> {
+  await ensureSharedDirectory();
+  const actor = params.ownerUserID;
   const existing = await db
     .select()
     .from(people)
     .where(
-      and(
-        eq(people.PersonID, params.personID),
-        eq(people.OwnerUserID, params.ownerUserID),
-        eq(people.IsActive, true),
-      ),
+      and(eq(people.PersonID, params.personID), eq(people.IsActive, true)),
     )
     .limit(1)
     .then((rows) => rows[0]);
@@ -505,8 +578,87 @@ export async function updatePerson(params: {
     throw new Error("birth_years_mismatch");
   }
 
-  const now = new Date().toISOString();
-  const next = {
+  const birthPlace =
+    params.birthPlace !== undefined
+      ? params.birthPlace.trim()
+      : existing.BirthPlace;
+  const deathDate =
+    params.deathDate !== undefined
+      ? normalizeDeathDate(params.deathDate)
+      : existing.DeathDate;
+  const deathPlace =
+    params.deathPlace !== undefined
+      ? params.deathPlace.trim()
+      : existing.DeathPlace;
+  const residenceCountry =
+    params.residenceCountry !== undefined
+      ? isCountryCode(params.residenceCountry)
+        ? params.residenceCountry
+        : params.residenceCountry.trim()
+      : existing.ResidenceCountry;
+  const residenceCity =
+    params.residenceCity !== undefined
+      ? params.residenceCity.trim()
+      : existing.ResidenceCity;
+  const awards =
+    params.awards !== undefined
+      ? serializeAwardList(params.awards)
+      : existing.Awards;
+  const titles =
+    params.titles !== undefined
+      ? serializeTitleList(params.titles)
+      : existing.Titles;
+  const works =
+    params.works !== undefined
+      ? serializeTitleList(params.works)
+      : existing.Works;
+  const relatedLinks =
+    params.relatedLinksJson !== undefined
+      ? params.relatedLinksJson
+      : existing.RelatedLinks;
+  const mythicTier =
+    params.mythicTier !== undefined
+      ? params.mythicTier.trim()
+      : existing.MythicTier;
+  const birthCountry =
+    params.birthCountry !== undefined
+      ? params.birthCountry.trim()
+      : existing.BirthCountry;
+  const birthCity =
+    params.birthCity !== undefined
+      ? params.birthCity.trim()
+      : existing.BirthCity;
+  const deathCountry =
+    params.deathCountry !== undefined
+      ? params.deathCountry.trim()
+      : existing.DeathCountry;
+  const deathCity =
+    params.deathCity !== undefined
+      ? params.deathCity.trim()
+      : existing.DeathCity;
+  const residence = composeResidence({
+    residenceCountry,
+    residenceCity,
+    birthPlace,
+    residence:
+      params.residence !== undefined
+        ? params.residence.trim()
+        : existing.Residence,
+  });
+
+  // Validate death year against birth when both present.
+  const deathYear = deathDate
+    ? Number((/^(\d{1,4})/.exec(deathDate) ?? [])[1] ?? NaN)
+    : null;
+  if (
+    deathYear != null &&
+    Number.isInteger(deathYear) &&
+    gy != null &&
+    deathYear < gy
+  ) {
+    throw new Error("invalid_death_date");
+  }
+  const core = {
     Name: names.name,
     NameFa: names.nameFa,
     NameEn: names.nameEn,
@@ -516,49 +668,119 @@ export async function updatePerson(params: {
     Nationality: nationality,
     BirthYearGregorian: gy,
     BirthYearJalali: jy,
-    Residence:
-      params.residence !== undefined
-        ? params.residence.trim()
-        : existing.Residence,
-    Notes:
-      params.notes !== undefined ? params.notes.trim() : existing.Notes,
+    BirthPlace: birthPlace,
+    BirthCountry: birthCountry,
+    BirthCity: birthCity,
+    DeathDate: deathDate,
+    DeathPlace: deathPlace,
+    DeathCountry: deathCountry,
+    DeathCity: deathCity,
+    ResidenceCountry: residenceCountry,
+    ResidenceCity: residenceCity,
+    Residence: residence,
+    Awards: awards,
+    Titles: titles,
+    Works: works,
+    RelatedLinks: relatedLinks,
+    MythicTier: mythicTier,
     PhotoPath:
       params.photoPath !== undefined
         ? params.photoPath
         : existing.PhotoPath,
-    UserRating:
-      params.userRating !== undefined
-        ? params.userRating
-        : existing.UserRating,
-    ModifiedBy: params.ownerUserID,
-    ModifiedDateTime: now,
   };
-  await db
-    .update(people)
-    .set(next)
-    .where(eq(people.PersonID, params.personID));
-  return { ...existing, ...next };
+
+  const coreChanged = CORE_PERSON_FIELDS.some(
+    (field) => core[field] !== existing[field],
+  );
+  const isCreator = existing.OwnerUserID === actor;
+  if (coreChanged && !isCreator && !params.adminForce) {
+    throw new Error("shared_readonly");
+  }
+
+  let row: Person = existing;
+  if (coreChanged) {
+    const nameKeys = encodePersonKeys(core);
+    const clash = await findPersonByKey(
+      normalizeNameKey(core.Name),
+      existing.PersonID,
+    );
+    if (clash) throw new Error("duplicate_name");
+    const next = {
+      ...core,
+      NameKeys: nameKeys,
+      ModifiedBy: actor,
+      ModifiedDateTime: new Date().toISOString(),
+    };
+    await db
+      .update(people)
+      .set(next)
+      .where(eq(people.PersonID, params.personID));
+    row = { ...existing, ...next };
+  }
+
+  const personalChanged =
+    params.notes !== undefined || params.userRating !== undefined;
+  const data = personalChanged
+    ? await setUserEntityData({
+        userID: actor,
+        kind: "person",
+        entityID: existing.PersonID,
+        notes: params.notes,
+        userRating: params.userRating,
+      })
+    : userDataOrEmpty(
+        await getUserEntityData(actor, "person", [existing.PersonID]),
+        existing.PersonID,
+      );
+  return toPersonView(row, actor, data);
 }
 
+async function personUsedByOthers(
+  actor: string,
+  personID: string,
+): Promise<boolean> {
+  const hit = await db
+    .select({ BookPersonID: bookPeople.BookPersonID })
+    .from(bookPeople)
+    .innerJoin(books, eq(books.BookID, bookPeople.BookID))
+    .innerJoin(libraries, eq(libraries.LibraryID, books.LibraryID))
+    .where(
+      and(
+        eq(bookPeople.PersonID, personID),
+        eq(books.IsActive, true),
+        eq(libraries.IsActive, true),
+        ne(libraries.OwnerUserID, actor),
+      ),
+    )
+    .limit(1)
+    .then((rows) => rows[0]);
+  return Boolean(hit);
+}
+
+/** Creator-only; refused while other users' books still use the person. */
 export async function softDeletePerson(
   ownerUserID: string,
   personID: string,
 ): Promise<void> {
-  const now = new Date().toISOString();
+  const existing = await db
+    .select()
+    .from(people)
+    .where(and(eq(people.PersonID, personID), eq(people.IsActive, true)))
+    .limit(1)
+    .then((rows) => rows[0]);
+  if (!existing) return;
+  if (existing.OwnerUserID !== ownerUserID) throw new Error("shared_readonly");
+  if (await personUsedByOthers(ownerUserID, personID)) {
+    throw new Error("in_use_by_others");
+  }
   await db
     .update(people)
     .set({
       IsActive: false,
       ModifiedBy: ownerUserID,
-      ModifiedDateTime: now,
+      ModifiedDateTime: new Date().toISOString(),
     })
-    .where(
-      and(
-        eq(people.PersonID, personID),
-        eq(people.OwnerUserID, ownerUserID),
-        eq(people.IsActive, true),
-      ),
-    );
+    .where(eq(people.PersonID, personID));
 }
 
 export async function linkPersonToBook(params: {
@@ -566,6 +788,7 @@ export async function linkPersonToBook(params: {
   bookID: string;
   personID: string;
   role?: BookPersonRole;
+  sortOrder?: number;
 }): Promise<void> {
   const role = params.role ?? "author";
   const existing = await db
@@ -580,7 +803,15 @@ export async function linkPersonToBook(params: {
     )
     .limit(1)
     .then((rows) => rows[0]);
-  if (existing) return;
+  if (existing) {
+    if (params.sortOrder !== undefined) {
+      await db
+        .update(bookPeople)
+        .set({ SortOrder: params.sortOrder })
+        .where(eq(bookPeople.BookPersonID, existing.BookPersonID));
+    }
+    return;
+  }
 
   const now = new Date().toISOString();
   await db.insert(bookPeople).values({
@@ -588,7 +819,7 @@ export async function linkPersonToBook(params: {
     BookID: params.bookID,
     PersonID: params.personID,
     Role: role,
-    SortOrder: 0,
+    SortOrder: params.sortOrder ?? 0,
     CreatedBy: params.actorUserID,
     CreatedDateTime: now,
   });
@@ -600,6 +831,7 @@ export type PersonBookLink = {
   Author: string;
 };
 
+/** Active person created by this user (the only one allowed to edit it). */
 export async function getOwnedPerson(
   ownerUserID: string,
   personID: string,
@@ -618,14 +850,31 @@ export async function getOwnedPerson(
     .then((rows) => rows[0] ?? null);
 }
 
+export async function canEditPerson(
+  userID: string,
+  personID: string,
+): Promise<boolean> {
+  return (await getOwnedPerson(userID, personID)) !== null;
+}
+
+async function getSharedPerson(personID: string): Promise<Person | null> {
+  return db
+    .select()
+    .from(people)
+    .where(and(eq(people.PersonID, personID), eq(people.IsActive, true)))
+    .limit(1)
+    .then((rows) => rows[0] ?? null);
+}
+
+/** The viewer's own books that credit this shared person. */
 export async function listBooksForPerson(
-  ownerUserID: string,
+  viewerUserID: string,
   personID: string,
 ): Promise<PersonBookLink[]> {
-  const person = await getOwnedPerson(ownerUserID, personID);
+  const person = await getSharedPerson(personID);
   if (!person) throw new Error("not_found");
 
-  const ownerLibs = eq(libraries.OwnerUserID, ownerUserID);
+  const ownerLibs = eq(libraries.OwnerUserID, viewerUserID);
   const activeBook = and(eq(books.IsActive, true), eq(libraries.IsActive, true));
   const personKeys = new Set(personNameKeys(person));
 
@@ -694,9 +943,13 @@ export type BookPersonView = {
   PersonKind: string;
   PhotoPath: string | null;
   Notes: string;
+  UserRating: number | null;
 };
 
-export async function listBookPeople(bookID: string): Promise<BookPersonView[]> {
+export async function listBookPeople(
+  bookID: string,
+  viewerUserID: string,
+): Promise<BookPersonView[]> {
   const rows = await db
     .select({
       BookPersonID: bookPeople.BookPersonID,
@@ -708,23 +961,32 @@ export async function listBookPeople(bookID: string): Promise<BookPersonView[]> 
       NameOriginal: people.NameOriginal,
       PersonKind: people.PersonKind,
       PhotoPath: people.PhotoPath,
-      Notes: people.Notes,
     })
     .from(bookPeople)
     .innerJoin(people, eq(people.PersonID, bookPeople.PersonID))
     .where(and(eq(bookPeople.BookID, bookID), eq(people.IsActive, true)))
     .orderBy(asc(bookPeople.SortOrder), asc(people.Name));
 
-  return rows.map((r) => ({
-    BookPersonID: r.BookPersonID,
-    Role: r.Role,
-    PersonID: r.PersonID,
-    Name: r.Name,
-    NameFa: r.NameFa ?? "",
-    NameEn: r.NameEn ?? "",
-    NameOriginal: r.NameOriginal ?? "",
-    PersonKind: r.PersonKind,
-    PhotoPath: r.PhotoPath ?? null,
-    Notes: r.Notes ?? "",
-  }));
+  const userData = await getUserEntityData(
+    viewerUserID,
+    "person",
+    rows.map((r) => r.PersonID),
+  );
+
+  return rows.map((r) => {
+    const data = userDataOrEmpty(userData, r.PersonID);
+    return {
+      BookPersonID: r.BookPersonID,
+      Role: r.Role,
+      PersonID: r.PersonID,
+      Name: r.Name,
+      NameFa: r.NameFa ?? "",
+      NameEn: r.NameEn ?? "",
+      NameOriginal: r.NameOriginal ?? "",
+      PersonKind: r.PersonKind,
+      PhotoPath: r.PhotoPath ?? null,
+      Notes: data.Notes,
+      UserRating: data.UserRating,
+    };
+  });
 }

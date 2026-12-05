@@ -100,6 +100,7 @@ export type BookDetail = {
   StorageLocation: string;
   PhysicalCondition: string;
   PersonalNote: string;
+  RelatedLinks: string;
   ReadingStartedAt: string;
   ReadingFinishedAt: string;
   ReadingProgressPercent: number;
@@ -178,12 +179,66 @@ const SAMPLE_BOOKS: Array<{
   },
 ];
 
-/** Seed demo titles once per library so search/queue have content. */
+/**
+ * Soft-remove demo seeds. Hosted Postgres must stay empty until the user adds
+ * real books — auto-seed made shelf counts look like "8 books I never added".
+ */
+async function retireSampleBooks(
+  libraryID: string,
+  actorUserID: string,
+): Promise<void> {
+  const now = new Date().toISOString();
+  await db
+    .update(books)
+    .set({
+      IsActive: false,
+      ShelfID: null,
+      QueuePriority: null,
+      PurchaseQueuePriority: null,
+      ModifiedBy: actorUserID,
+      ModifiedDateTime: now,
+    })
+    .where(
+      and(
+        eq(books.LibraryID, libraryID),
+        eq(books.EnrichmentSource, "sample"),
+        eq(books.IsActive, true),
+      ),
+    );
+}
+
+/** Skip repeat sample-retire probes within a warm process. */
+const sampleRetireChecked = new Set<string>();
+
+/** Seed demo titles once per local library so search/queue have content. */
 export async function ensureSampleBooks(
   libraryID: string,
   actorUserID: string,
   preferredShelfIDs: string[] = [],
 ): Promise<void> {
+  // Cloud / hosted: never invent catalog rows; retire leftovers only if any remain.
+  if (
+    process.env.MOKUROKU_DATABASE_URL?.trim() ||
+    process.env.DATABASE_URL?.trim()
+  ) {
+    if (sampleRetireChecked.has(libraryID)) return;
+    const leftover = await db
+      .select({ BookID: books.BookID })
+      .from(books)
+      .where(
+        and(
+          eq(books.LibraryID, libraryID),
+          eq(books.EnrichmentSource, "sample"),
+          eq(books.IsActive, true),
+        ),
+      )
+      .limit(1)
+      .then((rows) => rows[0]);
+    if (leftover) await retireSampleBooks(libraryID, actorUserID);
+    sampleRetireChecked.add(libraryID);
+    return;
+  }
+
   const existing = await db
     .select({ BookID: books.BookID })
     .from(books)
@@ -444,6 +499,21 @@ export async function countActiveBooksInLibrary(
   return Number(row?.count ?? 0);
 }
 
+export async function countReadingQueue(libraryID: string): Promise<number> {
+  const row = await db
+    .select({ count: sql<number>`count(*)` })
+    .from(books)
+    .where(
+      and(
+        eq(books.LibraryID, libraryID),
+        eq(books.IsActive, true),
+        isNotNull(books.QueuePriority),
+      ),
+    )
+    .then((rows) => rows[0]);
+  return Number(row?.count ?? 0);
+}
+
 export async function listReadingQueue(
   libraryID: string,
 ): Promise<QueueBook[]> {
@@ -508,29 +578,31 @@ export async function getBookDetailForUser(
   const book = await getOwnedBookForUser(ownerUserID, bookID);
   if (!book) return null;
 
-  let shelfName: string | null = null;
-  let shelfSchemeID: string | null = null;
-  if (book.ShelfID) {
-    const shelf = await db
-      .select({
-        Name: shelves.Name,
-        ShelfSchemeID: shelves.ShelfSchemeID,
-      })
-      .from(shelves)
-      .where(and(eq(shelves.ShelfID, book.ShelfID), eq(shelves.IsActive, true)))
-      .limit(1)
-      .then((rows) => rows[0]);
-    shelfName = shelf?.Name ?? null;
-    shelfSchemeID = shelf?.ShelfSchemeID ?? null;
-  }
-
   const publisherName = book.Publisher ?? "";
-  const publisherRow = publisherName
-    ? await findPublisherByName(ownerUserID, publisherName)
-    : null;
-  const bookstoreRow = book.Bookstore
-    ? await findBookstoreByName(ownerUserID, book.Bookstore)
-    : null;
+  const [shelf, publisherRow, bookstoreRow, placements, people] =
+    await Promise.all([
+      book.ShelfID
+        ? db
+            .select({
+              Name: shelves.Name,
+              ShelfSchemeID: shelves.ShelfSchemeID,
+            })
+            .from(shelves)
+            .where(
+              and(eq(shelves.ShelfID, book.ShelfID), eq(shelves.IsActive, true)),
+            )
+            .limit(1)
+            .then((rows) => rows[0] ?? null)
+        : Promise.resolve(null),
+      publisherName
+        ? findPublisherByName(ownerUserID, publisherName)
+        : Promise.resolve(null),
+      book.Bookstore
+        ? findBookstoreByName(ownerUserID, book.Bookstore)
+        : Promise.resolve(null),
+      listPlacementsForBook(book.BookID),
+      listBookPeople(book.BookID, ownerUserID),
+    ]);
 
   return {
     BookID: book.BookID,
@@ -585,6 +657,7 @@ export async function getBookDetailForUser(
     StorageLocation: book.StorageLocation ?? "",
     PhysicalCondition: book.PhysicalCondition ?? "",
     PersonalNote: book.PersonalNote ?? "",
+    RelatedLinks: book.RelatedLinks ?? "[]",
     ReadingStartedAt: book.ReadingStartedAt ?? "",
     ReadingFinishedAt: book.ReadingFinishedAt ?? "",
     ReadingProgressPercent: book.ReadingProgressPercent ?? 0,
@@ -603,15 +676,15 @@ export async function getBookDetailForUser(
     CoverColor: book.CoverColor ?? "",
     EnrichmentSource: book.EnrichmentSource ?? "",
     ShelfID: book.ShelfID ?? null,
-    ShelfName: shelfName,
-    ShelfSchemeID: shelfSchemeID,
+    ShelfName: shelf?.Name ?? null,
+    ShelfSchemeID: shelf?.ShelfSchemeID ?? null,
     ReadingStatus: book.ReadingStatus ?? "unread",
     UserRating: book.UserRating ?? null,
     QueuePriority: book.QueuePriority ?? null,
     PurchaseQueuePriority: book.PurchaseQueuePriority ?? null,
     PurchasedDateTime: book.PurchasedDateTime ?? null,
-    Placements: await listPlacementsForBook(book.BookID),
-    People: await listBookPeople(book.BookID),
+    Placements: placements,
+    People: people,
     PublisherInfo: publisherRow
       ? {
           PublisherID: publisherRow.PublisherID,
@@ -709,6 +782,7 @@ export type UpdateBookFieldsInput = {
   storageLocation?: string;
   physicalCondition?: string;
   personalNote?: string;
+  relatedLinks?: string;
   readingStartedAt?: string;
   readingFinishedAt?: string;
   readingProgressPercent?: number;
@@ -992,6 +1066,10 @@ export async function updateBookFields(
         params.personalNote !== undefined
           ? params.personalNote.trim()
           : book.PersonalNote ?? "",
+      RelatedLinks:
+        params.relatedLinks !== undefined
+          ? params.relatedLinks.trim() || "[]"
+          : book.RelatedLinks ?? "[]",
       CoverColor:
         params.coverColor !== undefined
           ? params.coverColor.trim()
@@ -1093,6 +1171,26 @@ export async function updateBookFields(
   return detail;
 }
 
+
+export async function softDeleteBook(
+  actorUserID: string,
+  bookID: string,
+): Promise<void> {
+  const owned = await getOwnedBookForUser(actorUserID, bookID);
+  if (!owned) throw new Error("not_found");
+  const now = new Date().toISOString();
+  await db
+    .update(books)
+    .set({
+      IsActive: false,
+      ShelfID: null,
+      QueuePriority: null,
+      PurchaseQueuePriority: null,
+      ModifiedBy: actorUserID,
+      ModifiedDateTime: now,
+    })
+    .where(eq(books.BookID, bookID));
+}
 
 export async function updateBookCover(params: {
   bookID: string;
@@ -1435,6 +1533,7 @@ export type CreateBookInput = {
   storageLocation?: string;
   physicalCondition?: string;
   personalNote?: string;
+  relatedLinks?: string;
   readingStartedAt?: string;
   readingFinishedAt?: string;
   readingProgressPercent?: number;
@@ -1580,6 +1679,7 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     StorageLocation: (input.storageLocation ?? "").trim(),
     PhysicalCondition: (input.physicalCondition ?? "").trim(),
     PersonalNote: (input.personalNote ?? "").trim(),
+    RelatedLinks: (input.relatedLinks ?? "").trim() || "[]",
     Characters: (input.characters ?? "").trim(),
     PlotSummary: (input.plotSummary ?? "").trim(),
     ReaderTakeaways: (input.readerTakeaways ?? "").trim(),
@@ -1682,16 +1782,26 @@ export async function ensureLibraryCatalog(
     );
   if (unassigned.length === 0) return;
   const now = new Date().toISOString();
+  // One round-trip per shelf bucket instead of per book.
+  const buckets = new Map<string, string[]>();
   for (let i = 0; i < unassigned.length; i++) {
-    await db
-      .update(books)
-      .set({
-        ShelfID: shelfIDs[i % shelfIDs.length]!,
-        ModifiedBy: actorUserID,
-        ModifiedDateTime: now,
-      })
-      .where(eq(books.BookID, unassigned[i]!.BookID));
+    const shelfID = shelfIDs[i % shelfIDs.length]!;
+    const list = buckets.get(shelfID) ?? [];
+    list.push(unassigned[i]!.BookID);
+    buckets.set(shelfID, list);
   }
+  await Promise.all(
+    [...buckets.entries()].map(([shelfID, ids]) =>
+      db
+        .update(books)
+        .set({
+          ShelfID: shelfID,
+          ModifiedBy: actorUserID,
+          ModifiedDateTime: now,
+        })
+        .where(inArray(books.BookID, ids)),
+    ),
+  );
 }
 
 

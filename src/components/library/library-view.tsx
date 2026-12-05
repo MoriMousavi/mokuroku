@@ -1,11 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import {
-  BookDetailSheet,
-  type BookDetailView,
-} from "@/components/library/book-detail-sheet";
+import type { BookDetailView } from "@/components/library/book-detail-sheet";
 import { LibraryHeader } from "@/components/library/library-header";
 import {
   SchemePanel,
@@ -14,7 +12,16 @@ import {
 } from "@/components/library/scheme-panel";
 import type { ShelfBookVisual } from "@/components/library/shelf-books";
 import type { Messages } from "@/lib/i18n";
+import { NAV_REFRESH_EVENT } from "@/lib/nav-events";
 import { workIdentityKey } from "@/lib/work-identity";
+
+const BookDetailSheet = dynamic(
+  () =>
+    import("@/components/library/book-detail-sheet").then((m) => ({
+      default: m.BookDetailSheet,
+    })),
+  { ssr: false },
+);
 
 export function LibraryView({
   libraryID,
@@ -104,20 +111,30 @@ export function LibraryView({
   }
 
   function onBookChanged(book: BookDetailView) {
-    setBooks((prev) =>
-      prev.map((b) =>
+    setBooks((prev) => {
+      // Do not rewrite ShelfID from denormalized book.ShelfID — multi-scheme
+      // placements can disagree and briefly spawn a second spine on the shelf.
+      const next = prev.map((b) =>
         b.BookID === book.BookID
           ? {
               ...b,
               Title: book.Title,
               Author: book.Author,
-              ShelfID: book.ShelfID,
               CoverPath: book.CoverPath,
               CoverColor: book.CoverColor,
             }
           : b,
-      ),
-    );
+      );
+      // Collapse accidental duplicate rows for the same book+shelf.
+      const seen = new Set<string>();
+      return next.filter((b) => {
+        const key = `${b.BookID}:${b.ShelfID ?? ""}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    });
+    window.dispatchEvent(new Event(NAV_REFRESH_EVENT));
   }
 
   function onBooksChange(nextByShelf: Record<string, ShelfBookVisual[]>) {
@@ -158,6 +175,13 @@ export function LibraryView({
         activeSchemeID={activeSchemeID}
         onSelectScheme={(id) => void selectScheme(id)}
         onSchemeCreated={onSchemeCreated}
+        onSchemeUpdated={(scheme) => {
+          setSchemes((prev) =>
+            prev.map((s) =>
+              s.ShelfSchemeID === scheme.ShelfSchemeID ? { ...s, ...scheme } : s,
+            ),
+          );
+        }}
         messages={messages}
       />
 

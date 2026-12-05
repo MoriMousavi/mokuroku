@@ -105,8 +105,43 @@ export function getCoverColor(id: string | null | undefined): CoverColorDef | nu
   return COVER_COLORS.find((c) => c.id === id) ?? null;
 }
 
+/**
+ * Pick ink that stays readable on the cover fill.
+ * Mid tones (≥ ~0.45) get dark ink; darker fills get light ink.
+ */
 export function coverInkClass(luminance: number): "ink-dark" | "ink-light" {
-  return luminance >= 0.38 ? "ink-dark" : "ink-light";
+  return luminance >= 0.45 ? "ink-dark" : "ink-light";
+}
+
+/** Stronger ink tokens for mid-luminance covers (ochre, cream, etc.). */
+export function coverInkStyle(luminance: number): {
+  ["--shelf-ink"]: string;
+  ["--shelf-ink-shadow"]: string;
+} {
+  if (luminance >= 0.65) {
+    return {
+      ["--shelf-ink"]: "#14110e",
+      ["--shelf-ink-shadow"]: "0 1px 0 rgba(255, 255, 255, 0.35)",
+    };
+  }
+  if (luminance >= 0.45) {
+    return {
+      ["--shelf-ink"]: "#1a1510",
+      ["--shelf-ink-shadow"]:
+        "0 0 0.12rem rgba(255, 255, 255, 0.55), 0 1px 0 rgba(255, 255, 255, 0.25)",
+    };
+  }
+  if (luminance >= 0.28) {
+    return {
+      ["--shelf-ink"]: "#fff8ee",
+      ["--shelf-ink-shadow"]:
+        "0 0 0.14rem rgba(0, 0, 0, 0.65), 0 1px 2px rgba(0, 0, 0, 0.55)",
+    };
+  }
+  return {
+    ["--shelf-ink"]: "#f7f2e8",
+    ["--shelf-ink-shadow"]: "0 1px 2px rgba(0, 0, 0, 0.55)",
+  };
 }
 
 /** Hash fallback when no CoverColor is set (legacy shelves). */

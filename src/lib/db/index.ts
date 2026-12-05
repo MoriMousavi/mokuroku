@@ -9,11 +9,12 @@ import {
 import { drizzle as drizzlePglite } from "drizzle-orm/pglite";
 import { getTableConfig, PgTable, type PgColumn } from "drizzle-orm/pg-core";
 import { Pool } from "pg";
+import { resolveDatabaseUrl } from "@/lib/db-url";
 import * as schema from "./schema";
 
 /**
- * Production: PostgreSQL via DATABASE_URL (Cursor hosting injects it).
- * Local fallback (no DATABASE_URL): embedded Postgres (PGlite) in ./data/pglite.
+ * Production: PostgreSQL via MOKUROKU_DATABASE_URL (owner Neon/etc.)
+ * or DATABASE_URL. Local fallback: embedded Postgres (PGlite) in ./data/pglite.
  * Tables, columns and indexes are created idempotently on first use.
  */
 
@@ -31,10 +32,13 @@ const SCHEMA_TABLES = (Object.values(schema) as unknown[]).filter(
 
 const INDEX_STATEMENTS = [
   `CREATE INDEX IF NOT EXISTS idx_books_library ON "Books"("LibraryID")`,
+  `CREATE INDEX IF NOT EXISTS idx_books_library_active ON "Books"("LibraryID", "IsActive")`,
+  `CREATE INDEX IF NOT EXISTS idx_books_shelf ON "Books"("ShelfID") WHERE "ShelfID" IS NOT NULL`,
   `CREATE INDEX IF NOT EXISTS idx_books_title ON "Books"("Title")`,
   `CREATE INDEX IF NOT EXISTS idx_books_author ON "Books"("Author")`,
   `CREATE INDEX IF NOT EXISTS idx_books_queue ON "Books"("LibraryID", "QueuePriority")`,
   `CREATE INDEX IF NOT EXISTS idx_books_purchase_queue ON "Books"("LibraryID", "PurchaseQueuePriority")`,
+  `CREATE INDEX IF NOT EXISTS idx_shelves_scheme_active ON "Shelves"("ShelfSchemeID", "IsActive")`,
   `CREATE INDEX IF NOT EXISTS idx_readingrecords_book ON "ReadingRecords"("BookID")`,
   `CREATE INDEX IF NOT EXISTS idx_readingrecords_active ON "ReadingRecords"("BookID", "IsActive")`,
   `CREATE INDEX IF NOT EXISTS idx_bookcontententries_book ON "BookContentEntries"("BookID", "SortOrder")`,
@@ -53,6 +57,9 @@ const INDEX_STATEMENTS = [
   `CREATE INDEX IF NOT EXISTS idx_publishers_owner ON "Publishers"("OwnerUserID")`,
   `CREATE INDEX IF NOT EXISTS idx_bookstores_owner ON "Bookstores"("OwnerUserID")`,
   `CREATE INDEX IF NOT EXISTS idx_bookstores_name ON "Bookstores"("Name")`,
+  `CREATE INDEX IF NOT EXISTS idx_entityuserdata_user_kind ON "EntityUserData"("UserID", "EntityKind")`,
+  `CREATE INDEX IF NOT EXISTS idx_entityuserdata_entity ON "EntityUserData"("EntityKind", "EntityID")`,
+  `CREATE INDEX IF NOT EXISTS idx_publishers_name ON "Publishers"("Name")`,
   `CREATE INDEX IF NOT EXISTS idx_bookpeople_book ON "BookPeople"("BookID")`,
   `CREATE INDEX IF NOT EXISTS idx_bookpeople_person ON "BookPeople"("PersonID")`,
   `CREATE INDEX IF NOT EXISTS idx_booklists_library ON "BookLists"("LibraryID")`,
@@ -62,6 +69,7 @@ const INDEX_STATEMENTS = [
   `CREATE INDEX IF NOT EXISTS idx_lending_book ON "LendingRequests"("BookID")`,
   `CREATE INDEX IF NOT EXISTS idx_manual_loans_owner ON "ManualLoans"("OwnerUserID", "ReturnedAt")`,
   `CREATE INDEX IF NOT EXISTS idx_manual_loans_book ON "ManualLoans"("BookID")`,
+  `CREATE INDEX IF NOT EXISTS idx_storedimages_owner ON "StoredImages"("OwnerUserID")`,
 ];
 
 function sqlLiteral(value: unknown): string {
@@ -133,27 +141,57 @@ async function applySchema(boot: Bootstrap) {
   });
 }
 
-/** First-run account for hosted deployments; credentials come from env only and are never overwritten. */
+// Admin promotion runs after DB handle exists (see getDb).
+
+/**
+ * Hosted bootstrap account from BOOTSTRAP_USER_* env.
+ * Creates the user when missing; if CreatedBy=bootstrap, re-syncs the password
+ * hash from env so secret updates take effect without manual DB edits.
+ */
 async function ensureBootstrapUser(boot: Bootstrap) {
   const email = process.env.BOOTSTRAP_USER_EMAIL?.trim().toLowerCase();
   const password = process.env.BOOTSTRAP_USER_PASSWORD;
   if (!email || !password) return;
+  if (password.length < 8) {
+    console.error(
+      "[mokuroku] BOOTSTRAP_USER_PASSWORD must be at least 8 characters",
+    );
+    return;
+  }
 
   const existing = await boot.query(
-    `SELECT "UserID" FROM "Users" WHERE lower("Email") = $1 LIMIT 1`,
+    `SELECT "UserID", "CreatedBy" FROM "Users" WHERE lower("Email") = $1 LIMIT 1`,
     [email],
   );
-  if (existing.length > 0) return;
-
   const now = new Date().toISOString();
+  const passwordHash = await hash(password, 12);
+
+  if (existing.length > 0) {
+    const row = existing[0] as { UserID: string; CreatedBy: string };
+    if (row.CreatedBy !== "bootstrap") return;
+    await boot.query(
+      `UPDATE "Users" SET
+         "PasswordHash" = $1,
+         "IsActive" = true,
+         "MustChangePassword" = false,
+         "TempPasswordExpiresAt" = NULL,
+         "Role" = 'admin',
+         "ModifiedBy" = 'bootstrap',
+         "ModifiedDateTime" = $2
+       WHERE "UserID" = $3`,
+      [passwordHash, now, row.UserID],
+    );
+    return;
+  }
+
   const displayName =
     process.env.BOOTSTRAP_USER_NAME?.trim() || email.split("@")[0] || "user";
   await boot.query(
     `INSERT INTO "Users"
       ("UserID", "Email", "PasswordHash", "DisplayName", "IsActive", "MustChangePassword",
-       "CreatedBy", "CreatedDateTime", "ModifiedBy", "ModifiedDateTime")
-     VALUES ($1, $2, $3, $4, true, false, 'bootstrap', $5, 'bootstrap', $5)`,
-    [randomUUID(), email, await hash(password, 12), displayName, now],
+       "Role", "CreatedBy", "CreatedDateTime", "ModifiedBy", "ModifiedDateTime")
+     VALUES ($1, $2, $3, $4, true, false, 'admin', 'bootstrap', $5, 'bootstrap', $5)`,
+    [randomUUID(), email, passwordHash, displayName, now],
   );
 }
 
@@ -218,6 +256,15 @@ function createEmbeddedDatabase(): Database {
 
   const open = () => {
     instance ??= (async () => {
+      if (
+        process.env.MOKUROKU_REQUIRE_DATABASE === "true" ||
+        process.env.VERCEL ||
+        process.env.AWS_LAMBDA_FUNCTION_NAME
+      ) {
+        throw new Error(
+          "database_not_configured: set MOKUROKU_DATABASE_URL; the embedded local database is not used on hosted runtimes",
+        );
+      }
       const { PGlite } = await import("@electric-sql/pglite");
       const dir = process.env.PGLITE_DIR?.trim()
         ? path.resolve(process.env.PGLITE_DIR.trim())
@@ -256,7 +303,7 @@ function createEmbeddedDatabase(): Database {
 
 const globalForDb = globalThis as unknown as { __mokurokuDb?: Database };
 
-const databaseUrl = process.env.DATABASE_URL?.trim();
+const databaseUrl = resolveDatabaseUrl();
 
 export const dbDriver: "postgres" | "embedded" = databaseUrl ? "postgres" : "embedded";
 

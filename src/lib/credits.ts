@@ -7,13 +7,24 @@ import {
   type BookPersonRole,
   type PersonKind,
 } from "@/lib/db/schema";
-import {
-  dedupePeopleForOwner,
-  ensurePersonByName,
-  linkPersonToBook,
-} from "@/lib/people";
+import { ensurePersonByName, linkPersonToBook } from "@/lib/people";
 import { ensureBookstoreByName } from "@/lib/bookstores";
 import { ensurePublisherByName } from "@/lib/publishers";
+
+/** Split free-text credit fields ("A، B" / "A, B") into distinct people. */
+function splitCreditNames(raw: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of raw.split(/\s*[،,؛;]\s*/)) {
+    const name = part.trim();
+    if (!name) continue;
+    const key = name.toLocaleLowerCase("fa");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(name);
+  }
+  return out.slice(0, 8);
+}
 
 /**
  * Keep People / Publishers / Bookstores / BookPeople in sync with free-text book fields.
@@ -31,9 +42,6 @@ export async function syncBookCredits(params: {
   const publisher = (params.publisher ?? "").trim();
   const bookstore = (params.bookstore ?? "").trim();
 
-  // Collapse accidental duplicate people before linking.
-  await dedupePeopleForOwner(params.actorUserID);
-
   await replaceRolePeople({
     actorUserID: params.actorUserID,
     bookID: params.bookID,
@@ -50,18 +58,30 @@ export async function syncBookCredits(params: {
     personKind: "translator",
   });
 
+  const canonical: { Publisher?: string; Bookstore?: string } = {};
+
   if (publisher) {
-    await ensurePublisherByName({
+    const shared = await ensurePublisherByName({
       ownerUserID: params.actorUserID,
       name: publisher,
     });
+    if (shared.Name !== publisher) canonical.Publisher = shared.Name;
   }
 
   if (bookstore) {
-    await ensureBookstoreByName({
+    const shared = await ensureBookstoreByName({
       ownerUserID: params.actorUserID,
       name: bookstore,
     });
+    if (shared.Name !== bookstore) canonical.Bookstore = shared.Name;
+  }
+
+  // Point this book at the shared record's spelling so everyone's counts agree.
+  if (canonical.Publisher || canonical.Bookstore) {
+    await db
+      .update(books)
+      .set(canonical)
+      .where(eq(books.BookID, params.bookID));
   }
 }
 
@@ -81,26 +101,36 @@ async function replaceRolePeople(params: {
       ),
     );
 
-  if (!params.name) return;
+  const names = splitCreditNames(params.name);
+  if (names.length === 0) return;
 
-  const person = await ensurePersonByName({
-    ownerUserID: params.actorUserID,
-    name: params.name,
-    personKind: params.personKind,
-  });
+  for (let i = 0; i < names.length; i++) {
+    const person = await ensurePersonByName({
+      ownerUserID: params.actorUserID,
+      name: names[i]!,
+      personKind: params.personKind,
+    });
 
-  await linkPersonToBook({
-    actorUserID: params.actorUserID,
-    bookID: params.bookID,
-    personID: person.PersonID,
-    role: params.role,
-  });
+    await linkPersonToBook({
+      actorUserID: params.actorUserID,
+      bookID: params.bookID,
+      personID: person.PersonID,
+      role: params.role,
+      sortOrder: i,
+    });
+  }
 }
 
 /** Backfill directory rows from existing book free-text (idempotent links). */
+const DIRECTORY_SYNC_TTL_MS = 10 * 60_000;
+const lastDirectorySync = new Map<string, number>();
+
 export async function syncDirectoryFromCatalog(
   ownerUserID: string,
 ): Promise<void> {
+  const last = lastDirectorySync.get(ownerUserID) ?? 0;
+  if (Date.now() - last < DIRECTORY_SYNC_TTL_MS) return;
+  lastDirectorySync.set(ownerUserID, Date.now());
   const rows = await db
     .select({
       BookID: books.BookID,
@@ -119,14 +149,14 @@ export async function syncDirectoryFromCatalog(
     );
 
   for (const row of rows) {
-    const author = (row.Author ?? "").trim();
-    const translator = (row.Translator ?? "").trim();
+    const authors = splitCreditNames(row.Author ?? "");
+    const translators = splitCreditNames(row.Translator ?? "");
     const publisher = (row.Publisher ?? "").trim();
 
-    if (author) {
+    for (let i = 0; i < authors.length; i++) {
       const person = await ensurePersonByName({
         ownerUserID,
-        name: author,
+        name: authors[i]!,
         personKind: "author",
       });
       await linkPersonToBook({
@@ -134,13 +164,14 @@ export async function syncDirectoryFromCatalog(
         bookID: row.BookID,
         personID: person.PersonID,
         role: "author",
+        sortOrder: i,
       });
     }
 
-    if (translator) {
+    for (let i = 0; i < translators.length; i++) {
       const person = await ensurePersonByName({
         ownerUserID,
-        name: translator,
+        name: translators[i]!,
         personKind: "translator",
       });
       await linkPersonToBook({
@@ -148,6 +179,7 @@ export async function syncDirectoryFromCatalog(
         bookID: row.BookID,
         personID: person.PersonID,
         role: "translator",
+        sortOrder: i,
       });
     }
 

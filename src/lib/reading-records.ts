@@ -48,8 +48,13 @@ export async function upsertActiveReadingRecord(
   Quotes: string;
 }> {
   const startedAt = (input.startedAt ?? "").trim().slice(0, 10);
-  const finishedAt = (input.finishedAt ?? "").trim().slice(0, 10);
-  assertReadingDates(startedAt, finishedAt);
+  let finishedAt = (input.finishedAt ?? "").trim().slice(0, 10);
+  // Soft-fix inconsistent stored dates so rating/status updates still succeed.
+  try {
+    assertReadingDates(startedAt, finishedAt);
+  } catch {
+    finishedAt = "";
+  }
 
   let status = input.status || "unread";
   if (status === "unread") {
@@ -72,7 +77,8 @@ export async function upsertActiveReadingRecord(
         ? 0
         : normalizeProgress(input.progressPercent);
 
-  let rating: number | null = null;
+  // undefined = leave existing rating alone; null = clear; number = set.
+  let rating: number | null | undefined = undefined;
   if (input.rating === null) rating = null;
   else if (input.rating !== undefined) {
     rating = normalizeRating(input.rating);
@@ -94,6 +100,9 @@ export async function upsertActiveReadingRecord(
     .limit(1)
     .then((rows) => rows[0]);
 
+  const nextRating =
+    rating !== undefined ? rating : (existing?.Rating ?? null);
+
   if (existing) {
     await db
       .update(readingRecords)
@@ -103,7 +112,7 @@ export async function upsertActiveReadingRecord(
         FinishedAt:
           status === "unread" || status === "reading" ? (finishedAt || "") : finishedAt,
         ProgressPercent: progress,
-        Rating: rating !== undefined ? rating : existing.Rating,
+        Rating: nextRating,
         Notes: notes,
         Quotes: quotes,
         ModifiedBy: input.actorUserID,
@@ -121,7 +130,7 @@ export async function upsertActiveReadingRecord(
           ? finishedAt || ""
           : finishedAt,
       ProgressPercent: progress,
-      Rating: rating,
+      Rating: nextRating,
       Notes: notes,
       Quotes: quotes,
       IsActive: true,
@@ -145,7 +154,7 @@ export async function upsertActiveReadingRecord(
     ReadingStartedAt: startedOut,
     ReadingFinishedAt: finishedOut,
     ReadingProgressPercent: progress,
-    UserRating: rating,
+    UserRating: nextRating,
     ReadingNotes: notes,
     Quotes: quotes,
   };

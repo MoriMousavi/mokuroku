@@ -3,6 +3,8 @@ import { and, asc, eq, max } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { cachedQuery, invalidateCache } from "@/lib/db/query-cache";
 import {
+  bookPlacements,
+  books,
   libraries,
   shelfSchemes,
   shelves,
@@ -347,6 +349,23 @@ export async function updateSchemeGrid(params: {
     })
     .where(eq(shelfSchemes.ShelfSchemeID, params.shelfSchemeID));
 
+  // Rows×cols is how users set shelf count in Settings; create missing shelves
+  // (never delete — books may already sit on extras).
+  if (gridRows > 0) {
+    const target = gridRows * gridColumns;
+    const existing = await listSchemeShelves(params.shelfSchemeID);
+    for (let i = existing.length; i < target; i += 1) {
+      const name = i === 0 ? DEFAULT_SHELF_NAME : `قفسه ${i + 1}`;
+      await createShelfInScheme({
+        shelfSchemeID: params.shelfSchemeID,
+        name,
+        actorUserID: params.actorUserID,
+        sortOrder: i,
+        libraryID: scheme.LibraryID,
+      });
+    }
+  }
+
   bumpLibraryReads(scheme.LibraryID);
   return { ...scheme, GridColumns: gridColumns, GridRows: gridRows };
 }
@@ -433,6 +452,48 @@ export async function renameShelf(params: {
 
   bumpSchemeReads(row.ShelfSchemeID);
   return { ...row, Name: name };
+}
+
+export async function softDeleteShelf(params: {
+  shelfID: string;
+  actorUserID: string;
+}): Promise<void> {
+  const owned = await getOwnedShelfForUser(params.actorUserID, params.shelfID);
+  if (!owned) throw new Error("not_found");
+  if (owned.shelf.IsLocked) throw new Error("locked");
+
+  const siblings = await listSchemeShelves(owned.scheme.ShelfSchemeID);
+  if (siblings.length <= 1) throw new Error("last_shelf");
+
+  const now = new Date().toISOString();
+  await db
+    .update(books)
+    .set({
+      ShelfID: null,
+      ModifiedBy: params.actorUserID,
+      ModifiedDateTime: now,
+    })
+    .where(eq(books.ShelfID, params.shelfID));
+
+  await db
+    .update(bookPlacements)
+    .set({
+      ShelfID: null,
+      ModifiedBy: params.actorUserID,
+      ModifiedDateTime: now,
+    })
+    .where(eq(bookPlacements.ShelfID, params.shelfID));
+
+  await db
+    .update(shelves)
+    .set({
+      IsActive: false,
+      ModifiedBy: params.actorUserID,
+      ModifiedDateTime: now,
+    })
+    .where(eq(shelves.ShelfID, params.shelfID));
+
+  bumpSchemeReads(owned.scheme.ShelfSchemeID, owned.scheme.LibraryID);
 }
 
 export async function getOwnedSchemeForUser(

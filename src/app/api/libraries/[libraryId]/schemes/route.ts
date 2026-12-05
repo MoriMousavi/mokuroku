@@ -54,7 +54,7 @@ export async function POST(request: Request, context: RouteContext) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
 
-  const limited = takeToken(
+  const limited = await takeToken(
     `scheme-create:${session.user.id}`,
     30,
     15 * 60 * 1000,
