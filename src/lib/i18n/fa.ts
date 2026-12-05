@@ -652,6 +652,8 @@ export const fa = {
   personPagePrev: "قبلی",
   personPageNext: "بعدی",
   personPageStatus: "صفحهٔ {page} از {pages} ({total} نفر)",
+  personPageSize: "در هر صفحه",
+  personPageAll: "نمایش همه",
   personSearchClear: "پاک کردن جستجو",
   personQueuedNotice: "تغییر برای تأیید مدیر ثبت شد.",
   personClose: "بستن",

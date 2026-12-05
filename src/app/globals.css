@@ -7691,6 +7691,10 @@ button.study-chip { border: 0; font: inherit; font-size: 0.72rem; cursor: pointe
   justify-content: flex-end;
 }
 
+.directory-grid.person-accordion-list {
+  grid-template-columns: 1fr;
+}
+
 .person-accordion-list {
   display: grid;
   gap: 0.75rem;
@@ -7708,7 +7712,39 @@ button.study-chip { border: 0; font: inherit; font-size: 0.72rem; cursor: pointe
 }
 
 .person-accordion.is-open {
-  box-shadow: 0 14px 32px rgba(40, 40, 36, 0.07);
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  overflow: auto;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.person-accordion.is-open .person-accordion__summary,
+.person-accordion.is-open .person-accordion__panel {
+  width: min(72rem, 100%);
+  margin-inline: auto;
+}
+
+.person-accordion.is-open .person-accordion__summary {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: color-mix(in oklab, #fff 94%, var(--color-muted, #f4efe6));
+}
+
+.person-accordion.is-open .person-detail__row {
+  grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr);
+}
+
+.person-accordion.is-open .person-detail__row dd,
+.person-accordion.is-open .person-accordion__panel {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .person-accordion__summary {

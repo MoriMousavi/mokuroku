@@ -652,6 +652,8 @@ export const en = {
   personPagePrev: "Previous",
   personPageNext: "Next",
   personPageStatus: "Page {page} of {pages} ({total} people)",
+  personPageSize: "Per page",
+  personPageAll: "Show all",
   personSearchClear: "Clear search",
   personQueuedNotice: "Change submitted for admin approval.",
   personClose: "Close",

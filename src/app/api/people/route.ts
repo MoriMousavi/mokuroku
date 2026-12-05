@@ -101,10 +101,9 @@ export async function GET(request: Request) {
       ? sortRaw
       : "rating";
   const page = Math.max(Number(url.searchParams.get("page") ?? "1") || 1, 1);
-  const pageSize = Math.min(
-    Math.max(Number(url.searchParams.get("pageSize") ?? "20") || 20, 1),
-    100,
-  );
+  const rawSize = Number(url.searchParams.get("pageSize") ?? "20");
+  const pageSize =
+    rawSize === 0 ? 0 : Math.min(Math.max(rawSize || 20, 1), 500);
 
   const kind = kindRaw && isPersonKind(kindRaw) ? kindRaw : undefined;
 

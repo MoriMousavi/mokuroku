@@ -222,7 +222,9 @@ export async function listPeopleForUser(
   });
 
   const total = items.length;
-  const pageSize = Math.min(Math.max(opts?.pageSize ?? 20, 1), 100);
+  const requested = opts?.pageSize ?? 20;
+  if (requested === 0) return { items, total };
+  const pageSize = Math.min(Math.max(requested, 1), 500);
   const page = Math.max(opts?.page ?? 1, 1);
   const start = (page - 1) * pageSize;
   return { items: items.slice(start, start + pageSize), total };

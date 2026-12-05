@@ -860,8 +860,9 @@ export function PeoplePanel({
   const [notice, setNotice] = useState<string | null>(null);
   const [countryUsage, setCountryUsage] = useState<Record<string, number>>({});
   const [cityUsage, setCityUsage] = useState<Record<string, number>>({});
-  const pageSize = 20;
-  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const [pageSize, setPageSize] = useState(20);
+  const pages =
+    pageSize === 0 ? 1 : Math.max(1, Math.ceil(total / pageSize));
 
   useEffect(() => {
     void Promise.all([
@@ -893,7 +894,7 @@ export function PeoplePanel({
       setPeople(data.people ?? []);
       setTotal(Number(data.total ?? data.people?.length ?? 0));
     }
-  }, [kind, query, sort, page]);
+  }, [kind, query, sort, page, pageSize]);
 
   useEffect(() => {
     void load();
@@ -1031,6 +1032,22 @@ export function PeoplePanel({
         </div>
         <div className="directory-toolbar__filters" role="group">
           <label className="person-sort">
+            <span>{messages.personPageSize}</span>
+            <select
+              className="scheme-select"
+              value={String(pageSize)}
+              onChange={(e) => {
+                setPageSize(Number(e.target.value));
+                setPage(1);
+              }}
+            >
+              <option value="20">۲۰</option>
+              <option value="50">۵۰</option>
+              <option value="100">۱۰۰</option>
+              <option value="0">{messages.personPageAll}</option>
+            </select>
+          </label>
+          <label className="person-sort">
             <span>{messages.personSortLabel}</span>
             <select
               className="scheme-select"
@@ -1161,7 +1178,7 @@ export function PeoplePanel({
         </div>
       )}
 
-      {total > 0 ? (
+      {total > 0 && pageSize !== 0 ? (
         <div className="person-pagination">
           <button
             type="button"
