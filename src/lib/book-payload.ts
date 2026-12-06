@@ -62,6 +62,7 @@ export const bookFieldsSchema = z.object({
   studyCritique: z.string().max(8000).optional(),
   studyConclusion: z.string().max(8000).optional(),
   readingStatus: z.enum(BOOK_READING_STATUSES).optional(),
+  masterpieceTier: z.enum(["", "gold", "silver", "bronze"]).optional(),
   userRating: z
     .union([
       z

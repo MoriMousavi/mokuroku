@@ -239,6 +239,8 @@ export const books = pgTable("Books", {
   ReadingStatus: text("ReadingStatus").notNull().default("unread"),
   /** User rating 0–10 in 0.5 steps; null = unrated. */
   UserRating: doublePrecision("UserRating"),
+  /** شاهکار: "" | gold | silver | bronze. Empty means score only. */
+  MasterpieceTier: text("MasterpieceTier").notNull().default(""),
   /** Reading queue priority; null = not in reading queue. */
   QueuePriority: integer("QueuePriority"),
   /** Purchase queue priority; null = not in purchase queue. */

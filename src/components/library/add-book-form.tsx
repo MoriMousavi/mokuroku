@@ -50,6 +50,7 @@ import {
 import { workKindLabel } from "@/lib/work-kind-labels";
 import { cn } from "@/lib/utils";
 import { BookRating } from "@/components/ui/book-rating";
+import { HonorPicker, RatingWithHonor } from "@/components/ui/honor-picker";
 type LibraryOption = {
   LibraryID: string;
   Name: string;
@@ -161,6 +162,7 @@ type FormState = {
   readingNotes: string;
   quotes: string;
   userRating: number | null;
+  masterpieceTier: string;
   addToQueue: boolean;
   addToPurchaseQueue: boolean;
   coverPath: string;
@@ -321,6 +323,7 @@ export function AddBookForm({
     readingNotes: "",
     quotes: "",
     userRating: null,
+    masterpieceTier: "",
     addToQueue: false,
     addToPurchaseQueue: false,
     coverPath: "",
@@ -862,6 +865,7 @@ export function AddBookForm({
           readingNotes: form.readingNotes,
           quotes: form.quotes,
           userRating: normalizeRating(form.userRating),
+          masterpieceTier: form.masterpieceTier || "",
           coverPath: form.coverPath || null,
           coverColor: form.coverColor,
           enrichmentSource: form.enrichmentSource,
@@ -2261,12 +2265,29 @@ export function AddBookForm({
                 </div>
                 <div className="add-book__field add-book__field--wide">
                   <Label>{messages.bookUserRating}</Label>
-                  <BookRating
-                    value={form.userRating}
-                    disabled={busy}
-                    clearLabel={messages.bookUserRatingClear}
-                    onChange={(userRating) => patch({ userRating })}
-                  />
+                  <RatingWithHonor
+                    honor={
+                      <HonorPicker
+                        title={messages.bookHonorTitle}
+                        value={form.masterpieceTier}
+                        scoreLabel={messages.bookHonorScore}
+                        goldLabel={messages.bookHonorGold}
+                        silverLabel={messages.bookHonorSilver}
+                        bronzeLabel={messages.bookHonorBronze}
+                        disabled={busy}
+                        onChange={(masterpieceTier) =>
+                          patch({ masterpieceTier })
+                        }
+                      />
+                    }
+                  >
+                    <BookRating
+                      value={form.userRating}
+                      disabled={busy}
+                      clearLabel={messages.bookUserRatingClear}
+                      onChange={(userRating) => patch({ userRating })}
+                    />
+                  </RatingWithHonor>
                 </div>
                 <div className="add-book__field">
                   <Label htmlFor="book-reading-notes">

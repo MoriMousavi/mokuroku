@@ -19,6 +19,7 @@ import {
 import { listBookPeople } from "@/lib/people";
 import { findPublisherByName } from "@/lib/publishers";
 import { findBookstoreByName } from "@/lib/bookstores";
+import { normalizeHonorTier } from "@/lib/honor-tier";
 import {
   DEFAULT_LANGUAGE_CODE,
   normalizeLanguageCode,
@@ -123,6 +124,7 @@ export type BookDetail = {
   ShelfSchemeID: string | null;
   ReadingStatus: string;
   UserRating: number | null;
+  MasterpieceTier: string;
   QueuePriority: number | null;
   PurchaseQueuePriority: number | null;
   PurchasedDateTime: string | null;
@@ -680,6 +682,7 @@ export async function getBookDetailForUser(
     ShelfSchemeID: shelf?.ShelfSchemeID ?? null,
     ReadingStatus: book.ReadingStatus ?? "unread",
     UserRating: book.UserRating ?? null,
+    MasterpieceTier: normalizeHonorTier(book.MasterpieceTier),
     QueuePriority: book.QueuePriority ?? null,
     PurchaseQueuePriority: book.PurchaseQueuePriority ?? null,
     PurchasedDateTime: book.PurchasedDateTime ?? null,
@@ -800,6 +803,7 @@ export type UpdateBookFieldsInput = {
   studyConclusion?: string;
   readingStatus?: BookReadingStatus;
   userRating?: number | null;
+  masterpieceTier?: string;
   workID?: string;
   coverColor?: string;
 };
@@ -1074,6 +1078,10 @@ export async function updateBookFields(
         params.coverColor !== undefined
           ? params.coverColor.trim()
           : book.CoverColor ?? "",
+      MasterpieceTier:
+        params.masterpieceTier !== undefined
+          ? normalizeHonorTier(params.masterpieceTier)
+          : normalizeHonorTier(book.MasterpieceTier),
       Characters:
         params.characters !== undefined
           ? params.characters.trim()
@@ -1549,6 +1557,7 @@ export type CreateBookInput = {
   shelfID?: string | null;
   readingStatus?: BookReadingStatus;
   userRating?: number | null;
+  masterpieceTier?: string;
   workID?: string;
   addToQueue?: boolean;
   addToPurchaseQueue?: boolean;
@@ -1694,6 +1703,7 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     ReadingNotes: "",
     Quotes: "",
     UserRating: null,
+    MasterpieceTier: normalizeHonorTier(input.masterpieceTier),
     QueuePriority: queuePriority,
     PurchaseQueuePriority: purchaseQueuePriority,
     IsActive: true,

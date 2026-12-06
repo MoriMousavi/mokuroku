@@ -20,6 +20,7 @@ import {
   DEFAULT_NATIONALITY,
   isCountryCode,
 } from "@/lib/catalogs/countries";
+import { normalizeHonorTier } from "@/lib/honor-tier";
 import {
   normalizeCatalogWorks,
   serializeCatalogWorks,
@@ -445,7 +446,7 @@ async function createPersonRow(
     Titles: serializeTitleList(params.titles ?? []),
     Works: serializeCatalogWorks(normalizeCatalogWorks(params.works ?? [])),
     RelatedLinks: params.relatedLinksJson ?? "[]",
-    MythicTier: params.mythicTier ?? "",
+    MythicTier: normalizeHonorTier(params.mythicTier),
     Notes: "",
     PhotoPath: params.photoPath ?? null,
     UserRating: null,
@@ -730,8 +731,8 @@ export async function updatePerson(params: {
       : existing.RelatedLinks;
   const mythicTier =
     params.mythicTier !== undefined
-      ? params.mythicTier.trim()
-      : existing.MythicTier;
+      ? normalizeHonorTier(params.mythicTier)
+      : normalizeHonorTier(existing.MythicTier);
   const birthCountry =
     params.birthCountry !== undefined
       ? params.birthCountry.trim()

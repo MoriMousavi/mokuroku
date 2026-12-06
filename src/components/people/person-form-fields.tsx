@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import { BookRating } from "@/components/ui/book-rating";
+import { HonorPicker, RatingWithHonor } from "@/components/ui/honor-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MultiChipSelect } from "@/components/ui/multi-chip-select";
@@ -593,20 +594,6 @@ export function PersonFormFields({
             }
           />
         </div>
-        <div className="person-form__field">
-          <Label>{messages.personMythicTier}</Label>
-          <select
-            className="scheme-select"
-            value={values.mythicTier}
-            disabled={lockCore}
-            onChange={(e) => onChange({ mythicTier: e.target.value })}
-          >
-            <option value="">{messages.personMythicNone}</option>
-            <option value="gold">{messages.personMythicGold}</option>
-            <option value="silver">{messages.personMythicSilver}</option>
-            <option value="bronze">{messages.personMythicBronze}</option>
-          </select>
-        </div>
       </div>
 
       <div className="person-form__row">
@@ -933,12 +920,27 @@ export function PersonFormFields({
 
       <div className="person-form__field">
         <Label>{messages.entityRating}</Label>
-        <BookRating
-          value={values.userRating}
-          disabled={disabled}
-          clearLabel={messages.entityRatingClear}
-          onChange={(userRating) => onChange({ userRating })}
-        />
+        <RatingWithHonor
+          honor={
+            <HonorPicker
+              title={messages.personHonorTitle}
+              value={values.mythicTier}
+              scoreLabel={messages.personHonorScore}
+              goldLabel={messages.personHonorGold}
+              silverLabel={messages.personHonorSilver}
+              bronzeLabel={messages.personHonorBronze}
+              disabled={disabled || lockCore}
+              onChange={(mythicTier) => onChange({ mythicTier })}
+            />
+          }
+        >
+          <BookRating
+            value={values.userRating}
+            disabled={disabled}
+            clearLabel={messages.entityRatingClear}
+            onChange={(userRating) => onChange({ userRating })}
+          />
+        </RatingWithHonor>
       </div>
 
       <div className="person-form__field">

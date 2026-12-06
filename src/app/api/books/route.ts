@@ -105,6 +105,7 @@ export async function POST(request: Request) {
       shelfID: d.shelfID,
       readingStatus: d.readingStatus ?? "unread",
       userRating: d.userRating,
+      masterpieceTier: d.masterpieceTier,
       workID: d.workID,
       addToQueue: d.addToQueue ?? false,
       addToPurchaseQueue: d.addToPurchaseQueue ?? false,

@@ -232,6 +232,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       "personalEvaluation",
       "readingStatus",
       "userRating",
+      "masterpieceTier",
       "workID",
       "coverColor",
     ] as const;
@@ -301,6 +302,7 @@ export async function PATCH(request: Request, context: RouteContext) {
         personalEvaluation: data.personalEvaluation,
         readingStatus: data.readingStatus,
         userRating: data.userRating,
+        masterpieceTier: data.masterpieceTier,
         workID: data.workID,
         coverColor: data.coverColor,
       });

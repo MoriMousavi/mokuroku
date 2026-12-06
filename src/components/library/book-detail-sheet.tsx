@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronUp, Pencil, X } from "lucide-react";
 import { BookRating } from "@/components/ui/book-rating";
+import { HonorPicker, RatingWithHonor } from "@/components/ui/honor-picker";
 import { Button } from "@/components/ui/button";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { Input } from "@/components/ui/input";
@@ -154,6 +155,7 @@ export type BookDetailView = {
   ShelfSchemeID: string | null;
   ReadingStatus: string;
   UserRating: number | null;
+  MasterpieceTier?: string;
   QueuePriority: number | null;
   PurchaseQueuePriority: number | null;
   PurchasedDateTime?: string | null;
@@ -230,6 +232,7 @@ type BibForm = {
   personalNote: string;
   relatedLinks: RelatedLink[];
   userRating: number | null;
+  masterpieceTier: string;
 };
 
 type ReadingForm = {
@@ -341,6 +344,7 @@ function toBibForm(book: BookDetailView): BibForm {
     personalNote: book.PersonalNote || "",
     relatedLinks: parseRelatedLinks(book.RelatedLinks),
     userRating: normalizeRating(book.UserRating),
+    masterpieceTier: book.MasterpieceTier || "",
   };
 }
 
@@ -1330,6 +1334,9 @@ export function BookDetailSheet({
           normalizeRating(book.UserRating)
             ? { userRating: normalizeRating(bibForm.userRating) }
             : {}),
+          ...((bibForm.masterpieceTier || "") !== (book.MasterpieceTier || "")
+            ? { masterpieceTier: bibForm.masterpieceTier || "" }
+            : {}),
         }),
       });
       const data = (await res.json()) as {
@@ -1350,6 +1357,29 @@ export function BookDetailSheet({
       setBibError(messages.bookEditError);
     } finally {
       setSavingBib(false);
+    }
+  }
+
+  async function setMasterpiece(next: string) {
+    if (!book) return;
+    setRatingBusy(true);
+    setRatingError(null);
+    try {
+      const res = await fetch(`/api/books/${encodeURIComponent(book.BookID)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ masterpieceTier: next }),
+      });
+      const data = (await res.json()) as { book?: BookDetailView };
+      if (!res.ok || !data.book) {
+        setRatingError(messages.bookRatingError);
+        return;
+      }
+      applyBook(data.book);
+    } catch {
+      setRatingError(messages.bookRatingError);
+    } finally {
+      setRatingBusy(false);
     }
   }
 
@@ -1750,12 +1780,27 @@ export function BookDetailSheet({
             <div className="book-sheet__rating">
               <Label>{messages.bookUserRating}</Label>
               <p className="book-lang__hint">{messages.bookUserRatingHint}</p>
-              <BookRating
-                value={normalizeRating(book.UserRating)}
-                disabled={ratingBusy || editing}
-                clearLabel={messages.bookUserRatingClear}
-                onChange={(next) => void rateBook(next)}
-              />
+              <RatingWithHonor
+                honor={
+                  <HonorPicker
+                    title={messages.bookHonorTitle}
+                    value={book.MasterpieceTier || ""}
+                    scoreLabel={messages.bookHonorScore}
+                    goldLabel={messages.bookHonorGold}
+                    silverLabel={messages.bookHonorSilver}
+                    bronzeLabel={messages.bookHonorBronze}
+                    disabled={ratingBusy || editing}
+                    onChange={(next) => void setMasterpiece(next)}
+                  />
+                }
+              >
+                <BookRating
+                  value={normalizeRating(book.UserRating)}
+                  disabled={ratingBusy || editing}
+                  clearLabel={messages.bookUserRatingClear}
+                  onChange={(next) => void rateBook(next)}
+                />
+              </RatingWithHonor>
               {ratingError ? (
                 <p className="book-sheet__inline-error">{ratingError}</p>
               ) : null}
@@ -1872,12 +1917,29 @@ export function BookDetailSheet({
                     <div className="book-sheet__edit-row book-sheet__edit-row--wide">
                       <Label>{messages.bookUserRating}</Label>
                       <p className="book-lang__hint">{messages.bookUserRatingHint}</p>
-                      <BookRating
-                        value={bibForm.userRating}
-                        disabled={savingBib}
-                        clearLabel={messages.bookUserRatingClear}
-                        onChange={(next) => setBib({ userRating: next })}
-                      />
+                      <RatingWithHonor
+                        honor={
+                          <HonorPicker
+                            title={messages.bookHonorTitle}
+                            value={bibForm.masterpieceTier}
+                            scoreLabel={messages.bookHonorScore}
+                            goldLabel={messages.bookHonorGold}
+                            silverLabel={messages.bookHonorSilver}
+                            bronzeLabel={messages.bookHonorBronze}
+                            disabled={savingBib}
+                            onChange={(masterpieceTier) =>
+                              setBib({ masterpieceTier })
+                            }
+                          />
+                        }
+                      >
+                        <BookRating
+                          value={bibForm.userRating}
+                          disabled={savingBib}
+                          clearLabel={messages.bookUserRatingClear}
+                          onChange={(next) => setBib({ userRating: next })}
+                        />
+                      </RatingWithHonor>
                     </div>
                     <div className="book-sheet__edit-row">
                       <Label>{messages.bookTitleFa}</Label>

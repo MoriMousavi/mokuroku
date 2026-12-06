@@ -19,6 +19,7 @@ import {
   validatePersonForm,
 } from "@/components/people/person-form-fields";
 import { BookRating } from "@/components/ui/book-rating";
+import { HonorPicker, RatingWithHonor } from "@/components/ui/honor-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { normalizeRating } from "@/lib/rating";
@@ -540,10 +541,10 @@ function PersonCard({
                 )}
               >
                 {person.MythicTier === "gold"
-                  ? messages.personMythicGold
+                  ? messages.personHonorGold
                   : person.MythicTier === "silver"
-                    ? messages.personMythicSilver
-                    : messages.personMythicBronze}
+                    ? messages.personHonorSilver
+                    : messages.personHonorBronze}
               </span>
             ) : null}
           </div>
@@ -660,22 +661,56 @@ function PersonCard({
       ) : open ? (
         <div className="person-accordion__panel">
           <div className="person-accordion__rating">
-            <BookRating
-              value={person.UserRating ?? null}
-              clearLabel={messages.entityRatingClear}
-              onChange={(userRating) => {
-                void (async () => {
-                  const res = await fetch(`/api/people/${person.PersonID}`, {
-                    method: "PATCH",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      userRating: normalizeRating(userRating),
-                    }),
-                  });
-                  if (res.ok) onUpdated();
-                })();
-              }}
-            />
+            <RatingWithHonor
+              honor={
+                <HonorPicker
+                  title={messages.personHonorTitle}
+                  value={person.MythicTier || ""}
+                  scoreLabel={messages.personHonorScore}
+                  goldLabel={messages.personHonorGold}
+                  silverLabel={messages.personHonorSilver}
+                  bronzeLabel={messages.personHonorBronze}
+                  disabled={busy || !canEdit}
+                  onChange={(mythicTier) => {
+                    void (async () => {
+                      const res = await fetch(
+                        `/api/people/${person.PersonID}`,
+                        {
+                          method: "PATCH",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ mythicTier }),
+                        },
+                      );
+                      const data = (await res.json().catch(() => ({}))) as {
+                        queued?: boolean;
+                      };
+                      if (data.queued) {
+                        setError(messages.personQueuedNotice);
+                        return;
+                      }
+                      if (res.ok) onUpdated();
+                    })();
+                  }}
+                />
+              }
+            >
+              <BookRating
+                value={person.UserRating ?? null}
+                clearLabel={messages.entityRatingClear}
+                onChange={(userRating) => {
+                  void (async () => {
+                    const res = await fetch(`/api/people/${person.PersonID}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        userRating: normalizeRating(userRating),
+                      }),
+                    });
+                    if (res.ok) onUpdated();
+                  })();
+                }}
+              />
+            </RatingWithHonor>
           </div>
 
           <section className="person-detail">
