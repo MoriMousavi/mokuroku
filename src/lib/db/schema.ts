@@ -496,6 +496,8 @@ export const publishers = pgTable("Publishers", {
   NameKeys: text("NameKeys").notNull().default(""),
   Notes: text("Notes").notNull().default(""),
   RelatedLinks: text("RelatedLinks").notNull().default("[]"),
+  /** JSON catalog works: title, publisher, translator. Not library copies. */
+  Works: text("Works").notNull().default("[]"),
   PhotoPath: text("PhotoPath"),
   /** User rating 0–10 in 0.5 steps; null = unrated. */
   UserRating: doublePrecision("UserRating"),

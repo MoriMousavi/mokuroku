@@ -3,6 +3,7 @@ import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { isAdminUser, ensureAdminBootstrap } from "@/lib/admin";
 import { submitCatalogChange } from "@/lib/catalog-approvals";
+import { catalogWorkSchema } from "@/lib/catalogs/catalog-works";
 import {
   ensurePublisherByNameDetailed,
   listPublishersForUser,
@@ -12,6 +13,7 @@ import {
 const createSchema = z.object({
   name: z.string().min(1).max(300),
   notes: z.string().max(2000).optional(),
+  works: z.array(catalogWorkSchema).max(80).optional(),
 });
 
 export async function GET(request: Request) {
@@ -77,6 +79,8 @@ export async function POST(request: Request) {
       ownerUserID: session.user.id,
       publisherID: matched.PublisherID,
       notes: parsed.data.notes,
+      works: parsed.data.works,
+      adminForce: admin,
     });
     return NextResponse.json({ ok: true, publisher, existing: !created });
   } catch (err) {

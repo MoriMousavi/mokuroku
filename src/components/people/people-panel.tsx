@@ -2,9 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import {
+  CatalogWorkEditor,
+  CatalogWorkList,
+} from "@/components/catalog/catalog-work-fields";
+import { parseCatalogWorks } from "@/lib/catalogs/catalog-works";
 import { BookLink } from "@/components/library/book-links";
 import { Camera, ChevronDown, ChevronUp, Plus, Search } from "lucide-react";
-import { BookCountBadge } from "@/components/library/book-count-badge";
 import {
   deathDateFromForm,
   deathYearsFromDeathDate,
@@ -74,7 +78,12 @@ type PersonRow = {
   CanEdit?: boolean;
 };
 
-type PersonBook = { BookID: string; Title: string; Author: string };
+type PersonBook = {
+  BookID: string;
+  Title: string;
+  Publisher?: string;
+  Translator?: string;
+};
 
 function personKindLabel(kind: string, messages: Messages) {
   if (kind === "poet") return messages.personKindPoet;
@@ -147,7 +156,7 @@ function formFromPerson(person: PersonRow): PersonFormValues {
     roles: rolesFromPerson(person),
     awards: parseAwardList(person.Awards),
     titles: parseTitleList(person.Titles),
-    works: parseTitleList(person.Works),
+    works: parseCatalogWorks(person.Works),
     relatedLinks: parseRelatedLinks(person.RelatedLinks),
     mythicTier: person.MythicTier || "",
     notes: person.Notes || "",
@@ -424,10 +433,8 @@ function PersonCard({
     }
   }
 
-  void isAdmin;
-  const canEdit = person.CanEdit !== false;
+  const canEdit = isAdmin || person.CanEdit !== false;
   const photoUrl = photoPath ? `/api/covers/${photoPath}` : null;
-  const count = person.BookCount ?? 0;
   const roles = rolesFromPerson(person);
   const displayName = person.NameFa || person.Name;
   const nationality = person.Nationality || DEFAULT_NATIONALITY;
@@ -551,7 +558,6 @@ function PersonCard({
             </p>
           ) : null}
           <div className="person-accordion__summary-meta">
-            <BookCountBadge count={count} label={messages.personBooksLabel} />
             <span className="person-accordion__hint">
               {open
                 ? messages.personCollapseDetails
@@ -861,11 +867,6 @@ function PersonCard({
                 value={awards.join(" · ")}
                 empty={messages.personDetailEmpty}
               />
-              <DetailRow
-                label={messages.personWorks}
-                value={parseTitleList(person.Works).join(" · ")}
-                empty={messages.personDetailEmpty}
-              />
             </dl>
             {parseRelatedLinks(person.RelatedLinks).length > 0 ? (
               <ul className="person-links">
@@ -899,7 +900,7 @@ function PersonCard({
 
           <section className="person-detail">
             <h4 className="person-detail__title">
-              {messages.personBooksSection}
+              {messages.personLibraryBooks}
             </h4>
             <div className="directory-card__books person-accordion__books">
               {loading ? (
@@ -911,7 +912,7 @@ function PersonCard({
                   {messages.personBooksEmpty}
                 </p>
               ) : (
-                <ul>
+                <ul className="catalog-works__list">
                   {books?.map((b) => (
                     <li key={b.BookID}>
                       <BookLink
@@ -919,13 +920,26 @@ function PersonCard({
                         className="directory-card__book-link"
                       >
                         {b.Title}
-                        {b.Author.trim() ? ` — ${b.Author}` : ""}
                       </BookLink>
+                      {[b.Publisher, b.Translator]
+                        .map((part) => (part ?? "").trim())
+                        .filter(Boolean)
+                        .map((part) => ` — ${part}`)}
                     </li>
                   ))}
                 </ul>
               )}
             </div>
+          </section>
+
+          <section className="person-detail">
+            <h4 className="person-detail__title">
+              {messages.personProfileBooks}
+            </h4>
+            <CatalogWorkList
+              works={parseCatalogWorks(person.Works)}
+              empty={messages.personProfileBooksEmpty}
+            />
           </section>
 
           <div className="directory-card__meta person-accordion__actions">

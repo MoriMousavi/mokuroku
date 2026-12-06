@@ -3,6 +3,7 @@ import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { isAdminUser, ensureAdminBootstrap } from "@/lib/admin";
 import { submitCatalogChange } from "@/lib/catalog-approvals";
+import { catalogWorkSchema } from "@/lib/catalogs/catalog-works";
 import {
   softDeletePublisher,
   updatePublisher,
@@ -15,12 +16,14 @@ const patchSchema = z
     name: z.string().min(1).max(300).optional(),
     notes: z.string().max(2000).optional(),
     userRating: z.number().min(0).max(10).nullable().optional(),
+    works: z.array(catalogWorkSchema).max(80).optional(),
   })
   .refine(
     (v) =>
       v.name !== undefined ||
       v.notes !== undefined ||
-      v.userRating !== undefined,
+      v.userRating !== undefined ||
+      v.works !== undefined,
     { message: "empty" },
   );
 
@@ -48,7 +51,10 @@ export async function PATCH(request: Request, context: RouteContext) {
     await ensureAdminBootstrap().catch(() => undefined);
     const admin = await isAdminUser(session.user.id);
     // Shared core edits (name) by non-admins go to the approval queue.
-    if (!admin && parsed.data.name !== undefined) {
+    if (
+      !admin &&
+      (parsed.data.name !== undefined || parsed.data.works !== undefined)
+    ) {
       const queued = await submitCatalogChange({
         actorUserID: session.user.id,
         entityKind: "publisher",
@@ -82,6 +88,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       name: parsed.data.name,
       notes: parsed.data.notes,
       userRating: parsed.data.userRating,
+      works: parsed.data.works,
       adminForce: admin,
     });
     return NextResponse.json({ ok: true, publisher });

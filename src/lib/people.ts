@@ -21,6 +21,10 @@ import {
   isCountryCode,
 } from "@/lib/catalogs/countries";
 import {
+  normalizeCatalogWorks,
+  serializeCatalogWorks,
+} from "@/lib/catalogs/catalog-works";
+import {
   composeResidence,
   normalizeDeathDate,
   serializeAwardList,
@@ -271,7 +275,7 @@ type PersonCoreInput = {
   residence?: string;
   awards?: string[];
   titles?: string[];
-  works?: string[];
+  works?: unknown;
   relatedLinksJson?: string;
   mythicTier?: string;
   birthCountry?: string;
@@ -439,7 +443,7 @@ async function createPersonRow(
     }),
     Awards: serializeAwardList(params.awards ?? []),
     Titles: serializeTitleList(params.titles ?? []),
-    Works: serializeTitleList(params.works ?? []),
+    Works: serializeCatalogWorks(normalizeCatalogWorks(params.works ?? [])),
     RelatedLinks: params.relatedLinksJson ?? "[]",
     MythicTier: params.mythicTier ?? "",
     Notes: "",
@@ -592,7 +596,7 @@ export async function updatePerson(params: {
   residence?: string;
   awards?: string[];
   titles?: string[];
-  works?: string[];
+  works?: unknown;
   relatedLinksJson?: string;
   mythicTier?: string;
   birthCountry?: string;
@@ -718,7 +722,7 @@ export async function updatePerson(params: {
       : existing.Titles;
   const works =
     params.works !== undefined
-      ? serializeTitleList(params.works)
+      ? serializeCatalogWorks(normalizeCatalogWorks(params.works))
       : existing.Works;
   const relatedLinks =
     params.relatedLinksJson !== undefined
@@ -941,7 +945,8 @@ export async function linkPersonToBook(params: {
 export type PersonBookLink = {
   BookID: string;
   Title: string;
-  Author: string;
+  Publisher: string;
+  Translator: string;
 };
 
 /** Active person created by this user (the only one allowed to edit it). */
@@ -996,6 +1001,8 @@ export async function listBooksForPerson(
       BookID: books.BookID,
       Title: books.Title,
       Author: books.Author,
+      Publisher: books.Publisher,
+      Translator: books.Translator,
       ISBN: books.ISBN,
     })
     .from(bookPeople)
@@ -1009,6 +1016,7 @@ export async function listBooksForPerson(
       BookID: books.BookID,
       Title: books.Title,
       Author: books.Author,
+      Publisher: books.Publisher,
       Translator: books.Translator,
       ISBN: books.ISBN,
     })
@@ -1039,7 +1047,8 @@ export async function listBooksForPerson(
     out.push({
       BookID: row.BookID,
       Title: row.Title,
-      Author: row.Author ?? "",
+      Publisher: row.Publisher ?? "",
+      Translator: row.Translator ?? "",
     });
   }
   return out;

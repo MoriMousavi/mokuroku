@@ -10,6 +10,8 @@ import {
   type SearchableSelectOption,
 } from "@/components/ui/searchable-select";
 import { CreatableSearchSelect } from "@/components/ui/creatable-search-select";
+import { CatalogWorkEditor } from "@/components/catalog/catalog-work-fields";
+import type { CatalogWork } from "@/lib/catalogs/catalog-works";
 import { TagInput } from "@/components/ui/tag-input";
 import { MAJOR_AWARDS } from "@/lib/catalogs/awards";
 import { citiesForCountry } from "@/lib/catalogs/cities";
@@ -65,7 +67,7 @@ export type PersonFormValues = {
   roles: string[];
   awards: string[];
   titles: string[];
-  works: string[];
+  works: CatalogWork[];
   relatedLinks: RelatedLink[];
   mythicTier: string;
   notes: string;
@@ -861,11 +863,11 @@ export function PersonFormFields({
       </div>
 
       <div className="person-form__field">
-        <Label>{messages.personWorks}</Label>
-        <TagInput
-          values={values.works}
+        <Label>{messages.personProfileBooks}</Label>
+        <CatalogWorkEditor
+          works={values.works}
           disabled={lockCore}
-          placeholder={messages.personWorksPlaceholder}
+          messages={messages}
           onChange={(works) => onChange({ works })}
         />
       </div>

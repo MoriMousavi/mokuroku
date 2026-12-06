@@ -7,7 +7,10 @@ import {
 } from "@/lib/db/schema";
 import { isAdminUser } from "@/lib/admin";
 import { updatePerson, ensurePersonByNameDetailed } from "@/lib/people";
-import { updatePublisher, ensurePublisherByName } from "@/lib/publishers";
+import {
+  updatePublisher,
+  ensurePublisherByNameDetailed,
+} from "@/lib/publishers";
 
 export async function submitCatalogChange(params: {
   actorUserID: string;
@@ -144,9 +147,7 @@ export async function reviewCatalogChange(params: {
           titles: Array.isArray(payload.titles)
             ? (payload.titles as string[])
             : undefined,
-          works: Array.isArray(payload.works)
-            ? (payload.works as string[])
-            : undefined,
+          works: Array.isArray(payload.works) ? payload.works : undefined,
           relatedLinksJson:
             typeof payload.relatedLinksJson === "string"
               ? payload.relatedLinksJson
@@ -161,16 +162,25 @@ export async function reviewCatalogChange(params: {
       const name = String(payload.name ?? "").trim();
       if (row.Action === "create" || !row.EntityID) {
         if (!name) throw new Error("invalid_payload");
-        await ensurePublisherByName({
-          ownerUserID: params.adminUserID,
+        const created = await ensurePublisherByNameDetailed({
+          actorUserID: params.adminUserID,
           name,
         });
+        if (Array.isArray(payload.works)) {
+          await updatePublisher({
+            ownerUserID: params.adminUserID,
+            publisherID: created.publisher.PublisherID,
+            adminForce: true,
+            works: payload.works,
+          });
+        }
       } else {
         await updatePublisher({
           ownerUserID: params.adminUserID,
           publisherID: row.EntityID,
           adminForce: true,
           name: name || undefined,
+          works: Array.isArray(payload.works) ? payload.works : undefined,
           notes:
             typeof payload.notes === "string" ? payload.notes : undefined,
           userRating:

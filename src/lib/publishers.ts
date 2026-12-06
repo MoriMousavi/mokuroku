@@ -14,12 +14,17 @@ import {
   setUserEntityData,
   userDataOrEmpty,
 } from "@/lib/shared-directory";
+import {
+  normalizeCatalogWorks,
+  serializeCatalogWorks,
+} from "@/lib/catalogs/catalog-works";
 import { workIdentityKey } from "@/lib/work-identity";
 
 export type PublisherBookLink = {
   BookID: string;
   Title: string;
-  Author: string;
+  Publisher: string;
+  Translator: string;
 };
 
 /** A shared publisher as seen by one user (own rating/notes applied). */
@@ -105,6 +110,7 @@ export async function listBooksForPublisher(
       Author: books.Author,
       ISBN: books.ISBN,
       Publisher: books.Publisher,
+      Translator: books.Translator,
     })
     .from(books)
     .innerJoin(libraries, eq(libraries.LibraryID, books.LibraryID))
@@ -131,7 +137,8 @@ export async function listBooksForPublisher(
     out.push({
       BookID: r.BookID,
       Title: r.Title,
-      Author: r.Author ?? "",
+      Publisher: r.Publisher ?? "",
+      Translator: r.Translator ?? "",
     });
   }
   return out;
@@ -237,6 +244,7 @@ async function createPublisherRow(
     NameKeys: encodeNameKeys([normalizeNameKey(name)]),
     Notes: "",
     RelatedLinks: "[]",
+    Works: "[]",
     PhotoPath: photoPath ?? null,
     UserRating: null,
     IsActive: true,
@@ -317,6 +325,7 @@ export async function updatePublisher(params: {
   notes?: string;
   photoPath?: string | null;
   userRating?: number | null;
+  works?: unknown;
   /** When true, admins may edit shared publisher core fields. */
   adminForce?: boolean;
 }): Promise<PublisherView> {
@@ -332,8 +341,15 @@ export async function updatePublisher(params: {
   if (!name) throw new Error("name_required");
   const photoPath =
     params.photoPath !== undefined ? params.photoPath : existing.PhotoPath;
+  const works =
+    params.works !== undefined
+      ? serializeCatalogWorks(normalizeCatalogWorks(params.works))
+      : existing.Works;
 
-  const coreChanged = name !== existing.Name || photoPath !== existing.PhotoPath;
+  const coreChanged =
+    name !== existing.Name ||
+    photoPath !== existing.PhotoPath ||
+    works !== existing.Works;
   if (
     coreChanged &&
     existing.OwnerUserID !== actor &&
@@ -352,6 +368,7 @@ export async function updatePublisher(params: {
       Name: name,
       NameKeys: encodeNameKeys([key]),
       PhotoPath: photoPath,
+      Works: works,
       ModifiedBy: actor,
       ModifiedDateTime: new Date().toISOString(),
     };

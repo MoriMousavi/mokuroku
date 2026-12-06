@@ -12,6 +12,7 @@ import {
 import { softDeletePerson, updatePerson } from "@/lib/people";
 import { isAdminUser } from "@/lib/admin";
 import { submitCatalogChange } from "@/lib/catalog-approvals";
+import { catalogWorkSchema } from "@/lib/catalogs/catalog-works";
 import { bumpPlaceUsage } from "@/lib/place-usage";
 
 type RouteContext = { params: Promise<{ personId: string }> };
@@ -39,7 +40,7 @@ const patchSchema = z
     residence: z.string().max(300).optional(),
     awards: z.array(z.string().max(200)).max(40).optional(),
     titles: z.array(z.string().max(200)).max(40).optional(),
-    works: z.array(z.string().max(200)).max(40).optional(),
+    works: z.array(catalogWorkSchema).max(80).optional(),
     relatedLinksJson: z.string().max(8000).optional(),
     mythicTier: z.string().max(20).optional(),
     birthCountry: z.string().max(8).optional(),

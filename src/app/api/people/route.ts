@@ -18,6 +18,7 @@ import {
 } from "@/lib/people";
 import { isAdminUser, ensureAdminBootstrap } from "@/lib/admin";
 import { submitCatalogChange } from "@/lib/catalog-approvals";
+import { catalogWorkSchema } from "@/lib/catalogs/catalog-works";
 import { bumpPlaceUsage } from "@/lib/place-usage";
 
 const createSchema = z
@@ -43,7 +44,7 @@ const createSchema = z
     residence: z.string().max(300).optional(),
     awards: z.array(z.string().max(200)).max(40).optional(),
     titles: z.array(z.string().max(200)).max(40).optional(),
-    works: z.array(z.string().max(200)).max(40).optional(),
+    works: z.array(catalogWorkSchema).max(80).optional(),
     relatedLinksJson: z.string().max(8000).optional(),
     mythicTier: z.string().max(20).optional(),
     birthCountry: z.string().max(8).optional(),
@@ -199,13 +200,15 @@ export async function POST(request: Request) {
       core: parsed.data as never,
     });
 
-    // A person someone else already defined is reused as-is; only this
-    // user's own notes are stored (shared fields belong to the creator).
+    // A person someone else already defined is reused as-is. Core fields,
+    // including the profile book list, are written by the creator or an admin.
+    // Everyone else only stores their own notes.
     const isCreator = await canEditPerson(session.user.id, matched.PersonID);
     const person = await updatePerson({
       ownerUserID: session.user.id,
       personID: matched.PersonID,
-      ...(created || isCreator
+      adminForce: admin,
+      ...(created || isCreator || admin
         ? {
             name: parsed.data.name,
             nameFa: parsed.data.nameFa ?? parsed.data.name,

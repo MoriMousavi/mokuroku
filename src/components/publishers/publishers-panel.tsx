@@ -3,7 +3,14 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Camera, ChevronDown, ChevronUp, Plus, Search } from "lucide-react";
-import { BookCountBadge } from "@/components/library/book-count-badge";
+import {
+  CatalogWorkEditor,
+  CatalogWorkList,
+} from "@/components/catalog/catalog-work-fields";
+import {
+  parseCatalogWorks,
+  type CatalogWork,
+} from "@/lib/catalogs/catalog-works";
 import { BookRating } from "@/components/ui/book-rating";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,22 +23,30 @@ type PublisherRow = {
   PublisherID: string;
   Name: string;
   Notes: string;
+  Works?: string;
   PhotoPath?: string | null;
   UserRating?: number | null;
   BookCount?: number;
   CanEdit?: boolean;
 };
 
-type PublisherBook = { BookID: string; Title: string; Author: string };
+type PublisherBook = {
+  BookID: string;
+  Title: string;
+  Publisher?: string;
+  Translator?: string;
+};
 
 function PublisherCard({
   publisher,
   messages,
   onUpdated,
+  isAdmin = false,
 }: {
   publisher: PublisherRow;
   messages: Messages;
   onUpdated: () => void;
+  isAdmin?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -40,17 +55,22 @@ function PublisherCard({
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState(publisher.Name);
   const [notes, setNotes] = useState(publisher.Notes);
+  const [works, setWorks] = useState<CatalogWork[]>(() =>
+    parseCatalogWorks(publisher.Works),
+  );
   const [rating, setRating] = useState<number | null>(
     publisher.UserRating ?? null,
   );
   const [photoPath, setPhotoPath] = useState(publisher.PhotoPath ?? null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const canEdit = publisher.CanEdit !== false;
+  const canEdit = isAdmin || publisher.CanEdit !== false;
+  const profileWorks = parseCatalogWorks(publisher.Works);
 
   useEffect(() => {
     setName(publisher.Name);
     setNotes(publisher.Notes);
+    setWorks(parseCatalogWorks(publisher.Works));
     setRating(publisher.UserRating ?? null);
     setPhotoPath(publisher.PhotoPath ?? null);
   }, [publisher]);
@@ -84,6 +104,7 @@ function PublisherCard({
                 name: name.trim(),
                 notes: notes.trim(),
                 userRating: normalizeRating(rating),
+                works,
               }
             : { notes: notes.trim(), userRating: normalizeRating(rating) },
         ),
@@ -175,8 +196,6 @@ function PublisherCard({
   }
 
   const photoUrl = photoPath ? `/api/covers/${photoPath}` : null;
-  const count = publisher.BookCount ?? 0;
-
   return (
     <article className="directory-card">
       <div className="directory-card__top">
@@ -232,6 +251,17 @@ function PublisherCard({
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder={messages.publisherNotes}
               />
+              {canEdit ? (
+                <div>
+                  <Label>{messages.personProfileBooks}</Label>
+                  <CatalogWorkEditor
+                    works={works}
+                    disabled={busy}
+                    messages={messages}
+                    onChange={setWorks}
+                  />
+                </div>
+              ) : null}
               {!canEdit ? (
                 <p className="directory-card__status">
                   {messages.sharedReadOnlyNote}
@@ -256,6 +286,7 @@ function PublisherCard({
                     setEditing(false);
                     setName(publisher.Name);
                     setNotes(publisher.Notes);
+                    setWorks(parseCatalogWorks(publisher.Works));
                     setRating(publisher.UserRating ?? null);
                   }}
                 >
@@ -279,10 +310,6 @@ function PublisherCard({
                 />
               </div>
               <div className="directory-card__meta">
-                <BookCountBadge
-                  count={count}
-                  label={messages.publisherBooksLabel}
-                />
                 <button
                   type="button"
                   className="directory-card__text-btn"
@@ -322,40 +349,58 @@ function PublisherCard({
 
       {open ? (
         <div className="directory-card__books">
+          <h4 className="person-detail__title">
+            {messages.personLibraryBooks}
+          </h4>
           {loading ? (
             <p className="directory-card__status">
               {messages.publisherBooksLoading}
             </p>
-          ) : books && books.length === 0 ? (
+          ) : !books || books.length === 0 ? (
             <p className="directory-card__status">
               {messages.publisherBooksEmpty}
             </p>
           ) : (
-            <ul>
-              {books?.map((b) => (
+            <ul className="catalog-works__list">
+              {books.map((b) => (
                 <li key={b.BookID}>
                   <Link
                     href={`/?openBook=${encodeURIComponent(b.BookID)}`}
                     className="directory-card__book-link"
                   >
                     {b.Title}
-                    {b.Author.trim() ? ` — ${b.Author}` : ""}
                   </Link>
+                  {[b.Publisher, b.Translator]
+                    .map((part) => (part ?? "").trim())
+                    .filter(Boolean)
+                    .map((part) => ` — ${part}`)}
                 </li>
               ))}
             </ul>
           )}
+          <h4 className="person-detail__title">{messages.personProfileBooks}</h4>
+          <CatalogWorkList
+            works={profileWorks}
+            empty={messages.personProfileBooksEmpty}
+          />
         </div>
       ) : null}
     </article>
   );
 }
 
-export function PublishersPanel({ messages }: { messages: Messages }) {
+export function PublishersPanel({
+  messages,
+  isAdmin = false,
+}: {
+  messages: Messages;
+  isAdmin?: boolean;
+}) {
   const [query, setQuery] = useState("");
   const [publishers, setPublishers] = useState<PublisherRow[]>([]);
   const [name, setName] = useState("");
   const [notes, setNotes] = useState("");
+  const [works, setWorks] = useState<CatalogWork[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
@@ -384,6 +429,7 @@ export function PublishersPanel({ messages }: { messages: Messages }) {
         body: JSON.stringify({
           name: name.trim(),
           notes: notes.trim() || undefined,
+          works,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -396,6 +442,7 @@ export function PublishersPanel({ messages }: { messages: Messages }) {
       }
       setName("");
       setNotes("");
+      setWorks([]);
       if (!andAdd) setShowCreate(false);
       setNotice(
         data.queued
@@ -450,6 +497,15 @@ export function PublishersPanel({ messages }: { messages: Messages }) {
               />
             </div>
             <div className="directory-create__wide">
+              <Label>{messages.personProfileBooks}</Label>
+              <CatalogWorkEditor
+                works={works}
+                disabled={busy}
+                messages={messages}
+                onChange={setWorks}
+              />
+            </div>
+            <div className="directory-create__wide">
               <Label htmlFor="pub-notes">{messages.publisherNotes}</Label>
               <Input
                 id="pub-notes"
@@ -499,6 +555,7 @@ export function PublishersPanel({ messages }: { messages: Messages }) {
               key={p.PublisherID}
               publisher={p}
               messages={messages}
+              isAdmin={isAdmin}
               onUpdated={() => void load()}
             />
           ))}
