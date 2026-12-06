@@ -7988,11 +7988,10 @@ body:has(.person-accordion.is-open) {
 .mark-tag {
   position: relative;
   display: inline-flex;
-  width: 2.35rem;
-  height: 2.35rem;
+  width: 2.45rem;
+  height: 2.45rem;
   flex: none;
-  border-radius: 999px;
-  filter: drop-shadow(0 1px 1px rgba(40, 36, 24, 0.18));
+  filter: drop-shadow(0 1px 1px rgba(40, 36, 24, 0.16));
 }
 
 .mark-tag svg {
@@ -8005,10 +8004,12 @@ body:has(.person-accordion.is-open) {
 .mark-face { fill: var(--mark-metal, #e6c35a); }
 .mark-ink { fill: var(--mark-ink, #3a2c0c); }
 .mark-light { fill: var(--mark-light, #fff8e4); stroke: none; }
-.mark-shine {
-  fill: #fff;
-  opacity: 0.35;
-  pointer-events: none;
+.mark-stroke {
+  fill: none;
+  stroke: var(--mark-ink, #3a2c0c);
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .mark-tag.is-gold {
@@ -8031,23 +8032,23 @@ body:has(.person-accordion.is-open) {
 }
 
 .mark-tag.is-nobel {
-  --mark-deep: #8d6a14;
-  --mark-metal: #f3d36a;
-  --mark-ink: #3e2a0c;
-  --mark-light: #fff8dc;
+  --mark-deep: #b8892a;
+  --mark-metal: #f4d78a;
+  --mark-ink: #8a5a16;
+  --mark-light: #fff6d8;
 }
 .mark-tag.is-pulitzer {
-  --mark-deep: #7a5a10;
-  --mark-metal: #f2d48a;
-  --mark-ink: #1e3a5f;
-  --mark-light: #f7fbff;
+  --mark-deep: #a7842e;
+  --mark-metal: #f6e2a8;
+  --mark-ink: #6e5420;
+  --mark-light: #fffaf0;
 }
 .mark-tag.is-booker,
 .mark-tag.is-manbooker {
-  --mark-deep: #5c3a22;
-  --mark-metal: #c4844a;
-  --mark-ink: #2a160c;
-  --mark-light: #ffe7c8;
+  --mark-deep: #c6a15a;
+  --mark-metal: #f3e0a6;
+  --mark-ink: #8a6a32;
+  --mark-light: #fffaf0;
 }
 .mark-tag.is-goncourt {
   --mark-deep: #1f4d32;
