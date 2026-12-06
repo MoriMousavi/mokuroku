@@ -20,7 +20,7 @@ import {
   DEFAULT_NATIONALITY,
   isCountryCode,
 } from "@/lib/catalogs/countries";
-import { normalizeHonorTier } from "@/lib/honor-tier";
+import { compareHonorThenRating, normalizeHonorTier } from "@/lib/honor-tier";
 import {
   normalizeCatalogWorks,
   serializeCatalogWorks,
@@ -216,14 +216,12 @@ export async function listPeopleForUser(
       const c = (a.Nationality || "").localeCompare(b.Nationality || "", "en");
       return c !== 0 ? c : a.Name.localeCompare(b.Name, "fa");
     }
-    // rating (default): mythic tier first, then numeric rating desc
-    const tierRank = (t: string) =>
-      t === "gold" ? 3 : t === "silver" ? 2 : t === "bronze" ? 1 : 0;
-    const tr = tierRank(b.MythicTier || "") - tierRank(a.MythicTier || "");
-    if (tr !== 0) return tr;
-    const ra = a.UserRating ?? -1;
-    const rb = b.UserRating ?? -1;
-    if (rb !== ra) return rb - ra;
+    // rating (default): badge weight (50/30/20) first, then the 0–10 score
+    const byHonor = compareHonorThenRating(
+      { tier: a.MythicTier, rating: a.UserRating },
+      { tier: b.MythicTier, rating: b.UserRating },
+    );
+    if (byHonor !== 0) return byHonor;
     return a.Name.localeCompare(b.Name, "fa");
   });
 
@@ -1065,6 +1063,7 @@ export type BookPersonView = {
   NameOriginal: string;
   PersonKind: string;
   PhotoPath: string | null;
+  MythicTier: string;
   Notes: string;
   UserRating: number | null;
 };
@@ -1084,6 +1083,7 @@ export async function listBookPeople(
       NameOriginal: people.NameOriginal,
       PersonKind: people.PersonKind,
       PhotoPath: people.PhotoPath,
+      MythicTier: people.MythicTier,
     })
     .from(bookPeople)
     .innerJoin(people, eq(people.PersonID, bookPeople.PersonID))
@@ -1108,6 +1108,7 @@ export async function listBookPeople(
       NameOriginal: r.NameOriginal ?? "",
       PersonKind: r.PersonKind,
       PhotoPath: r.PhotoPath ?? null,
+      MythicTier: r.MythicTier ?? "",
       Notes: data.Notes,
       UserRating: data.UserRating,
     };

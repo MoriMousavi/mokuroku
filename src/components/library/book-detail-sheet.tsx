@@ -4,6 +4,10 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronUp, Pencil, X } from "lucide-react";
 import { BookRating } from "@/components/ui/book-rating";
+import {
+  HonorMark,
+  honorMarkLabel,
+} from "@/components/marks/prize-marks";
 import { HonorPicker, RatingWithHonor } from "@/components/ui/honor-picker";
 import { Button } from "@/components/ui/button";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
@@ -85,6 +89,7 @@ export type BookPersonChip = {
   Name: string;
   Role: string;
   PhotoPath: string | null;
+  MythicTier?: string;
 };
 
 export type BookDetailView = {
@@ -1610,6 +1615,15 @@ export function BookDetailSheet({
                   <h2 id={titleId} className="book-sheet__title">
                     {book.Title}
                   </h2>
+                  <HonorMark
+                    tier={book.MasterpieceTier}
+                    kind="book"
+                    label={honorMarkLabel(
+                      "book",
+                      book.MasterpieceTier || "",
+                      messages,
+                    )}
+                  />
                   {(() => {
                     const st = realStatus(book, messages);
                     return (
@@ -1664,6 +1678,15 @@ export function BookDetailSheet({
                             <span className="book-sheet__credit-body">
                               <span className="book-sheet__credit-name">
                                 {person.Name}
+                                <HonorMark
+                                  tier={person.MythicTier}
+                                  kind="person"
+                                  label={honorMarkLabel(
+                                    "person",
+                                    person.MythicTier || "",
+                                    messages,
+                                  )}
+                                />
                               </span>
                               <span className="book-sheet__credit-role">
                                 {role}

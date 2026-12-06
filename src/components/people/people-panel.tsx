@@ -20,6 +20,11 @@ import {
 } from "@/components/people/person-form-fields";
 import { BookRating } from "@/components/ui/book-rating";
 import { HonorPicker, RatingWithHonor } from "@/components/ui/honor-picker";
+import {
+  AwardMarks,
+  HonorMark,
+  honorMarkLabel,
+} from "@/components/marks/prize-marks";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { normalizeRating } from "@/lib/rating";
@@ -533,18 +538,14 @@ function PersonCard({
                 </span>
               </span>
             ) : null}
-            {person.MythicTier ? (
-              <span
-                className={cn(
-                  "person-mythic",
-                  `is-${person.MythicTier}`,
-                )}
-              >
-                {person.MythicTier === "gold"
-                  ? messages.personHonorGold
-                  : person.MythicTier === "silver"
-                    ? messages.personHonorSilver
-                    : messages.personHonorBronze}
+            {person.MythicTier || awards.length > 0 ? (
+              <span className="mark-row">
+                <HonorMark
+                  tier={person.MythicTier}
+                  kind="person"
+                  label={honorMarkLabel("person", person.MythicTier || "", messages)}
+                />
+                <AwardMarks names={awards} />
               </span>
             ) : null}
           </div>
@@ -897,11 +898,18 @@ function PersonCard({
                 value={titles.join(" · ")}
                 empty={messages.personDetailEmpty}
               />
-              <DetailRow
-                label={messages.personAwards}
-                value={awards.join(" · ")}
-                empty={messages.personDetailEmpty}
-              />
+              <div className="person-detail__row">
+                <dt>{messages.personAwards}</dt>
+                <dd>
+                  {awards.length > 0 ? (
+                    <span className="person-detail__awards">
+                      <AwardMarks names={awards} />
+                    </span>
+                  ) : (
+                    messages.personDetailEmpty
+                  )}
+                </dd>
+              </div>
             </dl>
             {parseRelatedLinks(person.RelatedLinks).length > 0 ? (
               <ul className="person-links">

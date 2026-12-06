@@ -7978,6 +7978,151 @@ body:has(.person-accordion.is-open) {
   background: color-mix(in oklab, #b87333 28%, #fff);
 }
 
+.mark-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.mark-tag {
+  position: relative;
+  display: inline-flex;
+  width: 2.35rem;
+  height: 2.35rem;
+  flex: none;
+  border-radius: 999px;
+  filter: drop-shadow(0 1px 1px rgba(40, 36, 24, 0.18));
+}
+
+.mark-tag svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.mark-ring { fill: var(--mark-deep, #6d5a22); }
+.mark-face { fill: var(--mark-metal, #e6c35a); }
+.mark-ink { fill: var(--mark-ink, #3a2c0c); }
+.mark-light { fill: var(--mark-light, #fff8e4); stroke: none; }
+.mark-shine {
+  fill: #fff;
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.mark-tag.is-gold {
+  --mark-deep: #8a6412;
+  --mark-metal: #f0cc5a;
+  --mark-ink: #4a3410;
+  --mark-light: #fff6d2;
+}
+.mark-tag.is-silver {
+  --mark-deep: #5e6772;
+  --mark-metal: #e4e9ef;
+  --mark-ink: #2c3440;
+  --mark-light: #ffffff;
+}
+.mark-tag.is-bronze {
+  --mark-deep: #7a4a28;
+  --mark-metal: #e0a36a;
+  --mark-ink: #3d2414;
+  --mark-light: #fff0e0;
+}
+
+.mark-tag.is-nobel {
+  --mark-deep: #8d6a14;
+  --mark-metal: #f3d36a;
+  --mark-ink: #3e2a0c;
+  --mark-light: #fff8dc;
+}
+.mark-tag.is-pulitzer {
+  --mark-deep: #7a5a10;
+  --mark-metal: #f2d48a;
+  --mark-ink: #1e3a5f;
+  --mark-light: #f7fbff;
+}
+.mark-tag.is-booker,
+.mark-tag.is-manbooker {
+  --mark-deep: #5c3a22;
+  --mark-metal: #c4844a;
+  --mark-ink: #2a160c;
+  --mark-light: #ffe7c8;
+}
+.mark-tag.is-goncourt {
+  --mark-deep: #1f4d32;
+  --mark-metal: #d7b25a;
+  --mark-ink: #143224;
+  --mark-light: #f6f1dc;
+}
+.mark-tag.is-hugo {
+  --mark-deep: #3e4654;
+  --mark-metal: #d5dbe3;
+  --mark-ink: #1c2430;
+  --mark-light: #ffffff;
+}
+.mark-tag.is-newbery {
+  --mark-deep: #6a5a28;
+  --mark-metal: #ece4c8;
+  --mark-ink: #3a3018;
+  --mark-light: #fff;
+}
+.mark-tag.is-jalal {
+  --mark-deep: #0e6b45;
+  --mark-metal: #f4e7b0;
+  --mark-ink: #0b3d28;
+  --mark-light: #fff;
+}
+.mark-tag.is-bookyear {
+  --mark-deep: #143a78;
+  --mark-metal: #f0d56a;
+  --mark-ink: #10284e;
+  --mark-light: #fff;
+}
+.mark-tag.is-generic {
+  --mark-deep: #6d5420;
+  --mark-metal: #e7c56a;
+  --mark-ink: #3a2c10;
+  --mark-light: #fff8e6;
+}
+
+.mark-tag__tip {
+  position: absolute;
+  top: calc(100% + 0.28rem);
+  left: 50%;
+  z-index: 4;
+  transform: translateX(-50%);
+  padding: 0.2rem 0.45rem;
+  border-radius: 0.4rem;
+  background: #2a261c;
+  color: #fffaf0;
+  font-size: 0.72rem;
+  font-weight: var(--font-weight-semibold, 600);
+  line-height: 1.35;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: 0 6px 16px rgba(20, 16, 8, 0.18);
+}
+
+.mark-tag:hover .mark-tag__tip,
+.mark-tag:focus-visible .mark-tag__tip {
+  opacity: 1;
+}
+
+.book-sheet__credit-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.person-detail__awards {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
 .person-links {
   margin: 0.4rem 0 0;
   padding: 0;
