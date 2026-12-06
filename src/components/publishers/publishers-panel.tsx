@@ -62,6 +62,7 @@ function PublisherCard({
     publisher.UserRating ?? null,
   );
   const [photoPath, setPhotoPath] = useState(publisher.PhotoPath ?? null);
+  const [photoBroken, setPhotoBroken] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const canEdit = isAdmin || publisher.CanEdit !== false;
@@ -73,6 +74,7 @@ function PublisherCard({
     setWorks(parseCatalogWorks(publisher.Works));
     setRating(publisher.UserRating ?? null);
     setPhotoPath(publisher.PhotoPath ?? null);
+    setPhotoBroken(false);
   }, [publisher]);
 
   async function toggle() {
@@ -195,7 +197,8 @@ function PublisherCard({
     }
   }
 
-  const photoUrl = photoPath ? `/api/covers/${photoPath}` : null;
+  const photoUrl =
+    photoPath && !photoBroken ? `/api/covers/${photoPath}` : null;
   return (
     <article className="directory-card">
       <div className="directory-card__top">
@@ -208,7 +211,7 @@ function PublisherCard({
           >
             {photoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={photoUrl} alt="" />
+              <img src={photoUrl} alt="" onError={() => setPhotoBroken(true)} />
             ) : (
               publisher.Name.slice(0, 1)
             )}

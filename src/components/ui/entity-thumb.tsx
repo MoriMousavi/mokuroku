@@ -1,4 +1,6 @@
-import type { CSSProperties } from "react";
+"use client";
+
+import { useEffect, useState, type CSSProperties } from "react";
 import { getCoverColor, hashCoverTone } from "@/lib/catalogs/cover-colors";
 import { cn } from "@/lib/utils";
 
@@ -24,7 +26,9 @@ export function EntityThumb({
   size = "sm",
   className,
 }: EntityThumbProps) {
-  const url = path ? `/api/covers/${path}` : null;
+  const [broken, setBroken] = useState(false);
+  useEffect(() => setBroken(false), [path]);
+  const url = path && !broken ? `/api/covers/${path}` : null;
   const palette = kind === "book" ? getCoverColor(coverColor) : null;
   const hash = hashCoverTone(name);
   const style: CSSProperties | undefined =
@@ -47,7 +51,13 @@ export function EntityThumb({
     >
       {url ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt="" loading="lazy" draggable={false} />
+        <img
+          src={url}
+          alt=""
+          loading="lazy"
+          draggable={false}
+          onError={() => setBroken(true)}
+        />
       ) : (
         initialOf(name)
       )}

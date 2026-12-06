@@ -99,12 +99,14 @@ function StoreItem({
   const [photoPath, setPhotoPath] = useState(row.PhotoPath);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [photoBroken, setPhotoBroken] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
     setAddress(row.Address ?? "");
     setOnline(row.IsOnline);
     setPhotoPath(row.PhotoPath);
+    setPhotoBroken(false);
   }, [row]);
 
   const canEdit = row.CanEdit !== false;
@@ -166,9 +168,13 @@ function StoreItem({
         onClick={onToggle}
       >
         <span className="stores__icon" aria-hidden>
-          {photoPath ? (
+          {photoPath && !photoBroken ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={`/api/covers/${photoPath}`} alt="" />
+            <img
+              src={`/api/covers/${photoPath}`}
+              alt=""
+              onError={() => setPhotoBroken(true)}
+            />
           ) : (
             <Store size={18} />
           )}

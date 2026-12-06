@@ -321,11 +321,13 @@ function PersonCard({
     formFromPerson(person),
   );
   const [photoPath, setPhotoPath] = useState(person.PhotoPath ?? null);
+  const [photoBroken, setPhotoBroken] = useState(false);
   const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
     setForm(formFromPerson(person));
     setPhotoPath(person.PhotoPath ?? null);
+    setPhotoBroken(false);
   }, [person]);
 
   const autoOpened = useRef(false);
@@ -440,7 +442,8 @@ function PersonCard({
   }
 
   const canEdit = isAdmin || person.CanEdit !== false;
-  const photoUrl = photoPath ? `/api/covers/${photoPath}` : null;
+  const photoUrl =
+    photoPath && !photoBroken ? `/api/covers/${photoPath}` : null;
   const roles = rolesFromPerson(person);
   const displayName = person.NameFa || person.Name;
   const nationality = person.Nationality || DEFAULT_NATIONALITY;
@@ -491,7 +494,7 @@ function PersonCard({
           >
             {photoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={photoUrl} alt="" />
+              <img src={photoUrl} alt="" onError={() => setPhotoBroken(true)} />
             ) : (
               displayName.slice(0, 1)
             )}
@@ -622,7 +625,7 @@ function PersonCard({
                 />
                 {photoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={photoUrl} alt="" />
+                  <img src={photoUrl} alt="" onError={() => setPhotoBroken(true)} />
                 ) : (
                   <span>{messages.personPhoto}</span>
                 )}
