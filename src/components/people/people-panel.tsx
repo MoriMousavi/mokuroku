@@ -485,7 +485,7 @@ function PersonCard({
       )}
     >
       {person.DeathDate?.trim() || deathBeforeChrist ? (
-        <span className="person-deceased">{messages.personDeceasedTag}</span>
+        <span className="person-mourning" aria-label={messages.personDeceasedTag} />
       ) : null}
       <div className="person-accordion__summary">
         <label
@@ -1048,9 +1048,8 @@ export function PeoplePanel({
   isAdmin?: boolean;
 }) {
   const [roles, setRoles] = useState<PersonKind[]>([]);
-  const [tiers, setTiers] = useState<string[]>([]);
+  const [scorePicks, setScorePicks] = useState<string[]>([]);
   const [awardFilter, setAwardFilter] = useState<string[]>([]);
-  const [ratingAbove, setRatingAbove] = useState("");
   const [query, setQuery] = useState(initialQuery);
   const [draftQuery, setDraftQuery] = useState(initialQuery);
   const [sort, setSort] = useState<"random" | "rating" | "name" | "country">(
@@ -1090,9 +1089,8 @@ export function PeoplePanel({
   const load = useCallback(async () => {
     const params = new URLSearchParams();
     if (roles.length) params.set("roles", roles.join(","));
-    if (tiers.length) params.set("tiers", tiers.join(","));
+    if (scorePicks.length) params.set("scores", scorePicks.join(","));
     if (awardFilter.length) params.set("awards", awardFilter.join(","));
-    if (ratingAbove) params.set("ratingAbove", ratingAbove);
     if (query.trim()) params.set("q", query.trim());
     params.set("sort", sort);
     if (sort === "random") params.set("seed", String(seed));
@@ -1107,11 +1105,11 @@ export function PeoplePanel({
       setPeople(data.people ?? []);
       setTotal(Number(data.total ?? data.people?.length ?? 0));
     }
-  }, [roles, tiers, awardFilter, ratingAbove, query, sort, seed, page, pageSize]);
+  }, [roles, scorePicks, awardFilter, query, sort, seed, page, pageSize]);
 
   useEffect(() => {
     setSeed(Math.floor(Math.random() * 1_000_000_000));
-  }, [roles, tiers, awardFilter, ratingAbove, query, sort]);
+  }, [roles, scorePicks, awardFilter, query, sort]);
 
   useEffect(() => {
     void load();
@@ -1139,9 +1137,8 @@ export function PeoplePanel({
     setDraftQuery("");
     setQuery("");
     setRoles([]);
-    setTiers([]);
+    setScorePicks([]);
     setAwardFilter([]);
-    setRatingAbove("");
     setPage(1);
   }
 
@@ -1243,9 +1240,8 @@ export function PeoplePanel({
           {draftQuery ||
           query ||
           roles.length ||
-          tiers.length ||
-          awardFilter.length ||
-          ratingAbove ? (
+          scorePicks.length ||
+          awardFilter.length ? (
             <button
               type="button"
               className="directory-card__text-btn"
@@ -1256,22 +1252,6 @@ export function PeoplePanel({
           ) : null}
         </div>
         <div className="directory-toolbar__filters" role="group">
-          <label className="person-sort">
-            <span>{messages.personPageSize}</span>
-            <select
-              className="scheme-select"
-              value={String(pageSize)}
-              onChange={(e) => {
-                setPageSize(Number(e.target.value));
-                setPage(1);
-              }}
-            >
-              <option value="20">۲۰</option>
-              <option value="50">۵۰</option>
-              <option value="100">۱۰۰</option>
-              <option value="0">{messages.personPageAll}</option>
-            </select>
-          </label>
           <CheckFilter
             label={messages.personFilterRoles}
             options={PERSON_KINDS.map((kind) => ({
@@ -1285,15 +1265,25 @@ export function PeoplePanel({
             }}
           />
           <CheckFilter
-            label={messages.personFilterHonors}
+            label={messages.personFilterRating}
             options={[
+              ...Array.from({ length: 11 }, (_, index) => {
+                const score = 10 - index;
+                return {
+                  id: String(score),
+                  label: new Intl.NumberFormat("fa-IR").format(score),
+                };
+              }),
               { id: "gold", label: messages.personHonorGold },
               { id: "silver", label: messages.personHonorSilver },
               { id: "bronze", label: messages.personHonorBronze },
+              { id: "legend-gold", label: messages.personLegendGold },
+              { id: "legend-silver", label: messages.personLegendSilver },
+              { id: "legend-bronze", label: messages.personLegendBronze },
             ]}
-            selected={tiers}
+            selected={scorePicks}
             onChange={(ids) => {
-              setTiers(ids);
+              setScorePicks(ids);
               setPage(1);
             }}
           />
@@ -1306,21 +1296,6 @@ export function PeoplePanel({
               setPage(1);
             }}
           />
-          <label className="person-sort">
-            <span className="sr-only">{messages.personFilterRating}</span>
-            <select
-              className="scheme-select"
-              value={ratingAbove}
-              aria-label={messages.personFilterRating}
-              onChange={(e) => {
-                setRatingAbove(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">{messages.personRatingAny}</option>
-              <option value="8">{messages.personRatingAbove8}</option>
-            </select>
-          </label>
           <label className="person-sort">
             <span className="sr-only">{messages.personSortLabel}</span>
             <select
@@ -1338,6 +1313,23 @@ export function PeoplePanel({
               <option value="rating">{messages.personSortRating}</option>
               <option value="name">{messages.personSortName}</option>
               <option value="country">{messages.personSortCountry}</option>
+            </select>
+          </label>
+          <label className="person-sort">
+            <span className="sr-only">{messages.personPageSize}</span>
+            <select
+              className="scheme-select"
+              aria-label={messages.personPageSize}
+              value={String(pageSize)}
+              onChange={(e) => {
+                setPageSize(Number(e.target.value));
+                setPage(1);
+              }}
+            >
+              <option value="20">۲۰</option>
+              <option value="50">۵۰</option>
+              <option value="100">۱۰۰</option>
+              <option value="0">{messages.personPageAll}</option>
             </select>
           </label>
         </div>

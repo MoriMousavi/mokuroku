@@ -111,6 +111,7 @@ export async function listPeopleForUser(
     tiers?: HonorTier[];
     awards?: string[];
     ratingAbove?: number;
+    scores?: string[];
     query?: string;
     sort?: "random" | "rating" | "name" | "country";
     seed?: number;
@@ -256,6 +257,31 @@ export async function listPeopleForUser(
     items = items.filter(
       (item) => item.UserRating != null && item.UserRating > min,
     );
+  }
+
+  const scoreTokens = opts?.scores ?? [];
+  if (scoreTokens.length > 0) {
+    const tiers = new Set<"gold" | "silver" | "bronze">();
+    const numbers = new Set<number>();
+    for (const token of scoreTokens) {
+      if (token === "gold" || token === "legend-gold") tiers.add("gold");
+      else if (token === "silver" || token === "legend-silver") tiers.add("silver");
+      else if (token === "bronze" || token === "legend-bronze") tiers.add("bronze");
+      else {
+        const n = Number(token);
+        if (Number.isInteger(n) && n >= 0 && n <= 10) numbers.add(n);
+      }
+    }
+    items = items.filter((item) => {
+      const tier = normalizeHonorTier(item.MythicTier);
+      if (tier && tiers.has(tier)) return true;
+      if (item.UserRating == null || numbers.size === 0) return false;
+      const rating = item.UserRating;
+      for (const n of numbers) {
+        if (n === 10 ? rating >= 10 : rating >= n && rating < n + 1) return true;
+      }
+      return false;
+    });
   }
 
   const sort = opts?.sort ?? "random";

@@ -9,4 +9,5 @@ export const MAJOR_AWARDS: readonly string[] = [
   "نیوبری",
   "جایزهٔ جلال",
   "جایزهٔ کتاب سال",
+  "لژیون دونور",
 ] as const;

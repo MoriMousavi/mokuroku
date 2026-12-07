@@ -5049,21 +5049,27 @@ button.shelf-book.shelf-book--spine {
   min-width: 12rem;
 }
 
-.person-deceased {
+.person-mourning {
   position: absolute;
-  top: 1.15rem;
-  right: -2.15rem;
-  z-index: 4;
-  width: 7.2rem;
-  padding: 0.18rem 0;
-  background: #111;
-  color: #fff;
-  font-size: 0.68rem;
-  line-height: 1.2;
-  text-align: center;
-  transform: rotate(42deg);
+  top: 0;
+  right: 0;
+  z-index: 6;
+  width: 3.6rem;
+  height: 3.6rem;
+  overflow: hidden;
   pointer-events: none;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.person-mourning::before {
+  content: "";
+  position: absolute;
+  top: 0.85rem;
+  right: -1.45rem;
+  width: 5.4rem;
+  height: 0.72rem;
+  background: #111;
+  transform: rotate(42deg);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.28);
 }
 
 .person-accordion__panel-close {
@@ -7882,11 +7888,11 @@ body:has(.person-accordion.is-open) .directory-empty {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.2rem 0.55rem;
-  border-radius: 999px;
-  border: 1px solid rgba(40, 40, 36, 0.1);
-  background: color-mix(in oklab, var(--surface, #fff) 92%, transparent);
-  font-size: 1rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  font-size: 1.55rem;
   line-height: 1;
 }
 
@@ -8078,7 +8084,21 @@ body:has(.person-accordion.is-open) .directory-empty {
   width: 2.45rem;
   height: 2.45rem;
   flex: none;
-  filter: drop-shadow(0 1px 1px rgba(40, 36, 24, 0.16));
+  background: transparent;
+}
+
+.person-accordion__heading .mark-tag {
+  width: 1.55rem;
+  height: 1.55rem;
+}
+
+.mark-tag__badge {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  background: transparent;
 }
 
 .mark-tag svg,
@@ -8086,7 +8106,8 @@ body:has(.person-accordion.is-open) .directory-empty {
   width: 100%;
   height: 100%;
   display: block;
-  object-fit: contain;
+  object-fit: cover;
+  border-radius: 50%;
 }
 
 .mark-ring { fill: var(--mark-deep, #6d5a22); }

@@ -15,6 +15,7 @@ type AwardKind =
   | "newbery"
   | "jalal"
   | "bookyear"
+  | "legion"
   | "generic";
 
 function awardKind(name: string): AwardKind {
@@ -32,6 +33,9 @@ function awardKind(name: string): AwardKind {
   if (n.includes("هوگو") || n.includes("hugo")) return "hugo";
   if (n.includes("نیوبری") || n.includes("newbery")) return "newbery";
   if (n.includes("جلال")) return "jalal";
+  if (n.includes("لژیون") || n.includes("legion") || n.includes("honneur")) {
+    return "legion";
+  }
   if (n.includes("کتابسال") || n.includes("bookoftheyear")) return "bookyear";
   return "generic";
 }
@@ -76,6 +80,13 @@ const AWARD_BADGE: Partial<Record<AwardKind, string>> = {
 function AwardGlyph({ kind }: { kind: AwardKind }) {
   const badge = AWARD_BADGE[kind];
   if (badge) return <BadgeImage name={badge} />;
+  if (kind === "legion") {
+    return (
+      <Disc>
+        <path className="mark-ink" d="M20 9.2 21.5 14.2h5.2l-4.2 3.1 1.6 5-4.1-3-4.1 3 1.6-5-4.2-3.1h5.2z" />
+      </Disc>
+    );
+  }
   if (kind === "hugo") {
     return (
       <Disc>
@@ -150,7 +161,7 @@ function MarkTag({
 }) {
   return (
     <span className={cn("mark-tag", className)} title={label} aria-label={label}>
-      {children}
+      <span className="mark-tag__badge">{children}</span>
       <span className="mark-tag__tip" role="tooltip">
         {label}
       </span>

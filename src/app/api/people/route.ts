@@ -151,6 +151,10 @@ export async function GET(request: Request) {
     .split(",")
     .map((part) => part.trim())
     .filter(Boolean);
+  const scores = (url.searchParams.get("scores") ?? "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
   const ratingParam = url.searchParams.get("ratingAbove");
   const ratingAboveRaw =
     ratingParam == null || ratingParam.trim() === ""
@@ -176,6 +180,7 @@ export async function GET(request: Request) {
       tiers,
       awards,
       ratingAbove,
+      scores,
       query,
       sort,
       seed,
