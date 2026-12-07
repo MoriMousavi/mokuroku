@@ -166,13 +166,13 @@ export function validatePersonForm(values: PersonFormValues): string | null {
     const dgy = parseYearInput(values.deathYearGregorian);
     if (gy != null && dgy != null) {
       if (!values.birthBeforeChrist && values.deathBeforeChrist) {
-        return "invalid_death_date";
+        return "death_before_birth";
       }
       if (
         values.birthBeforeChrist === values.deathBeforeChrist &&
         (values.birthBeforeChrist ? dgy > gy : dgy < gy)
       ) {
-        return "invalid_death_date";
+        return "death_before_birth";
       }
     }
   }

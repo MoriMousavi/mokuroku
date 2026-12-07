@@ -20,7 +20,8 @@ import {
   DEFAULT_NATIONALITY,
   isCountryCode,
 } from "@/lib/catalogs/countries";
-import { compareHonorThenRating, normalizeHonorTier } from "@/lib/honor-tier";
+import { compareHonorThenRating, normalizeHonorTier, type HonorTier } from "@/lib/honor-tier";
+import { shuffle } from "@/lib/shuffle";
 import {
   normalizeCatalogWorks,
   serializeCatalogWorks,
@@ -28,6 +29,7 @@ import {
 import {
   composeResidence,
   normalizeDeathDate,
+  parseAwardList,
   serializeAwardList,
   serializeTitleList,
 } from "@/lib/catalogs/person-fields";
@@ -92,12 +94,26 @@ function toPersonView(
 
 export type PersonDirectoryItem = PersonView & { BookCount: number };
 
+function awardToken(value: string): string {
+  return value
+    .replace(/\u200c/g, "")
+    .replace(/ي/g, "ی")
+    .replace(/ك/g, "ک")
+    .replace(/\s+/g, "")
+    .toLowerCase();
+}
+
 export async function listPeopleForUser(
   viewerUserID: string,
   opts?: {
     kind?: PersonKind;
+    roles?: PersonKind[];
+    tiers?: HonorTier[];
+    awards?: string[];
+    ratingAbove?: number;
     query?: string;
-    sort?: "rating" | "name" | "country";
+    sort?: "random" | "rating" | "name" | "country";
+    seed?: number;
     page?: number;
     pageSize?: number;
   },
@@ -131,10 +147,38 @@ export async function listPeopleForUser(
     });
   }
 
-  if (opts?.kind) {
+  const roleFilter = [
+    ...(opts?.roles ?? []),
+    ...(opts?.kind ? [opts.kind] : []),
+  ];
+  if (roleFilter.length > 0) {
     rows = rows.filter((row) => {
       const roles = rolesFromPerson(row);
-      return roles.includes(opts.kind!) || row.PersonKind === opts.kind;
+      return roleFilter.some(
+        (kind) => roles.includes(kind) || row.PersonKind === kind,
+      );
+    });
+  }
+
+  const tierFilter = (opts?.tiers ?? []).filter(
+    (tier): tier is Exclude<HonorTier, ""> =>
+      tier === "gold" || tier === "silver" || tier === "bronze",
+  );
+  if (tierFilter.length > 0) {
+    rows = rows.filter((row) =>
+      tierFilter.includes(normalizeHonorTier(row.MythicTier) as Exclude<HonorTier, "">),
+    );
+  }
+
+  const awardFilter = (opts?.awards ?? []).map(awardToken).filter(Boolean);
+  if (awardFilter.length > 0) {
+    rows = rows.filter((row) => {
+      const owned = parseAwardList(row.Awards).map(awardToken);
+      return awardFilter.some((wanted) =>
+        owned.some(
+          (name) => name.includes(wanted) || wanted.includes(name),
+        ),
+      );
     });
   }
 
@@ -207,23 +251,47 @@ export async function listPeopleForUser(
     BookCount: counts.get(r.PersonID)?.size ?? 0,
   }));
 
-  const sort = opts?.sort ?? "rating";
-  items = [...items].sort((a, b) => {
-    if (sort === "name") {
-      return a.Name.localeCompare(b.Name, "fa");
-    }
-    if (sort === "country") {
-      const c = (a.Nationality || "").localeCompare(b.Nationality || "", "en");
-      return c !== 0 ? c : a.Name.localeCompare(b.Name, "fa");
-    }
-    // rating (default): badge weight (50/30/20) first, then the 0–10 score
-    const byHonor = compareHonorThenRating(
-      { tier: a.MythicTier, rating: a.UserRating },
-      { tier: b.MythicTier, rating: b.UserRating },
+  if (opts?.ratingAbove != null && Number.isFinite(opts.ratingAbove)) {
+    const min = opts.ratingAbove;
+    items = items.filter(
+      (item) => item.UserRating != null && item.UserRating > min,
     );
-    if (byHonor !== 0) return byHonor;
-    return a.Name.localeCompare(b.Name, "fa");
-  });
+  }
+
+  const sort = opts?.sort ?? "random";
+  if (sort === "random") {
+    const seed = opts?.seed;
+    if (seed != null && Number.isFinite(seed)) {
+      const rank = (id: string) => {
+        let h = seed | 0;
+        for (let i = 0; i < id.length; i++) {
+          h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+        }
+        return h >>> 0;
+      };
+      items = [...items].sort(
+        (a, b) => rank(a.PersonID) - rank(b.PersonID) || a.Name.localeCompare(b.Name, "fa"),
+      );
+    } else {
+      items = shuffle(items);
+    }
+  } else {
+    items = [...items].sort((a, b) => {
+      if (sort === "name") {
+        return a.Name.localeCompare(b.Name, "fa");
+      }
+      if (sort === "country") {
+        const c = (a.Nationality || "").localeCompare(b.Nationality || "", "en");
+        return c !== 0 ? c : a.Name.localeCompare(b.Name, "fa");
+      }
+      const byHonor = compareHonorThenRating(
+        { tier: a.MythicTier, rating: a.UserRating },
+        { tier: b.MythicTier, rating: b.UserRating },
+      );
+      if (byHonor !== 0) return byHonor;
+      return a.Name.localeCompare(b.Name, "fa");
+    });
+  }
 
   const total = items.length;
   const requested = opts?.pageSize ?? 20;
@@ -331,6 +399,40 @@ function resolveCalendarYears(input: {
   };
 }
 
+export function assertDeathOrder(input: {
+  birthYear: number | null;
+  birthBeforeChrist: boolean;
+  deathDate: string;
+  deathBeforeChrist: boolean;
+}) {
+  if (!input.deathDate || input.birthYear == null) return;
+  const year = Number((/^(\d{1,4})/.exec(input.deathDate) ?? [])[1] ?? NaN);
+  if (!Number.isInteger(year)) return;
+  if (!input.birthBeforeChrist && input.deathBeforeChrist) {
+    throw new Error("death_before_birth");
+  }
+  if (
+    input.birthBeforeChrist === input.deathBeforeChrist &&
+    (input.birthBeforeChrist ? year > input.birthYear : year < input.birthYear)
+  ) {
+    throw new Error("death_before_birth");
+  }
+}
+
+export async function personYearFacts(personID: string) {
+  const [row] = await db
+    .select({
+      BirthYearGregorian: people.BirthYearGregorian,
+      BirthIsBeforeChrist: people.BirthIsBeforeChrist,
+      DeathDate: people.DeathDate,
+      DeathIsBeforeChrist: people.DeathIsBeforeChrist,
+    })
+    .from(people)
+    .where(eq(people.PersonID, personID))
+    .limit(1);
+  return row ?? null;
+}
+
 function resolveDeathCalendar(input: {
   deathDate: string;
   hijri: number | null;
@@ -352,13 +454,13 @@ function resolveDeathCalendar(input: {
   });
   if (gy != null && input.birthYear != null) {
     if (!input.birthBeforeChrist && resolved.beforeChrist) {
-      throw new Error("invalid_death_date");
+      throw new Error("death_before_birth");
     }
     if (
       input.birthBeforeChrist === resolved.beforeChrist &&
       (input.birthBeforeChrist ? gy > input.birthYear : gy < input.birthYear)
     ) {
-      throw new Error("invalid_death_date");
+      throw new Error("death_before_birth");
     }
   }
   return {

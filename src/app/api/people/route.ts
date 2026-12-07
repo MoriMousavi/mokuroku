@@ -10,6 +10,7 @@ import {
   yearsCompatible,
 } from "@/lib/dates/jalali";
 import {
+  assertDeathOrder,
   canEditPerson,
   ensurePersonByNameDetailed,
   isPersonKind,
@@ -125,11 +126,41 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const kindRaw = url.searchParams.get("kind");
   const query = url.searchParams.get("q") ?? undefined;
-  const sortRaw = url.searchParams.get("sort") ?? "rating";
+  const sortRaw = url.searchParams.get("sort") ?? "random";
   const sort =
-    sortRaw === "name" || sortRaw === "country" || sortRaw === "rating"
+    sortRaw === "name" ||
+    sortRaw === "country" ||
+    sortRaw === "rating" ||
+    sortRaw === "random"
       ? sortRaw
-      : "rating";
+      : "random";
+  const roles = (url.searchParams.get("roles") ?? "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter((part): part is (typeof PERSON_KINDS)[number] =>
+      (PERSON_KINDS as readonly string[]).includes(part),
+    );
+  const tiers = (url.searchParams.get("tiers") ?? "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(
+      (part): part is "gold" | "silver" | "bronze" =>
+        part === "gold" || part === "silver" || part === "bronze",
+    );
+  const awards = (url.searchParams.get("awards") ?? "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const ratingParam = url.searchParams.get("ratingAbove");
+  const ratingAboveRaw =
+    ratingParam == null || ratingParam.trim() === ""
+      ? Number.NaN
+      : Number(ratingParam);
+  const ratingAbove = Number.isFinite(ratingAboveRaw)
+    ? ratingAboveRaw
+    : undefined;
+  const seedRaw = Number(url.searchParams.get("seed") ?? "");
+  const seed = Number.isFinite(seedRaw) ? seedRaw : undefined;
   const page = Math.max(Number(url.searchParams.get("page") ?? "1") || 1, 1);
   const rawSize = Number(url.searchParams.get("pageSize") ?? "20");
   const pageSize =
@@ -141,8 +172,13 @@ export async function GET(request: Request) {
     await ensureAdminBootstrap().catch(() => undefined);
     const { items: people, total } = await listPeopleForUser(session.user.id, {
       kind,
+      roles,
+      tiers,
+      awards,
+      ratingAbove,
       query,
       sort,
+      seed,
       page,
       pageSize,
     });
@@ -180,6 +216,12 @@ export async function POST(request: Request) {
   }
 
   try {
+    assertDeathOrder({
+      birthYear: parsed.data.birthYearGregorian ?? null,
+      birthBeforeChrist: parsed.data.birthIsBeforeChrist === true,
+      deathDate: parsed.data.deathDate ?? "",
+      deathBeforeChrist: parsed.data.deathIsBeforeChrist === true,
+    });
     const admin = await isAdminUser(session.user.id);
     if (!admin) {
       const queued = await submitCatalogChange({
@@ -266,7 +308,8 @@ export async function POST(request: Request) {
       message === "not_found" ||
       message === "invalid_birth_year" ||
       message === "birth_years_mismatch" ||
-      message === "invalid_death_date"
+      message === "invalid_death_date" ||
+      message === "death_before_birth"
     ) {
       return NextResponse.json({ error: message }, { status: 400 });
     }

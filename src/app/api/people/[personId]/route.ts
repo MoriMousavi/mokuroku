@@ -9,7 +9,12 @@ import {
   isValidJalaliYear,
   yearsCompatible,
 } from "@/lib/dates/jalali";
-import { softDeletePerson, updatePerson } from "@/lib/people";
+import {
+  assertDeathOrder,
+  personYearFacts,
+  softDeletePerson,
+  updatePerson,
+} from "@/lib/people";
 import { isAdminUser } from "@/lib/admin";
 import { submitCatalogChange } from "@/lib/catalog-approvals";
 import { catalogWorkSchema } from "@/lib/catalogs/catalog-works";
@@ -180,6 +185,27 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 
   try {
+    const existingYears = await personYearFacts(personId);
+    if (existingYears) {
+      assertDeathOrder({
+        birthYear:
+          parsed.data.birthYearGregorian !== undefined
+            ? parsed.data.birthYearGregorian
+            : existingYears.BirthYearGregorian,
+        birthBeforeChrist:
+          parsed.data.birthIsBeforeChrist !== undefined
+            ? parsed.data.birthIsBeforeChrist === true
+            : existingYears.BirthIsBeforeChrist === true,
+        deathDate:
+          parsed.data.deathDate !== undefined
+            ? parsed.data.deathDate
+            : (existingYears.DeathDate ?? ""),
+        deathBeforeChrist:
+          parsed.data.deathIsBeforeChrist !== undefined
+            ? parsed.data.deathIsBeforeChrist === true
+            : existingYears.DeathIsBeforeChrist === true,
+      });
+    }
     const admin = await isAdminUser(session.user.id);
     const coreKeys = [
       "name","nameFa","nameEn","roles","nationality","birthYearGregorian","birthYearJalali","birthYearHijri","birthIsBeforeChrist",
@@ -275,7 +301,8 @@ export async function PATCH(request: Request, context: RouteContext) {
       message === "name_required" ||
       message === "invalid_birth_year" ||
       message === "birth_years_mismatch" ||
-      message === "invalid_death_date"
+      message === "invalid_death_date" ||
+      message === "death_before_birth"
     ) {
       return NextResponse.json({ error: message }, { status: 400 });
     }

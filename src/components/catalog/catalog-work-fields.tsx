@@ -88,6 +88,7 @@ export function CatalogWorkList({
   empty: string;
 }) {
   if (works.length === 0) {
+    if (!empty) return null;
     return <p className="directory-card__status">{empty}</p>;
   }
   return (

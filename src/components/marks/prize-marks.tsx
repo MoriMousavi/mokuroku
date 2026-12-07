@@ -46,56 +46,36 @@ function Disc({ children }: { children: ReactNode }) {
   );
 }
 
-const BOOKER_SEAL =
-  "M20 4.6Q23.2 1.7 25.3 5.5Q29.3 3.9 29.9 8.2Q34.2 8 33.3 12.3Q37.5 13.6 35.2 17.3Q38.6 20 35.2 22.7Q37.5 26.4 33.3 27.7Q34.2 32 29.9 31.8Q29.3 36.1 25.3 34.5Q23.2 38.3 20 35.4Q16.8 38.3 14.7 34.5Q10.7 36.1 10.1 31.8Q5.8 32 6.7 27.7Q2.5 26.4 4.8 22.7Q1.4 20 4.8 17.3Q2.5 13.6 6.7 12.3Q5.8 8 10.1 8.2Q10.7 3.9 14.7 5.5Q16.8 1.7 20 4.6Z";
-
-function HonorGlyph({ kind }: { kind: "person" | "book" }) {
-  if (kind === "book") {
-    return (
-      <Disc>
-        <path className="mark-ink" d="M12.5 12.5h15v16h-15z" />
-        <path className="mark-light" d="M13.6 13.7h6.2v13.6h-6.2z" />
-        <path className="mark-face" d="M19.8 13.7h.9v13.6h-.9z" />
-      </Disc>
-    );
-  }
+function BadgeImage({ name }: { name: string }) {
   return (
-    <Disc>
-      <path className="mark-ink" d="M20 8.5 25.2 23.2c-1.4 2.6-8.8 2.6-10.4 0Z" />
-      <path className="mark-light" d="M19.4 15.2h1.2V24h-1.2z" />
-      <circle className="mark-face" cx="20" cy="20.2" r="1.15" />
-    </Disc>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={`/badges/${name}.png`} alt="" />
   );
 }
 
+function HonorGlyph({
+  kind,
+  tier,
+}: {
+  kind: "person" | "book";
+  tier: "gold" | "silver" | "bronze";
+}) {
+  const sheet = kind === "person" ? "pen" : "legend";
+  return <BadgeImage name={`${sheet}-${tier}`} />;
+}
+
+const AWARD_BADGE: Partial<Record<AwardKind, string>> = {
+  nobel: "nobel",
+  pulitzer: "pulitzer",
+  booker: "booker",
+  manbooker: "booker",
+  jalal: "jalal",
+  bookyear: "book-year",
+};
+
 function AwardGlyph({ kind }: { kind: AwardKind }) {
-  if (kind === "nobel") {
-    return (
-      <Disc>
-        <path
-          className="mark-ink"
-          d="M24.2 11.2c-2.4.2-4.2 2-4.8 3.8L15.2 17.2l2.8 1.2c-.6 1.2-.4 2.6 1 3.6-1 1.4-.6 3 1.4 4.2L16.4 30h14.2l-2.2-4.2c1.6-1.2 2.6-3.2 2.2-5.4-.4-1.6-1.6-2.8-2.2-3.4.4-2.6-.6-5.2-4.2-5.8z"
-        />
-      </Disc>
-    );
-  }
-  if (kind === "pulitzer") {
-    return (
-      <Disc>
-        <path className="mark-ink" d="M14.2 12.8h11.6v2.2H14.2zM15.4 15h9.2v1.6h-9.2zM17.2 16.6h5.6v9.2h-5.6zM15.2 25.8h9.6v1.8h-9.6z" />
-      </Disc>
-    );
-  }
-  if (kind === "booker" || kind === "manbooker") {
-    return (
-      <svg viewBox="0 0 40 40" aria-hidden="true">
-        <path className="mark-ring" d={BOOKER_SEAL} />
-        <circle className="mark-face" cx="20" cy="20" r="12.4" />
-        <path className="mark-stroke" d="M13.6 13.2h12.8v13.6H13.6z" />
-        <path className="mark-stroke" d="M16.2 16.4h7.6M16.2 19.2h7.6M16.2 22h5.2" />
-      </svg>
-    );
-  }
+  const badge = AWARD_BADGE[kind];
+  if (badge) return <BadgeImage name={badge} />;
   if (kind === "hugo") {
     return (
       <Disc>
@@ -209,7 +189,7 @@ export function HonorMark({
   if (!metal || !label) return null;
   return (
     <MarkTag className={cn(`is-${metal}`, kind === "book" ? "is-book" : "is-person")} label={label}>
-      <HonorGlyph kind={kind} />
+      <HonorGlyph kind={kind} tier={metal} />
     </MarkTag>
   );
 }

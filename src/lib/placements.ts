@@ -220,6 +220,8 @@ export async function listShelfBooksForLibrary(
       Author: books.Author,
       CoverPath: books.CoverPath,
       CoverColor: books.CoverColor,
+      UserRating: books.UserRating,
+      MasterpieceTier: books.MasterpieceTier,
       ShelfID: bookPlacements.ShelfID,
       SortOrder: bookPlacements.SortOrder,
     })
@@ -256,6 +258,8 @@ export async function listShelfBooksForLibrary(
       Author: string;
       CoverPath: string | null;
       CoverColor: string;
+      UserRating: number | null;
+      MasterpieceTier: string;
       ShelfID: string | null;
       SortOrder: number;
     }> = [];
@@ -274,6 +278,8 @@ export async function listShelfBooksForLibrary(
         Author: r.Author,
         CoverPath: r.CoverPath ?? null,
         CoverColor: r.CoverColor ?? "",
+        UserRating: r.UserRating ?? null,
+        MasterpieceTier: r.MasterpieceTier ?? "",
         ShelfID: r.ShelfID ?? null,
         SortOrder: r.SortOrder ?? 0,
       });
@@ -288,6 +294,8 @@ export async function listShelfBooksForLibrary(
       Author: books.Author,
       CoverPath: books.CoverPath,
       CoverColor: books.CoverColor,
+      UserRating: books.UserRating,
+      MasterpieceTier: books.MasterpieceTier,
       ShelfID: books.ShelfID,
     })
     .from(books)
@@ -300,6 +308,8 @@ export async function listShelfBooksForLibrary(
     Author: r.Author,
     CoverPath: r.CoverPath ?? null,
     CoverColor: r.CoverColor ?? "",
+    UserRating: r.UserRating ?? null,
+    MasterpieceTier: r.MasterpieceTier ?? "",
     ShelfID: r.ShelfID ?? null,
     SortOrder: index,
   }));

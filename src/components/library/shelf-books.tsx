@@ -18,6 +18,8 @@ export type ShelfBookVisual = {
   ShelfID?: string | null;
   CoverPath?: string | null;
   CoverColor?: string | null;
+  UserRating?: number | null;
+  MasterpieceTier?: string | null;
   SortOrder?: number;
 };
 

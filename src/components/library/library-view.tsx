@@ -11,8 +11,12 @@ import {
   type SchemePanelShelf,
 } from "@/components/library/scheme-panel";
 import type { ShelfBookVisual } from "@/components/library/shelf-books";
+import { CheckFilter } from "@/components/ui/check-filter";
+import { Input } from "@/components/ui/input";
+import { compareHonorThenRating, normalizeHonorTier } from "@/lib/honor-tier";
 import type { Messages } from "@/lib/i18n";
 import { NAV_REFRESH_EVENT } from "@/lib/nav-events";
+import { shuffle } from "@/lib/shuffle";
 import { workIdentityKey } from "@/lib/work-identity";
 
 const BookDetailSheet = dynamic(
@@ -55,21 +59,69 @@ export function LibraryView({
   >(() => ({ [initialSchemeID]: initialShelves }));
   const [books, setBooks] = useState(initialBooks);
   const [selectedBookID, setSelectedBookID] = useState<string | null>(null);
+  const [bookQuery, setBookQuery] = useState("");
+  const [bookTiers, setBookTiers] = useState<string[]>([]);
+  const [bookRatingAbove, setBookRatingAbove] = useState("");
+  const [bookSort, setBookSort] = useState<
+    "random" | "shelf" | "title" | "author" | "rating"
+  >("random");
 
   useEffect(() => {
     const openBook = searchParams.get("openBook");
     if (openBook) setSelectedBookID(openBook);
   }, [searchParams]);
 
+  const [orderedBooks, setOrderedBooks] = useState(initialBooks);
+
+  useEffect(() => {
+    const q = bookQuery.trim().toLocaleLowerCase("fa");
+    const min = bookRatingAbove === "" ? null : Number(bookRatingAbove);
+    let next = books.filter((book) => {
+      if (q) {
+        const blob = `${book.Title} ${book.Author}`.toLocaleLowerCase("fa");
+        if (!blob.includes(q)) return false;
+      }
+      const tier = normalizeHonorTier(book.MasterpieceTier);
+      if (bookTiers.length > 0 && !bookTiers.includes(tier)) return false;
+      if (min != null && !((book.UserRating ?? -1) > min)) return false;
+      return true;
+    });
+    if (bookSort === "random") {
+      const byShelf = new Map<string, ShelfBookVisual[]>();
+      for (const book of next) {
+        const key = book.ShelfID ?? "";
+        const list = byShelf.get(key) ?? [];
+        list.push(book);
+        byShelf.set(key, list);
+      }
+      next = [...byShelf.values()].flatMap((list) => shuffle(list));
+    } else {
+      next = [...next].sort((a, b) => {
+        if (bookSort === "title") return a.Title.localeCompare(b.Title, "fa");
+        if (bookSort === "author") return a.Author.localeCompare(b.Author, "fa");
+        if (bookSort === "rating") {
+          const byHonor = compareHonorThenRating(
+            { tier: a.MasterpieceTier, rating: a.UserRating },
+            { tier: b.MasterpieceTier, rating: b.UserRating },
+          );
+          if (byHonor !== 0) return byHonor;
+          return a.Title.localeCompare(b.Title, "fa");
+        }
+        return (a.SortOrder ?? 0) - (b.SortOrder ?? 0);
+      });
+    }
+    setOrderedBooks(next);
+  }, [books, bookQuery, bookTiers, bookRatingAbove, bookSort]);
+
   const booksByShelf = useMemo(() => {
     const map: Record<string, ShelfBookVisual[]> = {};
-    for (const book of books) {
+    for (const book of orderedBooks) {
       if (!book.ShelfID) continue;
       if (!map[book.ShelfID]) map[book.ShelfID] = [];
       map[book.ShelfID]!.push(book);
     }
     return map;
-  }, [books]);
+  }, [orderedBooks]);
 
   async function selectScheme(schemeID: string) {
     if (schemeID === activeSchemeID) return;
@@ -122,6 +174,8 @@ export function LibraryView({
               Author: book.Author,
               CoverPath: book.CoverPath,
               CoverColor: book.CoverColor,
+              UserRating: book.UserRating,
+              MasterpieceTier: book.MasterpieceTier,
             }
           : b,
       );
@@ -184,6 +238,60 @@ export function LibraryView({
         }}
         messages={messages}
       />
+
+      <div className="library-filters">
+        <Input
+          className="library-filters__search"
+          value={bookQuery}
+          placeholder={messages.bookFilterQuery}
+          aria-label={messages.bookFilterQuery}
+          onChange={(e) => setBookQuery(e.target.value)}
+        />
+        <CheckFilter
+          label={messages.bookFilterTiers}
+          options={[
+            { id: "gold", label: messages.bookHonorGold },
+            { id: "silver", label: messages.bookHonorSilver },
+            { id: "bronze", label: messages.bookHonorBronze },
+          ]}
+          selected={bookTiers}
+          onChange={setBookTiers}
+        />
+        <label className="person-sort">
+          <span className="sr-only">{messages.personFilterRating}</span>
+          <select
+            value={bookRatingAbove}
+            aria-label={messages.personFilterRating}
+            onChange={(e) => setBookRatingAbove(e.target.value)}
+          >
+            <option value="">{messages.personRatingAny}</option>
+            <option value="8">{messages.personRatingAbove8}</option>
+          </select>
+        </label>
+        <label className="person-sort">
+          <span className="sr-only">{messages.personSortLabel}</span>
+          <select
+            value={bookSort}
+            aria-label={messages.personSortLabel}
+            onChange={(e) =>
+              setBookSort(
+                e.target.value as
+                  | "random"
+                  | "shelf"
+                  | "title"
+                  | "author"
+                  | "rating",
+              )
+            }
+          >
+            <option value="random">{messages.personSortRandom}</option>
+            <option value="shelf">{messages.bookSortShelf}</option>
+            <option value="rating">{messages.personSortRating}</option>
+            <option value="title">{messages.bookSortTitle}</option>
+            <option value="author">{messages.bookSortAuthor}</option>
+          </select>
+        </label>
+      </div>
 
       <SchemePanel
         key={activeSchemeID}

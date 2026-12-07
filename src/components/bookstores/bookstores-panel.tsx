@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronDown, Globe, MapPin, Plus, Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ImageSlot } from "@/components/ui/image-slot";
@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AuthorLinks, BookLink } from "@/components/library/book-links";
 import { formatMoneyAmount, rialsToToman } from "@/lib/money";
+import { shuffle } from "@/lib/shuffle";
 import { cn } from "@/lib/utils";
 
 type BookstoreRow = {
@@ -282,6 +283,7 @@ function StoreItem({
 
 export function BookstoresPanel() {
   const [rows, setRows] = useState<BookstoreRow[] | null>(null);
+  const [sort, setSort] = useState<"random" | "name">("random");
   const [booksByStore, setBooksByStore] = useState<Record<string, StoreBook[]>>({});
   const [name, setName] = useState("");
   const [newOnline, setNewOnline] = useState(false);
@@ -305,6 +307,14 @@ export function BookstoresPanel() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const shown = useMemo(() => {
+    if (!rows) return null;
+    if (sort === "name") {
+      return [...rows].sort((a, b) => a.Name.localeCompare(b.Name, "fa"));
+    }
+    return shuffle(rows);
+  }, [rows, sort]);
 
   async function add() {
     const value = name.trim();
@@ -354,6 +364,17 @@ export function BookstoresPanel() {
           onChange={(e) => setName(e.target.value)}
         />
         <KindSwitch online={newOnline} disabled={busy} onChange={setNewOnline} />
+        <label className="person-sort">
+          <span className="sr-only">مرتب‌سازی</span>
+          <select
+            aria-label="مرتب‌سازی"
+            value={sort}
+            onChange={(e) => setSort(e.target.value as "random" | "name")}
+          >
+            <option value="random">تصادفی</option>
+            <option value="name">نام</option>
+          </select>
+        </label>
         <Button type="submit" disabled={busy || !name.trim()}>
           <Plus size={16} aria-hidden /> افزودن
         </Button>
@@ -364,7 +385,7 @@ export function BookstoresPanel() {
         <p className="study-hits__empty">در حال بارگذاری…</p>
       ) : (
         <ul className="stores__list">
-          {rows.map((row) => (
+          {(shown ?? []).map((row) => (
             <StoreItem
               key={row.BookstoreID}
               row={row}

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Camera, ChevronDown, ChevronUp, Plus, Search } from "lucide-react";
 import {
   CatalogWorkEditor,
@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Messages } from "@/lib/i18n";
 import { normalizeRating } from "@/lib/rating";
+import { shuffle } from "@/lib/shuffle";
 import { cn } from "@/lib/utils";
 
 type PublisherRow = {
@@ -400,6 +401,7 @@ export function PublishersPanel({
   isAdmin?: boolean;
 }) {
   const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<"random" | "name">("random");
   const [publishers, setPublishers] = useState<PublisherRow[]>([]);
   const [name, setName] = useState("");
   const [notes, setNotes] = useState("");
@@ -420,6 +422,13 @@ export function PublishersPanel({
   useEffect(() => {
     void load();
   }, [load]);
+
+  const shown = useMemo(() => {
+    if (sort === "name") {
+      return [...publishers].sort((a, b) => a.Name.localeCompare(b.Name, "fa"));
+    }
+    return shuffle(publishers);
+  }, [publishers, sort]);
 
   async function create(andAdd = false) {
     if (!name.trim()) return;
@@ -476,6 +485,17 @@ export function PublishersPanel({
             aria-label={messages.searchPlaceholder}
           />
         </div>
+        <label className="person-sort">
+          <span className="sr-only">{messages.personSortLabel}</span>
+          <select
+            aria-label={messages.personSortLabel}
+            value={sort}
+            onChange={(e) => setSort(e.target.value as "random" | "name")}
+          >
+            <option value="random">{messages.personSortRandom}</option>
+            <option value="name">{messages.personSortName}</option>
+          </select>
+        </label>
         <Button
           type="button"
           size="sm"
@@ -553,7 +573,7 @@ export function PublishersPanel({
         <p className="directory-empty">{messages.publisherEmpty}</p>
       ) : (
         <div className="directory-grid">
-          {publishers.map((p) => (
+          {shown.map((p) => (
             <PublisherCard
               key={p.PublisherID}
               publisher={p}

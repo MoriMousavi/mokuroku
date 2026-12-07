@@ -26,7 +26,9 @@ import {
   honorMarkLabel,
 } from "@/components/marks/prize-marks";
 import { Button } from "@/components/ui/button";
+import { CheckFilter } from "@/components/ui/check-filter";
 import { Input } from "@/components/ui/input";
+import { MAJOR_AWARDS } from "@/lib/catalogs/awards";
 import { normalizeRating } from "@/lib/rating";
 import { PERSON_KINDS, type PersonKind } from "@/lib/db/schema";
 import {
@@ -236,6 +238,7 @@ function mapFormError(
   if (code === "invalid_birth_year") return messages.personBirthYearInvalid;
   if (code === "birth_years_mismatch") return messages.personBirthYearsMismatch;
   if (code === "invalid_death_date") return messages.personDeathDateInvalid;
+  if (code === "death_before_birth") return messages.personDeathBeforeBirth;
   if (code === "duplicate_name") return messages.sharedDuplicateName;
   if (code === "shared_readonly") return messages.sharedForbidden;
   return messages.personCreateError;
@@ -481,6 +484,9 @@ function PersonCard({
         editing && "is-editing",
       )}
     >
+      {person.DeathDate?.trim() || deathBeforeChrist ? (
+        <span className="person-deceased">{messages.personDeceasedTag}</span>
+      ) : null}
       <div className="person-accordion__summary">
         <label
           className="directory-card__avatar-wrap person-accordion__avatar"
@@ -953,11 +959,7 @@ function PersonCard({
                 <p className="directory-card__status">
                   {messages.personBooksLoading}
                 </p>
-              ) : books && books.length === 0 ? (
-                <p className="directory-card__status">
-                  {messages.personBooksEmpty}
-                </p>
-              ) : (
+              ) : books && books.length === 0 ? null : (
                 <ul className="catalog-works__list">
                   {books?.map((b) => (
                     <li key={b.BookID}>
@@ -984,7 +986,7 @@ function PersonCard({
             </h4>
             <CatalogWorkList
               works={parseCatalogWorks(person.Works)}
-              empty={messages.personProfileBooksEmpty}
+              empty=""
             />
           </section>
 
@@ -1015,6 +1017,16 @@ function PersonCard({
               {error}
             </p>
           ) : null}
+          <div className="person-accordion__panel-close">
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => void expand(false)}
+            >
+              {messages.personClose}
+            </Button>
+          </div>
         </div>
       ) : null}
     </article>
@@ -1035,10 +1047,16 @@ export function PeoplePanel({
   initialQuery?: string;
   isAdmin?: boolean;
 }) {
-  const [kind, setKind] = useState<"" | PersonKind>("");
+  const [roles, setRoles] = useState<PersonKind[]>([]);
+  const [tiers, setTiers] = useState<string[]>([]);
+  const [awardFilter, setAwardFilter] = useState<string[]>([]);
+  const [ratingAbove, setRatingAbove] = useState("");
   const [query, setQuery] = useState(initialQuery);
   const [draftQuery, setDraftQuery] = useState(initialQuery);
-  const [sort, setSort] = useState<"rating" | "name" | "country">("rating");
+  const [sort, setSort] = useState<"random" | "rating" | "name" | "country">(
+    "random",
+  );
+  const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1_000_000_000));
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [people, setPeople] = useState<PersonRow[]>([]);
@@ -1071,9 +1089,13 @@ export function PeoplePanel({
 
   const load = useCallback(async () => {
     const params = new URLSearchParams();
-    if (kind) params.set("kind", kind);
+    if (roles.length) params.set("roles", roles.join(","));
+    if (tiers.length) params.set("tiers", tiers.join(","));
+    if (awardFilter.length) params.set("awards", awardFilter.join(","));
+    if (ratingAbove) params.set("ratingAbove", ratingAbove);
     if (query.trim()) params.set("q", query.trim());
     params.set("sort", sort);
+    if (sort === "random") params.set("seed", String(seed));
     params.set("page", String(page));
     params.set("pageSize", String(pageSize));
     const res = await fetch(`/api/people?${params.toString()}`);
@@ -1085,7 +1107,11 @@ export function PeoplePanel({
       setPeople(data.people ?? []);
       setTotal(Number(data.total ?? data.people?.length ?? 0));
     }
-  }, [kind, query, sort, page, pageSize]);
+  }, [roles, tiers, awardFilter, ratingAbove, query, sort, seed, page, pageSize]);
+
+  useEffect(() => {
+    setSeed(Math.floor(Math.random() * 1_000_000_000));
+  }, [roles, tiers, awardFilter, ratingAbove, query, sort]);
 
   useEffect(() => {
     void load();
@@ -1112,7 +1138,10 @@ export function PeoplePanel({
   function clearSearch() {
     setDraftQuery("");
     setQuery("");
-    setKind("");
+    setRoles([]);
+    setTiers([]);
+    setAwardFilter([]);
+    setRatingAbove("");
     setPage(1);
   }
 
@@ -1211,7 +1240,12 @@ export function PeoplePanel({
             onChange={(e) => setDraftQuery(e.target.value)}
             aria-label={messages.personSearchPlaceholder}
           />
-          {draftQuery || query || kind ? (
+          {draftQuery ||
+          query ||
+          roles.length ||
+          tiers.length ||
+          awardFilter.length ||
+          ratingAbove ? (
             <button
               type="button"
               className="directory-card__text-btn"
@@ -1238,44 +1272,74 @@ export function PeoplePanel({
               <option value="0">{messages.personPageAll}</option>
             </select>
           </label>
+          <CheckFilter
+            label={messages.personFilterRoles}
+            options={PERSON_KINDS.map((kind) => ({
+              id: kind,
+              label: personKindLabel(kind, messages),
+            }))}
+            selected={roles}
+            onChange={(ids) => {
+              setRoles(ids as PersonKind[]);
+              setPage(1);
+            }}
+          />
+          <CheckFilter
+            label={messages.personFilterHonors}
+            options={[
+              { id: "gold", label: messages.personHonorGold },
+              { id: "silver", label: messages.personHonorSilver },
+              { id: "bronze", label: messages.personHonorBronze },
+            ]}
+            selected={tiers}
+            onChange={(ids) => {
+              setTiers(ids);
+              setPage(1);
+            }}
+          />
+          <CheckFilter
+            label={messages.personFilterAwards}
+            options={MAJOR_AWARDS.map((name) => ({ id: name, label: name }))}
+            selected={awardFilter}
+            onChange={(ids) => {
+              setAwardFilter(ids);
+              setPage(1);
+            }}
+          />
           <label className="person-sort">
-            <span>{messages.personSortLabel}</span>
+            <span className="sr-only">{messages.personFilterRating}</span>
             <select
               className="scheme-select"
-              value={sort}
+              value={ratingAbove}
+              aria-label={messages.personFilterRating}
               onChange={(e) => {
-                setSort(e.target.value as "rating" | "name" | "country");
+                setRatingAbove(e.target.value);
                 setPage(1);
               }}
             >
+              <option value="">{messages.personRatingAny}</option>
+              <option value="8">{messages.personRatingAbove8}</option>
+            </select>
+          </label>
+          <label className="person-sort">
+            <span className="sr-only">{messages.personSortLabel}</span>
+            <select
+              className="scheme-select"
+              value={sort}
+              aria-label={messages.personSortLabel}
+              onChange={(e) => {
+                setSort(
+                  e.target.value as "random" | "rating" | "name" | "country",
+                );
+                setPage(1);
+              }}
+            >
+              <option value="random">{messages.personSortRandom}</option>
               <option value="rating">{messages.personSortRating}</option>
               <option value="name">{messages.personSortName}</option>
               <option value="country">{messages.personSortCountry}</option>
             </select>
           </label>
-          <button
-            type="button"
-            className={cn("directory-chip", kind === "" && "is-active")}
-            onClick={() => {
-              setKind("");
-              setPage(1);
-            }}
-          >
-            {messages.personFilterAll}
-          </button>
-          {PERSON_KINDS.map((k) => (
-            <button
-              key={k}
-              type="button"
-              className={cn("directory-chip", kind === k && "is-active")}
-              onClick={() => {
-                setKind(k);
-                setPage(1);
-              }}
-            >
-              {personKindLabel(k, messages)}
-            </button>
-          ))}
         </div>
         <Button
           type="button"
