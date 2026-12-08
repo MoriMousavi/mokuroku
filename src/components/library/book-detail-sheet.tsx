@@ -28,7 +28,6 @@ import {
   BINDING_TYPES,
   BOOK_FORMATS,
   BOOK_TYPES,
-  GENRES,
   LEGACY_PHYSICAL_CONDITIONS,
   PHYSICAL_CONDITIONS,
   PRIMARY_CATEGORIES,
@@ -115,6 +114,14 @@ export type BookDetailView = {
   WorkKind: string;
   PrimaryCategory?: string;
   Genres?: string[];
+  GenreIDs?: string[];
+  GenreDetails?: Array<{
+    GenreID: string;
+    Title: string;
+    GenreGroupID: string;
+    GroupTitle: string;
+    IsActive: boolean;
+  }>;
   Topics?: string[];
   Keywords?: string[];
   PrintRun?: string;
@@ -213,7 +220,7 @@ type BibForm = {
   primaryCategory: string;
   topics: string[];
   keywords: string[];
-  genres: string[];
+  genreIDs: string[];
   printRun: string;
   editionNumber: string;
   isMultiVolume: boolean;
@@ -325,7 +332,7 @@ function toBibForm(book: BookDetailView): BibForm {
     primaryCategory: book.PrimaryCategory || "",
     topics: book.Topics ?? [],
     keywords: book.Keywords ?? [],
-    genres: book.Genres ?? [],
+    genreIDs: book.GenreIDs ?? [],
     printRun: book.PrintRun || "",
     editionNumber: book.EditionNumber || "",
     isMultiVolume: Boolean(book.VolumeNumber || book.TotalVolumes),
@@ -425,7 +432,10 @@ function BookViewSummary({
   extra.push(messages.bookKeywords, (book.Keywords ?? []).join("، "));
   extra.push(
     messages.bookGenres,
-    (book.Genres ?? []).map((g) => catalogLabel(GENRES, g)).join("، "),
+    (book.GenreDetails?.length
+      ? book.GenreDetails.map((g) => g.Title)
+      : book.Genres ?? []
+    ).join("، "),
   );
   extra.push(messages.bookPrintRun, book.PrintRun);
   extra.push(messages.bookEditionNumber, book.EditionNumber);
@@ -550,8 +560,7 @@ function BookExtraEditFields({
   onChange: (next: Partial<BibForm>) => void;
   section: ExtraSection;
 }) {
-  const { categoryOptions, topicOptions, keywordOptions, genreOptions } =
-    useTagOptions();
+  const { categoryOptions, topicOptions, keywordOptions } = useTagOptions();
   const { storageOptions } = useStorageOptions();
   const digital = isDigitalFormat(form.bookFormat);
 
@@ -598,10 +607,10 @@ function BookExtraEditFields({
           <Label>{messages.bookGenres}</Label>
           <GenreSelect
             id="sheet-genres"
-            options={genreOptions}
-            values={form.genres}
+            values={form.genreIDs}
+            keepGenreIDs={form.genreIDs}
             disabled={disabled}
-            onChange={(genres) => onChange({ genres })}
+            onChange={(genreIDs) => onChange({ genreIDs })}
           />
         </div>
       </div>
@@ -1305,7 +1314,7 @@ export function BookDetailSheet({
           primaryCategory: bibForm.primaryCategory,
           topics: bibForm.topics,
           keywords: bibForm.keywords,
-          genres: bibForm.genres,
+          genreIDs: bibForm.genreIDs,
           printRun: bibForm.printRun,
           editionNumber: bibForm.editionNumber,
           volumeNumber: bibForm.isMultiVolume ? bibForm.volumeNumber : "",

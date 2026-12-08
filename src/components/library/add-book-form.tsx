@@ -125,7 +125,7 @@ type FormState = {
   description: string;
   workKind: string;
   primaryCategory: string;
-  genres: string[];
+  genreIDs: string[];
   topics: string[];
   keywords: string[];
   printRun: string;
@@ -227,8 +227,7 @@ export function AddBookForm({
 }) {
   const router = useRouter();
   const libraryID = initialLibraryID;
-  const { categoryOptions, topicOptions, keywordOptions, genreOptions } =
-    useTagOptions();
+  const { categoryOptions, topicOptions, keywordOptions } = useTagOptions();
   const { storageOptions } = useStorageOptions();
   const defaultStorageName =
     libraries.find((l) => l.IsDefault)?.Name ?? libraries[0]?.Name ?? "";
@@ -286,7 +285,7 @@ export function AddBookForm({
     description: "",
     workKind: "general",
     primaryCategory: "",
-    genres: [],
+    genreIDs: [],
     topics: [],
     keywords: [],
     printRun: "1",
@@ -826,7 +825,7 @@ export function AddBookForm({
           description: form.description,
           workKind: form.workKind,
           primaryCategory: form.primaryCategory,
-          genres: form.genres,
+          genreIDs: form.genreIDs,
           topics: form.topics,
           keywords: form.keywords,
           printRun: form.printRun,
@@ -978,7 +977,7 @@ export function AddBookForm({
     { active: form.isTranslation, filled: Boolean(form.contentLanguage.trim()) },
     { active: form.isTranslation, filled: Boolean(form.translator.trim()) },
     { active: true, filled: Boolean(form.primaryCategory) },
-    { active: true, filled: form.genres.length > 0 },
+    { active: true, filled: form.genreIDs.length > 0 },
     { active: true, filled: form.topics.length > 0 },
     { active: true, filled: form.keywords.length > 0 },
     { active: true, filled: Boolean(form.publisher.trim()) },
@@ -1042,7 +1041,7 @@ export function AddBookForm({
       Boolean(form.sourceLanguage.trim()),
     category:
       Boolean(form.primaryCategory) ||
-      form.genres.length > 0 ||
+      form.genreIDs.length > 0 ||
       form.topics.length > 0 ||
       form.keywords.length > 0,
     publish: Boolean(
@@ -1574,9 +1573,8 @@ export function AddBookForm({
                   <Label>{messages.bookGenres}</Label>
                   <GenreSelect
                     id="book-genres"
-                    options={genreOptions}
-                    values={form.genres}
-                    onChange={(genres) => patch({ genres })}
+                    values={form.genreIDs}
+                    onChange={(genreIDs) => patch({ genreIDs })}
                     disabled={busy}
                   />
                 </div>

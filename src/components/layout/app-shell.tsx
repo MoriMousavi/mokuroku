@@ -375,6 +375,12 @@ export function AppShell({
       icon: ClipboardList,
       active: pathname.startsWith("/admin/catalog"),
     },
+    {
+      href: "/admin/base",
+      label: labels.adminBase,
+      icon: ListOrdered,
+      active: pathname.startsWith("/admin/base"),
+    },
   ];
 
   const settingsItems: NavItem[] = [
