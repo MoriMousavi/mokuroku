@@ -383,6 +383,12 @@ export function AppShell({
       active: pathname.startsWith("/admin/catalog"),
     },
     {
+      href: "/admin/categories",
+      label: labels.adminCategories,
+      icon: Tags,
+      active: pathname.startsWith("/admin/categories"),
+    },
+    {
       href: "/admin/base",
       label: labels.adminBase,
       icon: ListOrdered,

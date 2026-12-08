@@ -174,7 +174,11 @@ export const books = pgTable("Books", {
   EditionNote: text("EditionNote").notNull().default(""),
   Description: text("Description").notNull().default(""),
   WorkKind: text("WorkKind").notNull().default("general"),
-  /** Primary category (دسته‌بندی اصلی). */
+  /** Subject main category FK (دسته‌بندی اصلی) — independent of WorkKind/BookType. */
+  MainCategoryID: text("MainCategoryID"),
+  /** Subject subcategory FK (دسته‌بندی فرعی); parent must be MainCategoryID. */
+  SubCategoryID: text("SubCategoryID"),
+  /** Legacy free-text primary category title (kept in sync with MainCategory Title). */
   PrimaryCategory: text("PrimaryCategory").notNull().default(""),
   /** JSON string array of genre values. */
   GenresJson: text("GenresJson").notNull().default("[]"),
@@ -538,6 +542,51 @@ export const bookstores = pgTable("Bookstores", {
   ModifiedDateTime: text("ModifiedDateTime").notNull(),
 });
 
+
+/**
+ * Subject taxonomy (ژانر/موضوع) — hierarchical via ParentCategoryID.
+ * UI currently exposes two levels (main / sub); deeper parents are allowed for later.
+ * Independent of Book Type / WorkKind.
+ */
+export const categories = pgTable("Categories", {
+  CategoryID: text("CategoryID").primaryKey(),
+  Title: text("Title").notNull(),
+  Description: text("Description").notNull().default(""),
+  /** Null = top-level (main) category. */
+  ParentCategoryID: text("ParentCategoryID"),
+  SortOrder: integer("SortOrder").notNull().default(0),
+  IsActive: boolean("IsActive").notNull().default(true),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
+/**
+ * Future multi-subject assignment (many subjects per book).
+ * Today the UI writes a single primary main+sub via Books.MainCategoryID/SubCategoryID;
+ * this table mirrors the primary pair so multi-subject can expand without a new schema.
+ */
+export const bookSubjects = pgTable("BookSubjects", {
+  BookSubjectID: text("BookSubjectID").primaryKey(),
+  BookID: text("BookID")
+    .notNull()
+    .references(() => books.BookID),
+  MainCategoryID: text("MainCategoryID")
+    .notNull()
+    .references(() => categories.CategoryID),
+  SubCategoryID: text("SubCategoryID")
+    .notNull()
+    .references(() => categories.CategoryID),
+  /** First/primary subject for the book; extra rows reserved for later multi-select. */
+  IsPrimary: boolean("IsPrimary").notNull().default(true),
+  SortOrder: integer("SortOrder").notNull().default(0),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
 export const BOOK_PERSON_ROLES = [
   "author",
   "poet",
@@ -726,6 +775,8 @@ export type NewReadingRecord = typeof readingRecords.$inferInsert;
 export type Person = typeof people.$inferSelect;
 export type Publisher = typeof publishers.$inferSelect;
 export type Bookstore = typeof bookstores.$inferSelect;
+export type Category = typeof categories.$inferSelect;
+export type BookSubject = typeof bookSubjects.$inferSelect;
 export type Keyword = typeof keywords.$inferSelect;
 export type BookKeyword = typeof bookKeywords.$inferSelect;
 export type BookList = typeof bookLists.$inferSelect;

@@ -12,7 +12,6 @@ import { CoverColorPicker } from "@/components/ui/cover-color-picker";
 import { ImageSlot } from "@/components/ui/image-slot";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { JalaliDatePicker } from "@/components/ui/jalali-date-picker";
-import { MultiCreatableSelect } from "@/components/ui/multi-creatable-select";
 import { CreatableSearchSelect } from "@/components/ui/creatable-search-select";
 import { NamePicker } from "@/components/library/name-picker";
 import { KeywordPicker } from "@/components/library/keyword-picker";
@@ -22,11 +21,11 @@ import {
   TrimSizeField,
   todayIso,
   tomanToRial,
-  useTagOptions,
   useStorageOptions,
   GenreSelect,
 } from "@/components/library/book-form-fields";
 import type { KeywordRef } from "@/lib/keywords";
+import { SubjectCategoryFields } from "@/components/library/subject-category-fields";
 import { Plus, Trash2 } from "lucide-react";
 import {
   BINDING_TYPES,
@@ -126,9 +125,9 @@ type FormState = {
   editionNote: string;
   description: string;
   workKind: string;
-  primaryCategory: string;
+  mainCategoryID: string;
+  subCategoryID: string;
   genreIDs: string[];
-  topics: string[];
   keywords: KeywordRef[];
   printRun: string;
   editionNumber: string;
@@ -230,7 +229,6 @@ export function AddBookForm({
 }) {
   const router = useRouter();
   const libraryID = initialLibraryID;
-  const { categoryOptions, topicOptions } = useTagOptions();
   const { storageOptions } = useStorageOptions();
   const defaultStorageName =
     libraries.find((l) => l.IsDefault)?.Name ?? libraries[0]?.Name ?? "";
@@ -287,9 +285,9 @@ export function AddBookForm({
     editionNote: "1",
     description: "",
     workKind: "general",
-    primaryCategory: "",
+    mainCategoryID: "",
+    subCategoryID: "",
     genreIDs: [],
-    topics: [],
     keywords: [],
     printRun: "1",
     editionNumber: "1",
@@ -828,9 +826,9 @@ export function AddBookForm({
           editionNote: form.editionNote,
           description: form.description,
           workKind: form.workKind,
-          primaryCategory: form.primaryCategory,
+          mainCategoryID: form.mainCategoryID || null,
+          subCategoryID: form.subCategoryID || null,
           genreIDs: form.genreIDs,
-          topics: form.topics,
           keywordIDs: form.keywords.map((k) => k.KeywordID),
           printRun: form.printRun,
           editionNumber: form.editionNumber,
@@ -980,9 +978,9 @@ export function AddBookForm({
     { active: form.isTranslation, filled: Boolean(form.sourceLanguage.trim()) },
     { active: form.isTranslation, filled: Boolean(form.contentLanguage.trim()) },
     { active: form.isTranslation, filled: Boolean(form.translator.trim()) },
-    { active: true, filled: Boolean(form.primaryCategory) },
+    { active: true, filled: Boolean(form.mainCategoryID) },
+    { active: true, filled: Boolean(form.subCategoryID) },
     { active: true, filled: form.genreIDs.length > 0 },
-    { active: true, filled: form.topics.length > 0 },
     { active: true, filled: form.keywords.length > 0 },
     { active: true, filled: Boolean(form.publisher.trim()) },
     { active: true, filled: Boolean(form.publishYear.trim()) },
@@ -1044,9 +1042,8 @@ export function AddBookForm({
       form.originalLanguage !== DEFAULT_LANGUAGE_CODE ||
       Boolean(form.sourceLanguage.trim()),
     category:
-      Boolean(form.primaryCategory) ||
-      form.genreIDs.length > 0 ||
-      form.topics.length > 0,
+      Boolean(form.mainCategoryID && form.subCategoryID) ||
+      form.genreIDs.length > 0,
     keywords: form.keywords.length > 0,
     publish: Boolean(
       form.publisher.trim() ||
@@ -1536,34 +1533,14 @@ export function AddBookForm({
               onToggle={() => toggleSection("category")}
               complete={sectionComplete.category}
             >
-              <div className="add-book__grid">
-                <div className="add-book__field">
-                  <Label htmlFor="book-primary-cat">
-                    {messages.bookPrimaryCategory}
-                  </Label>
-                  <CreatableSearchSelect
-                    id="book-primary-cat"
-                    value={form.primaryCategory}
-                    options={categoryOptions}
-                    disabled={busy}
-                    placeholder="انتخاب دسته‌بندی…"
-                    searchPlaceholder="جستجو یا نوشتن دسته‌بندی تازه…"
-                    emptyLabel="موردی نیست؛ بنویسید تا اضافه شود."
-                    addLabel={(q) => `افزودن «${q}»`}
-                    onChange={(primaryCategory) => patch({ primaryCategory })}
-                  />
-                </div>
-                <div className="add-book__field">
-                  <Label htmlFor="book-topics">{messages.bookTopics}</Label>
-                  <MultiCreatableSelect
-                    id="book-topics"
-                    values={form.topics}
-                    options={topicOptions}
-                    disabled={busy}
-                    placeholder={messages.bookTopicsHint}
-                    onChange={(topics) => patch({ topics })}
-                  />
-                </div>
+              <SubjectCategoryFields
+                messages={messages}
+                disabled={busy}
+                mainCategoryID={form.mainCategoryID}
+                subCategoryID={form.subCategoryID}
+                onChange={(next) => patch(next)}
+              />
+              <div className="add-book__grid" style={{ marginTop: "0.75rem" }}>
                 <div className="add-book__field add-book__field--wide">
                   <Label>{messages.bookGenres}</Label>
                   <GenreSelect

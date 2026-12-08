@@ -30,7 +30,6 @@ import {
   BOOK_TYPES,
   LEGACY_PHYSICAL_CONDITIONS,
   PHYSICAL_CONDITIONS,
-  PRIMARY_CATEGORIES,
   READING_STATUSES,
   TRIM_SIZES,
   DEFAULT_PHYSICAL_CONDITION,
@@ -46,7 +45,6 @@ import {
 import { NamePicker } from "@/components/library/name-picker";
 import { BookstoreSelect } from "@/components/library/bookstore-select";
 import { KeywordPicker } from "@/components/library/keyword-picker";
-import { MultiCreatableSelect } from "@/components/ui/multi-creatable-select";
 import { CreatableSearchSelect } from "@/components/ui/creatable-search-select";
 import {
   AcquiredDateField,
@@ -60,12 +58,15 @@ import {
   durationParts,
   rialToTomanText,
   tomanToRial,
-  useTagOptions,
   useStorageOptions,
   GenreSelect,
   type AcquiredMode,
 } from "@/components/library/book-form-fields";
 import type { KeywordRef } from "@/lib/keywords";
+import {
+  SubjectCategoryFields,
+  formatSubjectLabel,
+} from "@/components/library/subject-category-fields";
 import {
   formatMoneyAmount,
   formatTomanWords,
@@ -114,6 +115,10 @@ export type BookDetailView = {
   EditionNote: string;
   Description: string;
   WorkKind: string;
+  MainCategoryID?: string | null;
+  SubCategoryID?: string | null;
+  MainCategoryTitle?: string;
+  SubCategoryTitle?: string;
   PrimaryCategory?: string;
   Genres?: string[];
   GenreIDs?: string[];
@@ -220,8 +225,8 @@ type BibForm = {
   workKind: string;
   enrichmentSource: string;
   coverColor: string;
-  primaryCategory: string;
-  topics: string[];
+  mainCategoryID: string;
+  subCategoryID: string;
   keywords: KeywordRef[];
   genreIDs: string[];
   printRun: string;
@@ -332,8 +337,8 @@ function toBibForm(book: BookDetailView): BibForm {
     workKind: book.WorkKind || "other",
     enrichmentSource: book.EnrichmentSource,
     coverColor: book.CoverColor || "",
-    primaryCategory: book.PrimaryCategory || "",
-    topics: book.Topics ?? [],
+    mainCategoryID: book.MainCategoryID || "",
+    subCategoryID: book.SubCategoryID || "",
     keywords: book.KeywordEntries ?? [],
     genreIDs: book.GenreIDs ?? [],
     printRun: book.PrintRun || "",
@@ -421,17 +426,17 @@ function BookViewSummary({
     book.ChapterCount ? book.ChapterCount.toLocaleString("fa-IR") : "",
   );
   main.push(
-    messages.bookPrimaryCategory,
-    book.PrimaryCategory
-      ? catalogLabel(PRIMARY_CATEGORIES, book.PrimaryCategory)
-      : "",
+    messages.sectionCategory,
+    formatSubjectLabel(
+      book.MainCategoryTitle || book.PrimaryCategory || "",
+      book.SubCategoryTitle || (book.Topics ?? [])[0] || "",
+    ),
   );
 
   const extra = make();
   extra.push(messages.bookTitleEn, book.TitleEn);
   extra.push(messages.bookTitleOriginal, book.TitleOriginal);
   extra.push(messages.bookIsbn, book.ISBN);
-  extra.push(messages.bookTopics, (book.Topics ?? []).join("، "));
   extra.push(
     messages.bookKeywords,
     (book.KeywordEntries ?? [])
@@ -575,49 +580,33 @@ function BookExtraEditFields({
   onChange: (next: Partial<BibForm>) => void;
   section: ExtraSection;
 }) {
-  const { categoryOptions, topicOptions } = useTagOptions();
   const { storageOptions } = useStorageOptions();
   const digital = isDigitalFormat(form.bookFormat);
 
   if (section === "category") {
     return (
-      <div className="add-book__grid">
-        <div className="add-book__field">
-          <Label htmlFor="sheet-primary-cat">{messages.bookPrimaryCategory}</Label>
-          <CreatableSearchSelect
-            id="sheet-primary-cat"
-            value={form.primaryCategory}
-            options={categoryOptions}
-            disabled={disabled}
-            placeholder="انتخاب دسته‌بندی…"
-            searchPlaceholder="جستجو یا نوشتن دسته‌بندی تازه…"
-            emptyLabel="موردی نیست؛ بنویسید تا اضافه شود."
-            addLabel={(q) => `افزودن «${q}»`}
-            onChange={(primaryCategory) => onChange({ primaryCategory })}
-          />
+      <>
+        <SubjectCategoryFields
+          messages={messages}
+          disabled={disabled}
+          includeInactive
+          mainCategoryID={form.mainCategoryID}
+          subCategoryID={form.subCategoryID}
+          onChange={(next) => onChange(next)}
+        />
+        <div className="add-book__grid" style={{ marginTop: "0.75rem" }}>
+          <div className="add-book__field add-book__field--wide">
+            <Label>{messages.bookGenres}</Label>
+            <GenreSelect
+              id="sheet-genres"
+              values={form.genreIDs}
+              keepGenreIDs={form.genreIDs}
+              disabled={disabled}
+              onChange={(genreIDs) => onChange({ genreIDs })}
+            />
+          </div>
         </div>
-        <div className="add-book__field">
-          <Label htmlFor="sheet-topics">{messages.bookTopics}</Label>
-          <MultiCreatableSelect
-            id="sheet-topics"
-            values={form.topics}
-            options={topicOptions}
-            disabled={disabled}
-            placeholder={messages.bookTopicsHint}
-            onChange={(topics) => onChange({ topics })}
-          />
-        </div>
-        <div className="add-book__field add-book__field--wide">
-          <Label>{messages.bookGenres}</Label>
-          <GenreSelect
-            id="sheet-genres"
-            values={form.genreIDs}
-            keepGenreIDs={form.genreIDs}
-            disabled={disabled}
-            onChange={(genreIDs) => onChange({ genreIDs })}
-          />
-        </div>
-      </div>
+      </>
     );
   }
 
@@ -1330,8 +1319,8 @@ export function BookDetailSheet({
           description: bibForm.description,
           workKind: bibForm.workKind,
           coverColor: bibForm.coverColor,
-          primaryCategory: bibForm.primaryCategory,
-          topics: bibForm.topics,
+          mainCategoryID: bibForm.mainCategoryID || null,
+          subCategoryID: bibForm.subCategoryID || null,
           keywordIDs: bibForm.keywords.map((k) => k.KeywordID),
           genreIDs: bibForm.genreIDs,
           printRun: bibForm.printRun,
