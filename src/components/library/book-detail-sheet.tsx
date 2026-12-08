@@ -2008,7 +2008,7 @@ export function BookDetailSheet({
                       multiple
                       value={bibForm.author}
                       disabled={savingBib}
-                      placeholder="جستجو در نویسندگان یا افزودن…"
+                      placeholder="جستجو در اشخاص یا افزودن…"
                       onChange={(author) => setBib({ author })}
                     />
                   </div>

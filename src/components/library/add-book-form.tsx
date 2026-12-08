@@ -282,15 +282,15 @@ export function AddBookForm({
     originalLanguage: DEFAULT_LANGUAGE_CODE,
     sourceLanguage: "",
     contentLanguage: DEFAULT_LANGUAGE_CODE,
-    editionNote: "",
+    editionNote: "1",
     description: "",
     workKind: "general",
     primaryCategory: "",
     genres: [],
     topics: [],
     keywords: [],
-    printRun: "",
-    editionNumber: "",
+    printRun: "1",
+    editionNumber: "1",
     volumeNumber: "",
     totalVolumes: "",
     coverPriceText: "",
@@ -1468,7 +1468,7 @@ export function AddBookForm({
                     multiple
                     value={form.author}
                     disabled={busy}
-                    placeholder="جستجو در نویسندگان یا افزودن…"
+                    placeholder="جستجو در اشخاص یا افزودن…"
                     onChange={(author) => patch({ author })}
                   />
                 </div>

@@ -6,6 +6,7 @@ import {
   type CreatableSelectOption,
 } from "@/components/ui/creatable-search-select";
 import { MultiCreatableSelect } from "@/components/ui/multi-creatable-select";
+import type { PersonKind } from "@/lib/db/schema";
 
 type Source = "people" | "publishers";
 
@@ -21,7 +22,11 @@ type PublisherRow = {
   NameEn?: string;
 };
 
-const cache = new Map<Source, Promise<CreatableSelectOption[]>>();
+const cache = new Map<string, Promise<CreatableSelectOption[]>>();
+
+function cacheKey(source: Source, personKind?: PersonKind): string {
+  return personKind ? `${source}:${personKind}` : source;
+}
 
 function personOptions(rows: PersonRow[]): CreatableSelectOption[] {
   const byValue = new Map<string, CreatableSelectOption>();
@@ -72,14 +77,21 @@ function publisherOptions(rows: PublisherRow[]): CreatableSelectOption[] {
   );
 }
 
-function loadOptions(source: Source): Promise<CreatableSelectOption[]> {
-  let pending = cache.get(source);
+function loadOptions(
+  source: Source,
+  personKind?: PersonKind,
+): Promise<CreatableSelectOption[]> {
+  const key = cacheKey(source, personKind);
+  let pending = cache.get(key);
   if (!pending) {
     // People API pages by default (20, random). Ask for the full directory so
-    // every defined author is findable in book-form pickers.
+    // every defined person is findable in book-form pickers.
+    // Author picker: all people (no kind). Translator: kind=translator only.
     const url =
       source === "people"
-        ? "/api/people?pageSize=0&sort=name"
+        ? personKind
+          ? `/api/people?pageSize=0&sort=name&kind=${encodeURIComponent(personKind)}`
+          : "/api/people?pageSize=0&sort=name"
         : "/api/publishers";
     pending = fetch(url)
       .then((r) => r.json())
@@ -93,10 +105,10 @@ function loadOptions(source: Source): Promise<CreatableSelectOption[]> {
         },
       )
       .catch(() => {
-        cache.delete(source);
+        cache.delete(key);
         return [];
       });
-    cache.set(source, pending);
+    cache.set(key, pending);
   }
   return pending;
 }
@@ -117,6 +129,7 @@ export function NamePicker({
   disabled,
   id,
   placeholder,
+  personKind,
 }: {
   source: Source;
   value: string;
@@ -125,18 +138,20 @@ export function NamePicker({
   disabled?: boolean;
   id?: string;
   placeholder?: string;
+  /** When source is people: filter by role checkbox (e.g. translator). Omit for all people. */
+  personKind?: PersonKind;
 }) {
   const [options, setOptions] = useState<CreatableSelectOption[]>([]);
 
   useEffect(() => {
     let alive = true;
-    void loadOptions(source).then((o) => {
+    void loadOptions(source, personKind).then((o) => {
       if (alive) setOptions(o);
     });
     return () => {
       alive = false;
     };
-  }, [source]);
+  }, [source, personKind]);
 
   if (multiple) {
     return (

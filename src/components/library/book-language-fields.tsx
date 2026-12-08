@@ -176,6 +176,7 @@ export function BookLanguageFields({
         <NamePicker
           id="book-lang-translators"
           source="people"
+          personKind="translator"
           multiple
           value={values.translator}
           disabled={disabled}
