@@ -437,7 +437,7 @@ button {
   top: 0;
   padding: 1.15rem 0.7rem 0.85rem;
   border-inline-end: 1px solid color-mix(in oklab, var(--color-border) 85%, transparent);
-  background: color-mix(in oklab, #fffaf5 92%, #ffffff);
+  background: var(--color-menu);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
 }
@@ -746,7 +746,7 @@ button {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: #fffaf7;
+  background: var(--color-menu);
   border-inline-end: 1px solid color-mix(in oklab, var(--color-border) 90%, transparent);
   box-shadow: 12px 0 36px rgba(40, 40, 36, 0.1);
   transform: translateX(-100%);
@@ -1188,7 +1188,7 @@ button {
 
 .reading-year {
   padding: 1rem 1.1rem 1.15rem;
-  border: 1px solid rgba(74, 26, 26, 0.12);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background:
     linear-gradient(
@@ -1196,7 +1196,8 @@ button {
       color-mix(in oklab, var(--color-accent-soft) 55%, transparent),
       transparent 42%
     ),
-    var(--color-card);
+    var(--color-surface-solid);
+  color: var(--color-foreground);
 }
 
 .reading-year__head {
@@ -1711,10 +1712,8 @@ button {
   flex-direction: column;
   padding: var(--shelf-pad-y) var(--shelf-pad-x) 0.75rem;
   border-radius: 0.9rem;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.55)),
-    var(--color-muted);
-  border: 1px solid rgba(40, 40, 36, 0.08);
+  background: var(--color-shelf);
+  border: 1px solid var(--color-shelf-border);
   overflow: visible;
   transition: opacity 180ms ease, box-shadow 180ms ease;
   cursor: default;
@@ -4133,14 +4132,14 @@ button.shelf-book.shelf-book--spine {
   padding: 0.45rem 0.55rem;
   border-radius: 0.55rem;
   border: 1px solid transparent;
-  background: rgba(255, 255, 255, 0.45);
+  background: color-mix(in oklab, var(--color-surface-solid) 55%, transparent);
   opacity: 0.72;
 }
 
 .add-book__scheme-row.is-enabled {
   opacity: 1;
-  border-color: rgba(40, 40, 36, 0.1);
-  background: rgba(255, 255, 255, 0.85);
+  border-color: var(--color-border);
+  background: color-mix(in oklab, var(--color-surface-elevated) 88%, transparent);
 }
 
 .add-book__scheme-check {
@@ -4415,9 +4414,10 @@ button.shelf-book.shelf-book--spine {
   align-items: center;
   gap: 0.55rem;
   padding: 0.85rem 0.9rem;
-  border: 1px dashed rgba(40, 40, 36, 0.16);
+  border: 1px dashed var(--color-border-strong);
   border-radius: 0.9rem;
-  background: rgba(255, 255, 255, 0.45);
+  background: color-mix(in oklab, var(--color-surface-solid) 70%, transparent);
+  color: var(--color-foreground);
 }
 
 .shelf-composer input {
@@ -4656,8 +4656,9 @@ button.shelf-book.shelf-book--spine {
   display: block;
   padding: 0.85rem 1rem;
   border-radius: var(--radius-md);
-  border: 1px solid rgba(74, 26, 26, 0.12);
-  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-solid);
+  color: var(--color-foreground);
   text-decoration: none;
   color: inherit;
 }
@@ -4813,8 +4814,9 @@ button.shelf-book.shelf-book--spine {
 .lending-card {
   padding: 1rem;
   border-radius: var(--radius-md);
-  border: 1px solid rgba(74, 26, 26, 0.14);
-  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-solid);
+  color: var(--color-foreground);
 }
 
 .lending-card__title {
@@ -4950,8 +4952,9 @@ button.shelf-book.shelf-book--spine {
   gap: 0.45rem;
   padding: 0.28rem 0.65rem 0.28rem 0.28rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(40, 40, 36, 0.08);
+  background: var(--chip-bg);
+  border: 1px solid var(--color-border);
+  color: var(--color-foreground);
 }
 
 .book-sheet__credit-link {
@@ -6283,30 +6286,43 @@ button.shelf-book.shelf-book--spine {
 }
 
 html[data-theme="library"] {
-  --color-background: #3d2a1a;
+  --color-background: #4a301c;
   --color-foreground: #f3e6d4;
-  --color-surface: rgba(74, 48, 30, 0.94);
-  --color-surface-solid: #4a301e;
-  --color-surface-elevated: #5a3a24;
-  --color-muted: #5c3d26;
-  --color-muted-foreground: #d6b896;
-  --color-border: rgba(242, 220, 186, 0.16);
-  --color-border-strong: rgba(242, 220, 186, 0.28);
+  --color-surface: rgba(78, 50, 28, 0.96);
+  --color-surface-solid: #5a3a22;
+  --color-surface-elevated: #6a462a;
+  --color-muted: #6b4428;
+  --color-muted-foreground: #e0c49a;
+  --color-border: rgba(242, 220, 186, 0.18);
+  --color-border-strong: rgba(242, 220, 186, 0.3);
   --color-primary: #f0d7b4;
   --color-primary-hover: #ffe6c4;
   --color-primary-foreground: #2a180e;
-  --color-accent: #c9844a;
-  --color-accent-hover: #db9658;
-  --color-accent-soft: rgba(201, 132, 74, 0.22);
+  --color-accent: #d0894a;
+  --color-accent-hover: #e09a5a;
+  --color-accent-soft: rgba(208, 137, 74, 0.28);
   --color-accent-muted: #a86d3a;
-  --color-ring: #c9844a;
+  --color-ring: #d0894a;
   --color-sand: #8a6240;
-  --color-sand-deep: #6a482e;
-  --color-menu: #3a2718;
-  --color-topbar: rgba(58, 39, 24, 0.94);
-  --color-shelf: #6b4428;
-  --color-shelf-border: rgba(242, 220, 186, 0.2);
-  --color-shelf-edge: #a9743f;
+  --color-sand-deep: #c9a888;
+  --color-danger-soft: rgba(180, 70, 70, 0.22);
+  --color-success-soft: rgba(70, 140, 90, 0.22);
+  --color-warning-soft: rgba(180, 140, 60, 0.22);
+  --media-pad: #6a462a;
+  --media-ring: color-mix(in oklab, #f3e6d4 26%, transparent);
+  --chip-bg: color-mix(in oklab, #5a3a22 92%, transparent);
+  --panel-wash: color-mix(in oklab, #5a3a22 78%, transparent);
+  --count-mark-plate: #f0e2d0;
+  --count-mark-book: #2a1810;
+  --count-mark-pill: #d4a04a;
+  --rating-empty: color-mix(in oklab, #f3e6d4 38%, transparent);
+  --rating-gold: #f2c14a;
+  --rating-gold-deep: #d49a1a;
+  --color-menu: #3a2414;
+  --color-topbar: rgba(58, 36, 20, 0.96);
+  --color-shelf: #7a4a28;
+  --color-shelf-border: rgba(242, 220, 186, 0.22);
+  --color-shelf-edge: #b07a42;
 }
 
 html[data-theme="wood"] {
@@ -6332,7 +6348,7 @@ html[data-theme="wood"] {
   --color-danger-soft: rgba(180, 70, 70, 0.22);
   --color-success-soft: rgba(70, 140, 90, 0.22);
   --color-warning-soft: rgba(180, 140, 60, 0.22);
-  --media-pad: #f7efe4;
+  --media-pad: #3a2618;
   --media-ring: color-mix(in oklab, #f2e2cf 28%, transparent);
   --chip-bg: color-mix(in oklab, var(--color-surface-elevated) 92%, transparent);
   --panel-wash: color-mix(in oklab, #3a2618 78%, transparent);
@@ -6372,7 +6388,7 @@ html[data-theme="navy"] {
   --color-danger-soft: rgba(180, 80, 90, 0.24);
   --color-success-soft: rgba(70, 140, 110, 0.22);
   --color-warning-soft: rgba(180, 150, 70, 0.22);
-  --media-pad: #f4f7fc;
+  --media-pad: #182848;
   --media-ring: color-mix(in oklab, #e8eef8 26%, transparent);
   --chip-bg: color-mix(in oklab, var(--color-surface-elevated) 92%, transparent);
   --panel-wash: color-mix(in oklab, #182848 78%, transparent);
@@ -6390,15 +6406,34 @@ html[data-theme="navy"] {
 }
 
 html[data-theme="cream"] {
-  --color-muted-foreground: #5c564c;
-  --media-pad: #ffffff;
-  --media-ring: color-mix(in oklab, #2a2723 14%, transparent);
-  --chip-bg: color-mix(in oklab, #ffffff 92%, transparent);
-  --panel-wash: color-mix(in oklab, #ffffff 72%, transparent);
-  --color-menu: #fffaf5;
-  --color-topbar: rgba(245, 242, 235, 0.92);
-  --color-shelf: #ebe4d8;
-  --color-shelf-edge: #c6b9a4;
+  --color-background: #e4d5b8;
+  --color-foreground: #2c2418;
+  --color-surface: rgba(240, 226, 198, 0.96);
+  --color-surface-solid: #f0e2c6;
+  --color-surface-elevated: #f6ead0;
+  --color-muted: #ddcba8;
+  --color-muted-foreground: #5a4a34;
+  --color-border: rgba(70, 48, 24, 0.16);
+  --color-border-strong: rgba(70, 48, 24, 0.28);
+  --color-primary: #3a2a18;
+  --color-primary-hover: #523a22;
+  --color-primary-foreground: #f6ead0;
+  --color-accent: #7d3b40;
+  --color-accent-hover: #6a3136;
+  --color-accent-soft: #efd8c8;
+  --color-accent-muted: #c48a8e;
+  --color-ring: #7d3b40;
+  --color-sand: #c6a878;
+  --color-sand-deep: #8a6a40;
+  --media-pad: #f8efd8;
+  --media-ring: color-mix(in oklab, #2c2418 16%, transparent);
+  --chip-bg: color-mix(in oklab, #f0e2c6 88%, transparent);
+  --panel-wash: color-mix(in oklab, #f0e2c6 78%, transparent);
+  --color-menu: #ebdbc0;
+  --color-topbar: rgba(235, 219, 192, 0.96);
+  --color-shelf: #d4bf96;
+  --color-shelf-border: rgba(70, 48, 24, 0.22);
+  --color-shelf-edge: #a88858;
 }
 
 html[data-theme="rainbow"] {
@@ -6548,7 +6583,7 @@ html[data-theme="green"] {
   --color-danger-soft: rgba(180, 80, 80, 0.22);
   --color-success-soft: rgba(70, 150, 100, 0.24);
   --color-warning-soft: rgba(180, 150, 70, 0.22);
-  --media-pad: #f2f7f0;
+  --media-pad: #243628;
   --media-ring: color-mix(in oklab, #e8f0e6 26%, transparent);
   --chip-bg: color-mix(in oklab, var(--color-surface-elevated) 92%, transparent);
   --panel-wash: color-mix(in oklab, #243628 78%, transparent);
@@ -6613,34 +6648,34 @@ html[data-theme="yellow"] .app-drawer {
 }
 
 html[data-theme="slate"] {
-  --color-background: #e8e8e8;
-  --color-foreground: #1f1f1f;
-  --color-surface: rgba(250, 250, 250, 0.96);
-  --color-surface-solid: #fafafa;
-  --color-surface-elevated: #ffffff;
-  --color-muted: #e0e0e0;
-  --color-muted-foreground: #4a4a4a;
-  --color-border: rgba(40, 40, 40, 0.14);
-  --color-border-strong: rgba(40, 40, 40, 0.24);
-  --color-primary: #1f1f1f;
-  --color-primary-hover: #333333;
-  --color-primary-foreground: #f5f5f5;
-  --color-accent: #4a4a4a;
-  --color-accent-hover: #333333;
-  --color-accent-soft: #d8d8d8;
-  --color-accent-muted: #808080;
-  --color-ring: #4a4a4a;
-  --color-sand: #c4c4c4;
-  --color-sand-deep: #5a5a5a;
-  --media-pad: #ffffff;
-  --media-ring: color-mix(in oklab, #1f1f1f 16%, transparent);
-  --chip-bg: #ffffff;
-  --panel-wash: color-mix(in oklab, #ffffff 80%, transparent);
-  --color-menu: #f2f2f2;
-  --color-topbar: rgba(242, 242, 242, 0.94);
-  --color-shelf: #dcdcdc;
-  --color-shelf-border: rgba(40, 40, 40, 0.14);
-  --color-shelf-edge: #8a8a8a;
+  --color-background: #9e9e9e;
+  --color-foreground: #1a1a1a;
+  --color-surface: rgba(188, 188, 188, 0.96);
+  --color-surface-solid: #bcbcbc;
+  --color-surface-elevated: #cfcfcf;
+  --color-muted: #aeaeae;
+  --color-muted-foreground: #333333;
+  --color-border: rgba(20, 20, 20, 0.2);
+  --color-border-strong: rgba(20, 20, 20, 0.32);
+  --color-primary: #1a1a1a;
+  --color-primary-hover: #2e2e2e;
+  --color-primary-foreground: #e8e8e8;
+  --color-accent: #3f3f3f;
+  --color-accent-hover: #2a2a2a;
+  --color-accent-soft: #b0b0b0;
+  --color-accent-muted: #6a6a6a;
+  --color-ring: #3f3f3f;
+  --color-sand: #8f8f8f;
+  --color-sand-deep: #4a4a4a;
+  --media-pad: #d4d4d4;
+  --media-ring: color-mix(in oklab, #1a1a1a 18%, transparent);
+  --chip-bg: color-mix(in oklab, #bcbcbc 90%, transparent);
+  --panel-wash: color-mix(in oklab, #bcbcbc 82%, transparent);
+  --color-menu: #b2b2b2;
+  --color-topbar: rgba(178, 178, 178, 0.96);
+  --color-shelf: #8a8a8a;
+  --color-shelf-border: rgba(20, 20, 20, 0.24);
+  --color-shelf-edge: #5a5a5a;
 }
 
 .app-shell { background: var(--color-background); }
@@ -6675,67 +6710,36 @@ html[data-theme="slate"] {
 .app-drawer .app-drawer__foot { gap: 0.35rem; padding-block: 0.5rem; }
 .app-drawer .app-drawer__list--foot { margin-bottom: 0.25rem; }
 .app-drawer .app-drawer__logout { min-height: 2.25rem; }
-/* Default theme: warm library — walnut shelves, paper, lamp light */
-html[data-theme="library"] {
-  --color-background: #e2cfa9;
-  --color-foreground: #2b1f14;
-  --color-surface: rgba(252, 246, 232, 0.96);
-  --color-surface-solid: #fcf6e8;
-  --color-surface-elevated: #fffbf0;
-  --color-muted: #efe2c6;
-  --color-muted-foreground: #5c4a36;
-  --color-border: rgba(82, 52, 24, 0.18);
-  --color-border-strong: rgba(82, 52, 24, 0.3);
-  --color-primary: #4a3220;
-  --color-primary-hover: #603f27;
-  --color-primary-foreground: #fdf4e0;
-  --color-accent: #8a3b2c;
-  --color-accent-hover: #722f22;
-  --color-accent-soft: #f4e0d2;
-  --color-accent-muted: #c99278;
-  --color-ring: #8a3b2c;
-  --color-sand: #c9a574;
-  --color-sand-deep: #7a5430;
-  --media-pad: #fffaf0;
-  --media-ring: color-mix(in oklab, #2b1f14 16%, transparent);
-  --chip-bg: color-mix(in oklab, #fffbf0 90%, transparent);
-  --panel-wash: color-mix(in oklab, #fffbf0 72%, transparent);
-  --count-mark-plate: #f7ecda;
-  --count-mark-book: #3a2818;
-  --color-menu: #f6ecd4;
-  --color-topbar: rgba(246, 236, 212, 0.96);
-  --color-shelf: #c79a62;
-  --color-shelf-border: rgba(75, 45, 20, 0.3);
-  --color-shelf-edge: #6b4423;
-}
-
+/* Wooden shelf: brown wood boards (tokens above; no cream page override) */
 html[data-theme="library"] body {
   background:
-    radial-gradient(900px 420px at 50% -80px, rgba(255, 219, 150, 0.75), transparent 70%),
-    repeating-linear-gradient(90deg, rgba(110, 70, 30, 0.035) 0 2px, transparent 2px 9px),
-    linear-gradient(180deg, #ead9b8 0%, #d9c093 100%);
+    radial-gradient(900px 420px at 50% -80px, rgba(180, 110, 50, 0.35), transparent 70%),
+    repeating-linear-gradient(90deg, rgba(40, 20, 8, 0.08) 0 2px, transparent 2px 9px),
+    linear-gradient(180deg, #5a3a22 0%, #3f2814 100%);
   background-attachment: fixed;
 }
 
 html[data-theme="library"] .app-topbar {
-  border-bottom: 4px solid #8a5a2b;
-  box-shadow: 0 4px 10px rgba(70, 40, 15, 0.25);
+  border-bottom: 4px solid #b07a42;
+  box-shadow: 0 4px 10px rgba(20, 10, 4, 0.35);
 }
 
 html[data-theme="library"] .app-drawer {
-  border-inline-end: 5px solid #8a5a2b;
+  border-inline-end: 5px solid #b07a42;
 }
 
 html[data-theme="library"] .shelf-board {
-  background: linear-gradient(180deg, #fbf2dc 0%, #f1e1c0 100%);
-  border: 1px solid rgba(92, 58, 28, 0.38);
+  background:
+    repeating-linear-gradient(90deg, rgba(40, 20, 8, 0.12) 0 2px, transparent 2px 11px),
+    linear-gradient(180deg, #8a5530 0%, #6b4224 100%);
+  border: 1px solid rgba(242, 220, 186, 0.28);
   border-bottom: 0;
   border-radius: 0.5rem 0.5rem 0 0;
   padding-bottom: 1.1rem;
   box-shadow:
-    inset 0 10px 16px -12px rgba(60, 35, 15, 0.55),
-    inset 8px 0 10px -8px rgba(60, 35, 15, 0.25),
-    inset -8px 0 10px -8px rgba(60, 35, 15, 0.25);
+    inset 0 10px 16px -12px rgba(20, 10, 4, 0.55),
+    inset 8px 0 10px -8px rgba(20, 10, 4, 0.3),
+    inset -8px 0 10px -8px rgba(20, 10, 4, 0.3);
 }
 
 html[data-theme="library"] .shelf-board__ledge {
@@ -6744,13 +6748,13 @@ html[data-theme="library"] .shelf-board__ledge {
   height: 14px;
   border-radius: 2px 2px 6px 6px;
   background:
-    repeating-linear-gradient(90deg, rgba(60, 30, 10, 0.12) 0 2px, transparent 2px 11px),
-    linear-gradient(180deg, #d9ac72 0%, #b17f48 45%, #7f5430 100%);
-  box-shadow: 0 5px 8px rgba(55, 30, 10, 0.35), inset 0 1px 0 rgba(255, 235, 200, 0.6);
+    repeating-linear-gradient(90deg, rgba(20, 8, 2, 0.18) 0 2px, transparent 2px 11px),
+    linear-gradient(180deg, #c08a48 0%, #8a5530 45%, #5a3418 100%);
+  box-shadow: 0 5px 8px rgba(20, 10, 4, 0.4), inset 0 1px 0 rgba(242, 220, 186, 0.35);
 }
 
 html[data-theme="library"] .shelf-board.is-dragging {
-  box-shadow: 0 10px 24px rgba(55, 30, 10, 0.35);
+  box-shadow: 0 10px 24px rgba(20, 10, 4, 0.4);
 }
 .lists-stage {
   display: flex;
@@ -8097,10 +8101,10 @@ button.study-chip { border: 0; font: inherit; font-size: 0.72rem; cursor: pointe
   display: flex;
   flex-direction: column;
   border-radius: calc(var(--radius) + 0.1rem);
-  border: 1px solid rgba(40, 40, 36, 0.1);
-  background:
-    linear-gradient(165deg, rgba(255, 255, 255, 0.96), rgba(248, 244, 236, 0.88));
-  box-shadow: 0 10px 24px rgba(40, 40, 36, 0.04);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-solid);
+  color: var(--color-foreground);
+  box-shadow: var(--shadow-soft);
   overflow: hidden;
 }
 
@@ -8135,7 +8139,12 @@ body:has(.person-accordion.is-open) .directory-empty {
   position: sticky;
   top: 0;
   z-index: 2;
-  background: color-mix(in oklab, #fff 94%, var(--color-muted, #f4efe6));
+  background: color-mix(
+    in oklab,
+    var(--color-surface-elevated) 92%,
+    var(--color-background)
+  );
+  color: var(--color-foreground);
 }
 
 .person-accordion.is-open .person-detail__row {
