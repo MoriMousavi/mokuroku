@@ -54,9 +54,47 @@ import {
   setUserEntityData,
   userDataOrEmpty,
 } from "@/lib/shared-directory";
+import { isAdminUser } from "@/lib/admin";
 
 export function isPersonKind(value: string): value is PersonKind {
   return (PERSON_KINDS as readonly string[]).includes(value);
+}
+
+/**
+ * When a person is used as translator from the book form, ensure the
+ * Translator role checkbox is set so they stay in the translator picker list.
+ * Does not promote translator to primary kind if other roles already exist.
+ */
+async function ensureTranslatorRoleFlag(
+  actorUserID: string,
+  person: Person,
+): Promise<Person> {
+  const roles = rolesFromPerson(person);
+  if (roles.includes("translator")) return person;
+
+  const admin = await isAdminUser(actorUserID);
+  const isCreator = person.OwnerUserID === actorUserID;
+  if (!admin && !isCreator) return person;
+
+  try {
+    await updatePerson({
+      ownerUserID: actorUserID,
+      personID: person.PersonID,
+      adminForce: admin,
+      // Keep existing primary role first; append translator.
+      roles: [...roles, "translator"],
+    });
+  } catch {
+    return person;
+  }
+
+  const refreshed = await db
+    .select()
+    .from(people)
+    .where(and(eq(people.PersonID, person.PersonID), eq(people.IsActive, true)))
+    .limit(1)
+    .then((rows) => rows[0]);
+  return refreshed ?? person;
 }
 
 export const normalizePersonNameKey = normalizeNameKey;
@@ -638,8 +676,21 @@ export async function ensurePersonByNameDetailed(params: {
   const name = params.name.trim();
   if (!name) throw new Error("name_required");
 
+  const wantedKind = params.core?.personKind ?? params.personKind;
+
   const existing = await findPersonByNormalizedName(name);
-  if (existing) return { person: existing, created: false };
+  if (existing) {
+    // Author picks any person without forcing the Author checkbox.
+    // Translator create/pick must keep the Translator checkbox so the
+    // filtered translator list stays correct.
+    if (wantedKind === "translator") {
+      return {
+        person: await ensureTranslatorRoleFlag(params.actorUserID, existing),
+        created: false,
+      };
+    }
+    return { person: existing, created: false };
+  }
 
   const person = await createPersonRow(params.actorUserID, {
     ...params.core,
@@ -658,6 +709,12 @@ export async function ensurePersonByNameDetailed(params: {
         ModifiedDateTime: new Date().toISOString(),
       })
       .where(eq(people.PersonID, person.PersonID));
+    if (wantedKind === "translator") {
+      return {
+        person: await ensureTranslatorRoleFlag(params.actorUserID, winner),
+        created: false,
+      };
+    }
     return { person: winner, created: false };
   }
   return { person, created: true };

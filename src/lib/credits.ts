@@ -156,10 +156,20 @@ async function replaceRolePeople(params: {
 
     const existing = await findPersonByNormalizedName(creditName);
     if (existing) {
+      // Existing person: for translators, ensurePerson merges the Translator
+      // checkbox when the actor may edit (creator/admin). Never creates here.
+      const person =
+        params.personKind === "translator"
+          ? await ensurePersonByName({
+              ownerUserID: params.actorUserID,
+              name: creditName,
+              personKind: "translator",
+            })
+          : existing;
       await linkPersonToBook({
         actorUserID: params.actorUserID,
         bookID: params.bookID,
-        personID: existing.PersonID,
+        personID: person.PersonID,
         role: params.role,
         sortOrder: i,
       });
