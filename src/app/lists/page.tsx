@@ -13,12 +13,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { BookListsPanel } from "@/components/lists/book-lists-panel";
 import { redirect } from "next/navigation";
 
-export default async function ListsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ view?: string }>;
-}) {
-  const { view } = await searchParams;
+export default async function ListsPage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
   if (session.user.mustChangePassword) redirect("/set-password");
@@ -62,16 +57,12 @@ export default async function ListsPage({
     >
       <section className="library-hero">
         <h1 className="library-hero__title">{messages.listTitle}</h1>
-        {messages.listSubtitle ? (
-          <p className="library-hero__meta">{messages.listSubtitle}</p>
-        ) : null}
       </section>
       <BookListsPanel
         libraryID={defaultLibrary.LibraryID}
         readingQueue={readingQueue}
         purchaseQueue={purchaseQueue}
         catalog={catalog}
-        initialShowAll={view === "books"}
         messages={messages}
       />
     </AppShell>

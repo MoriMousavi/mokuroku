@@ -330,17 +330,26 @@ function StoreItem({
   );
 }
 
+function emptyCreateForm() {
+  return {
+    name: "",
+    address: "",
+    notes: "",
+    kind: { online: false, inPerson: true } as ChannelFlags,
+    photoFile: null as File | null,
+    photoPreview: null as string | null,
+  };
+}
+
 export function BookstoresPanel() {
   const [rows, setRows] = useState<BookstoreRow[] | null>(null);
   const [sort, setSort] = useState<"random" | "name">("random");
+  const [query, setQuery] = useState("");
   const [booksByStore, setBooksByStore] = useState<Record<string, StoreBook[]>>(
     {},
   );
-  const [name, setName] = useState("");
-  const [newKind, setNewKind] = useState<ChannelFlags>({
-    online: false,
-    inPerson: true,
-  });
+  const [showCreate, setShowCreate] = useState(false);
+  const [form, setForm] = useState(emptyCreateForm);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [openID, setOpenID] = useState<string | null>(null);
@@ -362,32 +371,53 @@ export function BookstoresPanel() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    return () => {
+      if (form.photoPreview) URL.revokeObjectURL(form.photoPreview);
+    };
+  }, [form.photoPreview]);
+
   const shown = useMemo(() => {
     if (!rows) return null;
+    const q = query.trim().toLocaleLowerCase("fa");
+    const filtered = q
+      ? rows.filter((r) => r.Name.toLocaleLowerCase("fa").includes(q))
+      : rows;
     if (sort === "name") {
-      return [...rows].sort((a, b) => a.Name.localeCompare(b.Name, "fa"));
+      return [...filtered].sort((a, b) => a.Name.localeCompare(b.Name, "fa"));
     }
-    return shuffle(rows);
-  }, [rows, sort]);
+    return shuffle(filtered);
+  }, [rows, sort, query]);
 
-  async function add() {
-    const value = name.trim();
+  function resetCreate() {
+    if (form.photoPreview) URL.revokeObjectURL(form.photoPreview);
+    setForm(emptyCreateForm());
+    setShowCreate(false);
+    setError(null);
+  }
+
+  async function createBookstore() {
+    const value = form.name.trim();
     if (!value) return;
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
       const res = await fetch("/api/bookstores", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: value,
-          isOnline: newKind.online,
-          isInPerson: newKind.inPerson,
+          address: form.address.trim() || undefined,
+          notes: form.notes.trim() || undefined,
+          isOnline: form.kind.online,
+          isInPerson: form.kind.inPerson,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
         existing?: boolean;
         error?: string;
+        bookstore?: BookstoreRow;
       };
       if (!res.ok) {
         setError(
@@ -397,14 +427,25 @@ export function BookstoresPanel() {
         );
         return;
       }
+
+      const id = data.bookstore?.BookstoreID;
+      if (id && form.photoFile) {
+        const body = new FormData();
+        body.append("file", form.photoFile);
+        await fetch(`/api/bookstores/${id}/photo`, {
+          method: "POST",
+          body,
+        });
+      }
+
       setNotice(
         data.existing
           ? "این کتابفروشی از قبل در فهرست مشترک بود؛ همان رکورد برای شما استفاده شد."
           : null,
       );
-      setName("");
-      setNewKind({ online: false, inPerson: true });
+      resetCreate();
       await load();
+      if (id) setOpenID(id);
     } finally {
       setBusy(false);
     }
@@ -412,21 +453,14 @@ export function BookstoresPanel() {
 
   return (
     <div className="stores">
-      <form
-        className="stores__add"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void add();
-        }}
-      >
+      <div className="stores__toolbar">
         <Input
-          value={name}
+          value={query}
           maxLength={300}
-          placeholder="نام کتابفروشی تازه"
-          aria-label="نام کتابفروشی تازه"
-          onChange={(e) => setName(e.target.value)}
+          placeholder="جستجوی کتابفروشی"
+          aria-label="جستجوی کتابفروشی"
+          onChange={(e) => setQuery(e.target.value)}
         />
-        <KindSwitch value={newKind} disabled={busy} onChange={setNewKind} />
         <label className="person-sort">
           <span className="sr-only">مرتب‌سازی</span>
           <select
@@ -438,14 +472,126 @@ export function BookstoresPanel() {
             <option value="name">نام</option>
           </select>
         </label>
-        <Button type="submit" disabled={busy || !name.trim()}>
-          <Plus size={16} aria-hidden /> افزودن
+        <Button
+          type="button"
+          onClick={() => {
+            setShowCreate(true);
+            setError(null);
+            setNotice(null);
+          }}
+        >
+          <Plus size={16} aria-hidden /> افزودن کتابفروشی
         </Button>
-      </form>
-      {error ? <p className="book-sheet__inline-error">{error}</p> : null}
+      </div>
+
+      {showCreate ? (
+        <form
+          className="stores__create settings-card"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void createBookstore();
+          }}
+        >
+          <h2 className="settings-card__title">ثبت کتابفروشی</h2>
+          <div className="stores__create-grid">
+            <div className="stores__field">
+              <Label htmlFor="store-create-name">نام کتابفروشی</Label>
+              <Input
+                id="store-create-name"
+                value={form.name}
+                maxLength={300}
+                disabled={busy}
+                autoFocus
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, name: e.target.value }))
+                }
+              />
+            </div>
+            <div className="stores__field">
+              <Label>نوع کتابفروشی</Label>
+              <KindSwitch
+                value={form.kind}
+                disabled={busy}
+                onChange={(kind) => setForm((f) => ({ ...f, kind }))}
+              />
+            </div>
+            <div className="stores__field stores__field--wide">
+              <Label htmlFor="store-create-address">آدرس / نشانی</Label>
+              <Input
+                id="store-create-address"
+                value={form.address}
+                maxLength={500}
+                disabled={busy}
+                placeholder={
+                  form.kind.online && !form.kind.inPerson
+                    ? "مثلاً نشانی سایت یا صفحهٔ فروشگاه"
+                    : "شهر، خیابان، پلاک"
+                }
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, address: e.target.value }))
+                }
+              />
+            </div>
+            <div className="stores__field stores__field--wide">
+              <Label htmlFor="store-create-notes">یادداشت</Label>
+              <Input
+                id="store-create-notes"
+                value={form.notes}
+                maxLength={2000}
+                disabled={busy}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, notes: e.target.value }))
+                }
+              />
+            </div>
+            <div className="stores__field">
+              <Label>عکس کتابفروشی</Label>
+              <ImageSlot
+                shape="avatar"
+                src={form.photoPreview}
+                initial={form.name}
+                busy={busy}
+                changeLabel="انتخاب عکس"
+                onFile={(file) => {
+                  if (form.photoPreview) URL.revokeObjectURL(form.photoPreview);
+                  setForm((f) => ({
+                    ...f,
+                    photoFile: file,
+                    photoPreview: URL.createObjectURL(file),
+                  }));
+                }}
+              />
+            </div>
+          </div>
+          {error ? <p className="book-sheet__inline-error">{error}</p> : null}
+          <div className="settings-card__actions">
+            <Button
+              type="submit"
+              disabled={busy || !form.name.trim()}
+            >
+              {busy ? "در حال ثبت…" : "ثبت کتابفروشی"}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={busy}
+              onClick={resetCreate}
+            >
+              انصراف
+            </Button>
+          </div>
+        </form>
+      ) : null}
+
       {notice ? <p className="stores__msg">{notice}</p> : null}
       {rows === null ? (
         <p className="study-hits__empty">در حال بارگذاری…</p>
+      ) : shown && shown.length === 0 ? (
+        <p className="explore-empty">
+          {query.trim()
+            ? "کتابفروشی با این جستجو پیدا نشد."
+            : "هنوز کتابفروشی ثبت نشده است."}
+        </p>
       ) : (
         <ul className="stores__list">
           {(shown ?? []).map((row) => (

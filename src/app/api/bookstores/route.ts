@@ -6,6 +6,7 @@ import {
   findBookstoreByName,
   listBooksByBookstore,
   listBookstoresForUser,
+  updateBookstoreFields,
 } from "@/lib/bookstores";
 
 const createSchema = z
@@ -77,6 +78,36 @@ export async function POST(request: Request) {
       isOnline: parsed.data.isOnline,
       isInPerson: parsed.data.isInPerson,
     });
+    if (
+      created ||
+      parsed.data.address !== undefined ||
+      parsed.data.notes !== undefined ||
+      parsed.data.isOnline !== undefined ||
+      parsed.data.isInPerson !== undefined
+    ) {
+      try {
+        await updateBookstoreFields({
+          ownerUserID: session.user.id,
+          bookstoreID: row.BookstoreID,
+          address: parsed.data.address,
+          notes: parsed.data.notes,
+          isOnline: parsed.data.isOnline,
+          isInPerson: parsed.data.isInPerson,
+        });
+      } catch (err) {
+        // Shared reuse: personal notes still apply; core edits may be refused.
+        if (!(err instanceof Error && err.message === "shared_readonly")) {
+          throw err;
+        }
+        if (parsed.data.notes !== undefined) {
+          await updateBookstoreFields({
+            ownerUserID: session.user.id,
+            bookstoreID: row.BookstoreID,
+            notes: parsed.data.notes,
+          });
+        }
+      }
+    }
     const bookstore = await findBookstoreByName(session.user.id, row.Name);
     return NextResponse.json({ ok: true, bookstore, existing: !created });
   } catch (err) {

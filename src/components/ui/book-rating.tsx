@@ -108,14 +108,22 @@ export function BookRating({
                 setHover(null);
               }}
             >
-              <span className="book-rating__glyph" aria-hidden>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={ICON_SRC} alt="" draggable={false} />
+              <span
+                className="book-rating__glyph"
+                aria-hidden
+                style={{
+                  WebkitMaskImage: `url(${ICON_SRC})`,
+                  maskImage: `url(${ICON_SRC})`,
+                }}
+              >
                 {fill === "half" ? (
-                  <span className="book-rating__half">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={ICON_SRC} alt="" draggable={false} />
-                  </span>
+                  <span
+                    className="book-rating__half"
+                    style={{
+                      WebkitMaskImage: `url(${ICON_SRC})`,
+                      maskImage: `url(${ICON_SRC})`,
+                    }}
+                  />
                 ) : null}
               </span>
             </button>

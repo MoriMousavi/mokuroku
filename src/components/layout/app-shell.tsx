@@ -398,24 +398,8 @@ export function AppShell({
     },
   ];
 
-  const hasActive = (items: NavItem[]) => items.some((i) => i.active);
-  const activeGroup: string | null =
-    hasActive(libraryItems) || pathname === "/libraries/new"
-      ? "libraries"
-      : hasActive(myBooksItems)
-        ? "books"
-        : hasActive(readingItems)
-          ? "reading"
-          : hasActive(catalogItems)
-            ? "catalog"
-            : hasActive(settingsItems)
-              ? "settings"
-              : null;
-
-  const [openGroup, setOpenGroup] = useState<string | null>(activeGroup);
-  useEffect(() => {
-    setOpenGroup(activeGroup);
-  }, [activeGroup]);
+  /** Drawer groups stay closed until the user opens one; never auto-expand. */
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
 
   const renderItems = (items: NavItem[]) =>
     items.map((item) => (

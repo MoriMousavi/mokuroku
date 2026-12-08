@@ -212,6 +212,7 @@ function PublisherCard({
           <span
             className={cn(
               "directory-card__avatar",
+              "directory-card__avatar--logo",
               !photoUrl && "is-initial",
             )}
           >
