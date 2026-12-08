@@ -24,6 +24,7 @@ export function appShellLabels(messages: Messages) {
     adminCatalog: messages.navAdminCatalog,
     adminBase: messages.navAdminBase,
     adminCategories: messages.navAdminCategories,
+    bookTypes: messages.navBookTypes,
     publishers: messages.navPublishers,
     lists: messages.navLists,
     users: messages.navUsers,

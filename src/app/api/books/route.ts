@@ -63,6 +63,7 @@ export async function POST(request: Request) {
       isTranslation: d.isTranslation,
       editionNote: d.editionNote,
       description: d.description,
+      bookTypeID: d.bookTypeID,
       workKind: d.workKind,
       primaryCategory: d.primaryCategory,
       mainCategoryID: d.mainCategoryID,

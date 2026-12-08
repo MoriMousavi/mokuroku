@@ -27,7 +27,6 @@ import { JalaliDatePicker } from "@/components/ui/jalali-date-picker";
 import {
   BINDING_TYPES,
   BOOK_FORMATS,
-  BOOK_TYPES,
   LEGACY_PHYSICAL_CONDITIONS,
   PHYSICAL_CONDITIONS,
   READING_STATUSES,
@@ -45,6 +44,7 @@ import {
 import { NamePicker } from "@/components/library/name-picker";
 import { BookstoreSelect } from "@/components/library/bookstore-select";
 import { KeywordPicker } from "@/components/library/keyword-picker";
+import { BookTypeSelect } from "@/components/library/book-type-select";
 import { CreatableSearchSelect } from "@/components/ui/creatable-search-select";
 import {
   AcquiredDateField,
@@ -83,7 +83,6 @@ import type { Messages } from "@/lib/i18n";
 import { DEFAULT_LANGUAGE_CODE } from "@/lib/languages";
 import type { BookPlacementView } from "@/lib/placements";
 import { normalizeRating } from "@/lib/rating";
-import { workKindLabel } from "@/lib/work-kind-labels";
 import { cn } from "@/lib/utils";
 
 export type BookPersonChip = {
@@ -114,6 +113,7 @@ export type BookDetailView = {
   IsTranslation?: boolean;
   EditionNote: string;
   Description: string;
+  BookTypeID?: string;
   WorkKind: string;
   MainCategoryID?: string | null;
   SubCategoryID?: string | null;
@@ -222,6 +222,7 @@ type BibForm = {
   contentLanguage: string;
   editionNote: string;
   description: string;
+  bookTypeID: string;
   workKind: string;
   enrichmentSource: string;
   coverColor: string;
@@ -334,6 +335,7 @@ function toBibForm(book: BookDetailView): BibForm {
     contentLanguage: book.Language || DEFAULT_LANGUAGE_CODE,
     editionNote: book.EditionNote,
     description: book.Description,
+    bookTypeID: book.BookTypeID || "",
     workKind: book.WorkKind || "other",
     enrichmentSource: book.EnrichmentSource,
     coverColor: book.CoverColor || "",
@@ -1317,6 +1319,7 @@ export function BookDetailSheet({
           isbn: bibForm.isbn,
           editionNote: bibForm.editionNote,
           description: bibForm.description,
+          bookTypeID: bibForm.bookTypeID || undefined,
           workKind: bibForm.workKind,
           coverColor: bibForm.coverColor,
           mainCategoryID: bibForm.mainCategoryID || null,
@@ -2031,29 +2034,19 @@ export function BookDetailSheet({
                   </div>
                   <div className="book-sheet__edit-row">
                     <Label>{messages.bookWorkKind}</Label>
-                    <select
-                      className="scheme-select"
-                      value={bibForm.workKind}
-                      onChange={(e) =>
+                    <BookTypeSelect
+                      value={bibForm.bookTypeID}
+                      fallbackCode={bibForm.workKind}
+                      disabled={savingBib}
+                      placeholder={messages.bookWorkKindPlaceholder}
+                      searchPlaceholder={messages.bookWorkKindSearch}
+                      emptyLabel={messages.bookWorkKindEmpty}
+                      onChange={(bookTypeID) =>
                         setBibForm((f) =>
-                          f ? { ...f, workKind: e.target.value } : f,
+                          f ? { ...f, bookTypeID, workKind: "" } : f,
                         )
                       }
-                    >
-                      {BOOK_TYPES.filter(
-                        (o) =>
-                          ![
-                            "poetry",
-                            "play",
-                            "screenplay",
-                            "essay",
-                          ].includes(o.value),
-                      ).map((kind) => (
-                        <option key={kind.value} value={kind.value}>
-                          {workKindLabel(kind.value, messages)}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   </div>
                   <div className="book-sheet__edit-row">
                     <Label>{messages.bookDescription}</Label>

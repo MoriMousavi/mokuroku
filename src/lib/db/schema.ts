@@ -108,8 +108,8 @@ export const BOOK_READING_STATUSES = [
 export type BookReadingStatus = (typeof BOOK_READING_STATUSES)[number];
 
 /**
- * Book type / WorkKind values — keep in sync with BOOK_TYPES in book-catalogs.
- * Legacy poetry/play/screenplay/essay retained for older rows.
+ * Legacy WorkKind string codes still found on older Books rows.
+ * Canonical types live in BookTypes (BookTypeTitle / BookTypeDescription).
  */
 export const BOOK_WORK_KINDS = [
   "general",
@@ -121,18 +121,46 @@ export const BOOK_WORK_KINDS = [
   "specialized",
   "fine",
   "manuscript",
+  "collection",
   "other",
   "poetry",
   "play",
   "screenplay",
   "essay",
+  // Seed BookTypeCode values (also stored in WorkKind for compatibility)
+  "novel_story",
+  "educational_science",
+  "philosophy_thought",
+  "history_social",
+  "nonfiction_lit",
+  "reference_encyclopedia",
 ] as const;
 export type BookWorkKind = (typeof BOOK_WORK_KINDS)[number];
 
 /**
+ * Book type / نوع اثر — form/nature taxonomy (independent of subject/language).
+ * Title + Description are separate fields; IsOther rows always sort last in pickers.
+ */
+export const bookTypes = pgTable("BookTypes", {
+  BookTypeID: text("BookTypeID").primaryKey(),
+  BookTypeTitle: text("BookTypeTitle").notNull(),
+  BookTypeDescription: text("BookTypeDescription").notNull().default(""),
+  /** Stable code mirrored into Books.WorkKind for legacy readers. */
+  BookTypeCode: text("BookTypeCode").notNull(),
+  IsOther: boolean("IsOther").notNull().default(false),
+  IsActive: boolean("IsActive").notNull().default(true),
+  /** Admin display order among unused types (usage sort overrides this). */
+  SortOrder: integer("SortOrder").notNull().default(0),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
+/**
  * Books row = owned edition (UserBook) with denormalized Work + Edition fields.
  * Logical layers:
- * - Work: Title*, Author, TitleOriginal, WorkKind, OriginalLanguage, PrimaryCategory, Genres/Topics/Keywords
+ * - Work: Title*, Author, TitleOriginal, WorkKind/BookTypeID, OriginalLanguage, PrimaryCategory, Genres/Topics/Keywords
  * - Edition: Publisher, Translator, ISBN, PublishYear, languages, format/physical, cover price
  * - UserBook: acquisition, purchase price, storage, condition, personal note
  * - Reading: denormalized active record; full history in ReadingRecords
@@ -173,6 +201,9 @@ export const books = pgTable("Books", {
     .default(false),
   EditionNote: text("EditionNote").notNull().default(""),
   Description: text("Description").notNull().default(""),
+  /** FK to BookTypes; empty string when unset (legacy rows may rely on WorkKind alone). */
+  BookTypeID: text("BookTypeID").notNull().default(""),
+  /** Denormalized BookTypeCode / legacy work-kind slug. */
   WorkKind: text("WorkKind").notNull().default("general"),
   /** Subject main category FK (دسته‌بندی اصلی) — independent of WorkKind/BookType. */
   MainCategoryID: text("MainCategoryID"),

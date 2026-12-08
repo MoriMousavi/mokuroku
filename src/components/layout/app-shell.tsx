@@ -389,6 +389,12 @@ export function AppShell({
       active: pathname.startsWith("/admin/categories"),
     },
     {
+      href: "/admin/book-types",
+      label: labels.bookTypes,
+      icon: Library,
+      active: pathname.startsWith("/admin/book-types"),
+    },
+    {
       href: "/admin/base",
       label: labels.adminBase,
       icon: ListOrdered,

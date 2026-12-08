@@ -36,8 +36,12 @@ const INDEX_STATEMENTS = [
   `CREATE INDEX IF NOT EXISTS idx_books_shelf ON "Books"("ShelfID") WHERE "ShelfID" IS NOT NULL`,
   `CREATE INDEX IF NOT EXISTS idx_books_title ON "Books"("Title")`,
   `CREATE INDEX IF NOT EXISTS idx_books_author ON "Books"("Author")`,
+  `CREATE INDEX IF NOT EXISTS idx_books_book_type ON "Books"("BookTypeID")`,
+  `CREATE INDEX IF NOT EXISTS idx_books_work_kind ON "Books"("WorkKind")`,
   `CREATE INDEX IF NOT EXISTS idx_books_queue ON "Books"("LibraryID", "QueuePriority")`,
   `CREATE INDEX IF NOT EXISTS idx_books_purchase_queue ON "Books"("LibraryID", "PurchaseQueuePriority")`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_booktypes_code ON "BookTypes"("BookTypeCode")`,
+  `CREATE INDEX IF NOT EXISTS idx_booktypes_active ON "BookTypes"("IsActive", "IsOther", "SortOrder")`,
   `CREATE INDEX IF NOT EXISTS idx_shelves_scheme_active ON "Shelves"("ShelfSchemeID", "IsActive")`,
   `CREATE INDEX IF NOT EXISTS idx_readingrecords_book ON "ReadingRecords"("BookID")`,
   `CREATE INDEX IF NOT EXISTS idx_readingrecords_active ON "ReadingRecords"("BookID", "IsActive")`,
@@ -155,7 +159,78 @@ async function applySchema(boot: Bootstrap) {
     }
 
     await ensureBootstrapUser(boot);
+    await ensureBookTypeSeeds(boot);
   });
+}
+
+/** Idempotent seed of the 9 Book Types + Other; backfills Books.BookTypeID from WorkKind. */
+async function ensureBookTypeSeeds(boot: Bootstrap) {
+  const { BOOK_TYPE_SEEDS, LEGACY_WORK_KIND_TO_CODE } = await import(
+    "../book-types-seed"
+  );
+  const now = new Date().toISOString();
+
+  for (const seed of BOOK_TYPE_SEEDS) {
+    await boot.query(
+      `INSERT INTO "BookTypes"
+        ("BookTypeID", "BookTypeTitle", "BookTypeDescription", "BookTypeCode",
+         "IsOther", "IsActive", "SortOrder",
+         "CreatedBy", "CreatedDateTime", "ModifiedBy", "ModifiedDateTime")
+       VALUES ($1, $2, $3, $4, $5, true, $6, 'seed', $7, 'seed', $7)
+       ON CONFLICT ("BookTypeID") DO UPDATE SET
+         "BookTypeTitle" = EXCLUDED."BookTypeTitle",
+         "BookTypeDescription" = EXCLUDED."BookTypeDescription",
+         "BookTypeCode" = EXCLUDED."BookTypeCode",
+         "IsOther" = EXCLUDED."IsOther",
+         "SortOrder" = EXCLUDED."SortOrder",
+         "ModifiedBy" = 'seed',
+         "ModifiedDateTime" = EXCLUDED."ModifiedDateTime"
+       WHERE "BookTypes"."CreatedBy" = 'seed'`,
+      [
+        seed.BookTypeID,
+        seed.BookTypeTitle,
+        seed.BookTypeDescription,
+        seed.BookTypeCode,
+        seed.IsOther,
+        seed.SortOrder,
+        now,
+      ],
+    );
+  }
+
+  // Map legacy WorkKind codes onto seeded BookTypeIDs without wiping custom admin rows.
+  for (const [legacy, code] of Object.entries(LEGACY_WORK_KIND_TO_CODE)) {
+    await boot.query(
+      `UPDATE "Books" AS b
+       SET "BookTypeID" = t."BookTypeID",
+           "WorkKind" = t."BookTypeCode",
+           "ModifiedBy" = CASE
+             WHEN b."BookTypeID" = '' OR b."BookTypeID" IS NULL THEN 'seed'
+             ELSE b."ModifiedBy"
+           END,
+           "ModifiedDateTime" = CASE
+             WHEN b."BookTypeID" = '' OR b."BookTypeID" IS NULL THEN $3
+             ELSE b."ModifiedDateTime"
+           END
+       FROM "BookTypes" AS t
+       WHERE t."BookTypeCode" = $1
+         AND b."WorkKind" = $2
+         AND (b."BookTypeID" = '' OR b."BookTypeID" IS NULL)`,
+      [code, legacy, now],
+    );
+  }
+
+  // Books already on a seed code but missing BookTypeID.
+  await boot.query(
+    `UPDATE "Books" AS b
+     SET "BookTypeID" = t."BookTypeID",
+         "ModifiedBy" = 'seed',
+         "ModifiedDateTime" = $1
+     FROM "BookTypes" AS t
+     WHERE t."BookTypeCode" = b."WorkKind"
+       AND (b."BookTypeID" = '' OR b."BookTypeID" IS NULL)`,
+    [now],
+  );
 }
 
 // Admin promotion runs after DB handle exists (see getDb).
