@@ -26,6 +26,7 @@ import {
   Repeat2,
   Search,
   Settings,
+  Tags,
   UserCog,
   UserRound,
   Users,
@@ -374,6 +375,12 @@ export function AppShell({
       label: labels.adminCatalog,
       icon: ClipboardList,
       active: pathname.startsWith("/admin/catalog"),
+    },
+    {
+      href: "/admin/categories",
+      label: labels.adminCategories,
+      icon: Tags,
+      active: pathname.startsWith("/admin/categories"),
     },
   ];
 
