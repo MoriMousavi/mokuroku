@@ -9,20 +9,89 @@ import { MultiCreatableSelect } from "@/components/ui/multi-creatable-select";
 
 type Source = "people" | "publishers";
 
+type PersonRow = {
+  Name?: string;
+  NameFa?: string;
+  NameEn?: string;
+  NameOriginal?: string;
+};
+
+type PublisherRow = {
+  Name?: string;
+  NameEn?: string;
+};
+
 const cache = new Map<Source, Promise<CreatableSelectOption[]>>();
+
+function personOptions(rows: PersonRow[]): CreatableSelectOption[] {
+  const byValue = new Map<string, CreatableSelectOption>();
+  for (const row of rows) {
+    const primary =
+      row.NameFa?.trim() ||
+      row.Name?.trim() ||
+      row.NameEn?.trim() ||
+      row.NameOriginal?.trim() ||
+      "";
+    if (!primary) continue;
+    // Alternate scripts go in meta so client search matches Name / NameEn / …
+    const metaParts = Array.from(
+      new Set(
+        [row.NameFa, row.Name, row.NameEn, row.NameOriginal]
+          .map((part) => part?.trim() ?? "")
+          .filter((part) => part && part !== primary),
+      ),
+    );
+    const meta = metaParts.join(" · ") || undefined;
+    const prev = byValue.get(primary);
+    if (!prev) {
+      byValue.set(primary, { value: primary, label: primary, meta });
+    } else if (meta && !prev.meta) {
+      prev.meta = meta;
+    }
+  }
+  return Array.from(byValue.values()).sort((a, b) =>
+    a.label.localeCompare(b.label, "fa"),
+  );
+}
+
+function publisherOptions(rows: PublisherRow[]): CreatableSelectOption[] {
+  const byValue = new Map<string, CreatableSelectOption>();
+  for (const row of rows) {
+    const primary = row.Name?.trim() || row.NameEn?.trim() || "";
+    if (!primary) continue;
+    const meta =
+      row.NameEn?.trim() && row.NameEn.trim() !== primary
+        ? row.NameEn.trim()
+        : undefined;
+    if (!byValue.has(primary)) {
+      byValue.set(primary, { value: primary, label: primary, meta });
+    }
+  }
+  return Array.from(byValue.values()).sort((a, b) =>
+    a.label.localeCompare(b.label, "fa"),
+  );
+}
 
 function loadOptions(source: Source): Promise<CreatableSelectOption[]> {
   let pending = cache.get(source);
   if (!pending) {
-    pending = fetch(`/api/${source}`)
+    // People API pages by default (20, random). Ask for the full directory so
+    // every defined author is findable in book-form pickers.
+    const url =
+      source === "people"
+        ? "/api/people?pageSize=0&sort=name"
+        : "/api/publishers";
+    pending = fetch(url)
       .then((r) => r.json())
-      .then((d: { people?: Array<{ Name: string }>; publishers?: Array<{ Name: string }> }) => {
-        const rows = (source === "people" ? d.people : d.publishers) ?? [];
-        const names = Array.from(new Set(rows.map((r) => r.Name?.trim()).filter(Boolean)));
-        return names
-          .sort((a, b) => a.localeCompare(b, "fa"))
-          .map((name) => ({ value: name, label: name }));
-      })
+      .then(
+        (d: {
+          people?: PersonRow[];
+          publishers?: PublisherRow[];
+        }) => {
+          if (source === "people") return personOptions(d.people ?? []);
+          return publisherOptions(d.publishers ?? []);
+        },
+      )
       .catch(() => {
         cache.delete(source);
         return [];

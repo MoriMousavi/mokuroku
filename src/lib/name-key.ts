@@ -37,6 +37,11 @@ export function decodeNameKeys(encoded: string | null | undefined): string[] {
   return (encoded ?? "").split("|").filter(Boolean);
 }
 
+/** Drop spaces for Persian compounds typed with/without فاصله or نیم‌فاصله. */
+export function compactNameKey(raw: string | null | undefined): string {
+  return normalizeNameKey(raw).replace(/\s+/g, "");
+}
+
 /** True when every whitespace-separated token of the query is found in the keys. */
 export function nameKeysMatchQuery(
   encodedKeys: string,
@@ -44,7 +49,29 @@ export function nameKeysMatchQuery(
 ): boolean {
   const q = normalizeNameKey(query);
   if (!q) return true;
-  return q.split(" ").every((token) => encodedKeys.includes(token));
+  if (q.split(" ").every((token) => encodedKeys.includes(token))) return true;
+  // Also accept compacted forms: «محمدعلی» ↔ «محمد علی» / «محمد‌علی».
+  const compactQ = compactNameKey(q);
+  if (!compactQ) return false;
+  const compactKeys = compactNameKey(encodedKeys);
+  return compactKeys.includes(compactQ);
+}
+
+/**
+ * Match a free-text query against any of the display name fields
+ * (token AND compact), independent of a stored NameKeys column.
+ */
+export function personNamesMatchQuery(
+  names: Array<string | null | undefined>,
+  query: string,
+): boolean {
+  const q = normalizeNameKey(query);
+  if (!q) return true;
+  const blob = normalizeNameKey(names.filter(Boolean).join(" "));
+  if (!blob) return false;
+  if (q.split(" ").every((token) => blob.includes(token))) return true;
+  const compactQ = compactNameKey(q);
+  return !!compactQ && compactNameKey(blob).includes(compactQ);
 }
 
 /** Escape a key for use inside a SQL LIKE pattern (default backslash escape). */
