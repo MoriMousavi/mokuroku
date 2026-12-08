@@ -684,7 +684,8 @@ button {
 .lib-search__badge {
   padding: 0.05rem 0.4rem;
   border-radius: 999px;
-  background: var(--color-accent-soft);
+  background: var(--chip-bg);
+  border: 1px solid var(--color-border);
   color: var(--color-accent);
   font-size: 0.68rem;
 }
@@ -968,7 +969,7 @@ button {
   border: 0;
   border-radius: 0.55rem;
   background: transparent;
-  color: color-mix(in oklab, var(--color-foreground) 88%, transparent);
+  color: var(--color-foreground);
   text-align: start;
   cursor: pointer;
   font-size: 0.9rem;
@@ -989,7 +990,11 @@ button {
 }
 
 .app-drawer__link.is-active {
-  background: color-mix(in oklab, var(--color-accent-soft) 82%, #ffffff);
+  background: color-mix(
+    in oklab,
+    var(--color-accent-soft) 78%,
+    var(--color-surface-elevated)
+  );
   color: var(--color-accent);
   font-weight: var(--font-weight-semibold);
 }
@@ -1031,7 +1036,11 @@ button {
 }
 
 .app-drawer__link.is-active .app-drawer__count {
-  background: color-mix(in oklab, var(--color-accent) 12%, #ffffff);
+  background: color-mix(
+    in oklab,
+    var(--color-accent) 18%,
+    var(--color-surface-elevated)
+  );
   color: var(--color-accent);
 }
 
@@ -1471,7 +1480,8 @@ button {
   gap: 0.2rem;
   padding: 0.22rem;
   border-radius: 999px;
-  background: rgba(40, 40, 36, 0.06);
+  background: var(--color-muted);
+  border: 1px solid var(--color-border);
   scrollbar-width: none;
 }
 
@@ -1498,10 +1508,10 @@ button {
 }
 
 .scheme-segment__item.is-active {
-  background: var(--color-surface-solid);
+  background: var(--color-surface-elevated);
   color: var(--color-primary);
   font-weight: var(--font-weight-semibold);
-  box-shadow: 0 1px 2px rgba(40, 40, 36, 0.08);
+  box-shadow: var(--media-shadow);
 }
 
 .scheme-segment__star {
@@ -2102,7 +2112,8 @@ button {
   padding: 0.75rem;
   border: 1px solid var(--color-border);
   border-radius: 0.7rem;
-  background: rgba(255, 255, 255, 0.55);
+  background: var(--panel-wash);
+  color: var(--color-foreground);
 }
 
 .book-sheet__edit-row--wide {
@@ -2142,8 +2153,8 @@ button {
   align-items: center;
   padding: 0.22rem 0.65rem;
   border-radius: 999px;
-  border: 1px solid rgba(40, 40, 36, 0.12);
-  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--color-border-strong);
+  background: var(--chip-bg);
   color: var(--color-primary);
   font-weight: var(--font-weight-medium);
   line-height: 1.2;
@@ -2177,8 +2188,8 @@ button {
   margin-inline-start: 0.35rem;
   padding: 0.12rem 0.5rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.7);
-  border: 1px solid rgba(40, 40, 36, 0.08);
+  background: var(--chip-bg);
+  border: 1px solid var(--color-border);
   font-size: 0.75rem;
   font-weight: var(--font-weight-semibold);
   color: var(--color-accent);
@@ -5395,9 +5406,16 @@ button.shelf-book.shelf-book--spine {
   font-size: 0.7rem;
   padding: 0.12rem 0.45rem;
   border-radius: 999px;
-  background: var(--color-accent-soft);
+  background: var(--chip-bg);
+  border: 1px solid var(--color-border);
   color: var(--color-accent);
   font-weight: var(--font-weight-medium);
+}
+
+.directory-create__logo {
+  display: grid;
+  gap: 0.35rem;
+  align-content: start;
 }
 
 .directory-card__notes {
@@ -6226,8 +6244,8 @@ button.shelf-book.shelf-book--spine {
 .study-item__chips { display: flex; flex-wrap: wrap; gap: 0.3rem; }
 .study-item__title { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; border: 0; background: transparent; font: inherit; font-weight: var(--font-weight-semibold); text-align: start; cursor: pointer; padding: 0.2rem 0; min-width: 0; overflow-wrap: anywhere; }
 .study-item__body p, .study-item__text { margin: 0; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.9rem; }
-.study-chip { display: inline-flex; align-self: flex-start; font-size: 0.72rem; padding: 0.1rem 0.5rem; border-radius: 999px; background: var(--color-accent-soft); color: var(--color-accent); font-weight: normal; }
-.study-chip--link { background: rgba(31, 42, 68, 0.08); color: var(--color-primary); }
+.study-chip { display: inline-flex; align-self: flex-start; font-size: 0.72rem; padding: 0.1rem 0.5rem; border-radius: 999px; background: var(--chip-bg); border: 1px solid var(--color-border); color: var(--color-accent); font-weight: normal; }
+.study-chip--link { background: var(--chip-bg); color: var(--color-primary); }
 .study-quote { margin: 0; flex: 1 1 auto; padding-inline-start: 0.7rem; border-inline-start: 3px solid var(--color-accent); line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
 .study-actions { display: flex; flex: 0 0 auto; gap: 0.1rem; }
 .study-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 2.1rem; height: 2.1rem; border: 0; border-radius: 0.5rem; background: transparent; color: var(--color-muted-foreground); cursor: pointer; }
@@ -6372,6 +6390,11 @@ html[data-theme="navy"] {
 }
 
 html[data-theme="cream"] {
+  --color-muted-foreground: #5c564c;
+  --media-pad: #ffffff;
+  --media-ring: color-mix(in oklab, #2a2723 14%, transparent);
+  --chip-bg: color-mix(in oklab, #ffffff 92%, transparent);
+  --panel-wash: color-mix(in oklab, #ffffff 72%, transparent);
   --color-menu: #fffaf5;
   --color-topbar: rgba(245, 242, 235, 0.92);
   --color-shelf: #ebe4d8;
@@ -6398,6 +6421,10 @@ html[data-theme="rainbow"] {
   --color-ring: #5b4bc4;
   --color-sand: #c3c3d2;
   --color-sand-deep: #6c6c82;
+  --media-pad: #ffffff;
+  --media-ring: color-mix(in oklab, #1f1f29 14%, transparent);
+  --chip-bg: #ffffff;
+  --panel-wash: color-mix(in oklab, #ffffff 78%, transparent);
   --color-menu: #f8f8fb;
   --color-topbar: rgba(248, 248, 251, 0.94);
   --color-shelf: #f3f3f7;
@@ -6467,29 +6494,32 @@ html[data-theme="green"] {
 
 html[data-theme="yellow"] {
   --color-background: #faf6ea;
-  --color-foreground: #3a3420;
+  --color-foreground: #2f2a18;
   --color-surface: rgba(255, 252, 245, 0.96);
   --color-surface-solid: #fffcf5;
   --color-surface-elevated: #ffffff;
-  --color-muted: #f5efdc;
-  --color-muted-foreground: #6a6248;
-  --color-border: rgba(80, 70, 40, 0.1);
-  --color-border-strong: rgba(80, 70, 40, 0.18);
-  --color-primary: #4a4228;
-  --color-primary-hover: #5c5334;
+  --color-muted: #f0e8ce;
+  --color-muted-foreground: #5a5238;
+  --color-border: rgba(80, 70, 40, 0.14);
+  --color-border-strong: rgba(80, 70, 40, 0.24);
+  --color-primary: #3a341c;
+  --color-primary-hover: #4a4228;
   --color-primary-foreground: #fffcf5;
-  --color-accent: #c4a04a;
-  --color-accent-hover: #b08e3c;
-  --color-accent-soft: #f8f1dc;
-  --color-accent-muted: #e0cc8a;
-  --color-ring: #c4a04a;
+  --color-accent: #9a7420;
+  --color-accent-hover: #866418;
+  --color-accent-soft: #efe2b8;
+  --color-accent-muted: #c4a04a;
+  --color-ring: #9a7420;
   --color-sand: #e4d8b0;
-  --color-sand-deep: #b8a878;
-  --rating-empty: color-mix(in oklab, var(--color-foreground) 26%, transparent);
+  --color-sand-deep: #8a7a48;
+  --rating-empty: color-mix(in oklab, var(--color-foreground) 28%, transparent);
   --rating-gold: #b57a00;
   --rating-gold-deep: #8a5a00;
   --rating-gold-glow: color-mix(in oklab, #b57a00 38%, transparent);
   --media-pad: #ffffff;
+  --media-ring: color-mix(in oklab, #2f2a18 16%, transparent);
+  --chip-bg: #ffffff;
+  --panel-wash: color-mix(in oklab, #ffffff 78%, transparent);
   --color-menu: #f7f2e4;
   --color-topbar: rgba(247, 242, 228, 0.94);
   --color-shelf: #f0e6c4;
@@ -6499,24 +6529,28 @@ html[data-theme="yellow"] {
 
 html[data-theme="slate"] {
   --color-background: #e8e8e8;
-  --color-foreground: #2a2a2a;
+  --color-foreground: #1f1f1f;
   --color-surface: rgba(250, 250, 250, 0.96);
   --color-surface-solid: #fafafa;
   --color-surface-elevated: #ffffff;
-  --color-muted: #ececec;
-  --color-muted-foreground: #6a6a6a;
-  --color-border: rgba(40, 40, 40, 0.12);
-  --color-border-strong: rgba(40, 40, 40, 0.2);
-  --color-primary: #2e2e2e;
-  --color-primary-hover: #404040;
+  --color-muted: #e0e0e0;
+  --color-muted-foreground: #4a4a4a;
+  --color-border: rgba(40, 40, 40, 0.14);
+  --color-border-strong: rgba(40, 40, 40, 0.24);
+  --color-primary: #1f1f1f;
+  --color-primary-hover: #333333;
   --color-primary-foreground: #f5f5f5;
-  --color-accent: #6e6e6e;
-  --color-accent-hover: #5a5a5a;
-  --color-accent-soft: #ececec;
-  --color-accent-muted: #a0a0a0;
-  --color-ring: #6e6e6e;
+  --color-accent: #4a4a4a;
+  --color-accent-hover: #333333;
+  --color-accent-soft: #d8d8d8;
+  --color-accent-muted: #808080;
+  --color-ring: #4a4a4a;
   --color-sand: #c4c4c4;
-  --color-sand-deep: #808080;
+  --color-sand-deep: #5a5a5a;
+  --media-pad: #ffffff;
+  --media-ring: color-mix(in oklab, #1f1f1f 16%, transparent);
+  --chip-bg: #ffffff;
+  --panel-wash: color-mix(in oklab, #ffffff 80%, transparent);
   --color-menu: #f2f2f2;
   --color-topbar: rgba(242, 242, 242, 0.94);
   --color-shelf: #dcdcdc;
@@ -6677,13 +6711,13 @@ html[data-theme="library"] .shelf-board.is-dragging {
   gap: 0.35rem;
 }
 .nav-acc__group {
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border);
   border-radius: 0.85rem;
-  background: var(--surface-2, transparent);
+  background: color-mix(in oklab, var(--color-surface-elevated) 55%, transparent);
   overflow: hidden;
 }
 .nav-acc__group.is-open {
-  border-color: var(--primary);
+  border-color: var(--color-accent);
 }
 .nav-acc__head {
   display: flex;
@@ -6694,7 +6728,7 @@ html[data-theme="library"] .shelf-board.is-dragging {
   padding: 0.5rem 0.85rem;
   border: 0;
   background: transparent;
-  color: var(--foreground);
+  color: var(--color-foreground);
   font: inherit;
   font-weight: 700;
   text-align: start;
@@ -6705,7 +6739,7 @@ html[data-theme="library"] .shelf-board.is-dragging {
 }
 .nav-acc__chev {
   transition: transform 0.18s ease;
-  color: var(--muted-foreground);
+  color: var(--color-muted-foreground);
 }
 .nav-acc__group.is-open .nav-acc__chev {
   transform: rotate(180deg);
@@ -6724,7 +6758,7 @@ html[data-theme="library"] .shelf-board.is-dragging {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 0.8rem;
-  color: var(--muted-foreground);
+  color: var(--color-muted-foreground);
   text-decoration: none;
 }
 
@@ -6734,7 +6768,7 @@ html[data-theme="library"] .shelf-board.is-dragging {
   font-weight: 600;
   letter-spacing: 0.32em;
   text-transform: uppercase;
-  color: var(--color-muted, var(--muted-foreground));
+  color: var(--color-muted-foreground);
 }
 
 /* Rating control forces its own LTR geometry; do not flip half-fill in RTL. */
@@ -7706,6 +7740,21 @@ button.study-chip { border: 0; font: inherit; font-size: 0.72rem; cursor: pointe
 .book-sheet__edit-entry { display: flex; flex-wrap: wrap; gap: 0.45rem; justify-content: flex-start; margin: 0.25rem 0 0.5rem; }
 .book-sheet__tabs { display: flex; flex-direction: column; gap: 0.55rem; margin-top: 0.35rem; }
 
+/* Theme-safe badge/chip plates — keep flags/logos/awards readable on every theme */
+.directory-card__flag,
+.person-accordion__flag,
+.mark-tag__badge,
+.shelf-book__publisher-logo,
+.image-slot--avatar,
+.directory-card__avatar--logo,
+.directory-card__avatar.is-logo {
+  background-color: var(--media-pad);
+}
+
+.directory-card__latin {
+  color: var(--color-muted-foreground);
+}
+
 /* ---- Bookstores: tags, kind switch, details ---- */
 .stores__kind {
   flex: 0 0 auto;
@@ -7730,16 +7779,20 @@ button.study-chip { border: 0; font: inherit; font-size: 0.72rem; cursor: pointe
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  padding: 0.1rem 0.55rem;
+  padding: 0.12rem 0.55rem;
   border-radius: 999px;
-  background: var(--color-muted);
-  color: var(--color-muted-foreground);
+  background: var(--chip-bg);
+  border: 1px solid var(--color-border);
+  color: var(--color-foreground);
   font-size: 0.75rem;
   white-space: nowrap;
 }
 .stores__tag.stores__total {
   color: var(--color-primary);
   font-weight: var(--font-weight-medium);
+}
+.stores__tag--kind {
+  color: var(--color-accent);
 }
 .stores__body {
   display: grid;
@@ -8120,7 +8173,7 @@ body:has(.person-accordion.is-open) .directory-empty {
 
 .person-detail__row dt {
   margin: 0;
-  opacity: 0.72;
+  color: var(--color-muted-foreground);
 }
 
 .person-detail__row dd {

@@ -14,6 +14,7 @@ import {
 import { BookCountBadge } from "@/components/library/book-count-badge";
 import { BookRating } from "@/components/ui/book-rating";
 import { Button } from "@/components/ui/button";
+import { ImageSlot } from "@/components/ui/image-slot";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Messages } from "@/lib/i18n";
@@ -432,10 +433,28 @@ export function PublishersPanel({
   const [nameEn, setNameEn] = useState("");
   const [notes, setNotes] = useState("");
   const [works, setWorks] = useState<CatalogWork[]>([]);
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (logoPreview) URL.revokeObjectURL(logoPreview);
+    };
+  }, [logoPreview]);
+
+  function resetCreateFields() {
+    if (logoPreview) URL.revokeObjectURL(logoPreview);
+    setName("");
+    setNameEn("");
+    setNotes("");
+    setWorks([]);
+    setLogoFile(null);
+    setLogoPreview(null);
+  }
 
   const load = useCallback(async () => {
     const params = new URLSearchParams();
@@ -474,15 +493,22 @@ export function PublishersPanel({
       const data = (await res.json().catch(() => ({}))) as {
         existing?: boolean;
         queued?: boolean;
+        publisher?: PublisherRow;
       };
       if (!res.ok) {
         setError(messages.publisherCreateError);
         return;
       }
-      setName("");
-      setNameEn("");
-      setNotes("");
-      setWorks([]);
+      const id = data.publisher?.PublisherID;
+      if (id && logoFile) {
+        const body = new FormData();
+        body.append("file", logoFile);
+        await fetch(`/api/publishers/${id}/photo`, {
+          method: "POST",
+          body,
+        });
+      }
+      resetCreateFields();
       if (!andAdd) setShowCreate(false);
       setNotice(
         data.queued
@@ -538,12 +564,29 @@ export function PublishersPanel({
         <div className="directory-create">
           <h2 className="directory-create__title">{messages.publisherCreate}</h2>
           <div className="directory-create__grid">
+            <div className="directory-create__logo">
+              <Label>{messages.publisherPhotoSelect}</Label>
+              <ImageSlot
+                shape="avatar"
+                className="directory-card__avatar--logo"
+                src={logoPreview}
+                initial={name}
+                busy={busy}
+                changeLabel={messages.publisherPhotoSelect}
+                onFile={(file) => {
+                  if (logoPreview) URL.revokeObjectURL(logoPreview);
+                  setLogoFile(file);
+                  setLogoPreview(URL.createObjectURL(file));
+                }}
+              />
+            </div>
             <div>
               <Label htmlFor="pub-name">{messages.publisherName}</Label>
               <Input
                 id="pub-name"
                 value={name}
                 maxLength={300}
+                disabled={busy}
                 onChange={(e) => setName(e.target.value)}
               />
             </div>
@@ -554,6 +597,7 @@ export function PublishersPanel({
                 value={nameEn}
                 maxLength={300}
                 dir="ltr"
+                disabled={busy}
                 onChange={(e) => setNameEn(e.target.value)}
               />
             </div>
@@ -572,6 +616,7 @@ export function PublishersPanel({
                 id="pub-notes"
                 value={notes}
                 maxLength={2000}
+                disabled={busy}
                 onChange={(e) => setNotes(e.target.value)}
               />
             </div>
@@ -580,7 +625,7 @@ export function PublishersPanel({
           <div className="directory-create__actions">
             <Button
               type="button"
-              disabled={busy}
+              disabled={busy || !name.trim()}
               onClick={() => void create(false)}
             >
               {busy ? messages.publisherCreating : messages.publisherCreate}
@@ -588,7 +633,7 @@ export function PublishersPanel({
             <Button
               type="button"
               variant="ghost"
-              disabled={busy}
+              disabled={busy || !name.trim()}
               onClick={() => void create(true)}
             >
               {messages.saveAndAdd}
@@ -597,7 +642,11 @@ export function PublishersPanel({
               type="button"
               variant="ghost"
               disabled={busy}
-              onClick={() => setShowCreate(false)}
+              onClick={() => {
+                resetCreateFields();
+                setShowCreate(false);
+                setError(null);
+              }}
             >
               {messages.cancel}
             </Button>

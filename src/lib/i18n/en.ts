@@ -751,6 +751,7 @@ export const en = {
   publisherDeleteError: "Could not delete the publisher.",
   publisherSave: "Save",
   publisherPhotoChange: "Change logo",
+  publisherPhotoSelect: "Choose logo",
   publisherPhotoUploading: "Uploading…",
   publisherBooksLabel: "books",
   publisherDirectoryHint: "",

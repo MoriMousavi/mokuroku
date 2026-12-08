@@ -751,6 +751,7 @@ export const fa = {
   publisherDeleteError: "حذف ناشر ممکن نشد.",
   publisherSave: "ذخیره",
   publisherPhotoChange: "تغییر لوگو",
+  publisherPhotoSelect: "انتخاب لوگو",
   publisherPhotoUploading: "در حال آپلود…",
   publisherBooksLabel: "کتاب",
   publisherDirectoryHint: "",
