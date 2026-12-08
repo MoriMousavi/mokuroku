@@ -68,6 +68,7 @@ export async function POST(request: Request) {
       genres: d.genres,
       topics: d.topics,
       keywords: d.keywords,
+      keywordIDs: d.keywordIDs,
       printRun: d.printRun,
       editionNumber: d.editionNumber,
       volumeNumber: d.volumeNumber,

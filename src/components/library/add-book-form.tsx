@@ -15,6 +15,7 @@ import { JalaliDatePicker } from "@/components/ui/jalali-date-picker";
 import { MultiCreatableSelect } from "@/components/ui/multi-creatable-select";
 import { CreatableSearchSelect } from "@/components/ui/creatable-search-select";
 import { NamePicker } from "@/components/library/name-picker";
+import { KeywordPicker } from "@/components/library/keyword-picker";
 import {
   DurationField,
   TomanWords,
@@ -25,6 +26,7 @@ import {
   useStorageOptions,
   GenreSelect,
 } from "@/components/library/book-form-fields";
+import type { KeywordRef } from "@/lib/keywords";
 import { Plus, Trash2 } from "lucide-react";
 import {
   BINDING_TYPES,
@@ -127,7 +129,7 @@ type FormState = {
   primaryCategory: string;
   genres: string[];
   topics: string[];
-  keywords: string[];
+  keywords: KeywordRef[];
   printRun: string;
   editionNumber: string;
   volumeNumber: string;
@@ -189,6 +191,7 @@ type OpenSections = {
   main: boolean;
   language: boolean;
   category: boolean;
+  keywords: boolean;
   publish: boolean;
   physical: boolean;
   acquisition: boolean;
@@ -227,8 +230,7 @@ export function AddBookForm({
 }) {
   const router = useRouter();
   const libraryID = initialLibraryID;
-  const { categoryOptions, topicOptions, keywordOptions, genreOptions } =
-    useTagOptions();
+  const { categoryOptions, topicOptions, genreOptions } = useTagOptions();
   const { storageOptions } = useStorageOptions();
   const defaultStorageName =
     libraries.find((l) => l.IsDefault)?.Name ?? libraries[0]?.Name ?? "";
@@ -334,6 +336,7 @@ export function AddBookForm({
     main: true,
     language: false,
     category: false,
+    keywords: false,
     publish: false,
     physical: false,
     acquisition: false,
@@ -828,7 +831,7 @@ export function AddBookForm({
           primaryCategory: form.primaryCategory,
           genres: form.genres,
           topics: form.topics,
-          keywords: form.keywords,
+          keywordIDs: form.keywords.map((k) => k.KeywordID),
           printRun: form.printRun,
           editionNumber: form.editionNumber,
           volumeNumber: form.isMultiVolume ? form.volumeNumber : "",
@@ -1043,8 +1046,8 @@ export function AddBookForm({
     category:
       Boolean(form.primaryCategory) ||
       form.genres.length > 0 ||
-      form.topics.length > 0 ||
-      form.keywords.length > 0,
+      form.topics.length > 0,
+    keywords: form.keywords.length > 0,
     publish: Boolean(
       form.publisher.trim() ||
         form.publishYear.trim() ||
@@ -1097,6 +1100,7 @@ export function AddBookForm({
     { id: "main", label: messages.sectionMain },
     { id: "language", label: messages.sectionLanguage },
     { id: "category", label: messages.sectionCategory },
+    { id: "keywords", label: messages.sectionKeywords },
     { id: "publish", label: messages.sectionPublish },
     { id: "physical", label: messages.sectionPhysical },
     { id: "acquisition", label: messages.sectionAcquisition },
@@ -1112,6 +1116,7 @@ export function AddBookForm({
       id === "main" ||
       id === "language" ||
       id === "category" ||
+      id === "keywords" ||
       id === "publish" ||
       id === "physical" ||
       id === "acquisition" ||
@@ -1559,17 +1564,6 @@ export function AddBookForm({
                     onChange={(topics) => patch({ topics })}
                   />
                 </div>
-                <div className="add-book__field">
-                  <Label htmlFor="book-keywords">{messages.bookKeywords}</Label>
-                  <MultiCreatableSelect
-                    id="book-keywords"
-                    values={form.keywords}
-                    options={keywordOptions}
-                    disabled={busy}
-                    placeholder={messages.bookKeywordsHint}
-                    onChange={(keywords) => patch({ keywords })}
-                  />
-                </div>
                 <div className="add-book__field add-book__field--wide">
                   <Label>{messages.bookGenres}</Label>
                   <GenreSelect
@@ -1581,6 +1575,22 @@ export function AddBookForm({
                   />
                 </div>
               </div>
+            </CollapsibleSection>
+
+            <CollapsibleSection
+              id="sec-keywords"
+              title={messages.sectionKeywords}
+              open={open.keywords}
+              onToggle={() => toggleSection("keywords")}
+              complete={sectionComplete.keywords}
+            >
+              <p className="add-book__section-hint">{messages.bookKeywordsHint}</p>
+              <KeywordPicker
+                id="book-keywords"
+                values={form.keywords}
+                disabled={busy}
+                onChange={(keywords) => patch({ keywords })}
+              />
             </CollapsibleSection>
 
             <CollapsibleSection
