@@ -70,6 +70,12 @@ const INDEX_STATEMENTS = [
   `CREATE INDEX IF NOT EXISTS idx_manual_loans_owner ON "ManualLoans"("OwnerUserID", "ReturnedAt")`,
   `CREATE INDEX IF NOT EXISTS idx_manual_loans_book ON "ManualLoans"("BookID")`,
   `CREATE INDEX IF NOT EXISTS idx_storedimages_owner ON "StoredImages"("OwnerUserID")`,
+  `CREATE INDEX IF NOT EXISTS idx_categories_parent ON "Categories"("ParentCategoryID")`,
+  `CREATE INDEX IF NOT EXISTS idx_categories_active ON "Categories"("IsActive")`,
+  `CREATE INDEX IF NOT EXISTS idx_books_main_category ON "Books"("MainCategoryID")`,
+  `CREATE INDEX IF NOT EXISTS idx_books_sub_category ON "Books"("SubCategoryID")`,
+  `CREATE INDEX IF NOT EXISTS idx_booksubjects_book ON "BookSubjects"("BookID")`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_booksubjects_primary ON "BookSubjects"("BookID") WHERE "IsPrimary" = true`,
 ];
 
 function sqlLiteral(value: unknown): string {

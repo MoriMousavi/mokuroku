@@ -25,6 +25,7 @@ import {
   useStorageOptions,
   GenreSelect,
 } from "@/components/library/book-form-fields";
+import { SubjectCategoryFields } from "@/components/library/subject-category-fields";
 import { Plus, Trash2 } from "lucide-react";
 import {
   BINDING_TYPES,
@@ -124,9 +125,9 @@ type FormState = {
   editionNote: string;
   description: string;
   workKind: string;
-  primaryCategory: string;
+  mainCategoryID: string;
+  subCategoryID: string;
   genres: string[];
-  topics: string[];
   keywords: string[];
   printRun: string;
   editionNumber: string;
@@ -227,8 +228,7 @@ export function AddBookForm({
 }) {
   const router = useRouter();
   const libraryID = initialLibraryID;
-  const { categoryOptions, topicOptions, keywordOptions, genreOptions } =
-    useTagOptions();
+  const { keywordOptions, genreOptions } = useTagOptions();
   const { storageOptions } = useStorageOptions();
   const defaultStorageName =
     libraries.find((l) => l.IsDefault)?.Name ?? libraries[0]?.Name ?? "";
@@ -285,9 +285,9 @@ export function AddBookForm({
     editionNote: "",
     description: "",
     workKind: "general",
-    primaryCategory: "",
+    mainCategoryID: "",
+    subCategoryID: "",
     genres: [],
-    topics: [],
     keywords: [],
     printRun: "",
     editionNumber: "",
@@ -825,9 +825,9 @@ export function AddBookForm({
           editionNote: form.editionNote,
           description: form.description,
           workKind: form.workKind,
-          primaryCategory: form.primaryCategory,
+          mainCategoryID: form.mainCategoryID || null,
+          subCategoryID: form.subCategoryID || null,
           genres: form.genres,
-          topics: form.topics,
           keywords: form.keywords,
           printRun: form.printRun,
           editionNumber: form.editionNumber,
@@ -977,9 +977,9 @@ export function AddBookForm({
     { active: form.isTranslation, filled: Boolean(form.sourceLanguage.trim()) },
     { active: form.isTranslation, filled: Boolean(form.contentLanguage.trim()) },
     { active: form.isTranslation, filled: Boolean(form.translator.trim()) },
-    { active: true, filled: Boolean(form.primaryCategory) },
+    { active: true, filled: Boolean(form.mainCategoryID) },
+    { active: true, filled: Boolean(form.subCategoryID) },
     { active: true, filled: form.genres.length > 0 },
-    { active: true, filled: form.topics.length > 0 },
     { active: true, filled: form.keywords.length > 0 },
     { active: true, filled: Boolean(form.publisher.trim()) },
     { active: true, filled: Boolean(form.publishYear.trim()) },
@@ -1041,9 +1041,8 @@ export function AddBookForm({
       form.originalLanguage !== DEFAULT_LANGUAGE_CODE ||
       Boolean(form.sourceLanguage.trim()),
     category:
-      Boolean(form.primaryCategory) ||
+      Boolean(form.mainCategoryID && form.subCategoryID) ||
       form.genres.length > 0 ||
-      form.topics.length > 0 ||
       form.keywords.length > 0,
     publish: Boolean(
       form.publisher.trim() ||
@@ -1531,34 +1530,14 @@ export function AddBookForm({
               onToggle={() => toggleSection("category")}
               complete={sectionComplete.category}
             >
-              <div className="add-book__grid">
-                <div className="add-book__field">
-                  <Label htmlFor="book-primary-cat">
-                    {messages.bookPrimaryCategory}
-                  </Label>
-                  <CreatableSearchSelect
-                    id="book-primary-cat"
-                    value={form.primaryCategory}
-                    options={categoryOptions}
-                    disabled={busy}
-                    placeholder="انتخاب دسته‌بندی…"
-                    searchPlaceholder="جستجو یا نوشتن دسته‌بندی تازه…"
-                    emptyLabel="موردی نیست؛ بنویسید تا اضافه شود."
-                    addLabel={(q) => `افزودن «${q}»`}
-                    onChange={(primaryCategory) => patch({ primaryCategory })}
-                  />
-                </div>
-                <div className="add-book__field">
-                  <Label htmlFor="book-topics">{messages.bookTopics}</Label>
-                  <MultiCreatableSelect
-                    id="book-topics"
-                    values={form.topics}
-                    options={topicOptions}
-                    disabled={busy}
-                    placeholder={messages.bookTopicsHint}
-                    onChange={(topics) => patch({ topics })}
-                  />
-                </div>
+              <SubjectCategoryFields
+                messages={messages}
+                disabled={busy}
+                mainCategoryID={form.mainCategoryID}
+                subCategoryID={form.subCategoryID}
+                onChange={(next) => patch(next)}
+              />
+              <div className="add-book__grid" style={{ marginTop: "0.75rem" }}>
                 <div className="add-book__field">
                   <Label htmlFor="book-keywords">{messages.bookKeywords}</Label>
                   <MultiCreatableSelect

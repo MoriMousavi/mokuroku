@@ -21,7 +21,10 @@ export const bookFieldsSchema = z.object({
   editionNote: z.string().max(300).optional(),
   description: z.string().max(8000).optional(),
   workKind: z.enum(BOOK_WORK_KINDS).optional(),
+  /** @deprecated Prefer mainCategoryID; kept for legacy clients. */
   primaryCategory: z.string().max(80).optional(),
+  mainCategoryID: z.string().max(64).nullable().optional(),
+  subCategoryID: z.string().max(64).nullable().optional(),
   genres: stringList,
   topics: stringList,
   keywords: stringList,

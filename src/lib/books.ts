@@ -25,6 +25,11 @@ import {
   normalizeLanguageCode,
 } from "@/lib/languages";
 import {
+  getCategory,
+  resolveSubjectPair,
+  syncBookSubjectFields,
+} from "@/lib/categories";
+import {
   DEFAULT_CURRENCY,
   parseStringList,
   serializeStringList,
@@ -76,6 +81,10 @@ export type BookDetail = {
   EditionNote: string;
   Description: string;
   WorkKind: string;
+  MainCategoryID: string | null;
+  SubCategoryID: string | null;
+  MainCategoryTitle: string;
+  SubCategoryTitle: string;
   PrimaryCategory: string;
   Genres: string[];
   Topics: string[];
@@ -634,6 +643,10 @@ export async function getBookDetailForUser(
     EditionNote: book.EditionNote ?? "",
     Description: book.Description ?? "",
     WorkKind: book.WorkKind ?? "general",
+    MainCategoryID: book.MainCategoryID ?? null,
+    SubCategoryID: book.SubCategoryID ?? null,
+    MainCategoryTitle: book.PrimaryCategory ?? "",
+    SubCategoryTitle: parseStringList(book.TopicsJson)[0] ?? "",
     PrimaryCategory: book.PrimaryCategory ?? "",
     Genres: parseStringList(book.GenresJson),
     Topics: parseStringList(book.TopicsJson),
@@ -761,6 +774,8 @@ export type UpdateBookFieldsInput = {
   description?: string;
   workKind?: string;
   primaryCategory?: string;
+  mainCategoryID?: string | null;
+  subCategoryID?: string | null;
   genres?: string[];
   topics?: string[];
   keywords?: string[];
@@ -967,18 +982,58 @@ export async function updateBookFields(
         params.workKind !== undefined
           ? params.workKind.trim() || "general"
           : book.WorkKind ?? "general",
-      PrimaryCategory:
-        params.primaryCategory !== undefined
-          ? params.primaryCategory.trim()
-          : book.PrimaryCategory ?? "",
+      ...(await (async () => {
+        if (
+          params.mainCategoryID === undefined &&
+          params.subCategoryID === undefined
+        ) {
+          return {
+            MainCategoryID: book.MainCategoryID ?? null,
+            SubCategoryID: book.SubCategoryID ?? null,
+            PrimaryCategory:
+              params.primaryCategory !== undefined
+                ? params.primaryCategory.trim()
+                : book.PrimaryCategory ?? "",
+            TopicsJson:
+              params.topics !== undefined
+                ? serializeStringList(params.topics)
+                : book.TopicsJson ?? "[]",
+          };
+        }
+        const mainID =
+          params.mainCategoryID !== undefined
+            ? params.mainCategoryID
+            : (book.MainCategoryID ?? null);
+        let subID =
+          params.subCategoryID !== undefined
+            ? params.subCategoryID
+            : (book.SubCategoryID ?? null);
+        if (
+          params.mainCategoryID !== undefined &&
+          params.subCategoryID === undefined &&
+          subID
+        ) {
+          const sub = await getCategory(subID);
+          if (!sub || sub.ParentCategoryID !== mainID) subID = null;
+        }
+        const resolved = await resolveSubjectPair({
+          mainCategoryID: mainID,
+          subCategoryID: subID,
+          requireActive: false,
+        });
+        return {
+          MainCategoryID: resolved.MainCategoryID,
+          SubCategoryID: resolved.SubCategoryID,
+          PrimaryCategory: resolved.MainTitle,
+          TopicsJson: resolved.SubTitle
+            ? serializeStringList([resolved.SubTitle])
+            : "[]",
+        };
+      })()),
       GenresJson:
         params.genres !== undefined
           ? serializeStringList(params.genres)
           : book.GenresJson ?? "[]",
-      TopicsJson:
-        params.topics !== undefined
-          ? serializeStringList(params.topics)
-          : book.TopicsJson ?? "[]",
       KeywordsJson:
         params.keywords !== undefined
           ? serializeStringList(params.keywords)
@@ -1136,6 +1191,33 @@ export async function updateBookFields(
       ModifiedDateTime: now,
     })
     .where(eq(books.BookID, params.bookID));
+
+  if (
+    params.mainCategoryID !== undefined ||
+    params.subCategoryID !== undefined
+  ) {
+    const refreshed = await db
+      .select({
+        MainCategoryID: books.MainCategoryID,
+        SubCategoryID: books.SubCategoryID,
+        PrimaryCategory: books.PrimaryCategory,
+        TopicsJson: books.TopicsJson,
+      })
+      .from(books)
+      .where(eq(books.BookID, params.bookID))
+      .limit(1)
+      .then((rows) => rows[0]);
+    if (refreshed) {
+      await syncBookSubjectFields({
+        bookID: params.bookID,
+        actorUserID: params.actorUserID,
+        mainCategoryID: refreshed.MainCategoryID ?? null,
+        subCategoryID: refreshed.SubCategoryID ?? null,
+        mainTitle: refreshed.PrimaryCategory ?? "",
+        subTitle: parseStringList(refreshed.TopicsJson)[0] ?? "",
+      });
+    }
+  }
 
   const nextPublisher =
     params.publisher !== undefined
@@ -1517,6 +1599,8 @@ export type CreateBookInput = {
   description?: string;
   workKind?: string;
   primaryCategory?: string;
+  mainCategoryID?: string | null;
+  subCategoryID?: string | null;
   genres?: string[];
   topics?: string[];
   keywords?: string[];
@@ -1575,6 +1659,12 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
   if (!titles.title) throw new Error("title_required");
   const author = (input.author ?? "").trim();
   if (!author) throw new Error("author_required");
+
+  const subject = await resolveSubjectPair({
+    mainCategoryID: input.mainCategoryID,
+    subCategoryID: input.subCategoryID,
+    requireActive: true,
+  });
 
   const now = new Date().toISOString();
   let queuePriority: number | null = null;
@@ -1657,9 +1747,14 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     EditionNote: (input.editionNote ?? "").trim(),
     Description: (input.description ?? "").trim(),
     WorkKind: (input.workKind ?? "general").trim() || "general",
-    PrimaryCategory: (input.primaryCategory ?? "").trim(),
+    MainCategoryID: subject.MainCategoryID,
+    SubCategoryID: subject.SubCategoryID,
+    PrimaryCategory:
+      subject.MainTitle || (input.primaryCategory ?? "").trim(),
     GenresJson: serializeStringList(input.genres ?? []),
-    TopicsJson: serializeStringList(input.topics ?? []),
+    TopicsJson: subject.SubTitle
+      ? serializeStringList([subject.SubTitle])
+      : serializeStringList(input.topics ?? []),
     KeywordsJson: serializeStringList(input.keywords ?? []),
     PrintRun: (input.printRun ?? "").trim(),
     EditionNumber: (input.editionNumber ?? "").trim(),
@@ -1761,6 +1856,17 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     publisher: (input.publisher ?? "").trim(),
     bookstore: input.isGift ? "" : (input.bookstore ?? "").trim(),
   });
+
+  if (subject.MainCategoryID && subject.SubCategoryID) {
+    await syncBookSubjectFields({
+      bookID,
+      actorUserID: input.actorUserID,
+      mainCategoryID: subject.MainCategoryID,
+      subCategoryID: subject.SubCategoryID,
+      mainTitle: subject.MainTitle,
+      subTitle: subject.SubTitle,
+    });
+  }
 
   const created = await getOwnedBookForUser(input.actorUserID, bookID);
   if (!created) throw new Error("create_failed");
