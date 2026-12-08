@@ -115,12 +115,14 @@ function StoreItem({
   list,
   open,
   onToggle,
+  onClose,
   onChanged,
 }: {
   row: BookstoreRow;
   list: StoreBook[];
   open: boolean;
   onToggle: () => void;
+  onClose: () => void;
   onChanged: () => Promise<void>;
 }) {
   const channels = rowChannels(row);
@@ -182,8 +184,8 @@ function StoreItem({
         );
         return;
       }
-      setMessage("ذخیره شد.");
       await onChanged();
+      onClose();
     } finally {
       setBusy(false);
     }
@@ -511,7 +513,7 @@ export function BookstoresPanel() {
       );
       resetCreate();
       await load();
-      if (id) setOpenID(id);
+      setOpenID(null);
     } finally {
       setBusy(false);
     }
@@ -678,6 +680,7 @@ export function BookstoresPanel() {
               onToggle={() =>
                 setOpenID(openID === row.BookstoreID ? null : row.BookstoreID)
               }
+              onClose={() => setOpenID(null)}
               onChanged={load}
             />
           ))}
