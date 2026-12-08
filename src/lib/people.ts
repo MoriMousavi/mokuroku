@@ -44,6 +44,7 @@ import {
   escapeLike,
   nameKeysMatchQuery,
   normalizeNameKey,
+  personNamesMatchQuery,
 } from "@/lib/name-key";
 import {
   encodePersonKeys,
@@ -132,6 +133,16 @@ export async function listPeopleForUser(
     const qKey = normalizeNameKey(queryRaw);
     rows = rows.filter((row) => {
       if (nameKeysMatchQuery(row.NameKeys, queryRaw)) return true;
+      // Always match live name fields so every defined person is findable,
+      // even when NameKeys is stale/empty or spacing differs (محمدعلی vs محمد علی).
+      if (
+        personNamesMatchQuery(
+          [row.Name, row.NameFa, row.NameEn, row.NameOriginal],
+          queryRaw,
+        )
+      ) {
+        return true;
+      }
       if (!qKey) return false;
       const blob = normalizeNameKey(
         [

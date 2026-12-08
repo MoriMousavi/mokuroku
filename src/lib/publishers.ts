@@ -7,6 +7,7 @@ import {
   encodeNameKeys,
   escapeLike,
   nameKeysMatchQuery,
+  personNamesMatchQuery,
   normalizeNameKey,
 } from "@/lib/name-key";
 import {
@@ -202,7 +203,11 @@ export async function listPublishersForUser(
     .orderBy(asc(publishers.Name));
   if (query?.trim()) {
     const q = query.trim();
-    rows = rows.filter((r) => nameKeysMatchQuery(r.NameKeys, q));
+    rows = rows.filter(
+      (r) =>
+        nameKeysMatchQuery(r.NameKeys, q) ||
+        personNamesMatchQuery([r.Name, r.NameEn], q),
+    );
   }
   if (rows.length === 0) return [];
 

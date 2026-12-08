@@ -1779,39 +1779,9 @@ export async function ensureLibraryCatalog(
   }
   await ensureSampleBooks(libraryID, actorUserID, shelfIDs);
 
-  if (shelfIDs.length === 0) return;
-  const unassigned = await db
-    .select({ BookID: books.BookID })
-    .from(books)
-    .where(
-      and(
-        eq(books.LibraryID, libraryID),
-        eq(books.IsActive, true),
-        sql`${books.ShelfID} is null`,
-      ),
-    );
-  if (unassigned.length === 0) return;
-  const now = new Date().toISOString();
-  // One round-trip per shelf bucket instead of per book.
-  const buckets = new Map<string, string[]>();
-  for (let i = 0; i < unassigned.length; i++) {
-    const shelfID = shelfIDs[i % shelfIDs.length]!;
-    const list = buckets.get(shelfID) ?? [];
-    list.push(unassigned[i]!.BookID);
-    buckets.set(shelfID, list);
-  }
-  await Promise.all(
-    [...buckets.entries()].map(([shelfID, ids]) =>
-      db
-        .update(books)
-        .set({
-          ShelfID: shelfID,
-          ModifiedBy: actorUserID,
-          ModifiedDateTime: now,
-        })
-        .where(inArray(books.BookID, ids)),
-    ),
-  );
+  // Do not auto-assign books with a null ShelfID onto shelves.
+  // Queue-only / «بدون قفسه» books intentionally keep ShelfID null; putting
+  // them back on the default shelf on every page load was the live bug.
 }
 
 

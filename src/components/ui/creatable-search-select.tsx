@@ -2,8 +2,22 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ChevronsUpDown, Search } from "lucide-react";
-import { normalizeNameKey } from "@/lib/name-key";
+import { compactNameKey, normalizeNameKey } from "@/lib/name-key";
 import { cn } from "@/lib/utils";
+
+function optionMatchesQuery(
+  option: CreatableSelectOption,
+  query: string,
+): boolean {
+  const q = normalizeNameKey(query);
+  if (!q) return true;
+  const blob = normalizeNameKey(
+    `${option.label} ${option.value} ${option.meta ?? ""}`,
+  );
+  if (q.split(" ").every((token) => blob.includes(token))) return true;
+  const compactQ = compactNameKey(q);
+  return !!compactQ && compactNameKey(blob).includes(compactQ);
+}
 
 export type CreatableSelectOption = {
   value: string;
@@ -53,13 +67,7 @@ export function CreatableSearchSelect({
   const visible = useMemo(() => {
     const q = normalizeNameKey(query);
     if (!q) return options.slice(0, 80);
-    const tokens = q.split(" ");
-    return options
-      .filter((o) => {
-        const blob = normalizeNameKey(`${o.label} ${o.value} ${o.meta ?? ""}`);
-        return tokens.every((token) => blob.includes(token));
-      })
-      .slice(0, 80);
+    return options.filter((o) => optionMatchesQuery(o, query)).slice(0, 80);
   }, [options, query]);
 
   const canAdd = useMemo(() => {

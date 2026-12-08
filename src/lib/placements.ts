@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, inArray, max, or, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, max } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   bookPlacements,
@@ -186,14 +186,13 @@ export async function removeBookPlacement(params: {
   const lib = await getOwnedLibrary(params.actorUserID, params.libraryID);
   if (!lib) throw new Error("invalid_library");
 
-  await db
-    .delete(bookPlacements)
-    .where(
-      and(
-        eq(bookPlacements.BookID, params.bookID),
-        eq(bookPlacements.LibraryID, params.libraryID),
-      ),
-    );
+  // Replace shelf rows with a null marker so catalog/auto-scheme sync
+  // does not treat the book as "unassigned" and put it back on a shelf.
+  await ensureUnshelvedPlacement({
+    bookID: params.bookID,
+    libraryID: params.libraryID,
+    actorUserID: params.actorUserID,
+  });
 
   const now = new Date().toISOString();
   if (params.libraryID === book.LibraryID) {
@@ -259,37 +258,24 @@ export async function listShelfBooksForLibrary(
       and(
         eq(bookPlacements.LibraryID, libraryID),
         eq(books.IsActive, true),
+        // Queue-only / unshelved markers (ShelfID null) are not library shelf rows.
         schemeShelfIDs && schemeShelfIDs.length > 0
-          ? or(
-              isNull(bookPlacements.ShelfID),
-              inArray(bookPlacements.ShelfID, schemeShelfIDs),
-            )
+          ? inArray(bookPlacements.ShelfID, schemeShelfIDs)
           : undefined,
       ),
     )
     .orderBy(asc(bookPlacements.SortOrder), asc(books.Title));
 
-  const scoped = placed;
+  const scoped = placed.filter((r) => !!r.ShelfID);
 
-  if (placed.length > 0) {
-    // Keep one row per shelf (multi-scheme), but drop null placements when
-    // the book already sits on a real shelf — those ghosts become duplicates
-    // after client metadata updates rewrite ShelfID.
-    const shelvedBookIDs = new Set(
-      scoped.filter((r) => r.ShelfID).map((r) => r.BookID),
-    );
-    const seenNull = new Set<string>();
+  if (scoped.length > 0) {
+    // Keep one row per book+shelf (multi-scheme); drop duplicate placement rows.
     const seenShelf = new Set<string>();
     const out: Array<Omit<ShelfBookRow, "PublisherPhotoPath">> = [];
     for (const r of scoped) {
-      if (!r.ShelfID) {
-        if (shelvedBookIDs.has(r.BookID) || seenNull.has(r.BookID)) continue;
-        seenNull.add(r.BookID);
-      } else {
-        const key = `${r.BookID}:${r.ShelfID}`;
-        if (seenShelf.has(key)) continue;
-        seenShelf.add(key);
-      }
+      const key = `${r.BookID}:${r.ShelfID}`;
+      if (seenShelf.has(key)) continue;
+      seenShelf.add(key);
       out.push({
         BookID: r.BookID,
         Title: r.Title,
@@ -319,7 +305,13 @@ export async function listShelfBooksForLibrary(
       ShelfID: books.ShelfID,
     })
     .from(books)
-    .where(and(eq(books.LibraryID, libraryID), eq(books.IsActive, true)))
+    .where(
+      and(
+        eq(books.LibraryID, libraryID),
+        eq(books.IsActive, true),
+        isNotNull(books.ShelfID),
+      ),
+    )
     .orderBy(asc(books.Title));
 
   return attachPublisherLogos(
@@ -505,10 +497,45 @@ export async function resolveDefaultShelfID(
   return rows[0]?.ShelfID ?? null;
 }
 
+/** Keep a single null-shelf row so queue-only books stay out of shelves. */
+async function ensureUnshelvedPlacement(params: {
+  bookID: string;
+  libraryID: string;
+  actorUserID: string;
+}) {
+  const now = new Date().toISOString();
+  const rows = await db
+    .select()
+    .from(bookPlacements)
+    .where(
+      and(
+        eq(bookPlacements.BookID, params.bookID),
+        eq(bookPlacements.LibraryID, params.libraryID),
+      ),
+    );
+  for (const row of rows) {
+    await db
+      .delete(bookPlacements)
+      .where(eq(bookPlacements.BookPlacementID, row.BookPlacementID));
+  }
+  await db.insert(bookPlacements).values({
+    BookPlacementID: randomUUID(),
+    BookID: params.bookID,
+    LibraryID: params.libraryID,
+    ShelfID: null,
+    SortOrder: 0,
+    CreatedBy: params.actorUserID,
+    CreatedDateTime: now,
+    ModifiedBy: params.actorUserID,
+    ModifiedDateTime: now,
+  });
+}
+
 /**
  * Place a newly created book across owner libraries / schemes.
  * Multiple shelves per library are allowed (one per layout).
- * Libraries with no explicit shelves get the default scheme's first shelf.
+ * Libraries with no explicit shelves get the default scheme's first shelf,
+ * unless the caller asked for queue-only / unshelved placement.
  */
 export async function placeBookAcrossOwnerLibraries(params: {
   bookID: string;
@@ -524,14 +551,18 @@ export async function placeBookAcrossOwnerLibraries(params: {
   const { listOwnerLibraries } = await import("@/lib/libraries");
   const { listSchemeShelves } = await import("@/lib/schemes");
   const ownerLibs = await listOwnerLibraries(params.actorUserID);
+  const placementList = params.placements ?? [];
 
   async function resolveShelf(p: {
     libraryID: string;
     shelfID?: string | null;
     schemeID?: string | null;
   }): Promise<string | null> {
-    const explicit = (p.shelfID ?? "").trim();
-    if (explicit) return explicit;
+    // Explicit null/"" means unshelved — never fall back to the scheme's first shelf.
+    if (p.shelfID !== undefined) {
+      const trimmed = (p.shelfID ?? "").trim();
+      return trimmed || null;
+    }
     const schemeID = (p.schemeID ?? "").trim();
     if (schemeID) {
       const rows = await listSchemeShelves(schemeID);
@@ -541,32 +572,58 @@ export async function placeBookAcrossOwnerLibraries(params: {
   }
 
   const byLibrary = new Map<string, string[]>();
-  for (const p of params.placements ?? []) {
+  const unshelvedLibraries = new Set<string>();
+
+  for (const p of placementList) {
     const shelf = await resolveShelf(p);
     if (!shelf) {
-      // Explicit empty entry (no scheme) marks "use library default later".
+      unshelvedLibraries.add(p.libraryID);
       if (!byLibrary.has(p.libraryID)) byLibrary.set(p.libraryID, []);
       continue;
     }
+    unshelvedLibraries.delete(p.libraryID);
     const list = byLibrary.get(p.libraryID) ?? [];
     if (!list.includes(shelf)) list.push(shelf);
     byLibrary.set(p.libraryID, list);
   }
 
-  if (
-    params.homeShelfID &&
-    !byLibrary.get(params.homeLibraryID)?.includes(params.homeShelfID)
-  ) {
-    const home = byLibrary.get(params.homeLibraryID) ?? [];
-    home.unshift(params.homeShelfID);
-    byLibrary.set(params.homeLibraryID, home);
+  if (params.homeShelfID) {
+    unshelvedLibraries.delete(params.homeLibraryID);
+    if (!byLibrary.get(params.homeLibraryID)?.includes(params.homeShelfID)) {
+      const home = byLibrary.get(params.homeLibraryID) ?? [];
+      home.unshift(params.homeShelfID);
+      byLibrary.set(params.homeLibraryID, home);
+    }
+  } else if (placementList.some((p) => p.libraryID === params.homeLibraryID)) {
+    // Home listed with no shelf → queue / list only (do not invent a shelf).
+    unshelvedLibraries.add(params.homeLibraryID);
+    if (!byLibrary.has(params.homeLibraryID)) {
+      byLibrary.set(params.homeLibraryID, []);
+    }
   }
 
   let primaryHomeShelf: string | null = params.homeShelfID;
+  const homeIsUnshelved = unshelvedLibraries.has(params.homeLibraryID);
 
   for (const lib of ownerLibs) {
     let shelfIDs = byLibrary.get(lib.LibraryID) ?? [];
+    const wantUnshelved =
+      unshelvedLibraries.has(lib.LibraryID) ||
+      (byLibrary.has(lib.LibraryID) && shelfIDs.length === 0);
+
     if (shelfIDs.length === 0) {
+      if (wantUnshelved) {
+        await ensureUnshelvedPlacement({
+          bookID: params.bookID,
+          libraryID: lib.LibraryID,
+          actorUserID: params.actorUserID,
+        });
+        continue;
+      }
+      // Unmentioned library: mirror onto its default shelf only when home is shelved.
+      if (!byLibrary.has(lib.LibraryID) && homeIsUnshelved) {
+        continue;
+      }
       const fallback = await resolveDefaultShelfID(
         lib.LibraryID,
         params.actorUserID,
@@ -591,12 +648,21 @@ export async function placeBookAcrossOwnerLibraries(params: {
     }
   }
 
-  if (primaryHomeShelf) {
-    const now = new Date().toISOString();
+  const now = new Date().toISOString();
+  if (primaryHomeShelf && !unshelvedLibraries.has(params.homeLibraryID)) {
     await db
       .update(books)
       .set({
         ShelfID: primaryHomeShelf,
+        ModifiedBy: params.actorUserID,
+        ModifiedDateTime: now,
+      })
+      .where(eq(books.BookID, params.bookID));
+  } else if (unshelvedLibraries.has(params.homeLibraryID)) {
+    await db
+      .update(books)
+      .set({
+        ShelfID: null,
         ModifiedBy: params.actorUserID,
         ModifiedDateTime: now,
       })
