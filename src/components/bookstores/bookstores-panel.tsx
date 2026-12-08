@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronDown, Globe, MapPin, Plus, Store } from "lucide-react";
+import { BookCountBadge } from "@/components/library/book-count-badge";
 import { Button } from "@/components/ui/button";
 import { ImageSlot } from "@/components/ui/image-slot";
 import { Input } from "@/components/ui/input";
@@ -18,6 +19,7 @@ type BookstoreRow = {
   PhotoPath: string | null;
   Address: string;
   IsOnline: boolean;
+  IsInPerson?: boolean;
   CanEdit?: boolean;
 };
 
@@ -29,6 +31,8 @@ type StoreBook = {
   PurchasePriceAmount: number | null;
   PurchasePriceCurrency: string;
 };
+
+type ChannelFlags = { online: boolean; inPerson: boolean };
 
 function totalLabel(list: StoreBook[]): string {
   const sums = new Map<string, number>();
@@ -48,32 +52,52 @@ function totalLabel(list: StoreBook[]): string {
     .join(" + ");
 }
 
+function rowChannels(row: BookstoreRow): ChannelFlags {
+  const online = row.IsOnline === true;
+  const inPerson =
+    row.IsInPerson !== undefined ? row.IsInPerson === true : !online;
+  if (!online && !inPerson) return { online: false, inPerson: true };
+  return { online, inPerson };
+}
+
+/** Multi-select: حضوری and آنلاین can both be on. */
 function KindSwitch({
-  online,
+  value,
   disabled,
   onChange,
 }: {
-  online: boolean;
+  value: ChannelFlags;
   disabled?: boolean;
-  onChange: (online: boolean) => void;
+  onChange: (next: ChannelFlags) => void;
 }) {
+  function toggle(key: keyof ChannelFlags) {
+    const next = { ...value, [key]: !value[key] };
+    if (!next.online && !next.inPerson) return;
+    onChange(next);
+  }
+
   return (
-    <div className="scheme-segment stores__kind" role="radiogroup" aria-label="نوع کتابفروشی">
-      {[
-        { value: false, label: "حضوری", Icon: MapPin },
-        { value: true, label: "آنلاین", Icon: Globe },
-      ].map(({ value, label, Icon }) => (
+    <div
+      className="scheme-segment stores__kind"
+      role="group"
+      aria-label="نوع کتابفروشی"
+    >
+      {(
+        [
+          { key: "inPerson" as const, label: "حضوری", Icon: MapPin },
+          { key: "online" as const, label: "آنلاین", Icon: Globe },
+        ] as const
+      ).map(({ key, label, Icon }) => (
         <button
-          key={label}
+          key={key}
           type="button"
-          role="radio"
-          aria-checked={online === value}
+          aria-pressed={value[key]}
           disabled={disabled}
           className={cn(
             "scheme-segment__item",
-            online === value && "is-active",
+            value[key] && "is-active",
           )}
-          onClick={() => onChange(value)}
+          onClick={() => toggle(key)}
         >
           <Icon size={14} aria-hidden /> {label}
         </button>
@@ -95,8 +119,9 @@ function StoreItem({
   onToggle: () => void;
   onChanged: () => Promise<void>;
 }) {
+  const channels = rowChannels(row);
   const [address, setAddress] = useState(row.Address ?? "");
-  const [online, setOnline] = useState(row.IsOnline);
+  const [kind, setKind] = useState<ChannelFlags>(channels);
   const [photoPath, setPhotoPath] = useState(row.PhotoPath);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -105,14 +130,16 @@ function StoreItem({
 
   useEffect(() => {
     setAddress(row.Address ?? "");
-    setOnline(row.IsOnline);
+    setKind(rowChannels(row));
     setPhotoPath(row.PhotoPath);
     setPhotoBroken(false);
   }, [row]);
 
   const canEdit = row.CanEdit !== false;
   const dirty =
-    address.trim() !== (row.Address ?? "").trim() || online !== row.IsOnline;
+    address.trim() !== (row.Address ?? "").trim() ||
+    kind.online !== channels.online ||
+    kind.inPerson !== channels.inPerson;
 
   async function save() {
     setBusy(true);
@@ -121,13 +148,19 @@ function StoreItem({
       const res = await fetch(`/api/bookstores/${row.BookstoreID}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ address: address.trim(), isOnline: online }),
+        body: JSON.stringify({
+          address: address.trim(),
+          isOnline: kind.online,
+          isInPerson: kind.inPerson,
+        }),
       });
       if (!res.ok) {
         setMessage(
           res.status === 403
             ? "فقط سازندهٔ این کتابفروشی می‌تواند آن را ویرایش کند."
-            : "ذخیره انجام نشد.",
+            : res.status === 400
+              ? "حداقل یکی از حضوری یا آنلاین را انتخاب کنید."
+              : "ذخیره انجام نشد.",
         );
         return;
       }
@@ -160,6 +193,13 @@ function StoreItem({
     }
   }
 
+  const addressLabel =
+    kind.online && kind.inPerson
+      ? "آدرس / نشانی"
+      : kind.online
+        ? "نشانی وب‌سایت"
+        : "آدرس کتابفروشی";
+
   return (
     <li className={cn("stores__item", open && "is-open")}>
       <button
@@ -181,23 +221,29 @@ function StoreItem({
           )}
         </span>
         <span className="stores__title">
-          <span className="stores__name">{row.Name}</span>
+          <span className="stores__name-row">
+            <span className="stores__name">{row.Name}</span>
+            <BookCountBadge count={list.length} label="کتاب" />
+          </span>
           <span className="stores__tags">
-            <span className="stores__tag stores__tag--kind">
-              {row.IsOnline ? (
-                <Globe size={12} aria-hidden />
-              ) : (
+            {channels.inPerson ? (
+              <span className="stores__tag stores__tag--kind">
                 <MapPin size={12} aria-hidden />
-              )}
-              {row.IsOnline ? "آنلاین" : "حضوری"}
-            </span>
-            <span className="stores__tag stores__count">
-              {list.length.toLocaleString("fa-IR")} کتاب
-            </span>
+                حضوری
+              </span>
+            ) : null}
+            {channels.online ? (
+              <span className="stores__tag stores__tag--kind">
+                <Globe size={12} aria-hidden />
+                آنلاین
+              </span>
+            ) : null}
             <span className="stores__tag stores__total">
               مجموع خرید: {totalLabel(list)}
             </span>
-            {row.IsBuiltin ? <span className="stores__badge">پیش‌فرض</span> : null}
+            {row.IsBuiltin ? (
+              <span className="stores__badge">پیش‌فرض</span>
+            ) : null}
           </span>
         </span>
         <ChevronDown size={16} className="stores__chev" aria-hidden />
@@ -219,14 +265,14 @@ function StoreItem({
               <div className="stores__field">
                 <Label>نوع کتابفروشی</Label>
                 <KindSwitch
-                  online={online}
+                  value={kind}
                   disabled={busy || !canEdit}
-                  onChange={setOnline}
+                  onChange={setKind}
                 />
               </div>
               <div className="stores__field">
                 <Label htmlFor={`store-address-${row.BookstoreID}`}>
-                  {online ? "نشانی وب‌سایت" : "آدرس کتابفروشی"}
+                  {addressLabel}
                 </Label>
                 <Input
                   id={`store-address-${row.BookstoreID}`}
@@ -234,7 +280,9 @@ function StoreItem({
                   maxLength={500}
                   disabled={busy || !canEdit}
                   placeholder={
-                    online ? "مثلاً نشانی سایت یا صفحهٔ فروشگاه" : "شهر، خیابان، پلاک"
+                    kind.online && !kind.inPerson
+                      ? "مثلاً نشانی سایت یا صفحهٔ فروشگاه"
+                      : "شهر، خیابان، پلاک"
                   }
                   onChange={(e) => setAddress(e.target.value)}
                 />
@@ -251,7 +299,8 @@ function StoreItem({
                   </Button>
                 ) : (
                   <span className="stores__msg">
-                    این کتابفروشی را کاربر دیگری در فهرست مشترک ثبت کرده است؛ فقط سازنده می‌تواند مشخصات آن را ویرایش کند.
+                    این کتابفروشی را کاربر دیگری در فهرست مشترک ثبت کرده است؛ فقط
+                    سازنده می‌تواند مشخصات آن را ویرایش کند.
                   </span>
                 )}
                 {message ? <span className="stores__msg">{message}</span> : null}
@@ -284,9 +333,14 @@ function StoreItem({
 export function BookstoresPanel() {
   const [rows, setRows] = useState<BookstoreRow[] | null>(null);
   const [sort, setSort] = useState<"random" | "name">("random");
-  const [booksByStore, setBooksByStore] = useState<Record<string, StoreBook[]>>({});
+  const [booksByStore, setBooksByStore] = useState<Record<string, StoreBook[]>>(
+    {},
+  );
   const [name, setName] = useState("");
-  const [newOnline, setNewOnline] = useState(false);
+  const [newKind, setNewKind] = useState<ChannelFlags>({
+    online: false,
+    inPerson: true,
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [openID, setOpenID] = useState<string | null>(null);
@@ -325,13 +379,22 @@ export function BookstoresPanel() {
       const res = await fetch("/api/bookstores", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: value, isOnline: newOnline }),
+        body: JSON.stringify({
+          name: value,
+          isOnline: newKind.online,
+          isInPerson: newKind.inPerson,
+        }),
       });
       const data = (await res.json().catch(() => ({}))) as {
         existing?: boolean;
+        error?: string;
       };
       if (!res.ok) {
-        setError("ثبت کتابفروشی انجام نشد.");
+        setError(
+          data.error === "channel_required"
+            ? "حداقل یکی از حضوری یا آنلاین را انتخاب کنید."
+            : "ثبت کتابفروشی انجام نشد.",
+        );
         return;
       }
       setNotice(
@@ -340,7 +403,7 @@ export function BookstoresPanel() {
           : null,
       );
       setName("");
-      setNewOnline(false);
+      setNewKind({ online: false, inPerson: true });
       await load();
     } finally {
       setBusy(false);
@@ -363,7 +426,7 @@ export function BookstoresPanel() {
           aria-label="نام کتابفروشی تازه"
           onChange={(e) => setName(e.target.value)}
         />
-        <KindSwitch online={newOnline} disabled={busy} onChange={setNewOnline} />
+        <KindSwitch value={newKind} disabled={busy} onChange={setNewKind} />
         <label className="person-sort">
           <span className="sr-only">مرتب‌سازی</span>
           <select

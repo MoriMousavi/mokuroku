@@ -10,6 +10,7 @@ const patchSchema = z
     notes: z.string().max(2000).optional(),
     address: z.string().max(500).optional(),
     isOnline: z.boolean().optional(),
+    isInPerson: z.boolean().optional(),
     userRating: z.number().min(0).max(10).nullable().optional(),
   })
   .refine(
@@ -17,8 +18,22 @@ const patchSchema = z
       v.notes !== undefined ||
       v.address !== undefined ||
       v.isOnline !== undefined ||
+      v.isInPerson !== undefined ||
       v.userRating !== undefined,
     { message: "empty" },
+  )
+  .refine(
+    (v) => {
+      if (v.isOnline === undefined && v.isInPerson === undefined) return true;
+      const online = v.isOnline ?? false;
+      const inPerson = v.isInPerson ?? false;
+      // When both flags are explicitly present, require at least one.
+      if (v.isOnline !== undefined && v.isInPerson !== undefined) {
+        return online || inPerson;
+      }
+      return true;
+    },
+    { message: "channel_required" },
   );
 
 export async function PATCH(request: Request, context: RouteContext) {
@@ -38,6 +53,10 @@ export async function PATCH(request: Request, context: RouteContext) {
 
   const parsed = patchSchema.safeParse(json);
   if (!parsed.success) {
+    const msg = parsed.error.issues[0]?.message;
+    if (msg === "channel_required") {
+      return NextResponse.json({ error: msg }, { status: 400 });
+    }
     return NextResponse.json({ error: "invalid_body" }, { status: 400 });
   }
 
@@ -48,6 +67,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       notes: parsed.data.notes,
       address: parsed.data.address,
       isOnline: parsed.data.isOnline,
+      isInPerson: parsed.data.isInPerson,
       userRating: parsed.data.userRating,
     });
     return NextResponse.json({ ok: true, bookstore });

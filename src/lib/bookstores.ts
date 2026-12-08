@@ -1,8 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, like, ne } from "drizzle-orm";
+import { and, asc, eq, like, ne, sql } from "drizzle-orm";
 import { BUILTIN_BOOKSTORE_NAMES } from "@/lib/catalogs/bookstores";
 import { db } from "@/lib/db";
-import { books, bookstores, libraries, type Bookstore } from "@/lib/db/schema";
+import {
+  appMeta,
+  books,
+  bookstores,
+  libraries,
+  type Bookstore,
+} from "@/lib/db/schema";
 import {
   encodeNameKeys,
   escapeLike,
@@ -15,6 +21,40 @@ import {
   setUserEntityData,
   userDataOrEmpty,
 } from "@/lib/shared-directory";
+
+function normalizeChannelFlags(input: {
+  isOnline?: boolean;
+  isInPerson?: boolean;
+  fallbackOnline?: boolean;
+  fallbackInPerson?: boolean;
+}): { IsOnline: boolean; IsInPerson: boolean } {
+  const online = input.isOnline ?? input.fallbackOnline ?? false;
+  const inPerson = input.isInPerson ?? input.fallbackInPerson ?? true;
+  if (!online && !inPerson) {
+    // Keep at least one channel so a store stays classifiable.
+    return { IsOnline: false, IsInPerson: true };
+  }
+  return { IsOnline: online, IsInPerson: inPerson };
+}
+
+/** One-time: map legacy exclusive IsOnline onto IsInPerson = !IsOnline. */
+export async function backfillBookstoreChannelFlags(): Promise<void> {
+  const key = "bookstore_is_in_person_v1";
+  const existing = await db
+    .select({ Value: appMeta.Value })
+    .from(appMeta)
+    .where(eq(appMeta.Key, key))
+    .limit(1)
+    .then((rows) => rows[0]);
+  if (existing) return;
+  await db.execute(
+    sql`UPDATE "Bookstores" SET "IsInPerson" = NOT "IsOnline"`,
+  );
+  await db
+    .insert(appMeta)
+    .values({ Key: key, Value: "1" })
+    .onConflictDoNothing();
+}
 
 export { BUILTIN_BOOKSTORE_NAMES };
 
@@ -76,9 +116,16 @@ async function createBookstoreRow(
     name: string;
     address?: string;
     isOnline?: boolean;
+    isInPerson?: boolean;
     isBuiltin?: boolean;
   },
 ): Promise<Bookstore> {
+  const channels = normalizeChannelFlags({
+    isOnline: params.isOnline,
+    isInPerson: params.isInPerson,
+    fallbackOnline: false,
+    fallbackInPerson: true,
+  });
   const now = new Date().toISOString();
   const row: Bookstore = {
     BookstoreID: randomUUID(),
@@ -88,7 +135,8 @@ async function createBookstoreRow(
     Notes: "",
     PhotoPath: null,
     Address: (params.address ?? "").trim(),
-    IsOnline: params.isOnline ?? false,
+    IsOnline: channels.IsOnline,
+    IsInPerson: channels.IsInPerson,
     UserRating: null,
     IsBuiltin: params.isBuiltin ?? false,
     IsActive: true,
@@ -106,6 +154,7 @@ export async function ensureBuiltinBookstores(
   actorUserID: string,
 ): Promise<void> {
   await ensureSharedDirectory();
+  await backfillBookstoreChannelFlags();
   const existing = await db
     .select({ Name: bookstores.Name })
     .from(bookstores)
@@ -218,6 +267,7 @@ export async function ensureBookstoreByNameDetailed(params: {
   name: string;
   address?: string;
   isOnline?: boolean;
+  isInPerson?: boolean;
 }): Promise<{ bookstore: Bookstore; created: boolean }> {
   const name = params.name.trim().replace(/\s+/g, " ");
   if (!name) throw new Error("name_required");
@@ -233,6 +283,7 @@ export async function ensureBookstoreByNameDetailed(params: {
     name,
     address: params.address,
     isOnline: params.isOnline,
+    isInPerson: params.isInPerson,
     isBuiltin: (BUILTIN_BOOKSTORE_NAMES as readonly string[]).includes(name),
   });
   const winner = await findBookstoreRowByKey(key);
@@ -255,12 +306,14 @@ export async function ensureBookstoreByName(params: {
   name: string;
   address?: string;
   isOnline?: boolean;
+  isInPerson?: boolean;
 }): Promise<Bookstore> {
   const { bookstore } = await ensureBookstoreByNameDetailed({
     actorUserID: params.ownerUserID,
     name: params.name,
     address: params.address,
     isOnline: params.isOnline,
+    isInPerson: params.isInPerson,
   });
   return bookstore;
 }
@@ -271,6 +324,7 @@ export async function updateBookstoreFields(params: {
   notes?: string;
   address?: string;
   isOnline?: boolean;
+  isInPerson?: boolean;
   userRating?: number | null;
   photoPath?: string | null;
 }): Promise<BookstoreView> {
@@ -289,19 +343,36 @@ export async function updateBookstoreFields(params: {
     .then((rows) => rows[0]);
   if (!existing) throw new Error("not_found");
 
+  const channels = normalizeChannelFlags({
+    isOnline: params.isOnline,
+    isInPerson: params.isInPerson,
+    fallbackOnline: existing.IsOnline,
+    fallbackInPerson: existing.IsInPerson ?? true,
+  });
+  // When neither flag was sent, keep the existing pair as-is.
+  const nextOnline =
+    params.isOnline === undefined && params.isInPerson === undefined
+      ? existing.IsOnline
+      : channels.IsOnline;
+  const nextInPerson =
+    params.isOnline === undefined && params.isInPerson === undefined
+      ? (existing.IsInPerson ?? true)
+      : channels.IsInPerson;
+
   const core = {
     Address:
       params.address !== undefined
         ? params.address.trim()
         : existing.Address,
-    IsOnline:
-      params.isOnline !== undefined ? params.isOnline : existing.IsOnline,
+    IsOnline: nextOnline,
+    IsInPerson: nextInPerson,
     PhotoPath:
       params.photoPath !== undefined ? params.photoPath : existing.PhotoPath,
   };
   const coreChanged =
     core.Address !== existing.Address ||
     core.IsOnline !== existing.IsOnline ||
+    core.IsInPerson !== (existing.IsInPerson ?? true) ||
     core.PhotoPath !== existing.PhotoPath;
   if (coreChanged && existing.OwnerUserID !== actor) {
     throw new Error("shared_readonly");

@@ -7431,6 +7431,27 @@ html[data-theme="library"] .shelf-board.is-dragging {
   font-size: 0.8rem;
   color: var(--color-muted-foreground);
 }
+
+.stores__name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+}
+
+.stores__name-row .book-count-mark {
+  flex-shrink: 0;
+}
+
+.stores__name-row .book-count-mark__svg {
+  width: 1.55rem;
+  height: 1.55rem;
+}
+
+.stores__name-row .book-count-mark__pill {
+  min-width: 1rem;
+  font-size: 0.62rem;
+}
 .stores__chev {
   transition: transform 0.15s ease;
 }

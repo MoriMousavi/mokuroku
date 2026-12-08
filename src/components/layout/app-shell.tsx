@@ -16,9 +16,10 @@ import {
   HandHelping,
   Library,
   List,
-  NotebookPen,
-  Store,
   ListOrdered,
+  NotebookPen,
+  ShoppingBag,
+  Store,
   LogOut,
   Palette,
   Plus,
@@ -266,12 +267,27 @@ export function AppShell({
     };
   });
 
+  const queueParam = searchParams.get("queue");
+
   const myBooksItems: NavItem[] = [
     {
-      href: "/lists",
-      label: "فهرست‌ها",
-      icon: List,
-      active: pathname === "/lists" && view !== "books",
+      href: "/lists?view=books",
+      label: "کتاب‌ها",
+      icon: BookOpen,
+      active: pathname === "/lists" && view === "books",
+    },
+    {
+      href: "/reading?queue=reading",
+      label: "صف مطالعه",
+      icon: ListOrdered,
+      active: pathname === "/reading" && queueParam !== "purchase",
+      count: counts?.readingQueue,
+    },
+    {
+      href: "/reading?queue=purchase",
+      label: "صف خرید",
+      icon: ShoppingBag,
+      active: pathname === "/reading" && queueParam === "purchase",
     },
     {
       href: "/books/new",
@@ -299,13 +315,6 @@ export function AppShell({
       label: "دفتر مطالعه",
       icon: NotebookPen,
       active: pathname === "/study",
-    },
-    {
-      href: "/reading",
-      label: labels.readingQueue,
-      icon: ListOrdered,
-      active: pathname === "/reading",
-      count: counts?.readingQueue,
     },
     {
       href: "/explore",

@@ -524,8 +524,10 @@ export const bookstores = pgTable("Bookstores", {
   Notes: text("Notes").notNull().default(""),
   PhotoPath: text("PhotoPath"),
   Address: text("Address").notNull().default(""),
-  /** True for online stores, false for physical (in-person) stores. */
+  /** Online channel available (can be true together with IsInPerson). */
   IsOnline: boolean("IsOnline").notNull().default(false),
+  /** Physical / in-person channel (can be true together with IsOnline). */
+  IsInPerson: boolean("IsInPerson").notNull().default(true),
   /** User rating 0–10 in 0.5 steps; null = unrated. */
   UserRating: doublePrecision("UserRating"),
   IsBuiltin: boolean("IsBuiltin").notNull().default(false),

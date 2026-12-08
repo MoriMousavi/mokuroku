@@ -8,12 +8,22 @@ import {
   listBookstoresForUser,
 } from "@/lib/bookstores";
 
-const createSchema = z.object({
-  name: z.string().min(1).max(300),
-  notes: z.string().max(2000).optional(),
-  address: z.string().max(500).optional(),
-  isOnline: z.boolean().optional(),
-});
+const createSchema = z
+  .object({
+    name: z.string().min(1).max(300),
+    notes: z.string().max(2000).optional(),
+    address: z.string().max(500).optional(),
+    isOnline: z.boolean().optional(),
+    isInPerson: z.boolean().optional(),
+  })
+  .refine(
+    (v) =>
+      v.isOnline === undefined ||
+      v.isInPerson === undefined ||
+      v.isOnline ||
+      v.isInPerson,
+    { message: "channel_required" },
+  );
 
 export async function GET(request: Request) {
   const session = await auth();
@@ -52,6 +62,10 @@ export async function POST(request: Request) {
 
   const parsed = createSchema.safeParse(json);
   if (!parsed.success) {
+    const msg = parsed.error.issues[0]?.message;
+    if (msg === "channel_required") {
+      return NextResponse.json({ error: msg }, { status: 400 });
+    }
     return NextResponse.json({ error: "invalid_body" }, { status: 400 });
   }
 
@@ -61,6 +75,7 @@ export async function POST(request: Request) {
       name: parsed.data.name,
       address: parsed.data.address,
       isOnline: parsed.data.isOnline,
+      isInPerson: parsed.data.isInPerson,
     });
     const bookstore = await findBookstoreByName(session.user.id, row.Name);
     return NextResponse.json({ ok: true, bookstore, existing: !created });

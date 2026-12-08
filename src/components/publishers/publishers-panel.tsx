@@ -11,6 +11,7 @@ import {
   parseCatalogWorks,
   type CatalogWork,
 } from "@/lib/catalogs/catalog-works";
+import { BookCountBadge } from "@/components/library/book-count-badge";
 import { BookRating } from "@/components/ui/book-rating";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -316,6 +317,10 @@ function PublisherCard({
             <>
               <div className="directory-card__title-row">
                 <h3 className="directory-card__name">{publisher.Name}</h3>
+                <BookCountBadge
+                  count={publisher.BookCount ?? 0}
+                  label={messages.publisherBooksLabel}
+                />
               </div>
               {publisher.NameEn?.trim() ? (
                 <p className="directory-card__latin" dir="ltr">

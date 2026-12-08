@@ -481,6 +481,8 @@ export function ensureSharedDirectory(): Promise<void> {
     await mergeDuplicatePeople();
     await mergeDuplicatePublishers();
     await mergeDuplicateBookstores();
+    const { backfillBookstoreChannelFlags } = await import("@/lib/bookstores");
+    await backfillBookstoreChannelFlags();
   })().catch((err) => {
     ready = null;
     throw err;

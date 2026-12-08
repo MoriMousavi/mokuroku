@@ -118,6 +118,17 @@ export function QueueBoard({
   }, [libraryID, kind]);
 
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    const wanted = new URLSearchParams(window.location.search).get("queue");
+    if (wanted === kind) {
+      document.getElementById(`queue-${kind}`)?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }
+  }, [kind]);
+
+  useEffect(() => {
     if (!buying) return;
     let cancelled = false;
     async function loadShelves() {
@@ -315,7 +326,11 @@ export function QueueBoard({
   }
 
   return (
-    <section className="queue-board" aria-label={title}>
+    <section
+      id={`queue-${kind}`}
+      className="queue-board"
+      aria-label={title}
+    >
       <div className="queue-board__head">
         <div className="queue-board__title-row">
           <ListOrdered size={18} strokeWidth={2} aria-hidden />
