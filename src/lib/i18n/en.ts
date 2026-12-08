@@ -275,6 +275,7 @@ export const en = {
   sectionMain: "Main details",
   sectionLanguage: "Language",
   sectionCategory: "Categories & topics",
+  sectionKeywords: "Keywords",
   sectionPublish: "Publication",
   sectionPhysical: "Physical details",
   sectionAcquisition: "Acquisition & care",
@@ -284,7 +285,19 @@ export const en = {
   bookTopics: "Sub-categories",
   bookKeywords: "Keywords",
   bookTopicsHint: "Type a topic and press Enter",
-  bookKeywordsHint: "Type a keyword and press Enter",
+  bookKeywordsHint:
+    "Search existing keywords; pick a meaning or create a new one. Same word with a different meaning is a separate keyword.",
+  bookKeywordMeaning: "Meaning / description",
+  bookKeywordNameEn: "English equivalent",
+  keywordTitle: "Keywords",
+  keywordSubtitle:
+    "Each keyword has a meaning and English equivalent; book counts appear beside each row.",
+  keywordEmpty: "No keywords yet.",
+  keywordSearchPlaceholder: "Search term, meaning, or English…",
+  keywordCreate: "New meaning",
+  keywordDeleteConfirm: "Remove this keyword from all books?",
+  keywordDuplicate: "This term with the same meaning already exists — pick it from the list.",
+
   bookPrintRun: "Print run",
   bookEditionNumber: "Edition number",
   bookVolumeNumber: "Volume number",
