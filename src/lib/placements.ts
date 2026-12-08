@@ -8,6 +8,8 @@ import {
   shelves,
 } from "@/lib/db/schema";
 import { getOwnedLibrary } from "@/lib/libraries";
+import { normalizeNameKey } from "@/lib/name-key";
+import { mapPublisherPhotosByNames } from "@/lib/publishers";
 import { getOwnedShelfForUser } from "@/lib/schemes";
 
 export type BookPlacementView = {
@@ -208,16 +210,42 @@ export async function removeBookPlacement(params: {
   return listPlacementsForBook(params.bookID);
 }
 
+export type ShelfBookRow = {
+  BookID: string;
+  Title: string;
+  Author: string;
+  Publisher: string;
+  CoverPath: string | null;
+  CoverColor: string;
+  UserRating: number | null;
+  MasterpieceTier: string;
+  ShelfID: string | null;
+  SortOrder: number;
+  PublisherPhotoPath: string | null;
+};
+
+async function attachPublisherLogos(
+  rows: Array<Omit<ShelfBookRow, "PublisherPhotoPath">>,
+): Promise<ShelfBookRow[]> {
+  const photos = await mapPublisherPhotosByNames(rows.map((r) => r.Publisher));
+  return rows.map((row) => ({
+    ...row,
+    PublisherPhotoPath:
+      photos.get(normalizeNameKey(row.Publisher)) ?? null,
+  }));
+}
+
 export async function listShelfBooksForLibrary(
   libraryID: string,
   /** When set, only return placements on these shelves (current scheme). */
   schemeShelfIDs?: string[],
-) {
+): Promise<ShelfBookRow[]> {
   const placed = await db
     .select({
       BookID: books.BookID,
       Title: books.Title,
       Author: books.Author,
+      Publisher: books.Publisher,
       CoverPath: books.CoverPath,
       CoverColor: books.CoverColor,
       UserRating: books.UserRating,
@@ -252,17 +280,7 @@ export async function listShelfBooksForLibrary(
     );
     const seenNull = new Set<string>();
     const seenShelf = new Set<string>();
-    const out: Array<{
-      BookID: string;
-      Title: string;
-      Author: string;
-      CoverPath: string | null;
-      CoverColor: string;
-      UserRating: number | null;
-      MasterpieceTier: string;
-      ShelfID: string | null;
-      SortOrder: number;
-    }> = [];
+    const out: Array<Omit<ShelfBookRow, "PublisherPhotoPath">> = [];
     for (const r of scoped) {
       if (!r.ShelfID) {
         if (shelvedBookIDs.has(r.BookID) || seenNull.has(r.BookID)) continue;
@@ -276,6 +294,7 @@ export async function listShelfBooksForLibrary(
         BookID: r.BookID,
         Title: r.Title,
         Author: r.Author,
+        Publisher: r.Publisher ?? "",
         CoverPath: r.CoverPath ?? null,
         CoverColor: r.CoverColor ?? "",
         UserRating: r.UserRating ?? null,
@@ -284,7 +303,7 @@ export async function listShelfBooksForLibrary(
         SortOrder: r.SortOrder ?? 0,
       });
     }
-    return out;
+    return attachPublisherLogos(out);
   }
 
   const legacy = await db
@@ -292,6 +311,7 @@ export async function listShelfBooksForLibrary(
       BookID: books.BookID,
       Title: books.Title,
       Author: books.Author,
+      Publisher: books.Publisher,
       CoverPath: books.CoverPath,
       CoverColor: books.CoverColor,
       UserRating: books.UserRating,
@@ -302,17 +322,20 @@ export async function listShelfBooksForLibrary(
     .where(and(eq(books.LibraryID, libraryID), eq(books.IsActive, true)))
     .orderBy(asc(books.Title));
 
-  return legacy.map((r, index) => ({
-    BookID: r.BookID,
-    Title: r.Title,
-    Author: r.Author,
-    CoverPath: r.CoverPath ?? null,
-    CoverColor: r.CoverColor ?? "",
-    UserRating: r.UserRating ?? null,
-    MasterpieceTier: r.MasterpieceTier ?? "",
-    ShelfID: r.ShelfID ?? null,
-    SortOrder: index,
-  }));
+  return attachPublisherLogos(
+    legacy.map((r, index) => ({
+      BookID: r.BookID,
+      Title: r.Title,
+      Author: r.Author,
+      Publisher: r.Publisher ?? "",
+      CoverPath: r.CoverPath ?? null,
+      CoverColor: r.CoverColor ?? "",
+      UserRating: r.UserRating ?? null,
+      MasterpieceTier: r.MasterpieceTier ?? "",
+      ShelfID: r.ShelfID ?? null,
+      SortOrder: index,
+    })),
+  );
 }
 
 /** Persist shelf membership + order for one or more shelves (multi-scheme safe). */

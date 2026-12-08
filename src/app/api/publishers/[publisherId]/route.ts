@@ -14,6 +14,7 @@ type RouteContext = { params: Promise<{ publisherId: string }> };
 const patchSchema = z
   .object({
     name: z.string().min(1).max(300).optional(),
+    nameEn: z.string().max(300).optional(),
     notes: z.string().max(2000).optional(),
     userRating: z.number().min(0).max(10).nullable().optional(),
     works: z.array(catalogWorkSchema).max(80).optional(),
@@ -21,6 +22,7 @@ const patchSchema = z
   .refine(
     (v) =>
       v.name !== undefined ||
+      v.nameEn !== undefined ||
       v.notes !== undefined ||
       v.userRating !== undefined ||
       v.works !== undefined,
@@ -50,10 +52,12 @@ export async function PATCH(request: Request, context: RouteContext) {
   try {
     await ensureAdminBootstrap().catch(() => undefined);
     const admin = await isAdminUser(session.user.id);
-    // Shared core edits (name) by non-admins go to the approval queue.
+    // Shared core edits (name / Latin name / works) by non-admins go to the approval queue.
     if (
       !admin &&
-      (parsed.data.name !== undefined || parsed.data.works !== undefined)
+      (parsed.data.name !== undefined ||
+        parsed.data.nameEn !== undefined ||
+        parsed.data.works !== undefined)
     ) {
       const queued = await submitCatalogChange({
         actorUserID: session.user.id,
@@ -86,6 +90,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       ownerUserID: session.user.id,
       publisherID: publisherId,
       name: parsed.data.name,
+      nameEn: parsed.data.nameEn,
       notes: parsed.data.notes,
       userRating: parsed.data.userRating,
       works: parsed.data.works,

@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 type PublisherRow = {
   PublisherID: string;
   Name: string;
+  NameEn?: string;
   Notes: string;
   Works?: string;
   PhotoPath?: string | null;
@@ -55,6 +56,7 @@ function PublisherCard({
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState(publisher.Name);
+  const [nameEn, setNameEn] = useState(publisher.NameEn ?? "");
   const [notes, setNotes] = useState(publisher.Notes);
   const [works, setWorks] = useState<CatalogWork[]>(() =>
     parseCatalogWorks(publisher.Works),
@@ -71,6 +73,7 @@ function PublisherCard({
 
   useEffect(() => {
     setName(publisher.Name);
+    setNameEn(publisher.NameEn ?? "");
     setNotes(publisher.Notes);
     setWorks(parseCatalogWorks(publisher.Works));
     setRating(publisher.UserRating ?? null);
@@ -105,6 +108,7 @@ function PublisherCard({
           canEdit
             ? {
                 name: name.trim(),
+                nameEn: nameEn.trim(),
                 notes: notes.trim(),
                 userRating: normalizeRating(rating),
                 works,
@@ -250,6 +254,15 @@ function PublisherCard({
                 aria-label={messages.publisherName}
               />
               <Input
+                value={nameEn}
+                maxLength={300}
+                dir="ltr"
+                disabled={!canEdit}
+                onChange={(e) => setNameEn(e.target.value)}
+                aria-label={messages.publisherNameLatin}
+                placeholder={messages.publisherNameLatin}
+              />
+              <Input
                 value={notes}
                 maxLength={2000}
                 onChange={(e) => setNotes(e.target.value)}
@@ -289,6 +302,7 @@ function PublisherCard({
                   onClick={() => {
                     setEditing(false);
                     setName(publisher.Name);
+                    setNameEn(publisher.NameEn ?? "");
                     setNotes(publisher.Notes);
                     setWorks(parseCatalogWorks(publisher.Works));
                     setRating(publisher.UserRating ?? null);
@@ -303,6 +317,11 @@ function PublisherCard({
               <div className="directory-card__title-row">
                 <h3 className="directory-card__name">{publisher.Name}</h3>
               </div>
+              {publisher.NameEn?.trim() ? (
+                <p className="directory-card__latin" dir="ltr">
+                  {publisher.NameEn}
+                </p>
+              ) : null}
               {publisher.Notes.trim() ? (
                 <p className="directory-card__notes">{publisher.Notes}</p>
               ) : null}
@@ -404,6 +423,7 @@ export function PublishersPanel({
   const [sort, setSort] = useState<"random" | "name">("random");
   const [publishers, setPublishers] = useState<PublisherRow[]>([]);
   const [name, setName] = useState("");
+  const [nameEn, setNameEn] = useState("");
   const [notes, setNotes] = useState("");
   const [works, setWorks] = useState<CatalogWork[]>([]);
   const [busy, setBusy] = useState(false);
@@ -440,6 +460,7 @@ export function PublishersPanel({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: name.trim(),
+          nameEn: nameEn.trim() || undefined,
           notes: notes.trim() || undefined,
           works,
         }),
@@ -453,6 +474,7 @@ export function PublishersPanel({
         return;
       }
       setName("");
+      setNameEn("");
       setNotes("");
       setWorks([]);
       if (!andAdd) setShowCreate(false);
@@ -517,6 +539,16 @@ export function PublishersPanel({
                 value={name}
                 maxLength={300}
                 onChange={(e) => setName(e.target.value)}
+              />
+            </div>
+            <div>
+              <Label htmlFor="pub-name-en">{messages.publisherNameLatin}</Label>
+              <Input
+                id="pub-name-en"
+                value={nameEn}
+                maxLength={300}
+                dir="ltr"
+                onChange={(e) => setNameEn(e.target.value)}
               />
             </div>
             <div className="directory-create__wide">

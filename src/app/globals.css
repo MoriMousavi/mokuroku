@@ -2340,6 +2340,28 @@ button.shelf-book.shelf-book--spine {
   pointer-events: none;
 }
 
+.shelf-book__publisher-logo {
+  position: absolute;
+  z-index: 2;
+  bottom: 0.22rem;
+  left: 0.22rem;
+  width: 1.05rem;
+  height: 1.05rem;
+  object-fit: contain;
+  border-radius: 0.18rem;
+  background: color-mix(in oklab, #fff 88%, transparent);
+  box-shadow: 0 0 0 1px rgba(20, 18, 14, 0.18);
+  pointer-events: none;
+}
+
+.shelf-book--spine .shelf-book__publisher-logo {
+  bottom: 0.12rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0.72rem;
+  height: 0.72rem;
+}
+
 .shelf-book--cover.has-photo .shelf-book__cover-title {
   position: relative;
   z-index: 1;
@@ -8274,6 +8296,28 @@ body:has(.person-accordion.is-open) .directory-empty {
   background: color-mix(in oklab, #fff 70%, transparent);
 }
 
+.admin-queue__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  align-items: baseline;
+  margin-bottom: 0.55rem;
+  font-size: 0.86rem;
+}
+
+.admin-queue__form {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.85rem;
+  align-items: start;
+  margin-bottom: 0.65rem;
+}
+
+.admin-queue__fields {
+  display: grid;
+  gap: 0.55rem;
+}
+
 .admin-queue__payload {
   margin: 0.4rem 0;
   max-height: 8rem;
@@ -8282,6 +8326,13 @@ body:has(.person-accordion.is-open) .directory-empty {
   direction: ltr;
   text-align: left;
   white-space: pre-wrap;
+}
+
+.directory-card__latin {
+  margin: 0.15rem 0 0;
+  font-size: 0.82rem;
+  opacity: 0.78;
+  letter-spacing: 0.01em;
 }
 
 .admin-queue__death {
@@ -8293,6 +8344,10 @@ body:has(.person-accordion.is-open) .directory-empty {
 
 @media (max-width: 640px) {
   .person-form__link-row {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-queue__form {
     grid-template-columns: 1fr;
   }
 }

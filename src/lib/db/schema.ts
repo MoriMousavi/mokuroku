@@ -495,6 +495,8 @@ export const publishers = pgTable("Publishers", {
     .notNull()
     .references(() => users.UserID),
   Name: text("Name").notNull(),
+  /** Latin / English name — same role as People.NameEn. */
+  NameEn: text("NameEn").notNull().default(""),
   NameKeys: text("NameKeys").notNull().default(""),
   Notes: text("Notes").notNull().default(""),
   RelatedLinks: text("RelatedLinks").notNull().default("[]"),

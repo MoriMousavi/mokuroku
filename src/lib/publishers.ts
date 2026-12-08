@@ -3,6 +3,7 @@ import { and, asc, eq, like, ne } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { books, libraries, publishers, type Publisher } from "@/lib/db/schema";
 import {
+  decodeNameKeys,
   encodeNameKeys,
   escapeLike,
   nameKeysMatchQuery,
@@ -35,6 +36,12 @@ export type PublisherView = Omit<
 
 export type PublisherDirectoryItem = PublisherView & { BookCount: number };
 
+function encodePublisherKeys(name: string, nameEn?: string | null): string {
+  return encodeNameKeys(
+    [normalizeNameKey(name), normalizeNameKey(nameEn)].filter(Boolean),
+  );
+}
+
 function toPublisherView(
   row: Publisher,
   viewerUserID: string,
@@ -52,6 +59,7 @@ function toPublisherView(
   void _nameKeys;
   return {
     ...rest,
+    NameEn: row.NameEn ?? "",
     PhotoPath: row.PhotoPath ?? null,
     UserRating: data.UserRating,
     Notes: data.Notes,
@@ -78,7 +86,7 @@ export async function getOwnedPublisher(
     .then((rows) => rows[0] ?? null);
 }
 
-async function getSharedPublisher(
+export async function getSharedPublisher(
   publisherID: string,
 ): Promise<Publisher | null> {
   return db
@@ -92,6 +100,43 @@ async function getSharedPublisher(
     )
     .limit(1)
     .then((rows) => rows[0] ?? null);
+}
+
+/** Map of normalized publisher name → logo path for the given free-text names. */
+export async function mapPublisherPhotosByNames(
+  names: Iterable<string>,
+): Promise<Map<string, string>> {
+  const keys = new Set<string>();
+  for (const name of names) {
+    const key = normalizeNameKey(name);
+    if (key) keys.add(key);
+  }
+  const out = new Map<string, string>();
+  if (keys.size === 0) return out;
+
+  await ensureSharedDirectory();
+  const rows = await db
+    .select({
+      Name: publishers.Name,
+      NameEn: publishers.NameEn,
+      NameKeys: publishers.NameKeys,
+      PhotoPath: publishers.PhotoPath,
+    })
+    .from(publishers)
+    .where(eq(publishers.IsActive, true));
+
+  for (const row of rows) {
+    if (!row.PhotoPath) continue;
+    const rowKeys = decodeNameKeys(row.NameKeys);
+    for (const candidate of [
+      normalizeNameKey(row.Name),
+      normalizeNameKey(row.NameEn),
+      ...rowKeys,
+    ]) {
+      if (candidate && keys.has(candidate)) out.set(candidate, row.PhotoPath);
+    }
+  }
+  return out;
 }
 
 /** The viewer's own books published by this shared publisher. */
@@ -234,18 +279,20 @@ async function findPublisherRowByKey(
 async function createPublisherRow(
   creatorUserID: string,
   name: string,
-  photoPath?: string | null,
+  options?: { nameEn?: string; photoPath?: string | null },
 ): Promise<Publisher> {
+  const nameEn = (options?.nameEn ?? "").trim();
   const now = new Date().toISOString();
   const row: Publisher = {
     PublisherID: randomUUID(),
     OwnerUserID: creatorUserID,
     Name: name,
-    NameKeys: encodeNameKeys([normalizeNameKey(name)]),
+    NameEn: nameEn,
+    NameKeys: encodePublisherKeys(name, nameEn),
     Notes: "",
     RelatedLinks: "[]",
     Works: "[]",
-    PhotoPath: photoPath ?? null,
+    PhotoPath: options?.photoPath ?? null,
     UserRating: null,
     IsActive: true,
     CreatedBy: creatorUserID,
@@ -264,18 +311,30 @@ async function createPublisherRow(
 export async function ensurePublisherByNameDetailed(params: {
   actorUserID: string;
   name: string;
+  nameEn?: string;
 }): Promise<{ publisher: Publisher; created: boolean }> {
   const name = params.name.trim().replace(/\s+/g, " ");
   if (!name) throw new Error("name_required");
   const key = normalizeNameKey(name);
   if (!key) throw new Error("name_required");
+  const nameEn = (params.nameEn ?? "").trim();
 
   await ensureSharedDirectory();
-  const existing = await findPublisherRowByKey(key);
+  const existing =
+    (await findPublisherRowByKey(key)) ??
+    (nameEn
+      ? await findPublisherRowByKey(normalizeNameKey(nameEn))
+      : null);
   if (existing) return { publisher: existing, created: false };
 
-  const publisher = await createPublisherRow(params.actorUserID, name);
-  const winner = await findPublisherRowByKey(key);
+  const publisher = await createPublisherRow(params.actorUserID, name, {
+    nameEn,
+  });
+  const winner =
+    (await findPublisherRowByKey(key)) ??
+    (nameEn
+      ? await findPublisherRowByKey(normalizeNameKey(nameEn))
+      : null);
   if (winner && winner.PublisherID !== publisher.PublisherID) {
     await db
       .update(publishers)
@@ -322,6 +381,7 @@ export async function updatePublisher(params: {
   ownerUserID: string;
   publisherID: string;
   name?: string;
+  nameEn?: string;
   notes?: string;
   photoPath?: string | null;
   userRating?: number | null;
@@ -339,6 +399,10 @@ export async function updatePublisher(params: {
       ? params.name.trim().replace(/\s+/g, " ")
       : existing.Name;
   if (!name) throw new Error("name_required");
+  const nameEn =
+    params.nameEn !== undefined
+      ? params.nameEn.trim()
+      : (existing.NameEn ?? "");
   const photoPath =
     params.photoPath !== undefined ? params.photoPath : existing.PhotoPath;
   const works =
@@ -348,6 +412,7 @@ export async function updatePublisher(params: {
 
   const coreChanged =
     name !== existing.Name ||
+    nameEn !== (existing.NameEn ?? "") ||
     photoPath !== existing.PhotoPath ||
     works !== existing.Works;
   if (
@@ -362,11 +427,19 @@ export async function updatePublisher(params: {
   if (coreChanged) {
     const key = normalizeNameKey(name);
     if (!key) throw new Error("name_required");
-    const clash = await findPublisherRowByKey(key, existing.PublisherID);
+    const clash =
+      (await findPublisherRowByKey(key, existing.PublisherID)) ??
+      (nameEn
+        ? await findPublisherRowByKey(
+            normalizeNameKey(nameEn),
+            existing.PublisherID,
+          )
+        : null);
     if (clash) throw new Error("duplicate_name");
     const next = {
       Name: name,
-      NameKeys: encodeNameKeys([key]),
+      NameEn: nameEn,
+      NameKeys: encodePublisherKeys(name, nameEn),
       PhotoPath: photoPath,
       Works: works,
       ModifiedBy: actor,

@@ -12,6 +12,7 @@ import {
 
 const createSchema = z.object({
   name: z.string().min(1).max(300),
+  nameEn: z.string().max(300).optional(),
   notes: z.string().max(2000).optional(),
   works: z.array(catalogWorkSchema).max(80).optional(),
 });
@@ -74,10 +75,12 @@ export async function POST(request: Request) {
       await ensurePublisherByNameDetailed({
         actorUserID: session.user.id,
         name: parsed.data.name,
+        nameEn: parsed.data.nameEn,
       });
     const publisher = await updatePublisher({
       ownerUserID: session.user.id,
       publisherID: matched.PublisherID,
+      nameEn: parsed.data.nameEn,
       notes: parsed.data.notes,
       works: parsed.data.works,
       adminForce: admin,

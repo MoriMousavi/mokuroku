@@ -1102,7 +1102,7 @@ export async function canEditPerson(
   return (await getOwnedPerson(userID, personID)) !== null;
 }
 
-async function getSharedPerson(personID: string): Promise<Person | null> {
+export async function getSharedPerson(personID: string): Promise<Person | null> {
   return db
     .select()
     .from(people)

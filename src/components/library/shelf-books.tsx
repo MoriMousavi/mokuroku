@@ -15,11 +15,13 @@ export type ShelfBookVisual = {
   BookID: string;
   Title: string;
   Author: string;
+  Publisher?: string;
   ShelfID?: string | null;
   CoverPath?: string | null;
   CoverColor?: string | null;
   UserRating?: number | null;
   MasterpieceTier?: string | null;
+  PublisherPhotoPath?: string | null;
   SortOrder?: number;
 };
 
@@ -256,6 +258,15 @@ export function ShelfBooks({
                 <img
                   className="shelf-book__photo"
                   src={coverUrl}
+                  alt=""
+                  draggable={false}
+                />
+              ) : null}
+              {book.PublisherPhotoPath ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  className="shelf-book__publisher-logo"
+                  src={`/api/covers/${book.PublisherPhotoPath}`}
                   alt=""
                   draggable={false}
                 />

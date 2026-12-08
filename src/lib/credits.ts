@@ -7,9 +7,18 @@ import {
   type BookPersonRole,
   type PersonKind,
 } from "@/lib/db/schema";
-import { ensurePersonByName, linkPersonToBook } from "@/lib/people";
+import { isAdminUser } from "@/lib/admin";
+import { queueInlineCatalogCreate } from "@/lib/catalog-approvals";
+import {
+  ensurePersonByName,
+  findPersonByNormalizedName,
+  linkPersonToBook,
+} from "@/lib/people";
 import { ensureBookstoreByName } from "@/lib/bookstores";
-import { ensurePublisherByName } from "@/lib/publishers";
+import {
+  ensurePublisherByName,
+  findPublisherByName,
+} from "@/lib/publishers";
 
 /** Split free-text credit fields ("A، B" / "A, B") into distinct people. */
 function splitCreditNames(raw: string): string[] {
@@ -28,6 +37,8 @@ function splitCreditNames(raw: string): string[] {
 
 /**
  * Keep People / Publishers / Bookstores / BookPeople in sync with free-text book fields.
+ * New names typed inline (not already in the shared catalogs) go to the admin approval
+ * queue for non-admins instead of entering the catalogs immediately.
  */
 export async function syncBookCredits(params: {
   actorUserID: string;
@@ -41,6 +52,7 @@ export async function syncBookCredits(params: {
   const translator = (params.translator ?? "").trim();
   const publisher = (params.publisher ?? "").trim();
   const bookstore = (params.bookstore ?? "").trim();
+  const admin = await isAdminUser(params.actorUserID);
 
   await replaceRolePeople({
     actorUserID: params.actorUserID,
@@ -48,6 +60,7 @@ export async function syncBookCredits(params: {
     role: "author",
     name: author,
     personKind: "author",
+    admin,
   });
 
   await replaceRolePeople({
@@ -56,16 +69,34 @@ export async function syncBookCredits(params: {
     role: "translator",
     name: translator,
     personKind: "translator",
+    admin,
   });
 
   const canonical: { Publisher?: string; Bookstore?: string } = {};
 
   if (publisher) {
-    const shared = await ensurePublisherByName({
-      ownerUserID: params.actorUserID,
-      name: publisher,
-    });
-    if (shared.Name !== publisher) canonical.Publisher = shared.Name;
+    if (admin) {
+      const shared = await ensurePublisherByName({
+        ownerUserID: params.actorUserID,
+        name: publisher,
+      });
+      if (shared.Name !== publisher) canonical.Publisher = shared.Name;
+    } else {
+      const existing = await findPublisherByName(
+        params.actorUserID,
+        publisher,
+      );
+      if (existing) {
+        if (existing.Name !== publisher) canonical.Publisher = existing.Name;
+      } else {
+        await queueInlineCatalogCreate({
+          actorUserID: params.actorUserID,
+          entityKind: "publisher",
+          name: publisher,
+          source: "book_form",
+        });
+      }
+    }
   }
 
   if (bookstore) {
@@ -91,6 +122,7 @@ async function replaceRolePeople(params: {
   role: BookPersonRole;
   name: string;
   personKind: PersonKind;
+  admin: boolean;
 }) {
   await db
     .delete(bookPeople)
@@ -105,18 +137,41 @@ async function replaceRolePeople(params: {
   if (names.length === 0) return;
 
   for (let i = 0; i < names.length; i++) {
-    const person = await ensurePersonByName({
-      ownerUserID: params.actorUserID,
-      name: names[i]!,
-      personKind: params.personKind,
-    });
+    const creditName = names[i]!;
+    if (params.admin) {
+      const person = await ensurePersonByName({
+        ownerUserID: params.actorUserID,
+        name: creditName,
+        personKind: params.personKind,
+      });
+      await linkPersonToBook({
+        actorUserID: params.actorUserID,
+        bookID: params.bookID,
+        personID: person.PersonID,
+        role: params.role,
+        sortOrder: i,
+      });
+      continue;
+    }
 
-    await linkPersonToBook({
+    const existing = await findPersonByNormalizedName(creditName);
+    if (existing) {
+      await linkPersonToBook({
+        actorUserID: params.actorUserID,
+        bookID: params.bookID,
+        personID: existing.PersonID,
+        role: params.role,
+        sortOrder: i,
+      });
+      continue;
+    }
+
+    await queueInlineCatalogCreate({
       actorUserID: params.actorUserID,
-      bookID: params.bookID,
-      personID: person.PersonID,
-      role: params.role,
-      sortOrder: i,
+      entityKind: "person",
+      name: creditName,
+      personKind: params.personKind,
+      source: "book_form",
     });
   }
 }
@@ -148,17 +203,23 @@ export async function syncDirectoryFromCatalog(
       ),
     );
 
+  const admin = await isAdminUser(ownerUserID);
+
   for (const row of rows) {
     const authors = splitCreditNames(row.Author ?? "");
     const translators = splitCreditNames(row.Translator ?? "");
     const publisher = (row.Publisher ?? "").trim();
 
     for (let i = 0; i < authors.length; i++) {
-      const person = await ensurePersonByName({
-        ownerUserID,
-        name: authors[i]!,
-        personKind: "author",
-      });
+      const name = authors[i]!;
+      const person = admin
+        ? await ensurePersonByName({
+            ownerUserID,
+            name,
+            personKind: "author",
+          })
+        : await findPersonByNormalizedName(name);
+      if (!person) continue;
       await linkPersonToBook({
         actorUserID: ownerUserID,
         bookID: row.BookID,
@@ -169,11 +230,15 @@ export async function syncDirectoryFromCatalog(
     }
 
     for (let i = 0; i < translators.length; i++) {
-      const person = await ensurePersonByName({
-        ownerUserID,
-        name: translators[i]!,
-        personKind: "translator",
-      });
+      const name = translators[i]!;
+      const person = admin
+        ? await ensurePersonByName({
+            ownerUserID,
+            name,
+            personKind: "translator",
+          })
+        : await findPersonByNormalizedName(name);
+      if (!person) continue;
       await linkPersonToBook({
         actorUserID: ownerUserID,
         bookID: row.BookID,
@@ -183,7 +248,7 @@ export async function syncDirectoryFromCatalog(
       });
     }
 
-    if (publisher) {
+    if (publisher && admin) {
       await ensurePublisherByName({
         ownerUserID,
         name: publisher,

@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { isAdminUser } from "@/lib/admin";
 import { saveCoverBuffer } from "@/lib/covers";
-import { getOwnedPerson, updatePerson } from "@/lib/people";
+import {
+  getOwnedPerson,
+  getSharedPerson,
+  updatePerson,
+} from "@/lib/people";
 
 type RouteContext = { params: Promise<{ personId: string }> };
 
@@ -12,8 +17,10 @@ export async function POST(request: Request, context: RouteContext) {
   }
 
   const { personId } = await context.params;
+  const admin = await isAdminUser(session.user.id);
   const owned = await getOwnedPerson(session.user.id, personId);
-  if (!owned) {
+  const target = owned ?? (admin ? await getSharedPerson(personId) : null);
+  if (!target) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
 
@@ -51,6 +58,7 @@ export async function POST(request: Request, context: RouteContext) {
       ownerUserID: session.user.id,
       personID: personId,
       photoPath,
+      adminForce: admin,
     });
     return NextResponse.json({ ok: true, person, photoPath });
   } catch (err) {

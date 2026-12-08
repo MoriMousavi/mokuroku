@@ -148,13 +148,24 @@ async function backfillKeys() {
   }
 
   const pubRows = await db
-    .select({ PublisherID: publishers.PublisherID, Name: publishers.Name })
+    .select({
+      PublisherID: publishers.PublisherID,
+      Name: publishers.Name,
+      NameEn: publishers.NameEn,
+    })
     .from(publishers)
     .where(eq(publishers.NameKeys, ""));
   for (const row of pubRows) {
     await db
       .update(publishers)
-      .set({ NameKeys: encodeNameKeys([normalizeNameKey(row.Name)]) })
+      .set({
+        NameKeys: encodeNameKeys(
+          [
+            normalizeNameKey(row.Name),
+            normalizeNameKey(row.NameEn),
+          ].filter(Boolean),
+        ),
+      })
       .where(eq(publishers.PublisherID, row.PublisherID));
   }
 
