@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BOOK_READING_STATUSES, BOOK_WORK_KINDS } from "@/lib/db/schema";
+import { BOOK_READING_STATUSES } from "@/lib/db/schema";
 
 const stringList = z.array(z.string().max(120)).max(40).optional();
 
@@ -20,7 +20,10 @@ export const bookFieldsSchema = z.object({
   isTranslation: z.boolean().optional(),
   editionNote: z.string().max(300).optional(),
   description: z.string().max(8000).optional(),
-  workKind: z.enum(BOOK_WORK_KINDS).optional(),
+  /** Canonical FK to BookTypes; preferred over workKind. */
+  bookTypeID: z.string().max(64).optional(),
+  /** Legacy / denormalized BookTypeCode (kept for older clients). */
+  workKind: z.string().max(64).optional(),
   primaryCategory: z.string().max(80).optional(),
   genres: stringList,
   topics: stringList,

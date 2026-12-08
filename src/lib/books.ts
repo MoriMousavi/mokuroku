@@ -34,6 +34,7 @@ import {
   insertPastReadings,
   upsertActiveReadingRecord,
 } from "@/lib/reading-records";
+import { resolveBookTypeRef } from "@/lib/book-types";
 
 function resolveBookTitles(input: {
   title?: string;
@@ -75,6 +76,7 @@ export type BookDetail = {
   IsTranslation: boolean;
   EditionNote: string;
   Description: string;
+  BookTypeID: string;
   WorkKind: string;
   PrimaryCategory: string;
   Genres: string[];
@@ -633,6 +635,7 @@ export async function getBookDetailForUser(
     IsTranslation: !!book.IsTranslation,
     EditionNote: book.EditionNote ?? "",
     Description: book.Description ?? "",
+    BookTypeID: book.BookTypeID ?? "",
     WorkKind: book.WorkKind ?? "general",
     PrimaryCategory: book.PrimaryCategory ?? "",
     Genres: parseStringList(book.GenresJson),
@@ -759,6 +762,7 @@ export type UpdateBookFieldsInput = {
   isTranslation?: boolean;
   editionNote?: string;
   description?: string;
+  bookTypeID?: string;
   workKind?: string;
   primaryCategory?: string;
   genres?: string[];
@@ -963,10 +967,28 @@ export async function updateBookFields(
         params.description !== undefined
           ? params.description.trim()
           : book.Description,
-      WorkKind:
-        params.workKind !== undefined
-          ? params.workKind.trim() || "general"
-          : book.WorkKind ?? "general",
+      ...(await (async () => {
+        if (params.bookTypeID === undefined && params.workKind === undefined) {
+          return {
+            BookTypeID: book.BookTypeID ?? "",
+            WorkKind: book.WorkKind ?? "general",
+          };
+        }
+        const resolved = await resolveBookTypeRef({
+          bookTypeID: params.bookTypeID,
+          workKind: params.workKind,
+        });
+        if (!resolved) {
+          return {
+            BookTypeID: book.BookTypeID ?? "",
+            WorkKind: book.WorkKind ?? "general",
+          };
+        }
+        return {
+          BookTypeID: resolved.BookTypeID,
+          WorkKind: resolved.WorkKind || book.WorkKind || "general",
+        };
+      })()),
       PrimaryCategory:
         params.primaryCategory !== undefined
           ? params.primaryCategory.trim()
@@ -1515,6 +1537,7 @@ export type CreateBookInput = {
   isTranslation?: boolean;
   editionNote?: string;
   description?: string;
+  bookTypeID?: string;
   workKind?: string;
   primaryCategory?: string;
   genres?: string[];
@@ -1637,6 +1660,12 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
       ? normalizeLanguageCode(input.sourceLanguage, originalLanguage)
       : "";
 
+  const bookTypeRef =
+    (await resolveBookTypeRef({
+      bookTypeID: input.bookTypeID,
+      workKind: input.workKind,
+    })) ?? { BookTypeID: "", WorkKind: "general" };
+
   await db.insert(books).values({
     BookID: bookID,
     LibraryID: input.libraryID,
@@ -1656,7 +1685,8 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     IsTranslation: isTranslation,
     EditionNote: (input.editionNote ?? "").trim(),
     Description: (input.description ?? "").trim(),
-    WorkKind: (input.workKind ?? "general").trim() || "general",
+    BookTypeID: bookTypeRef.BookTypeID,
+    WorkKind: bookTypeRef.WorkKind || "general",
     PrimaryCategory: (input.primaryCategory ?? "").trim(),
     GenresJson: serializeStringList(input.genres ?? []),
     TopicsJson: serializeStringList(input.topics ?? []),
