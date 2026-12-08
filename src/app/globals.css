@@ -2003,6 +2003,117 @@ button {
   color: var(--color-muted-foreground);
 }
 
+.search-select__value {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  min-width: 0;
+  text-align: start;
+}
+
+.search-select__value-label {
+  line-height: 1.25;
+}
+
+.search-select__value-desc,
+.search-select__option-desc {
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--color-muted-foreground);
+  font-weight: var(--font-weight-normal);
+}
+
+.search-select__option-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.12rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.search-select__option-label {
+  line-height: 1.3;
+}
+
+.book-types-admin {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  max-width: 42rem;
+}
+
+.book-types-admin__form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.book-types-admin__fields {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.book-types-admin__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.book-types-admin__item {
+  border: 1px solid var(--color-border);
+  border-radius: 0.65rem;
+  padding: 0.85rem 0.95rem;
+  background: var(--color-card, var(--color-background));
+}
+
+.book-types-admin__item.is-inactive {
+  opacity: 0.72;
+}
+
+.book-types-admin__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.book-types-admin__badge {
+  font-size: 0.72rem;
+  color: var(--color-muted-foreground);
+}
+
+.book-types-admin__count {
+  margin-inline-start: auto;
+  font-size: 0.78rem;
+  color: var(--color-muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.book-types-admin__desc {
+  margin: 0.35rem 0 0;
+  font-size: 0.82rem;
+  color: var(--color-muted-foreground);
+  line-height: 1.45;
+}
+
+.book-types-admin__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.65rem;
+}
+
+.book-types-admin__edit {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
 .search-select__trigger:disabled {
   opacity: 0.55;
   cursor: not-allowed;
@@ -2057,7 +2168,7 @@ button {
 
 .search-select__option {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 0.55rem;
   width: 100%;

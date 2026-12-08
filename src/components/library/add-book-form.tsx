@@ -29,7 +29,6 @@ import { Plus, Trash2 } from "lucide-react";
 import {
   BINDING_TYPES,
   BOOK_FORMATS,
-  BOOK_TYPES,
   DEFAULT_PHYSICAL_CONDITION,
   PHYSICAL_CONDITIONS,
   READING_STATUSES,
@@ -47,10 +46,10 @@ import {
   type RelatedLink,
   serializeRelatedLinks,
 } from "@/lib/catalogs/related-links";
-import { workKindLabel } from "@/lib/work-kind-labels";
 import { cn } from "@/lib/utils";
 import { BookRating } from "@/components/ui/book-rating";
 import { HonorPicker, RatingWithHonor } from "@/components/ui/honor-picker";
+import { BookTypeSelect } from "@/components/library/book-type-select";
 type LibraryOption = {
   LibraryID: string;
   Name: string;
@@ -123,7 +122,8 @@ type FormState = {
   contentLanguage: string;
   editionNote: string;
   description: string;
-  workKind: string;
+  bookTypeID: string;
+  bookTypeTitle: string;
   primaryCategory: string;
   genres: string[];
   topics: string[];
@@ -284,7 +284,8 @@ export function AddBookForm({
     contentLanguage: DEFAULT_LANGUAGE_CODE,
     editionNote: "",
     description: "",
-    workKind: "general",
+    bookTypeID: "",
+    bookTypeTitle: "",
     primaryCategory: "",
     genres: [],
     topics: [],
@@ -824,7 +825,7 @@ export function AddBookForm({
           isTranslation: form.isTranslation,
           editionNote: form.editionNote,
           description: form.description,
-          workKind: form.workKind,
+          bookTypeID: form.bookTypeID || undefined,
           primaryCategory: form.primaryCategory,
           genres: form.genres,
           topics: form.topics,
@@ -1089,10 +1090,6 @@ export function AddBookForm({
       ),
   };
 
-  const workKinds = BOOK_TYPES.filter(
-    (o) => !["poetry", "play", "screenplay", "essay"].includes(o.value),
-  );
-
   const navItems = [
     { id: "main", label: messages.sectionMain },
     { id: "language", label: messages.sectionLanguage },
@@ -1151,7 +1148,7 @@ export function AddBookForm({
   }
 
   const previewTitle = form.title.trim() || messages.addBookPreviewEmpty;
-  const previewWorkKind = workKindLabel(form.workKind, messages);
+  const previewWorkKind = form.bookTypeTitle;
 
   if (saved) {
     return (
@@ -1474,18 +1471,20 @@ export function AddBookForm({
                 </div>
                 <div className="add-book__field">
                   <Label htmlFor="book-work-kind">{messages.bookWorkKind}</Label>
-                  <select
+                  <BookTypeSelect
                     id="book-work-kind"
-                    className="scheme-select"
-                    value={form.workKind}
-                    onChange={(e) => patch({ workKind: e.target.value })}
-                  >
-                    {workKinds.map((kind) => (
-                      <option key={kind.value} value={kind.value}>
-                        {workKindLabel(kind.value, messages)}
-                      </option>
-                    ))}
-                  </select>
+                    value={form.bookTypeID}
+                    disabled={busy}
+                    placeholder={messages.bookWorkKindPlaceholder}
+                    searchPlaceholder={messages.bookWorkKindSearch}
+                    emptyLabel={messages.bookWorkKindEmpty}
+                    onChange={(bookTypeID, meta) =>
+                      patch({
+                        bookTypeID,
+                        bookTypeTitle: meta?.title ?? "",
+                      })
+                    }
+                  />
                 </div>
                 <div className="add-book__field add-book__field--wide">
                   <Label htmlFor="book-description">

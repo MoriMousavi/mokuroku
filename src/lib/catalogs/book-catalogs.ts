@@ -13,23 +13,32 @@ function opt(value: string, labelFa: string, labelEn: string): CatalogOption {
   return { value, labelFa, labelEn };
 }
 
-/** Book type / نوع کتاب (Work-level). */
+/**
+ * Display fallbacks for Books.WorkKind / BookTypeCode.
+ * Canonical editable rows live in BookTypes (seed + admin).
+ */
 export const BOOK_TYPES = [
+  opt("novel_story", "رمان و داستان", "Novel & story"),
+  opt("poetry_divan", "شعر و دیوان", "Poetry & divan"),
+  opt("play", "نمایشنامه", "Play"),
+  opt("screenplay", "فیلمنامه", "Screenplay"),
+  opt("educational_science", "علمی و آموزشی", "Science & education"),
+  opt("philosophy_thought", "فلسفی و فکری", "Philosophy & thought"),
+  opt("history_social", "تاریخی و اجتماعی", "History & society"),
+  opt("nonfiction_lit", "ادبیات غیرداستانی", "Nonfiction literature"),
+  opt("reference_encyclopedia", "مرجع و دانشنامه", "Reference & encyclopedia"),
+  opt("other", "سایر", "Other"),
+  // Legacy codes kept for older rows / labels
   opt("general", "کتاب عمومی", "General book"),
   opt("novel", "رمان", "Novel"),
   opt("short_stories", "مجموعه داستان", "Short-story collection"),
   opt("collection", "مجموعه", "Collection"),
-  opt("poetry_divan", "دیوان اشعار", "Poetry divan"),
   opt("reference", "کتاب مرجع", "Reference"),
   opt("textbook", "کتاب درسی / آموزشی", "Textbook / educational"),
   opt("specialized", "کتاب تخصصی", "Specialized"),
   opt("fine", "کتاب نفیس", "Fine / deluxe"),
   opt("manuscript", "کتاب خطی", "Manuscript"),
-  opt("other", "سایر", "Other"),
-  // Legacy values kept for older rows
   opt("poetry", "شعر", "Poetry"),
-  opt("play", "نمایشنامه", "Play"),
-  opt("screenplay", "فیلمنامه", "Screenplay"),
   opt("essay", "مقاله / اثر", "Essay"),
 ] as const;
 

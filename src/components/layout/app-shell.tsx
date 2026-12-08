@@ -375,6 +375,12 @@ export function AppShell({
       icon: ClipboardList,
       active: pathname.startsWith("/admin/catalog"),
     },
+    {
+      href: "/admin/book-types",
+      label: labels.bookTypes,
+      icon: Library,
+      active: pathname.startsWith("/admin/book-types"),
+    },
   ];
 
   const settingsItems: NavItem[] = [

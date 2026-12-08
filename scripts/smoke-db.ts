@@ -13,7 +13,13 @@ async function main() {
     sql`select column_name as name from information_schema.columns where table_schema = 'public' and table_name = 'Books'`,
   );
   const bookCols = columnRows.rows as Array<{ name: string }>;
-  for (const col of ["WorkKind", "Characters", "PlotSummary", "ReaderTakeaways"]) {
+  for (const col of [
+    "WorkKind",
+    "BookTypeID",
+    "Characters",
+    "PlotSummary",
+    "ReaderTakeaways",
+  ]) {
     if (!bookCols.some((c) => c.name === col)) {
       throw new Error(`missing Books.${col}`);
     }
@@ -28,6 +34,7 @@ async function main() {
     "BookPeople",
     "BookListItems",
     "StoredImages",
+    "BookTypes",
   ]) {
     if (!tables.some((t) => t.name === name)) throw new Error(`missing ${name}`);
   }
