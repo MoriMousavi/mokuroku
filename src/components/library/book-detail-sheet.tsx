@@ -9,6 +9,7 @@ import {
   honorMarkLabel,
 } from "@/components/marks/prize-marks";
 import { HonorPicker, RatingWithHonor } from "@/components/ui/honor-picker";
+import { RatingBadge } from "@/components/ui/rating-badge";
 import { Button } from "@/components/ui/button";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { Input } from "@/components/ui/input";
@@ -79,7 +80,7 @@ import { compareIsoDates, formatJalaliDisplay } from "@/lib/dates/jalali";
 import type { Messages } from "@/lib/i18n";
 import { DEFAULT_LANGUAGE_CODE } from "@/lib/languages";
 import type { BookPlacementView } from "@/lib/placements";
-import { formatRatingDisplay, normalizeRating } from "@/lib/rating";
+import { normalizeRating } from "@/lib/rating";
 import { workKindLabel } from "@/lib/work-kind-labels";
 import { cn } from "@/lib/utils";
 
@@ -1624,6 +1625,10 @@ export function BookDetailSheet({
                       messages,
                     )}
                   />
+                  <RatingBadge
+                    value={book.UserRating}
+                    label={messages.bookUserRating}
+                  />
                   {(() => {
                     const st = realStatus(book, messages);
                     return (
@@ -1690,16 +1695,12 @@ export function BookDetailSheet({
                               </span>
                               <span className="book-sheet__credit-role">
                                 {role}
-                                {person.Role === "translator" &&
-                                person.UserRating != null ? (
-                                  <span className="book-sheet__credit-rating">
-                                    {" · "}
-                                    {formatRatingDisplay(
-                                      person.UserRating,
-                                      "fa",
-                                    )}
-                                    /۱۰
-                                  </span>
+                                {person.Role === "translator" ? (
+                                  <RatingBadge
+                                    className="book-sheet__credit-rating"
+                                    value={person.UserRating}
+                                    label={messages.entityRating}
+                                  />
                                 ) : null}
                               </span>
                             </span>

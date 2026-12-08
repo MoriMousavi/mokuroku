@@ -20,6 +20,7 @@ import {
 } from "@/components/people/person-form-fields";
 import { BookRating } from "@/components/ui/book-rating";
 import { HonorPicker, RatingWithHonor } from "@/components/ui/honor-picker";
+import { RatingBadge } from "@/components/ui/rating-badge";
 import {
   AwardMarks,
   HonorMark,
@@ -557,6 +558,10 @@ function PersonCard({
                 <AwardMarks names={awards} />
               </span>
             ) : null}
+            <RatingBadge
+              value={person.UserRating}
+              label={messages.entityRating}
+            />
           </div>
           {roles.length > 0 ? (
             <p className="directory-card__roles person-accordion__roles">

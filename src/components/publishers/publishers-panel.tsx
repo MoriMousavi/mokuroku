@@ -17,8 +17,9 @@ import { Button } from "@/components/ui/button";
 import { ImageSlot } from "@/components/ui/image-slot";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RatingBadge } from "@/components/ui/rating-badge";
 import type { Messages } from "@/lib/i18n";
-import { formatRatingDisplay, normalizeRating } from "@/lib/rating";
+import { normalizeRating } from "@/lib/rating";
 import { shuffle } from "@/lib/shuffle";
 import { cn } from "@/lib/utils";
 
@@ -206,7 +207,6 @@ function PublisherCard({
 
   const photoUrl =
     photoPath && !photoBroken ? `/api/covers/${photoPath}` : null;
-  const ratingLabel = formatRatingDisplay(publisher.UserRating, "fa");
 
   return (
     <article
@@ -269,11 +269,10 @@ function PublisherCard({
               count={publisher.BookCount ?? 0}
               label={messages.publisherBooksLabel}
             />
-            {ratingLabel ? (
-              <span className="directory-card__badge" title={messages.entityRating}>
-                {ratingLabel}
-              </span>
-            ) : null}
+            <RatingBadge
+              value={publisher.UserRating}
+              label={messages.entityRating}
+            />
           </div>
           {publisher.NameEn?.trim() ? (
             <p className="directory-card__alt-names" dir="ltr">

@@ -8,9 +8,10 @@ import { BookRating } from "@/components/ui/book-rating";
 import { ImageSlot } from "@/components/ui/image-slot";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RatingBadge } from "@/components/ui/rating-badge";
 import { AuthorLinks, BookLink } from "@/components/library/book-links";
 import { formatMoneyAmount, rialsToToman } from "@/lib/money";
-import { formatRatingDisplay, normalizeRating } from "@/lib/rating";
+import { normalizeRating } from "@/lib/rating";
 import { shuffle } from "@/lib/shuffle";
 import { cn } from "@/lib/utils";
 
@@ -229,8 +230,6 @@ function StoreItem({
       : kind.online
         ? "نشانی وب‌سایت"
         : "آدرس کتابفروشی";
-  const ratingLabel = formatRatingDisplay(row.UserRating, "fa");
-
   return (
     <li className={cn("stores__item", open && "is-open")}>
       <button
@@ -255,9 +254,7 @@ function StoreItem({
           <span className="stores__name-row">
             <span className="stores__name">{row.Name}</span>
             <BookCountBadge count={list.length} label="کتاب" />
-            {ratingLabel ? (
-              <span className="directory-card__badge">{ratingLabel}</span>
-            ) : null}
+            <RatingBadge value={row.UserRating} label="امتیاز" />
           </span>
           <span className="stores__tags">
             {channels.inPerson ? (

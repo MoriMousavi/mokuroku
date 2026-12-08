@@ -1899,6 +1899,47 @@ button {
   box-shadow: var(--media-shadow);
 }
 
+.rating-mark {
+  position: relative;
+  display: inline-block;
+  width: 2.35rem;
+  height: 2.35rem;
+  flex: 0 0 auto;
+  vertical-align: middle;
+  color: var(--rating-gold-deep);
+}
+
+.rating-mark__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.rating-mark__plate {
+  fill: var(--count-mark-plate);
+}
+
+.rating-mark__star {
+  fill: var(--rating-gold);
+}
+
+.rating-mark__pill {
+  position: absolute;
+  top: -0.15rem;
+  inset-inline-end: -0.45rem;
+  min-width: 1.35rem;
+  padding: 0.12rem 0.38rem;
+  border-radius: 999px;
+  background: var(--count-mark-pill);
+  color: var(--count-mark-pill-ink);
+  font-size: 0.68rem;
+  font-weight: var(--font-weight-bold);
+  line-height: 1.15;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--media-shadow);
+}
+
 .directory-card__alt-names {
   margin: 0.2rem 0 0;
   font-size: 0.78rem;
@@ -5004,12 +5045,21 @@ button.shelf-book.shelf-book--spine {
 }
 
 .book-sheet__credit-role {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
   font-size: 0.68rem;
   color: var(--color-muted-foreground);
 }
-.book-sheet__credit-rating {
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
+.book-sheet__credit-rating.rating-mark {
+  width: 1.85rem;
+  height: 1.85rem;
+}
+.book-sheet__credit-rating .rating-mark__pill {
+  font-size: 0.62rem;
+  min-width: 1.15rem;
+  padding: 0.08rem 0.3rem;
 }
 
 .directory-panel {

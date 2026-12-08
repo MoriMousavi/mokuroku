@@ -1,6 +1,6 @@
 import type { Messages } from "@/lib/i18n";
 import type { AnnualReadingStats } from "@/lib/reading-stats";
-import { formatRatingDisplay } from "@/lib/rating";
+import { RatingBadge } from "@/components/ui/rating-badge";
 import { toPersianDigits } from "@/lib/persian-digits";
 
 function formatCount(n: number, locale: "fa" | "en") {
@@ -49,9 +49,15 @@ export function AnnualReadingStatsPanel({
         <div className="reading-year__metric">
           <dt>{messages.readingYearAvgRating}</dt>
           <dd>
-            {stats.avgRatingThisYear != null
-              ? formatRatingDisplay(stats.avgRatingThisYear, locale)
-              : messages.readingYearNoRating}
+            {stats.avgRatingThisYear != null ? (
+              <RatingBadge
+                value={stats.avgRatingThisYear}
+                label={messages.readingYearAvgRating}
+                locale={locale}
+              />
+            ) : (
+              messages.readingYearNoRating
+            )}
           </dd>
         </div>
         <div className="reading-year__metric">
