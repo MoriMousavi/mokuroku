@@ -26,6 +26,7 @@ import {
   Repeat2,
   Search,
   Settings,
+  Tags,
   UserCog,
   UserRound,
   Users,
@@ -362,6 +363,12 @@ export function AppShell({
       label: labels.publishers,
       icon: Building2,
       active: pathname === "/publishers",
+    },
+    {
+      href: "/keywords",
+      label: "کلیدواژه‌ها",
+      icon: Tags,
+      active: pathname === "/keywords",
     },
     {
       href: "/bookstores",

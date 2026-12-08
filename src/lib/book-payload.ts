@@ -27,7 +27,10 @@ export const bookFieldsSchema = z.object({
   /** Legacy: catalog keys or free titles; resolved server-side when genreIDs absent. */
   genres: stringList,
   topics: stringList,
+  /** Legacy free-form keyword strings (migrated to Term + empty Meaning). */
   keywords: stringList,
+  /** Preferred: KeywordIDs from the Keywords directory (term+meaning identity). */
+  keywordIDs: z.array(z.string().uuid()).max(40).optional(),
   printRun: z.string().max(40).optional(),
   editionNumber: z.string().max(40).optional(),
   volumeNumber: z.string().max(40).optional(),

@@ -7096,6 +7096,173 @@ html[data-theme="library"] .shelf-board.is-dragging {
   border: 0;
   border-radius: 0;
 }
+.keyword-chip__term {
+  font-weight: 700;
+}
+.keyword-chip__meaning {
+  max-width: 14rem;
+  color: var(--color-muted-foreground);
+  font-size: 0.78rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.keyword-chip__en {
+  color: var(--color-muted-foreground);
+  font-size: 0.75rem;
+}
+
+.keyword-picker {
+  display: grid;
+  gap: 0.7rem;
+}
+.keyword-picker__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.keyword-picker__chip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.55rem;
+  max-width: 100%;
+  padding: 0.35rem 0.55rem 0.35rem 0.7rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface-solid, #fff);
+  font-size: 0.86rem;
+}
+.keyword-picker__chip-term {
+  font-weight: 700;
+}
+.keyword-picker__chip-meaning,
+.keyword-picker__chip-en {
+  color: var(--color-muted-foreground);
+  font-size: 0.78rem;
+}
+.keyword-picker__chip button {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-inline-start: auto;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-muted-foreground);
+  cursor: pointer;
+}
+.keyword-picker__search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  align-items: center;
+}
+.keyword-picker__search-field {
+  display: flex;
+  flex: 1 1 14rem;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  color: var(--color-muted-foreground);
+}
+.keyword-picker__search-field .ui-input {
+  flex: 1;
+  min-width: 0;
+}
+.keyword-picker__results {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 16rem;
+  overflow: auto;
+}
+.keyword-picker__result {
+  display: grid;
+  gap: 0.15rem;
+  width: 100%;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface-solid, #fff);
+  color: inherit;
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+}
+.keyword-picker__result:hover,
+.keyword-picker__result--create {
+  border-color: var(--color-border-strong);
+  background: var(--color-muted);
+}
+.keyword-picker__result-term {
+  font-weight: 700;
+}
+.keyword-picker__result-meaning,
+.keyword-picker__result-en {
+  color: var(--color-muted-foreground);
+  font-size: 0.8rem;
+}
+.keyword-picker__create {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.85rem;
+}
+.keyword-picker__create-hint,
+.add-book__section-hint {
+  margin: 0 0 0.35rem;
+  color: var(--color-muted-foreground);
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
+.keyword-picker__meaning {
+  min-height: 4.5rem;
+  resize: vertical;
+}
+.keyword-picker__create-actions,
+.keywords-panel__create-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.keyword-picker__same-term-title {
+  margin: 0 0 0.35rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+.keywords-panel__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-bottom: 0.85rem;
+}
+.keywords-panel__toolbar .ui-input {
+  flex: 1 1 14rem;
+}
+.keywords-panel__list {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.keywords-panel__row .directory-card__title-row {
+  gap: 0.65rem;
+}
+.keywords-panel__create {
+  margin-bottom: 0.85rem;
+}
+.form-error {
+  margin: 0.35rem 0;
+  color: var(--color-danger, #b42318);
+  font-size: 0.86rem;
+}
 
 .loan-cards {
   display: grid;

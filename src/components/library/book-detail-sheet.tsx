@@ -45,6 +45,7 @@ import {
 } from "@/lib/catalogs/related-links";
 import { NamePicker } from "@/components/library/name-picker";
 import { BookstoreSelect } from "@/components/library/bookstore-select";
+import { KeywordPicker } from "@/components/library/keyword-picker";
 import { MultiCreatableSelect } from "@/components/ui/multi-creatable-select";
 import { CreatableSearchSelect } from "@/components/ui/creatable-search-select";
 import {
@@ -64,6 +65,7 @@ import {
   GenreSelect,
   type AcquiredMode,
 } from "@/components/library/book-form-fields";
+import type { KeywordRef } from "@/lib/keywords";
 import {
   formatMoneyAmount,
   formatTomanWords,
@@ -124,6 +126,7 @@ export type BookDetailView = {
   }>;
   Topics?: string[];
   Keywords?: string[];
+  KeywordEntries?: KeywordRef[];
   PrintRun?: string;
   EditionNumber?: string;
   VolumeNumber?: string;
@@ -219,7 +222,7 @@ type BibForm = {
   coverColor: string;
   primaryCategory: string;
   topics: string[];
-  keywords: string[];
+  keywords: KeywordRef[];
   genreIDs: string[];
   printRun: string;
   editionNumber: string;
@@ -331,7 +334,7 @@ function toBibForm(book: BookDetailView): BibForm {
     coverColor: book.CoverColor || "",
     primaryCategory: book.PrimaryCategory || "",
     topics: book.Topics ?? [],
-    keywords: book.Keywords ?? [],
+    keywords: book.KeywordEntries ?? [],
     genreIDs: book.GenreIDs ?? [],
     printRun: book.PrintRun || "",
     editionNumber: book.EditionNumber || "",
@@ -429,7 +432,14 @@ function BookViewSummary({
   extra.push(messages.bookTitleOriginal, book.TitleOriginal);
   extra.push(messages.bookIsbn, book.ISBN);
   extra.push(messages.bookTopics, (book.Topics ?? []).join("، "));
-  extra.push(messages.bookKeywords, (book.Keywords ?? []).join("، "));
+  extra.push(
+    messages.bookKeywords,
+    (book.KeywordEntries ?? [])
+      .map((k) =>
+        k.Meaning.trim() ? `${k.Term} — ${k.Meaning.trim()}` : k.Term,
+      )
+      .join("؛ ") || (book.Keywords ?? []).join("، "),
+  );
   extra.push(
     messages.bookGenres,
     (book.GenreDetails?.length
@@ -544,7 +554,12 @@ function BookViewSummary({
   );
 }
 
-type ExtraSection = "category" | "publish" | "physical" | "acquisition";
+type ExtraSection =
+  | "category"
+  | "keywords"
+  | "publish"
+  | "physical"
+  | "acquisition";
 
 /** Edit-mode fields shared in shape with the add-book form, one section at a time. */
 function BookExtraEditFields({
@@ -560,7 +575,7 @@ function BookExtraEditFields({
   onChange: (next: Partial<BibForm>) => void;
   section: ExtraSection;
 }) {
-  const { categoryOptions, topicOptions, keywordOptions } = useTagOptions();
+  const { categoryOptions, topicOptions } = useTagOptions();
   const { storageOptions } = useStorageOptions();
   const digital = isDigitalFormat(form.bookFormat);
 
@@ -592,17 +607,6 @@ function BookExtraEditFields({
             onChange={(topics) => onChange({ topics })}
           />
         </div>
-        <div className="add-book__field">
-          <Label htmlFor="sheet-keywords">{messages.bookKeywords}</Label>
-          <MultiCreatableSelect
-            id="sheet-keywords"
-            values={form.keywords}
-            options={keywordOptions}
-            disabled={disabled}
-            placeholder={messages.bookKeywordsHint}
-            onChange={(keywords) => onChange({ keywords })}
-          />
-        </div>
         <div className="add-book__field add-book__field--wide">
           <Label>{messages.bookGenres}</Label>
           <GenreSelect
@@ -614,6 +618,20 @@ function BookExtraEditFields({
           />
         </div>
       </div>
+    );
+  }
+
+  if (section === "keywords") {
+    return (
+      <>
+        <p className="add-book__section-hint">{messages.bookKeywordsHint}</p>
+        <KeywordPicker
+          id="sheet-keywords"
+          values={form.keywords}
+          disabled={disabled}
+          onChange={(keywords) => onChange({ keywords })}
+        />
+      </>
     );
   }
 
@@ -1144,6 +1162,7 @@ export function BookDetailSheet({
     main: true,
     language: false,
     category: false,
+    keywords: false,
     publish: false,
     physical: false,
     acquisition: false,
@@ -1313,7 +1332,7 @@ export function BookDetailSheet({
           coverColor: bibForm.coverColor,
           primaryCategory: bibForm.primaryCategory,
           topics: bibForm.topics,
-          keywords: bibForm.keywords,
+          keywordIDs: bibForm.keywords.map((k) => k.KeywordID),
           genreIDs: bibForm.genreIDs,
           printRun: bibForm.printRun,
           editionNumber: bibForm.editionNumber,
@@ -2111,6 +2130,20 @@ export function BookDetailSheet({
                 >
                   <BookExtraEditFields
                     section="category"
+                    form={bibForm}
+                    disabled={savingBib}
+                    messages={messages}
+                    onChange={setBib}
+                  />
+                </CollapsibleSection>
+
+                <CollapsibleSection
+                  title={messages.sectionKeywords}
+                  open={sheetOpen.keywords}
+                  onToggle={() => toggleSheetSection("keywords")}
+                >
+                  <BookExtraEditFields
+                    section="keywords"
                     form={bibForm}
                     disabled={savingBib}
                     messages={messages}

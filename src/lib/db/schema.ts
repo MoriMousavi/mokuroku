@@ -609,6 +609,44 @@ export type GenreGroup = typeof genreGroups.$inferSelect;
 export type Genre = typeof genres.$inferSelect;
 export type BookGenre = typeof bookGenres.$inferSelect;
 
+/**
+ * Keyword identity is (Term + Meaning), not Term alone.
+ * Same surface word with different meanings = separate Keyword rows.
+ */
+export const keywords = pgTable("Keywords", {
+  KeywordID: text("KeywordID").primaryKey(),
+  OwnerUserID: text("OwnerUserID")
+    .notNull()
+    .references(() => users.UserID),
+  /** Surface word (کلیدواژه). */
+  Term: text("Term").notNull(),
+  /** Full meaning / description — part of identity with Term. */
+  Meaning: text("Meaning").notNull().default(""),
+  /** Stable hash of normalized Term + Meaning for unique identity. */
+  IdentityKey: text("IdentityKey").notNull().default(""),
+  /** English equivalent. */
+  NameEn: text("NameEn").notNull().default(""),
+  IsActive: boolean("IsActive").notNull().default(true),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
+/** Book ↔ Keyword many-to-many. */
+export const bookKeywords = pgTable("BookKeywords", {
+  BookKeywordID: text("BookKeywordID").primaryKey(),
+  BookID: text("BookID")
+    .notNull()
+    .references(() => books.BookID),
+  KeywordID: text("KeywordID")
+    .notNull()
+    .references(() => keywords.KeywordID),
+  SortOrder: integer("SortOrder").notNull().default(0),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+});
+
 export const bookLists = pgTable("BookLists", {
   BookListID: text("BookListID").primaryKey(),
   LibraryID: text("LibraryID")
@@ -688,6 +726,8 @@ export type NewReadingRecord = typeof readingRecords.$inferInsert;
 export type Person = typeof people.$inferSelect;
 export type Publisher = typeof publishers.$inferSelect;
 export type Bookstore = typeof bookstores.$inferSelect;
+export type Keyword = typeof keywords.$inferSelect;
+export type BookKeyword = typeof bookKeywords.$inferSelect;
 export type BookList = typeof bookLists.$inferSelect;
 export type LendingRequest = typeof lendingRequests.$inferSelect;
 

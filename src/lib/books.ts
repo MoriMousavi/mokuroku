@@ -19,6 +19,12 @@ import {
 import { listBookPeople } from "@/lib/people";
 import { findPublisherByName } from "@/lib/publishers";
 import { findBookstoreByName } from "@/lib/bookstores";
+import {
+  listBookKeywordRefs,
+  resolveKeywordIDsForBook,
+  setBookKeywords,
+  type KeywordRef,
+} from "@/lib/keywords";
 import { normalizeHonorTier } from "@/lib/honor-tier";
 import {
   DEFAULT_LANGUAGE_CODE,
@@ -91,6 +97,8 @@ export type BookDetail = {
   GenreDetails: BookGenreRef[];
   Topics: string[];
   Keywords: string[];
+  /** Structured keywords (term + meaning identity). */
+  KeywordEntries: KeywordRef[];
   PrintRun: string;
   EditionNumber: string;
   VolumeNumber: string;
@@ -592,7 +600,7 @@ export async function getBookDetailForUser(
   if (!book) return null;
 
   const publisherName = book.Publisher ?? "";
-  const [shelf, publisherRow, bookstoreRow, placements, people, genreRefs] =
+  const [shelf, publisherRow, bookstoreRow, placements, people, genreRefs, keywordEntries] =
     await Promise.all([
       book.ShelfID
         ? db
@@ -622,6 +630,7 @@ export async function getBookDetailForUser(
         }
         return refs;
       })(),
+      listBookKeywordRefs(book.BookID, ownerUserID),
     ]);
 
   const genreTitles =
@@ -662,7 +671,11 @@ export async function getBookDetailForUser(
     GenreIDs: genreRefs.map((g) => g.GenreID),
     GenreDetails: genreRefs,
     Topics: parseStringList(book.TopicsJson),
-    Keywords: parseStringList(book.KeywordsJson),
+    Keywords:
+      keywordEntries.length > 0
+        ? keywordEntries.map((k) => k.Term)
+        : parseStringList(book.KeywordsJson),
+    KeywordEntries: keywordEntries,
     PrintRun: book.PrintRun ?? "",
     EditionNumber: book.EditionNumber ?? "",
     VolumeNumber: book.VolumeNumber ?? "",
@@ -790,6 +803,7 @@ export type UpdateBookFieldsInput = {
   genres?: string[];
   topics?: string[];
   keywords?: string[];
+  keywordIDs?: string[];
   printRun?: string;
   editionNumber?: string;
   volumeNumber?: string;
@@ -1003,8 +1017,9 @@ export async function updateBookFields(
         params.topics !== undefined
           ? serializeStringList(params.topics)
           : book.TopicsJson ?? "[]",
+      // KeywordsJson is synced from BookKeywords after M2M write when keywordIDs/keywords change.
       KeywordsJson:
-        params.keywords !== undefined
+        params.keywordIDs === undefined && params.keywords !== undefined
           ? serializeStringList(params.keywords)
           : book.KeywordsJson ?? "[]",
       PrintRun:
@@ -1205,6 +1220,15 @@ export async function updateBookFields(
       actorUserID: params.actorUserID,
       genreIDs: nextGenreIDs,
     });
+  }
+
+  if (params.keywordIDs !== undefined || params.keywords !== undefined) {
+    const ids = await resolveKeywordIDsForBook({
+      ownerUserID: params.actorUserID,
+      keywordIDs: params.keywordIDs,
+      legacyTerms: params.keywordIDs === undefined ? params.keywords : undefined,
+    });
+    await setBookKeywords(params.bookID, params.actorUserID, ids);
   }
 
   const detail = await getBookDetailForUser(
@@ -1557,6 +1581,7 @@ export type CreateBookInput = {
   genres?: string[];
   topics?: string[];
   keywords?: string[];
+  keywordIDs?: string[];
   printRun?: string;
   editionNumber?: string;
   volumeNumber?: string;
@@ -1810,6 +1835,15 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
       actorUserID: input.actorUserID,
       genreIDs: nextGenreIDs,
     });
+  }
+
+  if (input.keywordIDs !== undefined || input.keywords !== undefined) {
+    const ids = await resolveKeywordIDsForBook({
+      ownerUserID: input.actorUserID,
+      keywordIDs: input.keywordIDs,
+      legacyTerms: input.keywordIDs === undefined ? input.keywords : undefined,
+    });
+    await setBookKeywords(bookID, input.actorUserID, ids);
   }
 
   const created = await getOwnedBookForUser(input.actorUserID, bookID);
