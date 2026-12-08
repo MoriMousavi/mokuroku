@@ -11,6 +11,7 @@ import {
   BookPlus,
   ChevronDown,
   Building2,
+  ClipboardList,
   Compass,
   HandHelping,
   Library,
@@ -348,12 +349,6 @@ export function AppShell({
       active: pathname === "/people",
     },
     {
-      href: "/admin/catalog",
-      label: labels.adminCatalog,
-      icon: UserRound,
-      active: pathname.startsWith("/admin/catalog"),
-    },
-    {
       href: "/publishers",
       label: labels.publishers,
       icon: Building2,
@@ -364,6 +359,12 @@ export function AppShell({
       label: "کتابفروشی‌ها",
       icon: Store,
       active: pathname === "/bookstores",
+    },
+    {
+      href: "/admin/catalog",
+      label: labels.adminCatalog,
+      icon: ClipboardList,
+      active: pathname.startsWith("/admin/catalog"),
     },
   ];
 
