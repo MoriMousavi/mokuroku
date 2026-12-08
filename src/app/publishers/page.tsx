@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth";
+import { ensureAdminBootstrap, isAdminUser } from "@/lib/admin";
 import { syncDirectoryFromCatalog } from "@/lib/credits";
 import { t } from "@/lib/i18n";
 import { ensureDefaultLibrary, listOwnerLibraries } from "@/lib/libraries";
@@ -13,6 +14,8 @@ export default async function PublishersPage() {
   if (session.user.mustChangePassword) redirect("/set-password");
 
   const messages = t("fa");
+  await ensureAdminBootstrap().catch(() => undefined);
+  const isAdmin = await isAdminUser(session.user.id);
   const defaultLibrary = await ensureDefaultLibrary(session.user.id);
   const libraries = await listOwnerLibraries(session.user.id);
   await syncDirectoryFromCatalog(session.user.id);
@@ -34,7 +37,7 @@ export default async function PublishersPage() {
           <p className="library-hero__meta">{messages.publisherSubtitle}</p>
         ) : null}
       </section>
-      <PublishersPanel messages={messages} />
+      <PublishersPanel messages={messages} isAdmin={isAdmin} />
     </AppShell>
   );
 }

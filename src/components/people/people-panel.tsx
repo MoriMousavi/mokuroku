@@ -1,10 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import {
+  CatalogWorkEditor,
+  CatalogWorkList,
+} from "@/components/catalog/catalog-work-fields";
+import { parseCatalogWorks } from "@/lib/catalogs/catalog-works";
 import { BookLink } from "@/components/library/book-links";
 import { Camera, ChevronDown, ChevronUp, Plus, Search } from "lucide-react";
-import { BookCountBadge } from "@/components/library/book-count-badge";
 import {
+  deathDateFromForm,
+  deathYearsFromDeathDate,
   emptyPersonFormValues,
   parseYearInput,
   PersonFormFields,
@@ -12,10 +19,32 @@ import {
   validatePersonForm,
 } from "@/components/people/person-form-fields";
 import { BookRating } from "@/components/ui/book-rating";
+import { HonorPicker, RatingWithHonor } from "@/components/ui/honor-picker";
+import { RatingBadge } from "@/components/ui/rating-badge";
+import {
+  AwardMarks,
+  HonorMark,
+  honorMarkLabel,
+} from "@/components/marks/prize-marks";
 import { Button } from "@/components/ui/button";
+import { CheckFilter } from "@/components/ui/check-filter";
 import { Input } from "@/components/ui/input";
+import { MAJOR_AWARDS } from "@/lib/catalogs/awards";
 import { normalizeRating } from "@/lib/rating";
 import { PERSON_KINDS, type PersonKind } from "@/lib/db/schema";
+import {
+  countryFlagEmoji,
+  ageAtDeath,
+  composePlace,
+  parseAwardList,
+  parseTitleList,
+} from "@/lib/catalogs/person-fields";
+import {
+  parseRelatedLinks,
+  serializeRelatedLinks,
+} from "@/lib/catalogs/related-links";
+import { gregorianYearToHijriYear } from "@/lib/dates/hijri";
+import { gregorianYearToJalaliYear } from "@/lib/dates/jalali";
 import { countryLabel, DEFAULT_NATIONALITY } from "@/lib/catalogs/countries";
 import { rolesFromPerson } from "@/lib/catalogs/person-roles";
 import type { Messages } from "@/lib/i18n";
@@ -32,18 +61,51 @@ type PersonRow = {
   Nationality?: string;
   BirthYearGregorian?: number | null;
   BirthYearJalali?: number | null;
+  BirthYearHijri?: number | null;
+  BirthIsBeforeChrist?: boolean;
+  DeathYearHijri?: number | null;
+  DeathIsBeforeChrist?: boolean;
+  BirthPlace?: string;
+  DeathDate?: string;
+  DeathPlace?: string;
+  ResidenceCountry?: string;
+  ResidenceCity?: string;
   Residence?: string;
+  Awards?: string;
+  Titles?: string;
+  Works?: string;
+  RelatedLinks?: string;
+  MythicTier?: string;
+  BirthCountry?: string;
+  BirthCity?: string;
+  DeathCountry?: string;
+  DeathCity?: string;
   Notes: string;
   PhotoPath?: string | null;
   UserRating?: number | null;
   BookCount?: number;
+  CanEdit?: boolean;
 };
 
-type PersonBook = { BookID: string; Title: string; Author: string };
+type PersonBook = {
+  BookID: string;
+  Title: string;
+  Publisher?: string;
+  Translator?: string;
+};
 
 function personKindLabel(kind: string, messages: Messages) {
   if (kind === "poet") return messages.personKindPoet;
   if (kind === "translator") return messages.personKindTranslator;
+  if (kind === "playwright") return messages.personKindPlaywright;
+  if (kind === "screenwriter") return messages.personKindScreenwriter;
+  if (kind === "philosopher") return messages.personKindPhilosopher;
+  if (kind === "literary_critic") return messages.personKindLiteraryCritic;
+  if (kind === "historian") return messages.personKindHistorian;
+  if (kind === "sociologist") return messages.personKindSociologist;
+  if (kind === "psychologist") return messages.personKindPsychologist;
+  if (kind === "composer") return messages.personKindComposer;
+  if (kind === "traveler") return messages.personKindTraveler;
   if (kind === "corrector") return messages.personKindCorrector;
   if (kind === "compiler") return messages.personKindCompiler;
   if (kind === "editor") return messages.personKindEditor;
@@ -52,18 +114,60 @@ function personKindLabel(kind: string, messages: Messages) {
 }
 
 function formFromPerson(person: PersonRow): PersonFormValues {
+  const death = deathYearsFromDeathDate(person.DeathDate);
+  const birthBeforeChrist = person.BirthIsBeforeChrist === true;
+  const deathBeforeChrist = person.DeathIsBeforeChrist === true;
+  const derivedBirthHijri =
+    !birthBeforeChrist && person.BirthYearGregorian != null
+      ? gregorianYearToHijriYear(person.BirthYearGregorian)
+      : null;
   return {
     name: person.NameFa || person.Name,
     nameEn: person.NameEn || "",
     nationality: person.Nationality || DEFAULT_NATIONALITY,
+    birthBeforeChrist,
     birthYearGregorian:
       person.BirthYearGregorian != null
         ? String(person.BirthYearGregorian)
         : "",
-    birthYearJalali:
-      person.BirthYearJalali != null ? String(person.BirthYearJalali) : "",
+    birthYearJalali: birthBeforeChrist
+      ? ""
+      : person.BirthYearJalali != null
+        ? String(person.BirthYearJalali)
+        : "",
+    birthYearHijri: birthBeforeChrist
+      ? ""
+      : person.BirthYearHijri != null
+        ? String(person.BirthYearHijri)
+        : derivedBirthHijri != null
+          ? String(derivedBirthHijri)
+          : "",
+    birthPlace: person.BirthPlace || "",
+    birthCountry: person.BirthCountry || "",
+    birthCity: person.BirthCity || "",
+    deathEnabled: death.deathEnabled || deathBeforeChrist,
+    deathBeforeChrist,
+    deathYearGregorian: deathBeforeChrist
+      ? person.DeathDate || ""
+      : death.deathYearGregorian,
+    deathYearJalali: deathBeforeChrist ? "" : death.deathYearJalali,
+    deathYearHijri: deathBeforeChrist
+      ? ""
+      : person.DeathYearHijri != null
+        ? String(person.DeathYearHijri)
+        : death.deathYearHijri,
+    deathPlace: person.DeathPlace || "",
+    deathCountry: person.DeathCountry || "",
+    deathCity: person.DeathCity || "",
+    residenceCountry: person.ResidenceCountry || "",
+    residenceCity: person.ResidenceCity || "",
     residence: person.Residence || "",
     roles: rolesFromPerson(person),
+    awards: parseAwardList(person.Awards),
+    titles: parseTitleList(person.Titles),
+    works: parseCatalogWorks(person.Works),
+    relatedLinks: parseRelatedLinks(person.RelatedLinks),
+    mythicTier: person.MythicTier || "",
     notes: person.Notes || "",
     userRating: person.UserRating ?? null,
   };
@@ -71,7 +175,28 @@ function formFromPerson(person: PersonRow): PersonFormValues {
 
 function payloadFromForm(values: PersonFormValues) {
   const gy = parseYearInput(values.birthYearGregorian);
-  const jy = parseYearInput(values.birthYearJalali);
+  const jy = values.birthBeforeChrist
+    ? null
+    : parseYearInput(values.birthYearJalali);
+  const hy = values.birthBeforeChrist
+    ? null
+    : parseYearInput(values.birthYearHijri);
+  const deathHijri =
+    !values.deathEnabled || values.deathBeforeChrist
+      ? null
+      : parseYearInput(values.deathYearHijri);
+  const birthPlace =
+    values.birthPlace.trim() ||
+    composePlace({
+      city: values.birthCity,
+      country: values.birthCountry,
+    });
+  const deathPlace =
+    values.deathPlace.trim() ||
+    composePlace({
+      city: values.deathCity,
+      country: values.deathCountry,
+    });
   return {
     name: values.name.trim(),
     nameFa: values.name.trim(),
@@ -81,7 +206,25 @@ function payloadFromForm(values: PersonFormValues) {
     nationality: values.nationality || DEFAULT_NATIONALITY,
     birthYearGregorian: gy,
     birthYearJalali: jy,
+    birthYearHijri: hy,
+    birthIsBeforeChrist: values.birthBeforeChrist,
+    deathYearHijri: deathHijri,
+    deathIsBeforeChrist: values.deathEnabled && values.deathBeforeChrist,
+    birthPlace,
+    birthCountry: values.birthCountry.trim(),
+    birthCity: values.birthCity.trim(),
+    deathDate: deathDateFromForm(values),
+    deathPlace: values.deathEnabled ? deathPlace : "",
+    deathCountry: values.deathEnabled ? values.deathCountry.trim() : "",
+    deathCity: values.deathEnabled ? values.deathCity.trim() : "",
+    residenceCountry: values.residenceCountry.trim(),
+    residenceCity: values.residenceCity.trim(),
     residence: values.residence.trim(),
+    awards: values.awards,
+    titles: values.titles,
+    works: values.works,
+    relatedLinksJson: serializeRelatedLinks(values.relatedLinks),
+    mythicTier: values.mythicTier.trim(),
     notes: values.notes.trim(),
     userRating: values.userRating,
   };
@@ -95,7 +238,64 @@ function mapFormError(
   if (code === "name_required") return messages.personNameRequired;
   if (code === "invalid_birth_year") return messages.personBirthYearInvalid;
   if (code === "birth_years_mismatch") return messages.personBirthYearsMismatch;
+  if (code === "invalid_death_date") return messages.personDeathDateInvalid;
+  if (code === "death_before_birth") return messages.personDeathBeforeBirth;
+  if (code === "duplicate_name") return messages.sharedDuplicateName;
+  if (code === "shared_readonly") return messages.sharedForbidden;
   return messages.personCreateError;
+}
+
+function DetailRow({
+  label,
+  value,
+  empty,
+  dir,
+}: {
+  label: string;
+  value?: string | null;
+  empty: string;
+  dir?: "ltr" | "rtl";
+}) {
+  const text = (value ?? "").trim();
+  return (
+    <div className="person-detail__row">
+      <dt>{label}</dt>
+      <dd dir={dir}>{text || empty}</dd>
+    </div>
+  );
+}
+
+function CollapsibleNotes({
+  text,
+  messages,
+}: {
+  text: string;
+  messages: Messages;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const long = text.length > 160 || text.split("\n").length > 3;
+  if (!long) {
+    return <p className="directory-card__notes">{text}</p>;
+  }
+  return (
+    <div className="directory-card__notes-wrap">
+      <p
+        className={cn(
+          "directory-card__notes",
+          !expanded && "is-collapsed",
+        )}
+      >
+        {text}
+      </p>
+      <button
+        type="button"
+        className="directory-card__text-btn"
+        onClick={() => setExpanded((v) => !v)}
+      >
+        {expanded ? messages.personNotesLess : messages.personNotesMore}
+      </button>
+    </div>
+  );
 }
 
 function PersonCard({
@@ -103,11 +303,17 @@ function PersonCard({
   messages,
   onUpdated,
   autoOpen = false,
+  isAdmin = false,
+  countryUsage,
+  cityUsage,
 }: {
   person: PersonRow;
   messages: Messages;
   onUpdated: () => void;
   autoOpen?: boolean;
+  isAdmin?: boolean;
+  countryUsage?: Record<string, number>;
+  cityUsage?: Record<string, number>;
 }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -119,24 +325,25 @@ function PersonCard({
     formFromPerson(person),
   );
   const [photoPath, setPhotoPath] = useState(person.PhotoPath ?? null);
+  const [photoBroken, setPhotoBroken] = useState(false);
   const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
     setForm(formFromPerson(person));
     setPhotoPath(person.PhotoPath ?? null);
+    setPhotoBroken(false);
   }, [person]);
 
   const autoOpened = useRef(false);
   useEffect(() => {
     if (autoOpen && !autoOpened.current) {
       autoOpened.current = true;
-      void toggle();
+      void expand(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoOpen]);
 
-  async function toggle() {
-    const next = !open;
+  async function expand(next: boolean) {
     setOpen(next);
     if (next && books === null) {
       setLoading(true);
@@ -164,15 +371,56 @@ function PersonCard({
       const res = await fetch(`/api/people/${person.PersonID}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payloadFromForm(form)),
+        body: JSON.stringify(
+          canEdit
+            ? payloadFromForm(form)
+            : { notes: form.notes.trim(), userRating: form.userRating },
+        ),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        queued?: boolean;
+      };
+      if (data.queued) {
+        setEditing(false);
+        setError(messages.personQueuedNotice);
+        return;
+      }
       if (!res.ok) {
         setError(mapFormError(data.error ?? "create_failed", messages));
         return;
       }
       setEditing(false);
       onUpdated();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (!window.confirm(messages.personDeleteConfirm)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/people/${person.PersonID}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        setError(
+          data.error === "in_use_by_others"
+            ? messages.sharedInUseByOthers
+            : data.error === "shared_readonly"
+              ? messages.sharedForbidden
+              : messages.personDeleteError,
+        );
+        return;
+      }
+      onUpdated();
+    } catch {
+      setError(messages.personDeleteError);
     } finally {
       setBusy(false);
     }
@@ -197,15 +445,54 @@ function PersonCard({
     }
   }
 
-  const photoUrl = photoPath ? `/api/covers/${photoPath}` : null;
-  const count = person.BookCount ?? 0;
+  const canEdit = isAdmin || person.CanEdit !== false;
+  const photoUrl =
+    photoPath && !photoBroken ? `/api/covers/${photoPath}` : null;
   const roles = rolesFromPerson(person);
   const displayName = person.NameFa || person.Name;
+  const nationality = person.Nationality || DEFAULT_NATIONALITY;
+  const flag = countryFlagEmoji(nationality);
+  const titles = parseTitleList(person.Titles);
+  const awards = parseAwardList(person.Awards);
+  const birthBeforeChrist = person.BirthIsBeforeChrist === true;
+  const deathBeforeChrist = person.DeathIsBeforeChrist === true;
+  const age = ageAtDeath(person.BirthYearGregorian, person.DeathDate, {
+    birthBeforeChrist,
+    deathBeforeChrist,
+  });
+  const deathLabel = person.DeathDate
+    ? [
+        person.DeathDate,
+        person.DeathPlace?.trim() || null,
+        age != null
+          ? messages.personAgeAtDeathValue.replace("{n}", String(age))
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
+  const residenceLabel =
+    person.Residence?.trim() ||
+    [person.ResidenceCity, countryLabel(person.ResidenceCountry || "")]
+      .filter(Boolean)
+      .join("، ");
 
-  return (
-    <article className="directory-card">
-      <div className="directory-card__top">
-        <label className="directory-card__avatar-wrap">
+  const card = (
+    <article
+      className={cn(
+        "person-accordion",
+        open && "is-open",
+        editing && "is-editing",
+      )}
+    >
+      {person.DeathDate?.trim() || deathBeforeChrist ? (
+        <span className="person-mourning" aria-label={messages.personDeceasedTag} />
+      ) : null}
+      <div className="person-accordion__summary">
+        <label
+          className="directory-card__avatar-wrap person-accordion__avatar"
+          onClick={(e) => e.stopPropagation()}
+        >
           <span
             className={cn(
               "directory-card__avatar",
@@ -214,23 +501,25 @@ function PersonCard({
           >
             {photoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={photoUrl} alt="" />
+              <img src={photoUrl} alt="" onError={() => setPhotoBroken(true)} />
             ) : (
               displayName.slice(0, 1)
             )}
           </span>
-          <span className="directory-card__avatar-action">
-            <Camera size={14} strokeWidth={2} aria-hidden />
-            <span>
-              {uploading
-                ? messages.personPhotoUploading
-                : messages.personPhotoChange}
+          {canEdit ? (
+            <span className="directory-card__avatar-action">
+              <Camera size={14} strokeWidth={2} aria-hidden />
+              <span>
+                {uploading
+                  ? messages.personPhotoUploading
+                  : messages.personPhotoChange}
+              </span>
             </span>
-          </span>
+          ) : null}
           <input
             type="file"
             accept="image/*"
-            disabled={uploading}
+            disabled={uploading || !canEdit}
             onChange={(e) => {
               const file = e.target.files?.[0];
               if (file) void uploadPhoto(file);
@@ -239,184 +528,541 @@ function PersonCard({
           />
         </label>
 
-        <div className="directory-card__main">
-          {editing ? (
-            <div className="directory-card__edit">
-              <PersonFormFields
-                values={form}
-                messages={messages}
-                disabled={busy}
-                onChange={(partial) =>
-                  setForm((prev) => ({ ...prev, ...partial }))
-                }
-                photoSlot={
-                  <label className="person-form__photo">
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="sr-only"
-                      disabled={uploading || busy}
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) void uploadPhoto(file);
-                        e.target.value = "";
-                      }}
-                    />
-                    {photoUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={photoUrl} alt="" />
-                    ) : (
-                      <span>{messages.personPhoto}</span>
-                    )}
-                  </label>
-                }
-              />
-              {error ? <p className="settings-card__error">{error}</p> : null}
-              <div className="directory-card__edit-actions">
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => void save()}
-                >
-                  {messages.personSave}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => {
-                    setEditing(false);
-                    setError(null);
-                    setForm(formFromPerson(person));
+        <button
+          type="button"
+          className="person-accordion__toggle"
+          aria-expanded={open}
+          onClick={() => void expand(!open)}
+        >
+          <div className="person-accordion__heading">
+            <h3 className="directory-card__name">{displayName}</h3>
+            {flag ? (
+              <span
+                className="directory-card__flag person-accordion__flag"
+                title={countryLabel(nationality)}
+                aria-label={countryLabel(nationality)}
+              >
+                {flag}
+                <span className="person-accordion__flag-label">
+                  {countryLabel(nationality)}
+                </span>
+              </span>
+            ) : null}
+            {person.MythicTier || awards.length > 0 ? (
+              <span className="mark-row">
+                <HonorMark
+                  tier={person.MythicTier}
+                  kind="person"
+                  label={honorMarkLabel("person", person.MythicTier || "", messages)}
+                />
+                <AwardMarks names={awards} />
+              </span>
+            ) : null}
+            <RatingBadge
+              value={person.UserRating}
+              label={messages.entityRating}
+            />
+          </div>
+          {roles.length > 0 ? (
+            <p className="directory-card__roles person-accordion__roles">
+              {roles.map((r) => personKindLabel(r, messages)).join(" · ")}
+            </p>
+          ) : null}
+          {person.NameEn ? (
+            <p className="directory-card__alt-names" dir="ltr">
+              {person.NameEn}
+            </p>
+          ) : null}
+          <div className="person-accordion__summary-meta">
+            <span className="person-accordion__hint">
+              {open
+                ? messages.personCollapseDetails
+                : messages.personExpandDetails}
+            </span>
+            {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          </div>
+        </button>
+      </div>
+
+      {editing ? (
+        <div className="person-accordion__panel directory-card__edit">
+          <h4 className="directory-create__title">{messages.personFormTitle}</h4>
+          <div className="directory-card__edit-actions">
+            <Button
+              type="button"
+              size="sm"
+              disabled={busy}
+              onClick={() => void save()}
+            >
+              {messages.personSave}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => {
+                setEditing(false);
+                setError(null);
+                setForm(formFromPerson(person));
+              }}
+            >
+              {messages.personClose}
+            </Button>
+          </div>
+          <PersonFormFields
+            values={form}
+            messages={messages}
+            disabled={busy}
+            coreDisabled={!canEdit}
+            autoFocusName
+            countryUsage={countryUsage}
+            cityUsage={cityUsage}
+            onChange={(partial) =>
+              setForm((prev) => ({ ...prev, ...partial }))
+            }
+            photoSlot={
+              <label className="person-form__photo">
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  disabled={uploading || busy}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void uploadPhoto(file);
+                    e.target.value = "";
                   }}
-                >
-                  {messages.cancel}
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <>
-              <div className="directory-card__title-row">
-                <h3 className="directory-card__name">{displayName}</h3>
-              </div>
-              {roles.length > 0 ? (
-                <p className="directory-card__roles">
-                  {roles
-                    .map((r) => personKindLabel(r, messages))
-                    .join(" · ")}
-                </p>
-              ) : null}
-              {person.NameEn ? (
-                <p className="directory-card__alt-names" dir="ltr">
-                  {person.NameEn}
-                </p>
-              ) : null}
-              <div className="directory-card__rating">
-                <BookRating
-                  value={person.UserRating ?? null}
-                  clearLabel={messages.entityRatingClear}
-                  onChange={(userRating) => {
+                />
+                {photoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={photoUrl} alt="" onError={() => setPhotoBroken(true)} />
+                ) : (
+                  <span>{messages.personPhoto}</span>
+                )}
+              </label>
+            }
+          />
+          {!canEdit ? (
+            <p className="directory-card__status">
+              {messages.sharedReadOnlyNote}
+            </p>
+          ) : null}
+          {error ? <p className="settings-card__error">{error}</p> : null}
+          <div className="directory-card__edit-actions">
+            <Button
+              type="button"
+              size="sm"
+              disabled={busy}
+              onClick={() => void save()}
+            >
+              {messages.personSave}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => {
+                setEditing(false);
+                setError(null);
+                setForm(formFromPerson(person));
+              }}
+            >
+              {messages.personClose}
+            </Button>
+          </div>
+        </div>
+      ) : open ? (
+        <div className="person-accordion__panel">
+          <div className="person-accordion__rating">
+            <RatingWithHonor
+              honor={
+                <HonorPicker
+                  title={messages.personHonorTitle}
+                  value={person.MythicTier || ""}
+                  scoreLabel={messages.personHonorScore}
+                  goldLabel={messages.personHonorGold}
+                  silverLabel={messages.personHonorSilver}
+                  bronzeLabel={messages.personHonorBronze}
+                  disabled={busy || !canEdit}
+                  onChange={(mythicTier) => {
                     void (async () => {
                       const res = await fetch(
                         `/api/people/${person.PersonID}`,
                         {
                           method: "PATCH",
                           headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({
-                            userRating: normalizeRating(userRating),
-                          }),
+                          body: JSON.stringify({ mythicTier }),
                         },
                       );
+                      const data = (await res.json().catch(() => ({}))) as {
+                        queued?: boolean;
+                      };
+                      if (data.queued) {
+                        setError(messages.personQueuedNotice);
+                        return;
+                      }
                       if (res.ok) onUpdated();
                     })();
                   }}
                 />
-              </div>
-              <p className="directory-card__meta-line">
-                {[
-                  countryLabel(person.Nationality || DEFAULT_NATIONALITY),
-                  person.Residence?.trim() || null,
-                  person.BirthYearJalali != null
-                    ? `${person.BirthYearJalali}`
-                    : person.BirthYearGregorian != null
-                      ? String(person.BirthYearGregorian)
-                      : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-              {person.Notes.trim() ? (
-                <p className="directory-card__notes">{person.Notes}</p>
-              ) : null}
-              <div className="directory-card__meta">
-                <BookCountBadge
-                  count={count}
-                  label={messages.personBooksLabel}
-                />
-                <button
-                  type="button"
-                  className="directory-card__text-btn"
-                  onClick={() => setEditing(true)}
-                >
-                  {messages.personEdit}
-                </button>
-                <button
-                  type="button"
-                  className="directory-card__text-btn"
-                  aria-expanded={open}
-                  onClick={() => void toggle()}
-                >
-                  {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                  {open ? messages.listHideItems : messages.listViewItems}
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-      </div>
+              }
+            >
+              <BookRating
+                value={person.UserRating ?? null}
+                clearLabel={messages.entityRatingClear}
+                onChange={(userRating) => {
+                  void (async () => {
+                    const res = await fetch(`/api/people/${person.PersonID}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        userRating: normalizeRating(userRating),
+                      }),
+                    });
+                    if (res.ok) onUpdated();
+                  })();
+                }}
+              />
+            </RatingWithHonor>
+          </div>
 
-      {open ? (
-        <div className="directory-card__books">
-          {loading ? (
-            <p className="directory-card__status">
-              {messages.personBooksLoading}
+          <section className="person-detail">
+            <h4 className="person-detail__title">
+              {messages.personLifeSection}
+            </h4>
+            <dl className="person-detail__list">
+              <DetailRow
+                label={messages.personBirthPlace}
+                value={person.BirthPlace}
+                empty={messages.personDetailEmpty}
+              />
+              {birthBeforeChrist ? (
+                <DetailRow
+                  label={messages.personBeforeChristYear}
+                  value={
+                    person.BirthYearGregorian != null
+                      ? String(person.BirthYearGregorian)
+                      : ""
+                  }
+                  empty={messages.personDetailEmpty}
+                  dir="ltr"
+                />
+              ) : (
+                <>
+                  <DetailRow
+                    label={messages.personBirthYearGregorian}
+                    value={
+                      person.BirthYearGregorian != null
+                        ? String(person.BirthYearGregorian)
+                        : ""
+                    }
+                    empty={messages.personDetailEmpty}
+                    dir="ltr"
+                  />
+                  <DetailRow
+                    label={messages.personBirthYearJalali}
+                    value={
+                      person.BirthYearJalali != null
+                        ? String(person.BirthYearJalali)
+                        : ""
+                    }
+                    empty={messages.personDetailEmpty}
+                    dir="ltr"
+                  />
+                  <DetailRow
+                    label={messages.personBirthYearHijri}
+                    value={
+                      person.BirthYearHijri != null
+                        ? String(person.BirthYearHijri)
+                        : person.BirthYearGregorian != null
+                          ? String(
+                              gregorianYearToHijriYear(
+                                person.BirthYearGregorian,
+                              ) ?? "",
+                            )
+                          : ""
+                    }
+                    empty={messages.personDetailEmpty}
+                    dir="ltr"
+                  />
+                </>
+              )}
+              {person.DeathDate ? (
+                <>
+                  <DetailRow
+                    label={
+                      deathBeforeChrist
+                        ? messages.personBeforeChristYear
+                        : messages.personDeathYearGregorian
+                    }
+                    value={
+                      deathBeforeChrist
+                        ? person.DeathDate
+                        : deathLabel || person.DeathDate
+                    }
+                    empty={messages.personDetailEmpty}
+                  />
+                  {deathBeforeChrist ? null : (
+                    <>
+                      <DetailRow
+                        label={messages.personDeathYearJalali}
+                        value={(() => {
+                          const gy = Number(
+                            (/^(\d{1,4})/.exec(person.DeathDate) ?? [])[1],
+                          );
+                          const jy = Number.isInteger(gy)
+                            ? gregorianYearToJalaliYear(gy)
+                            : null;
+                          return jy != null ? String(jy) : "";
+                        })()}
+                        empty={messages.personDetailEmpty}
+                        dir="ltr"
+                      />
+                      <DetailRow
+                        label={messages.personDeathYearHijri}
+                        value={
+                          person.DeathYearHijri != null
+                            ? String(person.DeathYearHijri)
+                            : (() => {
+                                const gy = Number(
+                                  (/^(\d{1,4})/.exec(person.DeathDate) ??
+                                    [])[1],
+                                );
+                                const hy = Number.isInteger(gy)
+                                  ? gregorianYearToHijriYear(gy)
+                                  : null;
+                                return hy != null ? String(hy) : "";
+                              })()
+                        }
+                        empty={messages.personDetailEmpty}
+                        dir="ltr"
+                      />
+                    </>
+                  )}
+                  <DetailRow
+                    label={messages.personDeathPlace}
+                    value={person.DeathPlace}
+                    empty={messages.personDetailEmpty}
+                  />
+                  <DetailRow
+                    label={messages.personAgeAtDeath}
+                    value={
+                      age != null
+                        ? messages.personAgeAtDeathValue.replace(
+                            "{n}",
+                            String(age),
+                          )
+                        : ""
+                    }
+                    empty={messages.personDetailEmpty}
+                  />
+                </>
+              ) : null}
+            </dl>
+          </section>
+
+          <section className="person-detail">
+            <h4 className="person-detail__title">
+              {messages.personResidenceSection}
+            </h4>
+            <dl className="person-detail__list">
+              <DetailRow
+                label={messages.personNationality}
+                value={countryLabel(nationality)}
+                empty={messages.personDetailEmpty}
+              />
+              <DetailRow
+                label={messages.personResidenceCountry}
+                value={
+                  person.ResidenceCountry
+                    ? countryLabel(person.ResidenceCountry)
+                    : ""
+                }
+                empty={messages.personDetailEmpty}
+              />
+              <DetailRow
+                label={messages.personResidenceCity}
+                value={person.ResidenceCity}
+                empty={messages.personDetailEmpty}
+              />
+              <DetailRow
+                label={messages.personResidence}
+                value={residenceLabel}
+                empty={messages.personDetailEmpty}
+              />
+            </dl>
+          </section>
+
+          <section className="person-detail">
+            <h4 className="person-detail__title">
+              {messages.personHonorsSection}
+            </h4>
+            <dl className="person-detail__list">
+              <DetailRow
+                label={messages.personRoles}
+                value={roles
+                  .map((r) => personKindLabel(r, messages))
+                  .join(" · ")}
+                empty={messages.personDetailEmpty}
+              />
+              <DetailRow
+                label={messages.personTitles}
+                value={titles.join(" · ")}
+                empty={messages.personDetailEmpty}
+              />
+              <div className="person-detail__row">
+                <dt>{messages.personAwards}</dt>
+                <dd>
+                  {awards.length > 0 ? (
+                    <span className="person-detail__awards">
+                      <AwardMarks names={awards} />
+                    </span>
+                  ) : (
+                    messages.personDetailEmpty
+                  )}
+                </dd>
+              </div>
+            </dl>
+            {parseRelatedLinks(person.RelatedLinks).length > 0 ? (
+              <ul className="person-links">
+                {parseRelatedLinks(person.RelatedLinks).map((link, i) => (
+                  <li key={`${link.Url}-${i}`}>
+                    {link.Url ? (
+                      <a href={link.Url} target="_blank" rel="noreferrer">
+                        {link.Label || link.Url}
+                      </a>
+                    ) : (
+                      link.Label
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </section>
+
+          <section className="person-detail">
+            <h4 className="person-detail__title">
+              {messages.personAboutSection}
+            </h4>
+            {person.Notes.trim() ? (
+              <CollapsibleNotes text={person.Notes} messages={messages} />
+            ) : (
+              <p className="directory-card__status">
+                {messages.personDetailEmpty}
+              </p>
+            )}
+          </section>
+
+          <section className="person-detail">
+            <h4 className="person-detail__title">
+              {messages.personLibraryBooks}
+            </h4>
+            <div className="directory-card__books person-accordion__books">
+              {loading ? (
+                <p className="directory-card__status">
+                  {messages.personBooksLoading}
+                </p>
+              ) : books && books.length === 0 ? null : (
+                <ul className="catalog-works__list">
+                  {books?.map((b) => (
+                    <li key={b.BookID}>
+                      <BookLink
+                        bookID={b.BookID}
+                        className="directory-card__book-link"
+                      >
+                        {b.Title}
+                      </BookLink>
+                      {[b.Publisher, b.Translator]
+                        .map((part) => (part ?? "").trim())
+                        .filter(Boolean)
+                        .map((part) => ` — ${part}`)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
+
+          <section className="person-detail">
+            <h4 className="person-detail__title">
+              {messages.personProfileBooks}
+            </h4>
+            <CatalogWorkList
+              works={parseCatalogWorks(person.Works)}
+              empty=""
+            />
+          </section>
+
+          <div className="directory-card__meta person-accordion__actions">
+            <button
+              type="button"
+              className="directory-card__text-btn"
+              onClick={() => {
+                setEditing(true);
+                if (!open) void expand(true);
+              }}
+            >
+              {messages.personEdit}
+            </button>
+            {canEdit ? (
+              <button
+                type="button"
+                className="directory-card__text-btn is-danger"
+                disabled={busy}
+                onClick={() => void remove()}
+              >
+                {messages.personDelete}
+              </button>
+            ) : null}
+          </div>
+          {error ? (
+            <p className="directory-card__status" role="alert">
+              {error}
             </p>
-          ) : books && books.length === 0 ? (
-            <p className="directory-card__status">
-              {messages.personBooksEmpty}
-            </p>
-          ) : (
-            <ul>
-              {books?.map((b) => (
-                <li key={b.BookID}>
-                  <BookLink
-                    bookID={b.BookID}
-                    className="directory-card__book-link"
-                  >
-                    {b.Title}
-                    {b.Author.trim() ? ` — ${b.Author}` : ""}
-                  </BookLink>
-                </li>
-              ))}
-            </ul>
-          )}
+          ) : null}
+          <div className="person-accordion__panel-close">
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => void expand(false)}
+            >
+              {messages.personClose}
+            </Button>
+          </div>
         </div>
       ) : null}
     </article>
   );
+
+  if (open && typeof document !== "undefined") {
+    return createPortal(card, document.body);
+  }
+  return card;
 }
 
 export function PeoplePanel({
   messages,
   initialQuery = "",
+  isAdmin = false,
 }: {
   messages: Messages;
   initialQuery?: string;
+  isAdmin?: boolean;
 }) {
-  const [kind, setKind] = useState<"" | PersonKind>("");
+  const [roles, setRoles] = useState<PersonKind[]>([]);
+  const [scorePicks, setScorePicks] = useState<string[]>([]);
+  const [awardFilter, setAwardFilter] = useState<string[]>([]);
   const [query, setQuery] = useState(initialQuery);
+  const [draftQuery, setDraftQuery] = useState(initialQuery);
+  const [sort, setSort] = useState<"random" | "rating" | "name" | "country">(
+    "random",
+  );
+  const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1_000_000_000));
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [people, setPeople] = useState<PersonRow[]>([]);
   const [form, setForm] = useState<PersonFormValues>(emptyPersonFormValues);
   const [pendingPhoto, setPendingPhoto] = useState<File | null>(null);
@@ -424,19 +1070,63 @@ export function PeoplePanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [countryUsage, setCountryUsage] = useState<Record<string, number>>({});
+  const [cityUsage, setCityUsage] = useState<Record<string, number>>({});
+  const [pageSize, setPageSize] = useState(20);
+  const pages =
+    pageSize === 0 ? 1 : Math.max(1, Math.ceil(total / pageSize));
+
+  useEffect(() => {
+    void Promise.all([
+      fetch("/api/places/usage?kind=country").then((r) => r.json()),
+      fetch("/api/places/usage?kind=city").then((r) => r.json()),
+    ])
+      .then(
+        ([countries, cities]: Array<{ usage?: Record<string, number> }>) => {
+          if (countries.usage) setCountryUsage(countries.usage);
+          if (cities.usage) setCityUsage(cities.usage);
+        },
+      )
+      .catch(() => undefined);
+  }, []);
 
   const load = useCallback(async () => {
     const params = new URLSearchParams();
-    if (kind) params.set("kind", kind);
+    if (roles.length) params.set("roles", roles.join(","));
+    if (scorePicks.length) params.set("scores", scorePicks.join(","));
+    if (awardFilter.length) params.set("awards", awardFilter.join(","));
     if (query.trim()) params.set("q", query.trim());
+    params.set("sort", sort);
+    if (sort === "random") params.set("seed", String(seed));
+    params.set("page", String(page));
+    params.set("pageSize", String(pageSize));
     const res = await fetch(`/api/people?${params.toString()}`);
-    const data = (await res.json()) as { people?: PersonRow[] };
-    if (res.ok) setPeople(data.people ?? []);
-  }, [kind, query]);
+    const data = (await res.json()) as {
+      people?: PersonRow[];
+      total?: number;
+    };
+    if (res.ok) {
+      setPeople(data.people ?? []);
+      setTotal(Number(data.total ?? data.people?.length ?? 0));
+    }
+  }, [roles, scorePicks, awardFilter, query, sort, seed, page, pageSize]);
+
+  useEffect(() => {
+    setSeed(Math.floor(Math.random() * 1_000_000_000));
+  }, [roles, scorePicks, awardFilter, query, sort]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      setQuery(draftQuery);
+      setPage(1);
+    }, 250);
+    return () => window.clearTimeout(t);
+  }, [draftQuery]);
 
   useEffect(() => {
     if (!pendingPhoto) {
@@ -448,7 +1138,16 @@ export function PeoplePanel({
     return () => URL.revokeObjectURL(url);
   }, [pendingPhoto]);
 
-  async function create() {
+  function clearSearch() {
+    setDraftQuery("");
+    setQuery("");
+    setRoles([]);
+    setScorePicks([]);
+    setAwardFilter([]);
+    setPage(1);
+  }
+
+  async function create(andAdd: boolean) {
     const invalid = validatePersonForm(form);
     if (invalid) {
       setError(mapFormError(invalid, messages));
@@ -465,7 +1164,16 @@ export function PeoplePanel({
       const data = (await res.json().catch(() => ({}))) as {
         error?: string;
         person?: PersonRow;
+        existing?: boolean;
+        queued?: boolean;
       };
+      if (data.queued) {
+        setNotice(messages.personQueuedNotice);
+        setForm(emptyPersonFormValues());
+        setPendingPhoto(null);
+        if (!andAdd) setShowCreate(false);
+        return;
+      }
       if (!res.ok || !data.person) {
         setError(mapFormError(data.error ?? "create_failed", messages));
         return;
@@ -480,11 +1188,43 @@ export function PeoplePanel({
       }
       setForm(emptyPersonFormValues());
       setPendingPhoto(null);
-      setShowCreate(false);
+      setNotice(data.existing ? messages.sharedReusedNotice : null);
+      if (!andAdd) setShowCreate(false);
       await load();
     } finally {
       setBusy(false);
     }
+  }
+
+  function FormActions({
+    onSave,
+    onSaveAdd,
+    onClose,
+  }: {
+    onSave: () => void;
+    onSaveAdd?: () => void;
+    onClose: () => void;
+  }) {
+    return (
+      <div className="directory-create__actions person-form__actions">
+        <Button type="button" disabled={busy} onClick={onSave}>
+          {busy ? messages.personCreating : messages.personSave}
+        </Button>
+        {onSaveAdd ? (
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={busy}
+            onClick={onSaveAdd}
+          >
+            {messages.saveAndAdd}
+          </Button>
+        ) : null}
+        <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
+          {messages.personClose}
+        </Button>
+      </div>
+    );
   }
 
   return (
@@ -497,30 +1237,106 @@ export function PeoplePanel({
         <div className="directory-toolbar__search">
           <Search size={16} aria-hidden />
           <Input
-            value={query}
-            placeholder={messages.searchPlaceholder}
-            onChange={(e) => setQuery(e.target.value)}
-            aria-label={messages.searchPlaceholder}
+            value={draftQuery}
+            placeholder={messages.personSearchPlaceholder}
+            onChange={(e) => setDraftQuery(e.target.value)}
+            aria-label={messages.personSearchPlaceholder}
           />
+          {draftQuery ||
+          query ||
+          roles.length ||
+          scorePicks.length ||
+          awardFilter.length ? (
+            <button
+              type="button"
+              className="directory-card__text-btn"
+              onClick={clearSearch}
+            >
+              {messages.personSearchClear}
+            </button>
+          ) : null}
         </div>
         <div className="directory-toolbar__filters" role="group">
-          <button
-            type="button"
-            className={cn("directory-chip", kind === "" && "is-active")}
-            onClick={() => setKind("")}
-          >
-            {messages.personFilterAll}
-          </button>
-          {PERSON_KINDS.map((k) => (
-            <button
-              key={k}
-              type="button"
-              className={cn("directory-chip", kind === k && "is-active")}
-              onClick={() => setKind(k)}
+          <CheckFilter
+            label={messages.personFilterRoles}
+            options={PERSON_KINDS.map((kind) => ({
+              id: kind,
+              label: personKindLabel(kind, messages),
+            }))}
+            selected={roles}
+            onChange={(ids) => {
+              setRoles(ids as PersonKind[]);
+              setPage(1);
+            }}
+          />
+          <CheckFilter
+            label={messages.personFilterRating}
+            options={[
+              ...Array.from({ length: 11 }, (_, index) => {
+                const score = 10 - index;
+                return {
+                  id: String(score),
+                  label: new Intl.NumberFormat("fa-IR").format(score),
+                };
+              }),
+              { id: "gold", label: messages.personHonorGold },
+              { id: "silver", label: messages.personHonorSilver },
+              { id: "bronze", label: messages.personHonorBronze },
+              { id: "legend-gold", label: messages.personLegendGold },
+              { id: "legend-silver", label: messages.personLegendSilver },
+              { id: "legend-bronze", label: messages.personLegendBronze },
+            ]}
+            selected={scorePicks}
+            onChange={(ids) => {
+              setScorePicks(ids);
+              setPage(1);
+            }}
+          />
+          <CheckFilter
+            label={messages.personFilterAwards}
+            options={MAJOR_AWARDS.map((name) => ({ id: name, label: name }))}
+            selected={awardFilter}
+            onChange={(ids) => {
+              setAwardFilter(ids);
+              setPage(1);
+            }}
+          />
+          <label className="person-sort">
+            <span className="sr-only">{messages.personSortLabel}</span>
+            <select
+              className="scheme-select"
+              value={sort}
+              aria-label={messages.personSortLabel}
+              onChange={(e) => {
+                setSort(
+                  e.target.value as "random" | "rating" | "name" | "country",
+                );
+                setPage(1);
+              }}
             >
-              {personKindLabel(k, messages)}
-            </button>
-          ))}
+              <option value="random">{messages.personSortRandom}</option>
+              <option value="rating">{messages.personSortRating}</option>
+              <option value="name">{messages.personSortName}</option>
+              <option value="country">{messages.personSortCountry}</option>
+            </select>
+          </label>
+          <label className="person-sort">
+            <span className="sr-only">{messages.personPageSize}</span>
+            <select
+              className="scheme-select"
+              aria-label={messages.personPageSize}
+              value={String(pageSize)}
+              onChange={(e) => {
+                setPageSize(Number(e.target.value));
+                setPage(1);
+              }}
+            >
+              <option value="20">۲۰</option>
+              <option value="50">۵۰</option>
+              <option value="100">۱۰۰</option>
+              <option value="0">{messages.personPageAll}</option>
+            </select>
+          </label>
         </div>
         <Button
           type="button"
@@ -534,11 +1350,24 @@ export function PeoplePanel({
 
       {showCreate ? (
         <div className="directory-create">
-          <h2 className="directory-create__title">{messages.personCreate}</h2>
+          <h2 className="directory-create__title">{messages.personFormTitle}</h2>
+          <FormActions
+            onSave={() => void create(false)}
+            onSaveAdd={() => void create(true)}
+            onClose={() => {
+              setShowCreate(false);
+              setError(null);
+              setForm(emptyPersonFormValues());
+              setPendingPhoto(null);
+            }}
+          />
           <PersonFormFields
             values={form}
             messages={messages}
             disabled={busy}
+            autoFocusName
+            countryUsage={countryUsage}
+            cityUsage={cityUsage}
             onChange={(partial) =>
               setForm((prev) => ({ ...prev, ...partial }))
             }
@@ -564,46 +1393,69 @@ export function PeoplePanel({
             }
           />
           {error ? <p className="settings-card__error">{error}</p> : null}
-          <div className="directory-create__actions">
-            <Button type="button" disabled={busy} onClick={() => void create()}>
-              {busy ? messages.personCreating : messages.personCreate}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={busy}
-              onClick={() => {
-                setShowCreate(false);
-                setError(null);
-                setForm(emptyPersonFormValues());
-                setPendingPhoto(null);
-              }}
-            >
-              {messages.cancel}
-            </Button>
-          </div>
+          <FormActions
+            onSave={() => void create(false)}
+            onSaveAdd={() => void create(true)}
+            onClose={() => {
+              setShowCreate(false);
+              setError(null);
+              setForm(emptyPersonFormValues());
+              setPendingPhoto(null);
+            }}
+          />
         </div>
       ) : null}
+
+      {notice ? <p className="directory-panel__hint">{notice}</p> : null}
 
       {people.length === 0 ? (
         <p className="directory-empty">{messages.personEmpty}</p>
       ) : (
-        <div className="directory-grid">
+        <div className="directory-grid person-accordion-list">
           {people.map((p) => (
             <PersonCard
               key={p.PersonID}
               person={p}
               messages={messages}
+              isAdmin={isAdmin}
+              countryUsage={countryUsage}
+              cityUsage={cityUsage}
               autoOpen={
-                !!initialQuery.trim() &&
-                (people.length === 1 ||
-                  p.Name.trim() === initialQuery.trim())
+                !!query.trim() &&
+                (people.length === 1 || p.Name.trim() === query.trim())
               }
               onUpdated={() => void load()}
             />
           ))}
         </div>
       )}
+
+      {total > 0 && pageSize !== 0 ? (
+        <div className="person-pagination">
+          <button
+            type="button"
+            className="directory-card__text-btn"
+            disabled={page <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+          >
+            {messages.personPagePrev}
+          </button>
+          <span>
+            {messages.personPageStatus
+              .replace("{page}", String(page))
+              .replace("{pages}", String(pages))
+              .replace("{total}", String(total))}
+          </span>
+          <button
+            type="button"
+            className="directory-card__text-btn"
+            disabled={page >= pages}
+            onClick={() => setPage((p) => p + 1)}
+          >
+            {messages.personPageNext}
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

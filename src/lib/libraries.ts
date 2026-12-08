@@ -186,6 +186,41 @@ export async function renameLibrary(params: {
   };
 }
 
+export async function softDeleteLibrary(params: {
+  libraryID: string;
+  ownerUserID: string;
+}): Promise<void> {
+  const library = await getOwnedLibrary(params.ownerUserID, params.libraryID);
+  if (!library) throw new Error("not_found");
+
+  const owned = await listOwnerLibraries(params.ownerUserID);
+  if (owned.length <= 1) throw new Error("last_library");
+
+  const now = new Date().toISOString();
+  if (library.IsDefault) {
+    const nextDefault = owned.find((l) => l.LibraryID !== library.LibraryID);
+    if (!nextDefault) throw new Error("last_library");
+    await db
+      .update(libraries)
+      .set({
+        IsDefault: true,
+        ModifiedBy: params.ownerUserID,
+        ModifiedDateTime: now,
+      })
+      .where(eq(libraries.LibraryID, nextDefault.LibraryID));
+  }
+
+  await db
+    .update(libraries)
+    .set({
+      IsActive: false,
+      IsDefault: false,
+      ModifiedBy: params.ownerUserID,
+      ModifiedDateTime: now,
+    })
+    .where(eq(libraries.LibraryID, params.libraryID));
+}
+
 export async function setDefaultLibrary(params: {
   libraryID: string;
   ownerUserID: string;

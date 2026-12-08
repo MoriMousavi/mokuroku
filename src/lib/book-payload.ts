@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BOOK_READING_STATUSES, BOOK_WORK_KINDS } from "@/lib/db/schema";
+import { BOOK_READING_STATUSES } from "@/lib/db/schema";
 
 const stringList = z.array(z.string().max(120)).max(40).optional();
 
@@ -20,11 +20,23 @@ export const bookFieldsSchema = z.object({
   isTranslation: z.boolean().optional(),
   editionNote: z.string().max(300).optional(),
   description: z.string().max(8000).optional(),
-  workKind: z.enum(BOOK_WORK_KINDS).optional(),
+  /** Canonical FK to BookTypes; preferred over workKind. */
+  bookTypeID: z.string().max(64).optional(),
+  /** Legacy / denormalized BookTypeCode (kept for older clients). */
+  workKind: z.string().max(64).optional(),
+  /** @deprecated Prefer mainCategoryID; kept for legacy clients. */
   primaryCategory: z.string().max(80).optional(),
+  mainCategoryID: z.string().max(64).nullable().optional(),
+  subCategoryID: z.string().max(64).nullable().optional(),
+  /** Preferred: GenreIDs from the Genre catalog (M2M). */
+  genreIDs: z.array(z.string().min(1).max(80)).max(40).optional(),
+  /** Legacy: catalog keys or free titles; resolved server-side when genreIDs absent. */
   genres: stringList,
   topics: stringList,
+  /** Legacy free-form keyword strings (migrated to Term + empty Meaning). */
   keywords: stringList,
+  /** Preferred: KeywordIDs from the Keywords directory (term+meaning identity). */
+  keywordIDs: z.array(z.string().uuid()).max(40).optional(),
   printRun: z.string().max(40).optional(),
   editionNumber: z.string().max(40).optional(),
   volumeNumber: z.string().max(40).optional(),
@@ -62,6 +74,7 @@ export const bookFieldsSchema = z.object({
   studyCritique: z.string().max(8000).optional(),
   studyConclusion: z.string().max(8000).optional(),
   readingStatus: z.enum(BOOK_READING_STATUSES).optional(),
+  masterpieceTier: z.enum(["", "gold", "silver", "bronze"]).optional(),
   userRating: z
     .union([
       z
@@ -78,6 +91,7 @@ export const bookFieldsSchema = z.object({
   coverPath: z.string().max(200).nullable().optional(),
   coverColor: z.string().max(40).optional(),
   enrichmentSource: z.string().max(120).optional(),
+  relatedLinks: z.string().max(8000).optional(),
 });
 
 export const createBookBodySchema = bookFieldsSchema.extend({

@@ -4,6 +4,11 @@ import {
   isValidJalaaliDate,
   jalaaliMonthLength,
 } from "jalaali-js";
+import {
+  gregorianYearToHijriYear,
+  hijriYearToGregorianYear,
+  isValidHijriYear,
+} from "@/lib/dates/hijri";
 
 export type JalaliParts = { jy: number; jm: number; jd: number };
 
@@ -111,14 +116,24 @@ export function todayJalali(): JalaliParts {
 /** Mid-year anchor: 1 July Gregorian → Jalali year (deterministic, not approximate offset). */
 export function gregorianYearToJalaliYear(gy: number): number | null {
   if (!Number.isInteger(gy) || gy < 1 || gy > 9999) return null;
-  return gregorianToJalali(gy, 7, 1).jy;
+  // jalaali-js throws RangeError for Julian days outside its table (partial
+  // typed years like 1 / 19 / 194 while entering 1940 must not crash the UI).
+  try {
+    return gregorianToJalali(gy, 7, 1).jy;
+  } catch {
+    return null;
+  }
 }
 
 /** Mid-year anchor: 1 Tir Jalali → Gregorian year. */
 export function jalaliYearToGregorianYear(jy: number): number | null {
   if (!Number.isInteger(jy) || jy < 1 || jy > 9999) return null;
-  if (!isValidJalaaliDate(jy, 4, 1)) return null;
-  return jalaliToGregorian(jy, 4, 1).gy;
+  try {
+    if (!isValidJalaaliDate(jy, 4, 1)) return null;
+    return jalaliToGregorian(jy, 4, 1).gy;
+  } catch {
+    return null;
+  }
 }
 
 export function isValidGregorianYear(value: number | null | undefined): boolean {
@@ -159,4 +174,26 @@ export function birthYearsCompatible(
   const jFromG = gregorianYearToJalaliYear(gregorian!);
   const gFromJ = jalaliYearToGregorianYear(jalali!);
   return jFromG === jalali && gFromJ === gregorian;
+}
+
+/**
+ * Gregorian, Jalali, and Hijri years. Empty fields are fine.
+ * A Hijri year matches when it shares a mid-year anchor with the Gregorian year.
+ */
+export function yearsCompatible(
+  gregorian: number | null | undefined,
+  jalali: number | null | undefined,
+  hijri: number | null | undefined,
+): boolean {
+  if (!birthYearsCompatible(gregorian, jalali)) return false;
+  if (hijri == null) return true;
+  if (!isValidHijriYear(hijri)) return false;
+  const gy =
+    gregorian ??
+    (jalali != null ? jalaliYearToGregorianYear(jalali) : null);
+  if (gy == null) return true;
+  return (
+    gregorianYearToHijriYear(gy) === hijri ||
+    hijriYearToGregorianYear(hijri) === gy
+  );
 }

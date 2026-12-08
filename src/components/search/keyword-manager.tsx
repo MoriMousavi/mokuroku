@@ -1,14 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Pencil, Trash2, X } from "lucide-react";
+import Link from "next/link";
+import { BookCountBadge } from "@/components/library/book-count-badge";
 import type { KeywordStat } from "@/lib/keywords";
 
-export function KeywordManager({ onPick }: { onPick: (keyword: string) => void }) {
+export function KeywordManager({
+  onPick,
+}: {
+  onPick: (keyword: string) => void;
+}) {
   const [items, setItems] = useState<KeywordStat[]>([]);
-  const [editing, setEditing] = useState<string | null>(null);
-  const [draft, setDraft] = useState("");
-  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     void fetch("/api/keywords")
@@ -17,29 +19,16 @@ export function KeywordManager({ onPick }: { onPick: (keyword: string) => void }
       .catch(() => {});
   }, []);
 
-  async function rewrite(from: string, to: string | null) {
-    setBusy(true);
-    try {
-      const res = await fetch("/api/keywords", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ From: from, To: to }),
-      });
-      const data = (await res.json()) as { keywords?: KeywordStat[] };
-      if (res.ok) setItems(data.keywords ?? []);
-      setEditing(null);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   if (items.length === 0) {
     return (
       <section className="settings-card keyword-manager">
         <h2 className="settings-card__title">کلیدواژه‌ها</h2>
         <p className="settings-card__hint">
-          هنوز کلیدواژه‌ای ثبت نشده. هنگام افزودن یا اصلاح کتاب، کلیدواژه
+          هنوز کلیدواژه‌ای ثبت نشده. هنگام افزودن یا اصلاح کتاب، کلیدواژه با معنا
           بنویسید تا اینجا برای جستجو ظاهر شود.
+        </p>
+        <p className="settings-card__hint">
+          <Link href="/keywords">مدیریت فهرست کلیدواژه‌ها</Link>
         </p>
       </section>
     );
@@ -49,76 +38,32 @@ export function KeywordManager({ onPick }: { onPick: (keyword: string) => void }
     <section className="settings-card keyword-manager">
       <h2 className="settings-card__title">کلیدواژه‌ها</h2>
       <p className="settings-card__hint">
-        روی کلیدواژه بزنید تا کتاب‌هایش جستجو شود؛ با مداد نامش را عوض کنید.
+        روی کلیدواژه بزنید تا کتاب‌هایش جستجو شود. مدیریت کامل در{" "}
+        <Link href="/keywords">فهرست کلیدواژه‌ها</Link>.
       </p>
       <ul className="keyword-manager__list">
         {items.map((item) => (
-          <li key={item.Keyword} className="keyword-chip">
-            {editing === item.Keyword ? (
-              <form
-                className="keyword-chip__edit"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (draft.trim()) void rewrite(item.Keyword, draft.trim());
-                }}
-              >
-                <input
-                  className="ui-input keyword-chip__input"
-                  value={draft}
-                  autoFocus
-                  maxLength={80}
-                  onChange={(e) => setDraft(e.target.value)}
-                />
-                <button type="submit" className="keyword-chip__icon" disabled={busy} aria-label="ذخیره">
-                  <Check size={15} />
-                </button>
-                <button
-                  type="button"
-                  className="keyword-chip__icon"
-                  aria-label="انصراف"
-                  onClick={() => setEditing(null)}
-                >
-                  <X size={15} />
-                </button>
-              </form>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  className="keyword-chip__main"
-                  onClick={() => onPick(item.Keyword)}
-                >
-                  <span>{item.Keyword}</span>
-                  <span className="keyword-chip__count">
-                    {item.BookCount.toLocaleString("fa-IR")}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className="keyword-chip__icon"
-                  aria-label={`تغییر نام ${item.Keyword}`}
-                  onClick={() => {
-                    setEditing(item.Keyword);
-                    setDraft(item.Keyword);
-                  }}
-                >
-                  <Pencil size={14} />
-                </button>
-                <button
-                  type="button"
-                  className="keyword-chip__icon"
-                  aria-label={`حذف ${item.Keyword}`}
-                  disabled={busy}
-                  onClick={() => {
-                    if (window.confirm(`کلیدواژهٔ «${item.Keyword}» از همهٔ کتاب‌ها حذف شود؟`)) {
-                      void rewrite(item.Keyword, null);
-                    }
-                  }}
-                >
-                  <Trash2 size={14} />
-                </button>
-              </>
-            )}
+          <li key={item.KeywordID} className="keyword-chip">
+            <button
+              type="button"
+              className="keyword-chip__main"
+              onClick={() => onPick(item.Term)}
+            >
+              <span className="keyword-chip__term">{item.Term}</span>
+              {item.Meaning ? (
+                <span className="keyword-chip__meaning">
+                  {item.Meaning.length > 60
+                    ? `${item.Meaning.slice(0, 60).trim()}…`
+                    : item.Meaning}
+                </span>
+              ) : null}
+              {item.NameEn ? (
+                <span className="keyword-chip__en" lang="en" dir="ltr">
+                  {item.NameEn}
+                </span>
+              ) : null}
+              <BookCountBadge count={item.BookCount} label="کتاب" />
+            </button>
           </li>
         ))}
       </ul>

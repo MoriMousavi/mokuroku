@@ -8,13 +8,12 @@ import {
   CreatableSearchSelect,
   type CreatableSelectOption,
 } from "@/components/ui/creatable-search-select";
-import { MultiCreatableSelect } from "@/components/ui/multi-creatable-select";
 import {
-  GENRES,
   PHYSICAL_CONDITIONS,
   PRIMARY_CATEGORIES,
   TRIM_SIZES,
 } from "@/lib/catalogs/book-catalogs";
+import { GenreMultiSelect } from "@/components/genres/genre-multi-select";
 import {
   formatMoneyAmount,
   formatTomanWords,
@@ -370,11 +369,9 @@ export function useTagOptions(): {
   categoryOptions: CreatableSelectOption[];
   topicOptions: CreatableSelectOption[];
   keywordOptions: CreatableSelectOption[];
-  genreOptions: CreatableSelectOption[];
 } {
   const [keywords, setKeywords] = useState<string[]>([]);
   const [topics, setTopics] = useState<string[]>([]);
-  const [genres, setGenres] = useState<string[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   useEffect(() => {
     const tags = (field: string, set: (v: string[]) => void) =>
@@ -386,7 +383,6 @@ export function useTagOptions(): {
         .catch(() => {});
     void tags("keywords", setKeywords);
     void tags("topics", setTopics);
-    void tags("genres", setGenres);
     void fetch("/api/keywords?field=categories")
       .then((r) => r.json())
       .then((d: { categories?: string[] }) => setCategories(d.categories ?? []))
@@ -411,45 +407,30 @@ export function useTagOptions(): {
     () => keywords.map((t) => ({ value: t, label: t })),
     [keywords],
   );
-  const genreOptions = useMemo(() => {
-    const builtin = GENRES.map((o) => ({
-      value: o.value as string,
-      label: o.labelFa as string,
-    }));
-    const known = new Set(builtin.map((o) => o.value));
-    return [
-      ...builtin,
-      ...genres.filter((g) => !known.has(g)).map((g) => ({ value: g, label: g })),
-    ];
-  }, [genres]);
-  return { categoryOptions, topicOptions, keywordOptions, genreOptions };
+  return { categoryOptions, topicOptions, keywordOptions };
 }
 
-/** Genres: built-in ones, ones used on earlier books, or a brand-new typed one. */
+/** Grouped Genre catalog multi-select (GenreIDs). Independent of Book Type / subjects. */
 export function GenreSelect({
   id,
   values,
-  options,
   disabled,
   onChange,
+  keepGenreIDs,
 }: {
   id?: string;
   values: string[];
-  options: CreatableSelectOption[];
   disabled?: boolean;
   onChange: (next: string[]) => void;
+  keepGenreIDs?: string[];
 }) {
   return (
-    <MultiCreatableSelect
+    <GenreMultiSelect
       id={id}
       values={values}
-      options={options}
       disabled={disabled}
-      placeholder="انتخاب ژانر یا افزودن ژانر تازه…"
-      onChange={(next) => {
-        const byLabel = new Map(options.map((o) => [o.label, o.value]));
-        onChange([...new Set(next.map((v) => byLabel.get(v) ?? v))]);
-      }}
+      keepGenreIDs={keepGenreIDs}
+      onChange={onChange}
     />
   );
 }

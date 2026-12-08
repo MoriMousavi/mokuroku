@@ -20,9 +20,21 @@ import { listBookPeople } from "@/lib/people";
 import { findPublisherByName } from "@/lib/publishers";
 import { findBookstoreByName } from "@/lib/bookstores";
 import {
+  listBookKeywordRefs,
+  resolveKeywordIDsForBook,
+  setBookKeywords,
+  type KeywordRef,
+} from "@/lib/keywords";
+import { normalizeHonorTier } from "@/lib/honor-tier";
+import {
   DEFAULT_LANGUAGE_CODE,
   normalizeLanguageCode,
 } from "@/lib/languages";
+import {
+  getCategory,
+  resolveSubjectPair,
+  syncBookSubjectFields,
+} from "@/lib/categories";
 import {
   DEFAULT_CURRENCY,
   parseStringList,
@@ -33,6 +45,14 @@ import {
   insertPastReadings,
   upsertActiveReadingRecord,
 } from "@/lib/reading-records";
+import {
+  backfillBookGenresFromJson,
+  listBookGenreRefs,
+  normalizeIncomingGenreIDs,
+  replaceBookGenres,
+  type BookGenreRef,
+} from "@/lib/genres";
+import { resolveBookTypeRef } from "@/lib/book-types";
 
 function resolveBookTitles(input: {
   title?: string;
@@ -74,11 +94,22 @@ export type BookDetail = {
   IsTranslation: boolean;
   EditionNote: string;
   Description: string;
+  BookTypeID: string;
   WorkKind: string;
+  MainCategoryID: string | null;
+  SubCategoryID: string | null;
+  MainCategoryTitle: string;
+  SubCategoryTitle: string;
   PrimaryCategory: string;
+  /** Denormalized genre titles (from GenresJson / linked Genres). */
   Genres: string[];
+  /** Linked Genre catalog IDs (BookGenres M2M). */
+  GenreIDs: string[];
+  GenreDetails: BookGenreRef[];
   Topics: string[];
   Keywords: string[];
+  /** Structured keywords (term + meaning identity). */
+  KeywordEntries: KeywordRef[];
   PrintRun: string;
   EditionNumber: string;
   VolumeNumber: string;
@@ -100,6 +131,7 @@ export type BookDetail = {
   StorageLocation: string;
   PhysicalCondition: string;
   PersonalNote: string;
+  RelatedLinks: string;
   ReadingStartedAt: string;
   ReadingFinishedAt: string;
   ReadingProgressPercent: number;
@@ -122,6 +154,7 @@ export type BookDetail = {
   ShelfSchemeID: string | null;
   ReadingStatus: string;
   UserRating: number | null;
+  MasterpieceTier: string;
   QueuePriority: number | null;
   PurchaseQueuePriority: number | null;
   PurchasedDateTime: string | null;
@@ -178,12 +211,66 @@ const SAMPLE_BOOKS: Array<{
   },
 ];
 
-/** Seed demo titles once per library so search/queue have content. */
+/**
+ * Soft-remove demo seeds. Hosted Postgres must stay empty until the user adds
+ * real books — auto-seed made shelf counts look like "8 books I never added".
+ */
+async function retireSampleBooks(
+  libraryID: string,
+  actorUserID: string,
+): Promise<void> {
+  const now = new Date().toISOString();
+  await db
+    .update(books)
+    .set({
+      IsActive: false,
+      ShelfID: null,
+      QueuePriority: null,
+      PurchaseQueuePriority: null,
+      ModifiedBy: actorUserID,
+      ModifiedDateTime: now,
+    })
+    .where(
+      and(
+        eq(books.LibraryID, libraryID),
+        eq(books.EnrichmentSource, "sample"),
+        eq(books.IsActive, true),
+      ),
+    );
+}
+
+/** Skip repeat sample-retire probes within a warm process. */
+const sampleRetireChecked = new Set<string>();
+
+/** Seed demo titles once per local library so search/queue have content. */
 export async function ensureSampleBooks(
   libraryID: string,
   actorUserID: string,
   preferredShelfIDs: string[] = [],
 ): Promise<void> {
+  // Cloud / hosted: never invent catalog rows; retire leftovers only if any remain.
+  if (
+    process.env.MOKUROKU_DATABASE_URL?.trim() ||
+    process.env.DATABASE_URL?.trim()
+  ) {
+    if (sampleRetireChecked.has(libraryID)) return;
+    const leftover = await db
+      .select({ BookID: books.BookID })
+      .from(books)
+      .where(
+        and(
+          eq(books.LibraryID, libraryID),
+          eq(books.EnrichmentSource, "sample"),
+          eq(books.IsActive, true),
+        ),
+      )
+      .limit(1)
+      .then((rows) => rows[0]);
+    if (leftover) await retireSampleBooks(libraryID, actorUserID);
+    sampleRetireChecked.add(libraryID);
+    return;
+  }
+
   const existing = await db
     .select({ BookID: books.BookID })
     .from(books)
@@ -444,6 +531,21 @@ export async function countActiveBooksInLibrary(
   return Number(row?.count ?? 0);
 }
 
+export async function countReadingQueue(libraryID: string): Promise<number> {
+  const row = await db
+    .select({ count: sql<number>`count(*)` })
+    .from(books)
+    .where(
+      and(
+        eq(books.LibraryID, libraryID),
+        eq(books.IsActive, true),
+        isNotNull(books.QueuePriority),
+      ),
+    )
+    .then((rows) => rows[0]);
+  return Number(row?.count ?? 0);
+}
+
 export async function listReadingQueue(
   libraryID: string,
 ): Promise<QueueBook[]> {
@@ -508,29 +610,44 @@ export async function getBookDetailForUser(
   const book = await getOwnedBookForUser(ownerUserID, bookID);
   if (!book) return null;
 
-  let shelfName: string | null = null;
-  let shelfSchemeID: string | null = null;
-  if (book.ShelfID) {
-    const shelf = await db
-      .select({
-        Name: shelves.Name,
-        ShelfSchemeID: shelves.ShelfSchemeID,
-      })
-      .from(shelves)
-      .where(and(eq(shelves.ShelfID, book.ShelfID), eq(shelves.IsActive, true)))
-      .limit(1)
-      .then((rows) => rows[0]);
-    shelfName = shelf?.Name ?? null;
-    shelfSchemeID = shelf?.ShelfSchemeID ?? null;
-  }
-
   const publisherName = book.Publisher ?? "";
-  const publisherRow = publisherName
-    ? await findPublisherByName(ownerUserID, publisherName)
-    : null;
-  const bookstoreRow = book.Bookstore
-    ? await findBookstoreByName(ownerUserID, book.Bookstore)
-    : null;
+  const [shelf, publisherRow, bookstoreRow, placements, people, genreRefs, keywordEntries] =
+    await Promise.all([
+      book.ShelfID
+        ? db
+            .select({
+              Name: shelves.Name,
+              ShelfSchemeID: shelves.ShelfSchemeID,
+            })
+            .from(shelves)
+            .where(
+              and(eq(shelves.ShelfID, book.ShelfID), eq(shelves.IsActive, true)),
+            )
+            .limit(1)
+            .then((rows) => rows[0] ?? null)
+        : Promise.resolve(null),
+      publisherName
+        ? findPublisherByName(ownerUserID, publisherName)
+        : Promise.resolve(null),
+      book.Bookstore
+        ? findBookstoreByName(ownerUserID, book.Bookstore)
+        : Promise.resolve(null),
+      listPlacementsForBook(book.BookID),
+      listBookPeople(book.BookID, ownerUserID),
+      (async () => {
+        let refs = await listBookGenreRefs(book.BookID);
+        if (refs.length === 0 && parseStringList(book.GenresJson).length > 0) {
+          refs = await backfillBookGenresFromJson(book.BookID, ownerUserID);
+        }
+        return refs;
+      })(),
+      listBookKeywordRefs(book.BookID, ownerUserID),
+    ]);
+
+  const genreTitles =
+    genreRefs.length > 0
+      ? genreRefs.map((g) => g.Title)
+      : parseStringList(book.GenresJson);
 
   return {
     BookID: book.BookID,
@@ -559,11 +676,22 @@ export async function getBookDetailForUser(
     IsTranslation: !!book.IsTranslation,
     EditionNote: book.EditionNote ?? "",
     Description: book.Description ?? "",
+    BookTypeID: book.BookTypeID ?? "",
     WorkKind: book.WorkKind ?? "general",
+    MainCategoryID: book.MainCategoryID ?? null,
+    SubCategoryID: book.SubCategoryID ?? null,
+    MainCategoryTitle: book.PrimaryCategory ?? "",
+    SubCategoryTitle: parseStringList(book.TopicsJson)[0] ?? "",
     PrimaryCategory: book.PrimaryCategory ?? "",
-    Genres: parseStringList(book.GenresJson),
+    Genres: genreTitles,
+    GenreIDs: genreRefs.map((g) => g.GenreID),
+    GenreDetails: genreRefs,
     Topics: parseStringList(book.TopicsJson),
-    Keywords: parseStringList(book.KeywordsJson),
+    Keywords:
+      keywordEntries.length > 0
+        ? keywordEntries.map((k) => k.Term)
+        : parseStringList(book.KeywordsJson),
+    KeywordEntries: keywordEntries,
     PrintRun: book.PrintRun ?? "",
     EditionNumber: book.EditionNumber ?? "",
     VolumeNumber: book.VolumeNumber ?? "",
@@ -585,6 +713,7 @@ export async function getBookDetailForUser(
     StorageLocation: book.StorageLocation ?? "",
     PhysicalCondition: book.PhysicalCondition ?? "",
     PersonalNote: book.PersonalNote ?? "",
+    RelatedLinks: book.RelatedLinks ?? "[]",
     ReadingStartedAt: book.ReadingStartedAt ?? "",
     ReadingFinishedAt: book.ReadingFinishedAt ?? "",
     ReadingProgressPercent: book.ReadingProgressPercent ?? 0,
@@ -603,15 +732,16 @@ export async function getBookDetailForUser(
     CoverColor: book.CoverColor ?? "",
     EnrichmentSource: book.EnrichmentSource ?? "",
     ShelfID: book.ShelfID ?? null,
-    ShelfName: shelfName,
-    ShelfSchemeID: shelfSchemeID,
+    ShelfName: shelf?.Name ?? null,
+    ShelfSchemeID: shelf?.ShelfSchemeID ?? null,
     ReadingStatus: book.ReadingStatus ?? "unread",
     UserRating: book.UserRating ?? null,
+    MasterpieceTier: normalizeHonorTier(book.MasterpieceTier),
     QueuePriority: book.QueuePriority ?? null,
     PurchaseQueuePriority: book.PurchaseQueuePriority ?? null,
     PurchasedDateTime: book.PurchasedDateTime ?? null,
-    Placements: await listPlacementsForBook(book.BookID),
-    People: await listBookPeople(book.BookID),
+    Placements: placements,
+    People: people,
     PublisherInfo: publisherRow
       ? {
           PublisherID: publisherRow.PublisherID,
@@ -683,11 +813,16 @@ export type UpdateBookFieldsInput = {
   isTranslation?: boolean;
   editionNote?: string;
   description?: string;
+  bookTypeID?: string;
   workKind?: string;
   primaryCategory?: string;
+  mainCategoryID?: string | null;
+  subCategoryID?: string | null;
+  genreIDs?: string[];
   genres?: string[];
   topics?: string[];
   keywords?: string[];
+  keywordIDs?: string[];
   printRun?: string;
   editionNumber?: string;
   volumeNumber?: string;
@@ -709,6 +844,7 @@ export type UpdateBookFieldsInput = {
   storageLocation?: string;
   physicalCondition?: string;
   personalNote?: string;
+  relatedLinks?: string;
   readingStartedAt?: string;
   readingFinishedAt?: string;
   readingProgressPercent?: number;
@@ -726,6 +862,7 @@ export type UpdateBookFieldsInput = {
   studyConclusion?: string;
   readingStatus?: BookReadingStatus;
   userRating?: number | null;
+  masterpieceTier?: string;
   workID?: string;
   coverColor?: string;
 };
@@ -885,24 +1022,81 @@ export async function updateBookFields(
         params.description !== undefined
           ? params.description.trim()
           : book.Description,
-      WorkKind:
-        params.workKind !== undefined
-          ? params.workKind.trim() || "general"
-          : book.WorkKind ?? "general",
-      PrimaryCategory:
-        params.primaryCategory !== undefined
-          ? params.primaryCategory.trim()
-          : book.PrimaryCategory ?? "",
-      GenresJson:
-        params.genres !== undefined
-          ? serializeStringList(params.genres)
-          : book.GenresJson ?? "[]",
-      TopicsJson:
-        params.topics !== undefined
-          ? serializeStringList(params.topics)
-          : book.TopicsJson ?? "[]",
+      ...(await (async () => {
+        if (params.bookTypeID === undefined && params.workKind === undefined) {
+          return {
+            BookTypeID: book.BookTypeID ?? "",
+            WorkKind: book.WorkKind ?? "general",
+          };
+        }
+        const resolved = await resolveBookTypeRef({
+          bookTypeID: params.bookTypeID,
+          workKind: params.workKind,
+        });
+        if (!resolved) {
+          return {
+            BookTypeID: book.BookTypeID ?? "",
+            WorkKind: book.WorkKind ?? "general",
+          };
+        }
+        return {
+          BookTypeID: resolved.BookTypeID,
+          WorkKind: resolved.WorkKind || book.WorkKind || "general",
+        };
+      })()),
+      ...(await (async () => {
+        if (
+          params.mainCategoryID === undefined &&
+          params.subCategoryID === undefined
+        ) {
+          return {
+            MainCategoryID: book.MainCategoryID ?? null,
+            SubCategoryID: book.SubCategoryID ?? null,
+            PrimaryCategory:
+              params.primaryCategory !== undefined
+                ? params.primaryCategory.trim()
+                : book.PrimaryCategory ?? "",
+            TopicsJson:
+              params.topics !== undefined
+                ? serializeStringList(params.topics)
+                : book.TopicsJson ?? "[]",
+          };
+        }
+        const mainID =
+          params.mainCategoryID !== undefined
+            ? params.mainCategoryID
+            : (book.MainCategoryID ?? null);
+        let subID =
+          params.subCategoryID !== undefined
+            ? params.subCategoryID
+            : (book.SubCategoryID ?? null);
+        if (
+          params.mainCategoryID !== undefined &&
+          params.subCategoryID === undefined &&
+          subID
+        ) {
+          const sub = await getCategory(subID);
+          if (!sub || sub.ParentCategoryID !== mainID) subID = null;
+        }
+        const resolved = await resolveSubjectPair({
+          mainCategoryID: mainID,
+          subCategoryID: subID,
+          requireActive: false,
+        });
+        return {
+          MainCategoryID: resolved.MainCategoryID,
+          SubCategoryID: resolved.SubCategoryID,
+          PrimaryCategory: resolved.MainTitle,
+          TopicsJson: resolved.SubTitle
+            ? serializeStringList([resolved.SubTitle])
+            : "[]",
+        };
+      })()),
+      // GenresJson is refreshed by replaceBookGenres when genreIDs/genres are provided.
+      GenresJson: book.GenresJson ?? "[]",
+      // KeywordsJson is synced from BookKeywords after M2M write when keywordIDs/keywords change.
       KeywordsJson:
-        params.keywords !== undefined
+        params.keywordIDs === undefined && params.keywords !== undefined
           ? serializeStringList(params.keywords)
           : book.KeywordsJson ?? "[]",
       PrintRun:
@@ -992,10 +1186,18 @@ export async function updateBookFields(
         params.personalNote !== undefined
           ? params.personalNote.trim()
           : book.PersonalNote ?? "",
+      RelatedLinks:
+        params.relatedLinks !== undefined
+          ? params.relatedLinks.trim() || "[]"
+          : book.RelatedLinks ?? "[]",
       CoverColor:
         params.coverColor !== undefined
           ? params.coverColor.trim()
           : book.CoverColor ?? "",
+      MasterpieceTier:
+        params.masterpieceTier !== undefined
+          ? normalizeHonorTier(params.masterpieceTier)
+          : normalizeHonorTier(book.MasterpieceTier),
       Characters:
         params.characters !== undefined
           ? params.characters.trim()
@@ -1051,6 +1253,33 @@ export async function updateBookFields(
     })
     .where(eq(books.BookID, params.bookID));
 
+  if (
+    params.mainCategoryID !== undefined ||
+    params.subCategoryID !== undefined
+  ) {
+    const refreshed = await db
+      .select({
+        MainCategoryID: books.MainCategoryID,
+        SubCategoryID: books.SubCategoryID,
+        PrimaryCategory: books.PrimaryCategory,
+        TopicsJson: books.TopicsJson,
+      })
+      .from(books)
+      .where(eq(books.BookID, params.bookID))
+      .limit(1)
+      .then((rows) => rows[0]);
+    if (refreshed) {
+      await syncBookSubjectFields({
+        bookID: params.bookID,
+        actorUserID: params.actorUserID,
+        mainCategoryID: refreshed.MainCategoryID ?? null,
+        subCategoryID: refreshed.SubCategoryID ?? null,
+        mainTitle: refreshed.PrimaryCategory ?? "",
+        subTitle: parseStringList(refreshed.TopicsJson)[0] ?? "",
+      });
+    }
+  }
+
   const nextPublisher =
     params.publisher !== undefined
       ? params.publisher.trim()
@@ -1085,6 +1314,27 @@ export async function updateBookFields(
     });
   }
 
+  const nextGenreIDs = await normalizeIncomingGenreIDs({
+    genreIDs: params.genreIDs,
+    genres: params.genres,
+  });
+  if (nextGenreIDs !== undefined) {
+    await replaceBookGenres({
+      bookID: params.bookID,
+      actorUserID: params.actorUserID,
+      genreIDs: nextGenreIDs,
+    });
+  }
+
+  if (params.keywordIDs !== undefined || params.keywords !== undefined) {
+    const ids = await resolveKeywordIDsForBook({
+      ownerUserID: params.actorUserID,
+      keywordIDs: params.keywordIDs,
+      legacyTerms: params.keywordIDs === undefined ? params.keywords : undefined,
+    });
+    await setBookKeywords(params.bookID, params.actorUserID, ids);
+  }
+
   const detail = await getBookDetailForUser(
     params.actorUserID,
     params.bookID,
@@ -1093,6 +1343,26 @@ export async function updateBookFields(
   return detail;
 }
 
+
+export async function softDeleteBook(
+  actorUserID: string,
+  bookID: string,
+): Promise<void> {
+  const owned = await getOwnedBookForUser(actorUserID, bookID);
+  if (!owned) throw new Error("not_found");
+  const now = new Date().toISOString();
+  await db
+    .update(books)
+    .set({
+      IsActive: false,
+      ShelfID: null,
+      QueuePriority: null,
+      PurchaseQueuePriority: null,
+      ModifiedBy: actorUserID,
+      ModifiedDateTime: now,
+    })
+    .where(eq(books.BookID, bookID));
+}
 
 export async function updateBookCover(params: {
   bookID: string;
@@ -1409,11 +1679,16 @@ export type CreateBookInput = {
   isTranslation?: boolean;
   editionNote?: string;
   description?: string;
+  bookTypeID?: string;
   workKind?: string;
   primaryCategory?: string;
+  mainCategoryID?: string | null;
+  subCategoryID?: string | null;
+  genreIDs?: string[];
   genres?: string[];
   topics?: string[];
   keywords?: string[];
+  keywordIDs?: string[];
   printRun?: string;
   editionNumber?: string;
   volumeNumber?: string;
@@ -1435,6 +1710,7 @@ export type CreateBookInput = {
   storageLocation?: string;
   physicalCondition?: string;
   personalNote?: string;
+  relatedLinks?: string;
   readingStartedAt?: string;
   readingFinishedAt?: string;
   readingProgressPercent?: number;
@@ -1450,6 +1726,7 @@ export type CreateBookInput = {
   shelfID?: string | null;
   readingStatus?: BookReadingStatus;
   userRating?: number | null;
+  masterpieceTier?: string;
   workID?: string;
   addToQueue?: boolean;
   addToPurchaseQueue?: boolean;
@@ -1467,6 +1744,12 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
   if (!titles.title) throw new Error("title_required");
   const author = (input.author ?? "").trim();
   if (!author) throw new Error("author_required");
+
+  const subject = await resolveSubjectPair({
+    mainCategoryID: input.mainCategoryID,
+    subCategoryID: input.subCategoryID,
+    requireActive: true,
+  });
 
   const now = new Date().toISOString();
   let queuePriority: number | null = null;
@@ -1529,6 +1812,12 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
       ? normalizeLanguageCode(input.sourceLanguage, originalLanguage)
       : "";
 
+  const bookTypeRef =
+    (await resolveBookTypeRef({
+      bookTypeID: input.bookTypeID,
+      workKind: input.workKind,
+    })) ?? { BookTypeID: "", WorkKind: "general" };
+
   await db.insert(books).values({
     BookID: bookID,
     LibraryID: input.libraryID,
@@ -1548,10 +1837,16 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     IsTranslation: isTranslation,
     EditionNote: (input.editionNote ?? "").trim(),
     Description: (input.description ?? "").trim(),
-    WorkKind: (input.workKind ?? "general").trim() || "general",
-    PrimaryCategory: (input.primaryCategory ?? "").trim(),
-    GenresJson: serializeStringList(input.genres ?? []),
-    TopicsJson: serializeStringList(input.topics ?? []),
+    BookTypeID: bookTypeRef.BookTypeID,
+    WorkKind: bookTypeRef.WorkKind || "general",
+    MainCategoryID: subject.MainCategoryID,
+    SubCategoryID: subject.SubCategoryID,
+    PrimaryCategory:
+      subject.MainTitle || (input.primaryCategory ?? "").trim(),
+    GenresJson: "[]",
+    TopicsJson: subject.SubTitle
+      ? serializeStringList([subject.SubTitle])
+      : serializeStringList(input.topics ?? []),
     KeywordsJson: serializeStringList(input.keywords ?? []),
     PrintRun: (input.printRun ?? "").trim(),
     EditionNumber: (input.editionNumber ?? "").trim(),
@@ -1580,6 +1875,7 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     StorageLocation: (input.storageLocation ?? "").trim(),
     PhysicalCondition: (input.physicalCondition ?? "").trim(),
     PersonalNote: (input.personalNote ?? "").trim(),
+    RelatedLinks: (input.relatedLinks ?? "").trim() || "[]",
     Characters: (input.characters ?? "").trim(),
     PlotSummary: (input.plotSummary ?? "").trim(),
     ReaderTakeaways: (input.readerTakeaways ?? "").trim(),
@@ -1594,6 +1890,7 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     ReadingNotes: "",
     Quotes: "",
     UserRating: null,
+    MasterpieceTier: normalizeHonorTier(input.masterpieceTier),
     QueuePriority: queuePriority,
     PurchaseQueuePriority: purchaseQueuePriority,
     IsActive: true,
@@ -1652,6 +1949,39 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     bookstore: input.isGift ? "" : (input.bookstore ?? "").trim(),
   });
 
+  if (subject.MainCategoryID && subject.SubCategoryID) {
+    await syncBookSubjectFields({
+      bookID,
+      actorUserID: input.actorUserID,
+      mainCategoryID: subject.MainCategoryID,
+      subCategoryID: subject.SubCategoryID,
+      mainTitle: subject.MainTitle,
+      subTitle: subject.SubTitle,
+    });
+  }
+
+  const nextGenreIDs =
+    (await normalizeIncomingGenreIDs({
+      genreIDs: input.genreIDs,
+      genres: input.genres,
+    })) ?? [];
+  if (nextGenreIDs.length > 0) {
+    await replaceBookGenres({
+      bookID,
+      actorUserID: input.actorUserID,
+      genreIDs: nextGenreIDs,
+    });
+  }
+
+  if (input.keywordIDs !== undefined || input.keywords !== undefined) {
+    const ids = await resolveKeywordIDsForBook({
+      ownerUserID: input.actorUserID,
+      keywordIDs: input.keywordIDs,
+      legacyTerms: input.keywordIDs === undefined ? input.keywords : undefined,
+    });
+    await setBookKeywords(bookID, input.actorUserID, ids);
+  }
+
   const created = await getOwnedBookForUser(input.actorUserID, bookID);
   if (!created) throw new Error("create_failed");
   return created;
@@ -1669,29 +1999,9 @@ export async function ensureLibraryCatalog(
   }
   await ensureSampleBooks(libraryID, actorUserID, shelfIDs);
 
-  if (shelfIDs.length === 0) return;
-  const unassigned = await db
-    .select({ BookID: books.BookID })
-    .from(books)
-    .where(
-      and(
-        eq(books.LibraryID, libraryID),
-        eq(books.IsActive, true),
-        sql`${books.ShelfID} is null`,
-      ),
-    );
-  if (unassigned.length === 0) return;
-  const now = new Date().toISOString();
-  for (let i = 0; i < unassigned.length; i++) {
-    await db
-      .update(books)
-      .set({
-        ShelfID: shelfIDs[i % shelfIDs.length]!,
-        ModifiedBy: actorUserID,
-        ModifiedDateTime: now,
-      })
-      .where(eq(books.BookID, unassigned[i]!.BookID));
-  }
+  // Do not auto-assign books with a null ShelfID onto shelves.
+  // Queue-only / «بدون قفسه» books intentionally keep ShelfID null; putting
+  // them back on the default shelf on every page load was the live bug.
 }
 
 

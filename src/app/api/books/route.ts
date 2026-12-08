@@ -11,7 +11,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  const limited = takeToken(
+  const limited = await takeToken(
     `book-create:${session.user.id}`,
     40,
     15 * 60 * 1000,
@@ -63,11 +63,16 @@ export async function POST(request: Request) {
       isTranslation: d.isTranslation,
       editionNote: d.editionNote,
       description: d.description,
+      bookTypeID: d.bookTypeID,
       workKind: d.workKind,
       primaryCategory: d.primaryCategory,
+      mainCategoryID: d.mainCategoryID,
+      subCategoryID: d.subCategoryID,
+      genreIDs: d.genreIDs,
       genres: d.genres,
       topics: d.topics,
       keywords: d.keywords,
+      keywordIDs: d.keywordIDs,
       printRun: d.printRun,
       editionNumber: d.editionNumber,
       volumeNumber: d.volumeNumber,
@@ -90,6 +95,7 @@ export async function POST(request: Request) {
       storageLocation: d.storageLocation,
       physicalCondition: d.physicalCondition,
       personalNote: d.personalNote,
+      relatedLinks: d.relatedLinks,
       readingStartedAt: d.readingStartedAt,
       readingFinishedAt: d.readingFinishedAt,
       readingProgressPercent: d.readingProgressPercent,
@@ -104,6 +110,7 @@ export async function POST(request: Request) {
       shelfID: d.shelfID,
       readingStatus: d.readingStatus ?? "unread",
       userRating: d.userRating,
+      masterpieceTier: d.masterpieceTier,
       workID: d.workID,
       addToQueue: d.addToQueue ?? false,
       addToPurchaseQueue: d.addToPurchaseQueue ?? false,
@@ -128,7 +135,12 @@ export async function POST(request: Request) {
     if (
       message === "title_required" ||
       message === "author_required" ||
-      message === "invalid_reading_dates"
+      message === "invalid_reading_dates" ||
+      message === "subject_pair_required" ||
+      message === "category_not_found" ||
+      message === "main_must_be_top" ||
+      message === "sub_parent_mismatch" ||
+      message === "category_inactive"
     ) {
       return NextResponse.json({ error: message }, { status: 400 });
     }

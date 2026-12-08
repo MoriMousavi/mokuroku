@@ -108,8 +108,8 @@ export const BOOK_READING_STATUSES = [
 export type BookReadingStatus = (typeof BOOK_READING_STATUSES)[number];
 
 /**
- * Book type / WorkKind values — keep in sync with BOOK_TYPES in book-catalogs.
- * Legacy poetry/play/screenplay/essay retained for older rows.
+ * Legacy WorkKind string codes still found on older Books rows.
+ * Canonical types live in BookTypes (BookTypeTitle / BookTypeDescription).
  */
 export const BOOK_WORK_KINDS = [
   "general",
@@ -121,18 +121,46 @@ export const BOOK_WORK_KINDS = [
   "specialized",
   "fine",
   "manuscript",
+  "collection",
   "other",
   "poetry",
   "play",
   "screenplay",
   "essay",
+  // Seed BookTypeCode values (also stored in WorkKind for compatibility)
+  "novel_story",
+  "educational_science",
+  "philosophy_thought",
+  "history_social",
+  "nonfiction_lit",
+  "reference_encyclopedia",
 ] as const;
 export type BookWorkKind = (typeof BOOK_WORK_KINDS)[number];
 
 /**
+ * Book type / نوع اثر — form/nature taxonomy (independent of subject/language).
+ * Title + Description are separate fields; IsOther rows always sort last in pickers.
+ */
+export const bookTypes = pgTable("BookTypes", {
+  BookTypeID: text("BookTypeID").primaryKey(),
+  BookTypeTitle: text("BookTypeTitle").notNull(),
+  BookTypeDescription: text("BookTypeDescription").notNull().default(""),
+  /** Stable code mirrored into Books.WorkKind for legacy readers. */
+  BookTypeCode: text("BookTypeCode").notNull(),
+  IsOther: boolean("IsOther").notNull().default(false),
+  IsActive: boolean("IsActive").notNull().default(true),
+  /** Admin display order among unused types (usage sort overrides this). */
+  SortOrder: integer("SortOrder").notNull().default(0),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
+/**
  * Books row = owned edition (UserBook) with denormalized Work + Edition fields.
  * Logical layers:
- * - Work: Title*, Author, TitleOriginal, WorkKind, OriginalLanguage, PrimaryCategory, Genres/Topics/Keywords
+ * - Work: Title*, Author, TitleOriginal, WorkKind/BookTypeID, OriginalLanguage, PrimaryCategory, Genres/Topics/Keywords
  * - Edition: Publisher, Translator, ISBN, PublishYear, languages, format/physical, cover price
  * - UserBook: acquisition, purchase price, storage, condition, personal note
  * - Reading: denormalized active record; full history in ReadingRecords
@@ -173,8 +201,15 @@ export const books = pgTable("Books", {
     .default(false),
   EditionNote: text("EditionNote").notNull().default(""),
   Description: text("Description").notNull().default(""),
+  /** FK to BookTypes; empty string when unset (legacy rows may rely on WorkKind alone). */
+  BookTypeID: text("BookTypeID").notNull().default(""),
+  /** Denormalized BookTypeCode / legacy work-kind slug. */
   WorkKind: text("WorkKind").notNull().default("general"),
-  /** Primary category (دسته‌بندی اصلی). */
+  /** Subject main category FK (دسته‌بندی اصلی) — independent of WorkKind/BookType. */
+  MainCategoryID: text("MainCategoryID"),
+  /** Subject subcategory FK (دسته‌بندی فرعی); parent must be MainCategoryID. */
+  SubCategoryID: text("SubCategoryID"),
+  /** Legacy free-text primary category title (kept in sync with MainCategory Title). */
   PrimaryCategory: text("PrimaryCategory").notNull().default(""),
   /** JSON string array of genre values. */
   GenresJson: text("GenresJson").notNull().default("[]"),
@@ -212,6 +247,8 @@ export const books = pgTable("Books", {
   StorageLocation: text("StorageLocation").notNull().default(""),
   PhysicalCondition: text("PhysicalCondition").notNull().default(""),
   PersonalNote: text("PersonalNote").notNull().default(""),
+  /** JSON array of { Label, Url } related links. */
+  RelatedLinks: text("RelatedLinks").notNull().default("[]"),
   /** Active reading window — ISO dates, independent of CreatedDateTime. */
   ReadingStartedAt: text("ReadingStartedAt").notNull().default(""),
   ReadingFinishedAt: text("ReadingFinishedAt").notNull().default(""),
@@ -237,6 +274,8 @@ export const books = pgTable("Books", {
   ReadingStatus: text("ReadingStatus").notNull().default("unread"),
   /** User rating 0–10 in 0.5 steps; null = unrated. */
   UserRating: doublePrecision("UserRating"),
+  /** شاهکار: "" | gold | silver | bronze. Empty means score only. */
+  MasterpieceTier: text("MasterpieceTier").notNull().default(""),
   /** Reading queue priority; null = not in reading queue. */
   QueuePriority: integer("QueuePriority"),
   /** Purchase queue priority; null = not in purchase queue. */
@@ -399,6 +438,15 @@ export const PERSON_KINDS = [
   "author",
   "poet",
   "translator",
+  "playwright",
+  "screenwriter",
+  "philosopher",
+  "literary_critic",
+  "historian",
+  "sociologist",
+  "psychologist",
+  "composer",
+  "traveler",
   "corrector",
   "compiler",
   "editor",
@@ -414,6 +462,8 @@ export const people = pgTable("People", {
     .references(() => users.UserID),
   /** Full display name (primary). */
   Name: text("Name").notNull(),
+  /** Normalized match keys of every name field, encoded as `|k1|k2|`. */
+  NameKeys: text("NameKeys").notNull().default(""),
   /** Persian writing (mirrors Name when set). */
   NameFa: text("NameFa").notNull().default(""),
   /** Latin / English name. */
@@ -428,7 +478,40 @@ export const people = pgTable("People", {
   Nationality: text("Nationality").notNull().default("IR"),
   BirthYearGregorian: integer("BirthYearGregorian"),
   BirthYearJalali: integer("BirthYearJalali"),
+  BirthYearHijri: integer("BirthYearHijri"),
+  /** When true, BirthYearGregorian is a BCE magnitude and is not converted. */
+  BirthIsBeforeChrist: boolean("BirthIsBeforeChrist").notNull().default(false),
+  /** Place of birth (free text). */
+  BirthPlace: text("BirthPlace").notNull().default(""),
+  /**
+   * Death date: Gregorian year (`980`) or ISO date (`0980-01-01` / `2020-05-01`).
+   * Empty when unknown / still living.
+   */
+  DeathDate: text("DeathDate").notNull().default(""),
+  DeathYearHijri: integer("DeathYearHijri"),
+  /** When true, DeathDate is a BCE magnitude and is not converted. */
+  DeathIsBeforeChrist: boolean("DeathIsBeforeChrist").notNull().default(false),
+  DeathPlace: text("DeathPlace").notNull().default(""),
+  /** ISO country for residence (optional). */
+  ResidenceCountry: text("ResidenceCountry").notNull().default(""),
+  /** City / locality for residence (optional). */
+  ResidenceCity: text("ResidenceCity").notNull().default(""),
+  /** Composed residence label (country + city, or BirthPlace fallback). */
   Residence: text("Residence").notNull().default(""),
+  /** JSON string array of awards won. */
+  Awards: text("Awards").notNull().default("[]"),
+  /** JSON string array of titles / epithets. */
+  Titles: text("Titles").notNull().default("[]"),
+  /** JSON string array of work titles (catalog works, not library copies). */
+  Works: text("Works").notNull().default("[]"),
+  /** JSON array of { Label, Url } related links (podcasts, etc.). */
+  RelatedLinks: text("RelatedLinks").notNull().default("[]"),
+  /** Shared mythic tier for legends: gold | silver | bronze | "". */
+  MythicTier: text("MythicTier").notNull().default(""),
+  BirthCountry: text("BirthCountry").notNull().default(""),
+  BirthCity: text("BirthCity").notNull().default(""),
+  DeathCountry: text("DeathCountry").notNull().default(""),
+  DeathCity: text("DeathCity").notNull().default(""),
   Notes: text("Notes").notNull().default(""),
   PhotoPath: text("PhotoPath"),
   /** User rating 0–10 in 0.5 steps; null = unrated. */
@@ -442,11 +525,18 @@ export const people = pgTable("People", {
 
 export const publishers = pgTable("Publishers", {
   PublisherID: text("PublisherID").primaryKey(),
+  /** Creator; shared records are editable only by their creator. */
   OwnerUserID: text("OwnerUserID")
     .notNull()
     .references(() => users.UserID),
   Name: text("Name").notNull(),
+  /** Latin / English name — same role as People.NameEn. */
+  NameEn: text("NameEn").notNull().default(""),
+  NameKeys: text("NameKeys").notNull().default(""),
   Notes: text("Notes").notNull().default(""),
+  RelatedLinks: text("RelatedLinks").notNull().default("[]"),
+  /** JSON catalog works: title, publisher, translator. Not library copies. */
+  Works: text("Works").notNull().default("[]"),
   PhotoPath: text("PhotoPath"),
   /** User rating 0–10 in 0.5 steps; null = unrated. */
   UserRating: doublePrecision("UserRating"),
@@ -457,22 +547,71 @@ export const publishers = pgTable("Publishers", {
   ModifiedDateTime: text("ModifiedDateTime").notNull(),
 });
 
-/** Personal directory of bookstores / purchase sources. */
+/** Shared directory of bookstores / purchase sources. */
 export const bookstores = pgTable("Bookstores", {
   BookstoreID: text("BookstoreID").primaryKey(),
+  /** Creator; shared records are editable only by their creator. */
   OwnerUserID: text("OwnerUserID")
     .notNull()
     .references(() => users.UserID),
   Name: text("Name").notNull(),
+  NameKeys: text("NameKeys").notNull().default(""),
   Notes: text("Notes").notNull().default(""),
   PhotoPath: text("PhotoPath"),
   Address: text("Address").notNull().default(""),
-  /** True for online stores, false for physical (in-person) stores. */
+  /** Online channel available (can be true together with IsInPerson). */
   IsOnline: boolean("IsOnline").notNull().default(false),
+  /** Physical / in-person channel (can be true together with IsOnline). */
+  IsInPerson: boolean("IsInPerson").notNull().default(true),
   /** User rating 0–10 in 0.5 steps; null = unrated. */
   UserRating: doublePrecision("UserRating"),
   IsBuiltin: boolean("IsBuiltin").notNull().default(false),
   IsActive: boolean("IsActive").notNull().default(true),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
+
+/**
+ * Subject taxonomy (ژانر/موضوع) — hierarchical via ParentCategoryID.
+ * UI currently exposes two levels (main / sub); deeper parents are allowed for later.
+ * Independent of Book Type / WorkKind.
+ */
+export const categories = pgTable("Categories", {
+  CategoryID: text("CategoryID").primaryKey(),
+  Title: text("Title").notNull(),
+  Description: text("Description").notNull().default(""),
+  /** Null = top-level (main) category. */
+  ParentCategoryID: text("ParentCategoryID"),
+  SortOrder: integer("SortOrder").notNull().default(0),
+  IsActive: boolean("IsActive").notNull().default(true),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
+/**
+ * Future multi-subject assignment (many subjects per book).
+ * Today the UI writes a single primary main+sub via Books.MainCategoryID/SubCategoryID;
+ * this table mirrors the primary pair so multi-subject can expand without a new schema.
+ */
+export const bookSubjects = pgTable("BookSubjects", {
+  BookSubjectID: text("BookSubjectID").primaryKey(),
+  BookID: text("BookID")
+    .notNull()
+    .references(() => books.BookID),
+  MainCategoryID: text("MainCategoryID")
+    .notNull()
+    .references(() => categories.CategoryID),
+  SubCategoryID: text("SubCategoryID")
+    .notNull()
+    .references(() => categories.CategoryID),
+  /** First/primary subject for the book; extra rows reserved for later multi-select. */
+  IsPrimary: boolean("IsPrimary").notNull().default(true),
+  SortOrder: integer("SortOrder").notNull().default(0),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
   ModifiedBy: text("ModifiedBy").notNull(),
@@ -496,6 +635,93 @@ export const bookPeople = pgTable("BookPeople", {
     .notNull()
     .references(() => people.PersonID),
   Role: text("Role").notNull().default("author"),
+  SortOrder: integer("SortOrder").notNull().default(0),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+});
+
+/**
+ * Genre = style/kind of work (independent of Book Type and subject categories).
+ * Groups organize genres for pickers; a genre belongs to exactly one group.
+ */
+export const genreGroups = pgTable("GenreGroups", {
+  GenreGroupID: text("GenreGroupID").primaryKey(),
+  Title: text("Title").notNull(),
+  Description: text("Description").notNull().default(""),
+  SortOrder: integer("SortOrder").notNull().default(0),
+  IsActive: boolean("IsActive").notNull().default(true),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
+export const genres = pgTable("Genres", {
+  GenreID: text("GenreID").primaryKey(),
+  GenreGroupID: text("GenreGroupID")
+    .notNull()
+    .references(() => genreGroups.GenreGroupID),
+  Title: text("Title").notNull(),
+  Description: text("Description").notNull().default(""),
+  SortOrder: integer("SortOrder").notNull().default(0),
+  IsActive: boolean("IsActive").notNull().default(true),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
+/** Book ↔ Genre many-to-many (optional; multi-select across groups). */
+export const bookGenres = pgTable("BookGenres", {
+  BookGenreID: text("BookGenreID").primaryKey(),
+  BookID: text("BookID")
+    .notNull()
+    .references(() => books.BookID),
+  GenreID: text("GenreID")
+    .notNull()
+    .references(() => genres.GenreID),
+  SortOrder: integer("SortOrder").notNull().default(0),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+});
+
+export type GenreGroup = typeof genreGroups.$inferSelect;
+export type Genre = typeof genres.$inferSelect;
+export type BookGenre = typeof bookGenres.$inferSelect;
+
+/**
+ * Keyword identity is (Term + Meaning), not Term alone.
+ * Same surface word with different meanings = separate Keyword rows.
+ */
+export const keywords = pgTable("Keywords", {
+  KeywordID: text("KeywordID").primaryKey(),
+  OwnerUserID: text("OwnerUserID")
+    .notNull()
+    .references(() => users.UserID),
+  /** Surface word (کلیدواژه). */
+  Term: text("Term").notNull(),
+  /** Full meaning / description — part of identity with Term. */
+  Meaning: text("Meaning").notNull().default(""),
+  /** Stable hash of normalized Term + Meaning for unique identity. */
+  IdentityKey: text("IdentityKey").notNull().default(""),
+  /** English equivalent. */
+  NameEn: text("NameEn").notNull().default(""),
+  IsActive: boolean("IsActive").notNull().default(true),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
+/** Book ↔ Keyword many-to-many. */
+export const bookKeywords = pgTable("BookKeywords", {
+  BookKeywordID: text("BookKeywordID").primaryKey(),
+  BookID: text("BookID")
+    .notNull()
+    .references(() => books.BookID),
+  KeywordID: text("KeywordID")
+    .notNull()
+    .references(() => keywords.KeywordID),
   SortOrder: integer("SortOrder").notNull().default(0),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
@@ -580,6 +806,10 @@ export type NewReadingRecord = typeof readingRecords.$inferInsert;
 export type Person = typeof people.$inferSelect;
 export type Publisher = typeof publishers.$inferSelect;
 export type Bookstore = typeof bookstores.$inferSelect;
+export type Category = typeof categories.$inferSelect;
+export type BookSubject = typeof bookSubjects.$inferSelect;
+export type Keyword = typeof keywords.$inferSelect;
+export type BookKeyword = typeof bookKeywords.$inferSelect;
 export type BookList = typeof bookLists.$inferSelect;
 export type LendingRequest = typeof lendingRequests.$inferSelect;
 
@@ -625,13 +855,79 @@ export const storedImages = pgTable("StoredImages", {
   FileName: text("FileName").primaryKey(),
   MimeType: text("MimeType").notNull(),
   Data: bytea("Data").notNull(),
+  /** Uploader; used for per-user cover authorization. Empty for legacy rows. */
+  OwnerUserID: text("OwnerUserID").notNull().default(""),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
   ModifiedBy: text("ModifiedBy").notNull(),
   ModifiedDateTime: text("ModifiedDateTime").notNull(),
 });
 
+/**
+ * Per-user rating and notes about a shared directory entity
+ * (person / publisher / bookstore). Shared rows carry identity only.
+ */
+export const entityUserData = pgTable("EntityUserData", {
+  EntryKey: text("EntryKey").primaryKey(),
+  UserID: text("UserID").notNull(),
+  EntityKind: text("EntityKind").notNull(),
+  EntityID: text("EntityID").notNull(),
+  UserRating: doublePrecision("UserRating"),
+  Notes: text("Notes").notNull().default(""),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
+/** Shared fixed-window rate limit counters (work across server instances). */
+export const rateLimits = pgTable("RateLimits", {
+  LimitKey: text("LimitKey").primaryKey(),
+  Count: integer("Count").notNull().default(0),
+  ResetAt: doublePrecision("ResetAt").notNull(),
+});
+
 export const appMeta = pgTable("AppMeta", {
   Key: text("Key").primaryKey(),
   Value: text("Value").notNull(),
+});
+
+export const MYTHIC_TIERS = ["gold", "silver", "bronze"] as const;
+export type MythicTier = (typeof MYTHIC_TIERS)[number];
+
+export const CATALOG_ENTITY_KINDS = ["person", "publisher", "book"] as const;
+export type CatalogEntityKind = (typeof CATALOG_ENTITY_KINDS)[number];
+
+export const CATALOG_CHANGE_STATUSES = [
+  "pending",
+  "approved",
+  "rejected",
+] as const;
+export type CatalogChangeStatus = (typeof CATALOG_CHANGE_STATUSES)[number];
+
+/** Pending create/edit proposals for shared catalog entities. */
+export const catalogChangeRequests = pgTable("CatalogChangeRequests", {
+  ChangeRequestID: text("ChangeRequestID").primaryKey(),
+  EntityKind: text("EntityKind").notNull(),
+  /** Null for create proposals. */
+  EntityID: text("EntityID"),
+  Action: text("Action").notNull().default("update"),
+  /** JSON payload of proposed fields. */
+  PayloadJson: text("PayloadJson").notNull().default("{}"),
+  Status: text("Status").notNull().default("pending"),
+  SubmittedByUserID: text("SubmittedByUserID")
+    .notNull()
+    .references(() => users.UserID),
+  ReviewedByUserID: text("ReviewedByUserID"),
+  ReviewNote: text("ReviewNote").notNull().default(""),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
+/** How often a country/city code was chosen (for picker sorting). */
+export const placeUsageStats = pgTable("PlaceUsageStats", {
+  PlaceUsageID: text("PlaceUsageID").primaryKey(),
+  PlaceKind: text("PlaceKind").notNull(),
+  PlaceKey: text("PlaceKey").notNull(),
+  UseCount: integer("UseCount").notNull().default(0),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
 });

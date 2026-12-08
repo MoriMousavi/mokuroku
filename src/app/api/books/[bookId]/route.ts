@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import {
   getBookDetailForUser,
   getOwnedBookForUser,
+  softDeleteBook,
   updateBookFields,
   updateBookPurchaseQueue,
   updateBookReading,
@@ -113,6 +114,43 @@ export async function PATCH(request: Request, context: RouteContext) {
       return NextResponse.json({ ok: true, book });
     }
 
+    if (
+      data.purchaseQueue === "bought" &&
+      (data.shelfID !== undefined ||
+        data.purchasePriceAmount !== undefined ||
+        data.bookstore !== undefined ||
+        data.acquiredDate !== undefined ||
+        data.isGift !== undefined)
+    ) {
+      await updateBookFields({
+        bookID: bookId,
+        actorUserID: session.user.id,
+        purchasePriceAmount: data.purchasePriceAmount,
+        purchasePriceCurrency: data.purchasePriceCurrency,
+        bookstore: data.bookstore,
+        acquiredDate: data.acquiredDate,
+        isGift: data.isGift,
+        giftFrom: data.giftFrom,
+      });
+      if (data.shelfID !== undefined) {
+        await updateBookShelf({
+          bookID: bookId,
+          actorUserID: session.user.id,
+          shelfID: data.shelfID,
+        });
+      }
+      await updateBookPurchaseQueue({
+        bookID: bookId,
+        actorUserID: session.user.id,
+        queue: "bought",
+      });
+      const book = await getBookDetailForUser(session.user.id, bookId);
+      if (!book) {
+        return NextResponse.json({ error: "not_found" }, { status: 404 });
+      }
+      return NextResponse.json({ ok: true, book });
+    }
+
     if (data.shelfID !== undefined) {
       const book = await updateBookShelf({
         bookID: bookId,
@@ -151,11 +189,16 @@ export async function PATCH(request: Request, context: RouteContext) {
       "isTranslation",
       "editionNote",
       "description",
+      "bookTypeID",
       "workKind",
       "primaryCategory",
+      "mainCategoryID",
+      "subCategoryID",
+      "genreIDs",
       "genres",
       "topics",
       "keywords",
+      "keywordIDs",
       "printRun",
       "editionNumber",
       "volumeNumber",
@@ -194,6 +237,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       "personalEvaluation",
       "readingStatus",
       "userRating",
+      "masterpieceTier",
       "workID",
       "coverColor",
     ] as const;
@@ -219,11 +263,16 @@ export async function PATCH(request: Request, context: RouteContext) {
         isTranslation: data.isTranslation,
         editionNote: data.editionNote,
         description: data.description,
+        bookTypeID: data.bookTypeID,
         workKind: data.workKind,
         primaryCategory: data.primaryCategory,
+        mainCategoryID: data.mainCategoryID,
+        subCategoryID: data.subCategoryID,
+        genreIDs: data.genreIDs,
         genres: data.genres,
         topics: data.topics,
         keywords: data.keywords,
+        keywordIDs: data.keywordIDs,
         printRun: data.printRun,
         editionNumber: data.editionNumber,
         volumeNumber: data.volumeNumber,
@@ -249,6 +298,7 @@ export async function PATCH(request: Request, context: RouteContext) {
         storageLocation: data.storageLocation,
         physicalCondition: data.physicalCondition,
         personalNote: data.personalNote,
+        relatedLinks: data.relatedLinks,
         readingStartedAt: data.readingStartedAt,
         readingFinishedAt: data.readingFinishedAt,
         readingProgressPercent: data.readingProgressPercent,
@@ -262,6 +312,7 @@ export async function PATCH(request: Request, context: RouteContext) {
         personalEvaluation: data.personalEvaluation,
         readingStatus: data.readingStatus,
         userRating: data.userRating,
+        masterpieceTier: data.masterpieceTier,
         workID: data.workID,
         coverColor: data.coverColor,
       });
@@ -296,5 +347,25 @@ export async function PATCH(request: Request, context: RouteContext) {
     }
     console.error(err);
     return NextResponse.json({ error: "update_failed" }, { status: 500 });
+  }
+}
+
+export async function DELETE(_request: Request, context: RouteContext) {
+  const session = await auth();
+  if (!session?.user?.id || session.user.mustChangePassword) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+
+  const { bookId } = await context.params;
+  try {
+    await softDeleteBook(session.user.id, bookId);
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "delete_failed";
+    if (message === "not_found") {
+      return NextResponse.json({ error: message }, { status: 404 });
+    }
+    console.error(err);
+    return NextResponse.json({ error: "delete_failed" }, { status: 500 });
   }
 }

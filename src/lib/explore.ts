@@ -130,7 +130,6 @@ export async function getPublicLibraryDetail(
     Author: string;
     CoverPath: string | null;
     PlotSummary: string;
-    ReadingStatus: string;
   }>;
 } | null> {
   const lib = await db
@@ -163,7 +162,6 @@ export async function getPublicLibraryDetail(
       Author: books.Author,
       CoverPath: books.CoverPath,
       PlotSummary: books.PlotSummary,
-      ReadingStatus: books.ReadingStatus,
     })
     .from(books)
     .where(and(eq(books.LibraryID, libraryID), eq(books.IsActive, true)))
@@ -186,7 +184,6 @@ export async function getPublicLibraryDetail(
       Author: b.Author,
       CoverPath: b.CoverPath,
       PlotSummary: b.PlotSummary ?? "",
-      ReadingStatus: b.ReadingStatus ?? "unread",
     })),
   };
 }

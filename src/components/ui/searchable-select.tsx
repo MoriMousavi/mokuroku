@@ -8,6 +8,8 @@ export type SearchableSelectOption = {
   value: string;
   label: string;
   meta?: string;
+  /** Shown under the title in the list (and on the closed trigger when selected). */
+  description?: string;
 };
 
 export function SearchableSelect({
@@ -51,7 +53,8 @@ export function SearchableSelect({
     if (!q) return options.slice(0, 60);
     return options
       .filter((o) => {
-        const blob = `${o.label} ${o.value} ${o.meta ?? ""}`.toLowerCase();
+        const blob =
+          `${o.label} ${o.value} ${o.meta ?? ""} ${o.description ?? ""}`.toLowerCase();
         return blob.includes(q);
       })
       .slice(0, 60);
@@ -90,8 +93,19 @@ export function SearchableSelect({
           setOpen((v) => !v);
         }}
       >
-        <span className={cn(!selected && "is-placeholder")}>
-          {selected ? selected.label : (placeholder ?? "—")}
+        <span className={cn("search-select__value", !selected && "is-placeholder")}>
+          {selected ? (
+            <>
+              <span className="search-select__value-label">{selected.label}</span>
+              {selected.description ? (
+                <span className="search-select__value-desc">
+                  {selected.description}
+                </span>
+              ) : null}
+            </>
+          ) : (
+            (placeholder ?? "—")
+          )}
         </span>
         <ChevronsUpDown size={14} strokeWidth={2} aria-hidden />
       </button>
@@ -140,7 +154,16 @@ export function SearchableSelect({
                       setOpen(false);
                     }}
                   >
-                    <span>{opt.label}</span>
+                    <span className="search-select__option-main">
+                      <span className="search-select__option-label">
+                        {opt.label}
+                      </span>
+                      {opt.description ? (
+                        <span className="search-select__option-desc">
+                          {opt.description}
+                        </span>
+                      ) : null}
+                    </span>
                     {opt.meta ? (
                       <span className="search-select__meta">{opt.meta}</span>
                     ) : null}

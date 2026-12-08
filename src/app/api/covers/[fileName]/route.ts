@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { readCoverFile } from "@/lib/covers";
+import { readCoverFile, userCanAccessStoredImage } from "@/lib/covers";
 
 type RouteContext = { params: Promise<{ fileName: string }> };
 
@@ -11,6 +11,11 @@ export async function GET(_request: Request, context: RouteContext) {
   }
 
   const { fileName } = await context.params;
+  const allowed = await userCanAccessStoredImage(session.user.id, fileName);
+  if (!allowed) {
+    return NextResponse.json({ error: "not_found" }, { status: 404 });
+  }
+
   const file = await readCoverFile(fileName);
   if (!file) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });

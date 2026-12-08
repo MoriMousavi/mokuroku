@@ -1,9 +1,11 @@
 "use client";
 
+import { LAST_ACTIVITY_KEY } from "@/lib/idle";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { Eye, EyeOff } from "lucide-react";
 import { signIn } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,7 +31,7 @@ async function storeBrowserCredential(email: string, password: string) {
   }
 }
 
-function buildSchema(m: Messages) {
+function buildSchema(m: Messages, mode: "login" | "register") {
   return z.object({
     email: z
       .string()
@@ -41,7 +43,16 @@ function buildSchema(m: Messages) {
       .min(1, m.passwordRequired)
       .min(8, m.passwordMin)
       .max(128),
+    displayName: z.string().max(120).optional(),
     remember: z.boolean(),
+  }).superRefine((values, ctx) => {
+    if (mode === "register" && values.displayName && values.displayName.length > 120) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["displayName"],
+        message: m.displayName,
+      });
+    }
   });
 }
 
@@ -50,15 +61,19 @@ type FormValues = z.infer<ReturnType<typeof buildSchema>>;
 export function LoginForm({
   messages,
   inviteEnabled = true,
+  registerEnabled = true,
 }: {
   messages: Messages;
   inviteEnabled?: boolean;
+  registerEnabled?: boolean;
 }) {
+  const [mode, setMode] = useState<"login" | "register">("login");
   const [formError, setFormError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [devTemp, setDevTemp] = useState<string | null>(null);
   const [inviting, setInviting] = useState(false);
-  const schema = buildSchema(messages);
+  const [showPassword, setShowPassword] = useState(false);
+  const schema = buildSchema(messages, mode);
 
   const {
     register,
@@ -69,7 +84,7 @@ export function LoginForm({
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { email: "", password: "", remember: true },
+    defaultValues: { email: "", password: "", displayName: "", remember: true },
   });
 
   useEffect(() => {
@@ -77,30 +92,81 @@ export function LoginForm({
     if (saved) setValue("email", saved);
   }, [setValue]);
 
-  async function onSubmit(values: FormValues) {
+  useEffect(() => {
     setFormError(null);
     setInfo(null);
+    setDevTemp(null);
+  }, [mode]);
 
+  useEffect(() => {
+    if (!registerEnabled && mode === "register") setMode("login");
+  }, [registerEnabled, mode]);
+
+  async function finishSignIn(email: string, password: string, remember: boolean) {
     const result = await signIn("credentials", {
-      email: values.email.trim().toLowerCase(),
-      password: values.password,
-      remember: String(values.remember),
+      email,
+      password,
+      remember: String(remember),
       redirect: false,
     });
-
     if (result?.error) {
       setFormError(messages.invalidCredentials);
-      return;
+      return false;
     }
-
-    const email = values.email.trim().toLowerCase();
-    if (values.remember) {
+    if (remember) {
       window.localStorage.setItem(LAST_EMAIL_KEY, email);
-      await storeBrowserCredential(email, values.password);
+      await storeBrowserCredential(email, password);
     } else {
       window.localStorage.removeItem(LAST_EMAIL_KEY);
     }
+    window.localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
     window.location.assign("/");
+    return true;
+  }
+
+  async function onSubmit(values: FormValues) {
+    setFormError(null);
+    setInfo(null);
+    const email = values.email.trim().toLowerCase();
+
+    if (mode === "register") {
+      if (!registerEnabled) {
+        setMode("login");
+        return;
+      }
+      try {
+        const res = await fetch("/api/auth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email,
+            password: values.password,
+            displayName: values.displayName?.trim() || undefined,
+          }),
+        });
+        const data = (await res.json()) as { error?: string };
+        if (res.status === 409) {
+          setFormError(messages.registerExists);
+          setMode("login");
+          return;
+        }
+        if (res.status === 429) {
+          setFormError(messages.rateLimited);
+          return;
+        }
+        if (!res.ok) {
+          setFormError(messages.registerError);
+          return;
+        }
+        setInfo(messages.registerSuccess);
+        await finishSignIn(email, values.password, values.remember);
+      } catch {
+        setFormError(messages.registerError);
+      }
+      return;
+    }
+
+    await finishSignIn(email, values.password, values.remember);
   }
 
   async function onRequestTemp(reset = false) {
@@ -189,37 +255,72 @@ export function LoginForm({
         ) : null}
       </div>
 
+      {mode === "register" ? (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="displayName">
+            {messages.displayName}{" "}
+            <span className="text-[var(--color-muted-foreground)]">
+              ({messages.displayNameOptional})
+            </span>
+          </Label>
+          <Input
+            id="displayName"
+            type="text"
+            autoComplete="nickname"
+            maxLength={120}
+            {...register("displayName")}
+          />
+        </div>
+      ) : null}
+
       <div className="flex flex-col gap-2">
         <Label htmlFor="password">{messages.password}</Label>
-        <Input
-          id="password"
-          type="password"
-          autoComplete="current-password"
-          dir="ltr"
-          className="text-left"
-          {...register("password")}
-        />
+        <div className="login-password-row">
+          <Input
+            id="password"
+            type={showPassword ? "text" : "password"}
+            autoComplete={mode === "register" ? "new-password" : "current-password"}
+            dir="ltr"
+            className="text-left"
+            {...register("password")}
+          />
+          <button
+            type="button"
+            className="login-password-toggle"
+            aria-label={showPassword ? messages.hidePassword : messages.showPassword}
+            onClick={() => setShowPassword((v) => !v)}
+          >
+            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+          </button>
+        </div>
         {errors.password ? (
           <p className="text-sm text-[var(--color-danger)]" role="alert">
             {errors.password.message}
           </p>
         ) : null}
-        <div className="login-extras">
+        {mode === "login" ? (
+          <div className="login-extras">
+            <label className="login-remember">
+              <input type="checkbox" {...register("remember")} />
+              <span>{messages.rememberMe}</span>
+            </label>
+            {inviteEnabled ? (
+              <button
+                type="button"
+                className="login-forgot"
+                disabled={isSubmitting || inviting}
+                onClick={() => void onRequestTemp(true)}
+              >
+                {inviting ? messages.forgotPasswordSending : messages.forgotPassword}
+              </button>
+            ) : null}
+          </div>
+        ) : (
           <label className="login-remember">
             <input type="checkbox" {...register("remember")} />
             <span>{messages.rememberMe}</span>
           </label>
-          {inviteEnabled ? (
-            <button
-              type="button"
-              className="login-forgot"
-              disabled={isSubmitting || inviting}
-              onClick={() => void onRequestTemp(true)}
-            >
-              {inviting ? messages.forgotPasswordSending : messages.forgotPassword}
-            </button>
-          ) : null}
-        </div>
+        )}
       </div>
 
       {info ? (
@@ -253,10 +354,28 @@ export function LoginForm({
       ) : null}
 
       <Button type="submit" disabled={isSubmitting || inviting} className="w-full">
-        {isSubmitting ? messages.loggingIn : messages.submit}
+        {mode === "register"
+          ? isSubmitting
+            ? messages.registering
+            : messages.registerSubmit
+          : isSubmitting
+            ? messages.loggingIn
+            : messages.submit}
       </Button>
 
-      {inviteEnabled ? (
+      {registerEnabled ? (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={isSubmitting || inviting}
+          className="w-full"
+          onClick={() => setMode((m) => (m === "login" ? "register" : "login"))}
+        >
+          {mode === "login" ? messages.goToRegister : messages.goToLogin}
+        </Button>
+      ) : null}
+
+      {mode === "login" && inviteEnabled ? (
         <Button
           type="button"
           variant="outline"

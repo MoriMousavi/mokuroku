@@ -148,11 +148,15 @@ async function syncOne(
 
   if (!generalID) generalID = await addShelf(GENERAL_SHELF_NAME, -1);
 
+  // Only books that already sit on a real shelf (or have books.ShelfID) join
+  // auto author/publisher layouts. Queue-only / unshelved copies stay out.
   const placed = await db
     .select({
       BookID: books.BookID,
       Author: books.Author,
       Publisher: books.Publisher,
+      PlacementShelfID: bookPlacements.ShelfID,
+      BookShelfID: books.ShelfID,
     })
     .from(bookPlacements)
     .innerJoin(books, eq(books.BookID, bookPlacements.BookID))
@@ -162,6 +166,7 @@ async function syncOne(
       BookID: books.BookID,
       Author: books.Author,
       Publisher: books.Publisher,
+      ShelfID: books.ShelfID,
     })
     .from(books)
     .where(and(eq(books.LibraryID, libraryID), eq(books.IsActive, true)));
@@ -169,7 +174,23 @@ async function syncOne(
     string,
     { BookID: string; Author: string; Publisher: string }
   >();
-  for (const b of [...placed, ...legacy]) bookMap.set(b.BookID, b);
+  for (const b of placed) {
+    if (!b.PlacementShelfID && !b.BookShelfID) continue;
+    bookMap.set(b.BookID, {
+      BookID: b.BookID,
+      Author: b.Author,
+      Publisher: b.Publisher,
+    });
+  }
+  for (const b of legacy) {
+    if (!b.ShelfID) continue;
+    if (bookMap.has(b.BookID)) continue;
+    bookMap.set(b.BookID, {
+      BookID: b.BookID,
+      Author: b.Author,
+      Publisher: b.Publisher,
+    });
+  }
 
   const schemeShelfIDs = (
     await db

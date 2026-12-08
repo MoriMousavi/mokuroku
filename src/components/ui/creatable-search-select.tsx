@@ -2,7 +2,22 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ChevronsUpDown, Search } from "lucide-react";
+import { compactNameKey, normalizeNameKey } from "@/lib/name-key";
 import { cn } from "@/lib/utils";
+
+function optionMatchesQuery(
+  option: CreatableSelectOption,
+  query: string,
+): boolean {
+  const q = normalizeNameKey(query);
+  if (!q) return true;
+  const blob = normalizeNameKey(
+    `${option.label} ${option.value} ${option.meta ?? ""}`,
+  );
+  if (q.split(" ").every((token) => blob.includes(token))) return true;
+  const compactQ = compactNameKey(q);
+  return !!compactQ && compactNameKey(blob).includes(compactQ);
+}
 
 export type CreatableSelectOption = {
   value: string;
@@ -50,21 +65,20 @@ export function CreatableSearchSelect({
   const display = selected?.label ?? (value || "");
 
   const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = normalizeNameKey(query);
     if (!q) return options.slice(0, 80);
-    return options
-      .filter((o) => {
-        const blob = `${o.label} ${o.value} ${o.meta ?? ""}`.toLowerCase();
-        return blob.includes(q);
-      })
-      .slice(0, 80);
+    return options.filter((o) => optionMatchesQuery(o, query)).slice(0, 80);
   }, [options, query]);
 
   const canAdd = useMemo(() => {
     const q = query.trim();
     if (!q) return false;
+    const key = normalizeNameKey(q);
     return !options.some(
-      (o) => o.value === q || o.label.toLowerCase() === q.toLowerCase(),
+      (o) =>
+        o.value === q ||
+        normalizeNameKey(o.label) === key ||
+        normalizeNameKey(o.value) === key,
     );
   }, [options, query]);
 
@@ -84,7 +98,15 @@ export function CreatableSearchSelect({
   }, [open, value]);
 
   function commit(next: string) {
-    onChange(next);
+    const key = normalizeNameKey(next);
+    const existing = key
+      ? options.find(
+          (o) =>
+            normalizeNameKey(o.value) === key ||
+            normalizeNameKey(o.label) === key,
+        )
+      : undefined;
+    onChange(existing ? existing.value : next);
     setOpen(false);
   }
 
@@ -132,7 +154,13 @@ export function CreatableSearchSelect({
                 if (e.key === "Enter") {
                   e.preventDefault();
                   const q = query.trim();
-                  if (visible[0] && (!q || visible[0].label.includes(q))) {
+                  if (
+                    visible[0] &&
+                    (!q ||
+                      normalizeNameKey(visible[0].label).includes(
+                        normalizeNameKey(q),
+                      ))
+                  ) {
                     commit(visible[0].value);
                     return;
                   }

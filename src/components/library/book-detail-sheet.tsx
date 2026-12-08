@@ -4,7 +4,14 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronUp, Pencil, X } from "lucide-react";
 import { BookRating } from "@/components/ui/book-rating";
+import {
+  HonorMark,
+  honorMarkLabel,
+} from "@/components/marks/prize-marks";
+import { HonorPicker, RatingWithHonor } from "@/components/ui/honor-picker";
+import { RatingBadge } from "@/components/ui/rating-badge";
 import { Button } from "@/components/ui/button";
+import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BookCharactersEditor } from "@/components/library/book-characters-editor";
@@ -20,11 +27,8 @@ import { JalaliDatePicker } from "@/components/ui/jalali-date-picker";
 import {
   BINDING_TYPES,
   BOOK_FORMATS,
-  BOOK_TYPES,
-  GENRES,
   LEGACY_PHYSICAL_CONDITIONS,
   PHYSICAL_CONDITIONS,
-  PRIMARY_CATEGORIES,
   READING_STATUSES,
   TRIM_SIZES,
   DEFAULT_PHYSICAL_CONDITION,
@@ -32,9 +36,15 @@ import {
   isDigitalFormat,
 } from "@/lib/catalogs/book-catalogs";
 import { AuthorLinks, authorHref } from "@/components/library/book-links";
+import {
+  type RelatedLink,
+  parseRelatedLinks,
+  serializeRelatedLinks,
+} from "@/lib/catalogs/related-links";
 import { NamePicker } from "@/components/library/name-picker";
 import { BookstoreSelect } from "@/components/library/bookstore-select";
-import { MultiCreatableSelect } from "@/components/ui/multi-creatable-select";
+import { KeywordPicker } from "@/components/library/keyword-picker";
+import { BookTypeSelect } from "@/components/library/book-type-select";
 import { CreatableSearchSelect } from "@/components/ui/creatable-search-select";
 import {
   AcquiredDateField,
@@ -48,11 +58,15 @@ import {
   durationParts,
   rialToTomanText,
   tomanToRial,
-  useTagOptions,
   useStorageOptions,
   GenreSelect,
   type AcquiredMode,
 } from "@/components/library/book-form-fields";
+import type { KeywordRef } from "@/lib/keywords";
+import {
+  SubjectCategoryFields,
+  formatSubjectLabel,
+} from "@/components/library/subject-category-fields";
 import {
   formatMoneyAmount,
   formatTomanWords,
@@ -69,14 +83,15 @@ import type { Messages } from "@/lib/i18n";
 import { DEFAULT_LANGUAGE_CODE } from "@/lib/languages";
 import type { BookPlacementView } from "@/lib/placements";
 import { normalizeRating } from "@/lib/rating";
-import { workKindLabel } from "@/lib/work-kind-labels";
 import { cn } from "@/lib/utils";
 
 export type BookPersonChip = {
+  UserRating?: number | null;
   PersonID: string;
   Name: string;
   Role: string;
   PhotoPath: string | null;
+  MythicTier?: string;
 };
 
 export type BookDetailView = {
@@ -98,11 +113,25 @@ export type BookDetailView = {
   IsTranslation?: boolean;
   EditionNote: string;
   Description: string;
+  BookTypeID?: string;
   WorkKind: string;
+  MainCategoryID?: string | null;
+  SubCategoryID?: string | null;
+  MainCategoryTitle?: string;
+  SubCategoryTitle?: string;
   PrimaryCategory?: string;
   Genres?: string[];
+  GenreIDs?: string[];
+  GenreDetails?: Array<{
+    GenreID: string;
+    Title: string;
+    GenreGroupID: string;
+    GroupTitle: string;
+    IsActive: boolean;
+  }>;
   Topics?: string[];
   Keywords?: string[];
+  KeywordEntries?: KeywordRef[];
   PrintRun?: string;
   EditionNumber?: string;
   VolumeNumber?: string;
@@ -128,6 +157,7 @@ export type BookDetailView = {
   StorageLocation?: string;
   PhysicalCondition?: string;
   PersonalNote?: string;
+  RelatedLinks?: string;
   ReadingStartedAt?: string;
   ReadingFinishedAt?: string;
   ReadingProgressPercent?: number;
@@ -146,6 +176,7 @@ export type BookDetailView = {
   ShelfSchemeID: string | null;
   ReadingStatus: string;
   UserRating: number | null;
+  MasterpieceTier?: string;
   QueuePriority: number | null;
   PurchaseQueuePriority: number | null;
   PurchasedDateTime?: string | null;
@@ -191,13 +222,14 @@ type BibForm = {
   contentLanguage: string;
   editionNote: string;
   description: string;
+  bookTypeID: string;
   workKind: string;
   enrichmentSource: string;
   coverColor: string;
-  primaryCategory: string;
-  topics: string[];
-  keywords: string[];
-  genres: string[];
+  mainCategoryID: string;
+  subCategoryID: string;
+  keywords: KeywordRef[];
+  genreIDs: string[];
   printRun: string;
   editionNumber: string;
   isMultiVolume: boolean;
@@ -220,7 +252,9 @@ type BibForm = {
   storageLocation: string;
   physicalCondition: string;
   personalNote: string;
+  relatedLinks: RelatedLink[];
   userRating: number | null;
+  masterpieceTier: string;
 };
 
 type ReadingForm = {
@@ -301,13 +335,14 @@ function toBibForm(book: BookDetailView): BibForm {
     contentLanguage: book.Language || DEFAULT_LANGUAGE_CODE,
     editionNote: book.EditionNote,
     description: book.Description,
+    bookTypeID: book.BookTypeID || "",
     workKind: book.WorkKind || "other",
     enrichmentSource: book.EnrichmentSource,
     coverColor: book.CoverColor || "",
-    primaryCategory: book.PrimaryCategory || "",
-    topics: book.Topics ?? [],
-    keywords: book.Keywords ?? [],
-    genres: book.Genres ?? [],
+    mainCategoryID: book.MainCategoryID || "",
+    subCategoryID: book.SubCategoryID || "",
+    keywords: book.KeywordEntries ?? [],
+    genreIDs: book.GenreIDs ?? [],
     printRun: book.PrintRun || "",
     editionNumber: book.EditionNumber || "",
     isMultiVolume: Boolean(book.VolumeNumber || book.TotalVolumes),
@@ -330,7 +365,9 @@ function toBibForm(book: BookDetailView): BibForm {
     storageLocation: book.StorageLocation || "",
     physicalCondition: book.PhysicalCondition || DEFAULT_PHYSICAL_CONDITION,
     personalNote: book.PersonalNote || "",
+    relatedLinks: parseRelatedLinks(book.RelatedLinks),
     userRating: normalizeRating(book.UserRating),
+    masterpieceTier: book.MasterpieceTier || "",
   };
 }
 
@@ -342,36 +379,19 @@ function toReadingForm(book: BookDetailView): ReadingForm {
   };
 }
 
-function SectionToggle({
-  title,
-  open,
-  onToggle,
-}: {
-  title: string;
-  open: boolean;
-  onToggle: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      className="book-sheet__section-toggle"
-      aria-expanded={open}
-      onClick={onToggle}
-    >
-      <span>{title}</span>
-      {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-    </button>
-  );
-}
-
 function BookViewSummary({
   book,
   messages,
+  expanded = false,
 }: {
   book: BookDetailView;
   messages: Messages;
+  expanded?: boolean;
 }) {
-  const [showAll, setShowAll] = useState(false);
+  const [showAll, setShowAll] = useState(expanded);
+  useEffect(() => {
+    setShowAll(expanded);
+  }, [expanded]);
   type Row = { label: string; value: React.ReactNode; key: string };
   const make = () => {
     const list: Row[] = [];
@@ -408,21 +428,31 @@ function BookViewSummary({
     book.ChapterCount ? book.ChapterCount.toLocaleString("fa-IR") : "",
   );
   main.push(
-    messages.bookPrimaryCategory,
-    book.PrimaryCategory
-      ? catalogLabel(PRIMARY_CATEGORIES, book.PrimaryCategory)
-      : "",
+    messages.sectionCategory,
+    formatSubjectLabel(
+      book.MainCategoryTitle || book.PrimaryCategory || "",
+      book.SubCategoryTitle || (book.Topics ?? [])[0] || "",
+    ),
   );
 
   const extra = make();
   extra.push(messages.bookTitleEn, book.TitleEn);
   extra.push(messages.bookTitleOriginal, book.TitleOriginal);
   extra.push(messages.bookIsbn, book.ISBN);
-  extra.push(messages.bookTopics, (book.Topics ?? []).join("، "));
-  extra.push(messages.bookKeywords, (book.Keywords ?? []).join("، "));
+  extra.push(
+    messages.bookKeywords,
+    (book.KeywordEntries ?? [])
+      .map((k) =>
+        k.Meaning.trim() ? `${k.Term} — ${k.Meaning.trim()}` : k.Term,
+      )
+      .join("؛ ") || (book.Keywords ?? []).join("، "),
+  );
   extra.push(
     messages.bookGenres,
-    (book.Genres ?? []).map((g) => catalogLabel(GENRES, g)).join("، "),
+    (book.GenreDetails?.length
+      ? book.GenreDetails.map((g) => g.Title)
+      : book.Genres ?? []
+    ).join("، "),
   );
   extra.push(messages.bookPrintRun, book.PrintRun);
   extra.push(messages.bookEditionNumber, book.EditionNumber);
@@ -475,6 +505,7 @@ function BookViewSummary({
   if (book.PersonalNote?.trim()) {
     notes.push({ label: messages.bookPersonalNote, value: book.PersonalNote });
   }
+  const relatedLinks = parseRelatedLinks(book.RelatedLinks);
 
   const renderFacts = (rows: Row[]) => (
     <dl className="book-sheet__view-facts">
@@ -496,6 +527,24 @@ function BookViewSummary({
           <p>{note.value}</p>
         </section>
       ))}
+      {relatedLinks.length > 0 ? (
+        <section className="book-sheet__view-note">
+          <h3>{messages.personRelatedLinks}</h3>
+          <ul className="person-links">
+            {relatedLinks.map((link, i) => (
+              <li key={`${link.Url}-${i}`}>
+                {link.Url ? (
+                  <a href={link.Url} target="_blank" rel="noreferrer">
+                    {link.Label || link.Url}
+                  </a>
+                ) : (
+                  link.Label
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {showAll && extra.list.length > 0 ? renderFacts(extra.list) : null}
       {extra.list.length > 0 || notes.length > 1 ? (
         <button
@@ -512,75 +561,73 @@ function BookViewSummary({
   );
 }
 
-/** Edit-mode fields shared in shape with the add-book form. */
+type ExtraSection =
+  | "category"
+  | "keywords"
+  | "publish"
+  | "physical"
+  | "acquisition";
+
+/** Edit-mode fields shared in shape with the add-book form, one section at a time. */
 function BookExtraEditFields({
   form,
   disabled,
   messages,
   onChange,
+  section,
 }: {
   form: BibForm;
   disabled: boolean;
   messages: Messages;
   onChange: (next: Partial<BibForm>) => void;
+  section: ExtraSection;
 }) {
-  const { categoryOptions, topicOptions, keywordOptions, genreOptions } =
-    useTagOptions();
   const { storageOptions } = useStorageOptions();
   const digital = isDigitalFormat(form.bookFormat);
-  return (
-    <div className="add-book book-sheet__extra">
-      <h3 className="book-sheet__extra-title">{messages.sectionCategory}</h3>
-      <div className="add-book__grid">
-        <div className="add-book__field">
-          <Label htmlFor="sheet-primary-cat">{messages.bookPrimaryCategory}</Label>
-          <CreatableSearchSelect
-            id="sheet-primary-cat"
-            value={form.primaryCategory}
-            options={categoryOptions}
-            disabled={disabled}
-            placeholder="انتخاب دسته‌بندی…"
-            searchPlaceholder="جستجو یا نوشتن دسته‌بندی تازه…"
-            emptyLabel="موردی نیست؛ بنویسید تا اضافه شود."
-            addLabel={(q) => `افزودن «${q}»`}
-            onChange={(primaryCategory) => onChange({ primaryCategory })}
-          />
-        </div>
-        <div className="add-book__field">
-          <Label htmlFor="sheet-topics">{messages.bookTopics}</Label>
-          <MultiCreatableSelect
-            id="sheet-topics"
-            values={form.topics}
-            options={topicOptions}
-            disabled={disabled}
-            placeholder={messages.bookTopicsHint}
-            onChange={(topics) => onChange({ topics })}
-          />
-        </div>
-        <div className="add-book__field">
-          <Label htmlFor="sheet-keywords">{messages.bookKeywords}</Label>
-          <MultiCreatableSelect
-            id="sheet-keywords"
-            values={form.keywords}
-            options={keywordOptions}
-            disabled={disabled}
-            placeholder={messages.bookKeywordsHint}
-            onChange={(keywords) => onChange({ keywords })}
-          />
-        </div>
-        <div className="add-book__field add-book__field--wide">
-          <Label>{messages.bookGenres}</Label>
-          <GenreSelect
-            id="sheet-genres"
-            options={genreOptions}
-            values={form.genres}
-            disabled={disabled}
-            onChange={(genres) => onChange({ genres })}
-          />
-        </div>
-      </div>
 
-      <h3 className="book-sheet__extra-title">{messages.sectionPublish}</h3>
+  if (section === "category") {
+    return (
+      <>
+        <SubjectCategoryFields
+          messages={messages}
+          disabled={disabled}
+          includeInactive
+          mainCategoryID={form.mainCategoryID}
+          subCategoryID={form.subCategoryID}
+          onChange={(next) => onChange(next)}
+        />
+        <div className="add-book__grid" style={{ marginTop: "0.75rem" }}>
+          <div className="add-book__field add-book__field--wide">
+            <Label>{messages.bookGenres}</Label>
+            <GenreSelect
+              id="sheet-genres"
+              values={form.genreIDs}
+              keepGenreIDs={form.genreIDs}
+              disabled={disabled}
+              onChange={(genreIDs) => onChange({ genreIDs })}
+            />
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  if (section === "keywords") {
+    return (
+      <>
+        <p className="add-book__section-hint">{messages.bookKeywordsHint}</p>
+        <KeywordPicker
+          id="sheet-keywords"
+          values={form.keywords}
+          disabled={disabled}
+          onChange={(keywords) => onChange({ keywords })}
+        />
+      </>
+    );
+  }
+
+  if (section === "publish") {
+    return (
       <div className="add-book__grid add-book__grid--compact">
         <div className="add-book__field">
           <Label htmlFor="sheet-print-run">{messages.bookPrintRun}</Label>
@@ -602,6 +649,13 @@ function BookExtraEditFields({
             onChange={(e) => onChange({ editionNumber: e.target.value })}
           />
         </div>
+        <div className="add-book__field">
+          <Label>{messages.bookEdition}</Label>
+          <Input
+            value={form.editionNote}
+            onChange={(e) => onChange({ editionNote: e.target.value })}
+          />
+        </div>
         <MultiVolumeFields
           idPrefix="sheet"
           enabled={form.isMultiVolume}
@@ -619,8 +673,11 @@ function BookExtraEditFields({
           }
         />
       </div>
+    );
+  }
 
-      <h3 className="book-sheet__extra-title">{messages.sectionPhysical}</h3>
+  if (section === "physical") {
+    return (
       <div className="add-book__grid">
         <div className="add-book__field">
           <Label htmlFor="sheet-format">{messages.bookFormat}</Label>
@@ -695,122 +752,181 @@ function BookExtraEditFields({
           />
         </div>
       </div>
+    );
+  }
 
-      <h3 className="book-sheet__extra-title">{messages.sectionAcquisition}</h3>
-      <div className="add-book__grid">
-        <div className="add-book__field add-book__field--wide">
-          <div className="scheme-segment add-book__acq-mode" role="radiogroup">
-            {(
-              [
-                [false, messages.bookAcquisitionPurchase],
-                [true, messages.bookAcquisitionGift],
-              ] as const
-            ).map(([gift, label]) => (
-              <button
-                key={String(gift)}
-                type="button"
-                role="radio"
-                aria-checked={form.isGift === gift}
-                className={
-                  form.isGift === gift
-                    ? "scheme-segment__item is-active"
-                    : "scheme-segment__item"
+  return (
+    <div className="add-book__grid">
+      <div className="add-book__field add-book__field--wide">
+        <div className="scheme-segment add-book__acq-mode" role="radiogroup">
+          {(
+            [
+              [false, messages.bookAcquisitionPurchase],
+              [true, messages.bookAcquisitionGift],
+            ] as const
+          ).map(([gift, label]) => (
+            <button
+              key={String(gift)}
+              type="button"
+              role="radio"
+              aria-checked={form.isGift === gift}
+              className={
+                form.isGift === gift
+                  ? "scheme-segment__item is-active"
+                  : "scheme-segment__item"
+              }
+              disabled={disabled}
+              onClick={() =>
+                onChange(
+                  gift
+                    ? { isGift: true, purchasePriceText: "", bookstore: "" }
+                    : { isGift: false, giftFrom: "" },
+                )
+              }
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <TomanField
+        id="sheet-cover-price"
+        label={messages.bookCoverPrice}
+        value={form.coverPriceText}
+        disabled={disabled}
+        onChange={(coverPriceText) => onChange({ coverPriceText })}
+      />
+      {!form.isGift ? (
+        <TomanField
+          id="sheet-buy-price"
+          label={messages.bookPurchasePrice}
+          value={form.purchasePriceText}
+          disabled={disabled}
+          onChange={(purchasePriceText) => onChange({ purchasePriceText })}
+        />
+      ) : (
+        <div className="add-book__field">
+          <Label htmlFor="sheet-gift-from">{messages.bookGiftFrom}</Label>
+          <Input
+            id="sheet-gift-from"
+            value={form.giftFrom}
+            maxLength={300}
+            placeholder={messages.bookGiftFromPlaceholder}
+            onChange={(e) => onChange({ giftFrom: e.target.value })}
+          />
+        </div>
+      )}
+      <AcquiredDateField
+        label={messages.bookAcquiredDate}
+        mode={form.acquiredMode}
+        value={form.acquiredDate}
+        isGift={form.isGift}
+        disabled={disabled}
+        placeholder={messages.bookDatePlaceholder}
+        clearLabel={messages.bookDateClear}
+        onChange={({ mode, date }) =>
+          onChange({ acquiredMode: mode, acquiredDate: date })
+        }
+      />
+      {!form.isGift ? (
+        <div className="add-book__field">
+          <Label htmlFor="sheet-bookstore">{messages.bookBookstore}</Label>
+          <BookstoreSelect
+            id="sheet-bookstore"
+            value={form.bookstore}
+            disabled={disabled}
+            messages={messages}
+            onChange={(bookstore) => onChange({ bookstore })}
+          />
+        </div>
+      ) : null}
+      <div className="add-book__field">
+        <Label htmlFor="sheet-storage">{messages.bookStorageLocation}</Label>
+        <CreatableSearchSelect
+          id="sheet-storage"
+          value={form.storageLocation}
+          options={storageOptions}
+          disabled={disabled}
+          placeholder="انتخاب کتابخانه یا محل نگهداری…"
+          searchPlaceholder="جستجو یا نوشتن محل تازه…"
+          emptyLabel="موردی نیست؛ بنویسید تا اضافه شود."
+          addLabel={(q) => `افزودن «${q}»`}
+          onChange={(storageLocation) => onChange({ storageLocation })}
+        />
+      </div>
+      <ConditionField
+        id="sheet-condition"
+        label={messages.bookPhysicalCondition}
+        value={form.physicalCondition}
+        onChange={(physicalCondition) => onChange({ physicalCondition })}
+      />
+      <div className="add-book__field add-book__field--wide">
+        <Label htmlFor="sheet-personal-note">{messages.bookPersonalNote}</Label>
+        <textarea
+          id="sheet-personal-note"
+          className="add-book__textarea"
+          rows={3}
+          value={form.personalNote}
+          maxLength={8000}
+          onChange={(e) => onChange({ personalNote: e.target.value })}
+        />
+      </div>
+      <div className="add-book__field add-book__field--wide">
+        <Label>{messages.personRelatedLinks}</Label>
+        <div className="person-form__links">
+          {form.relatedLinks.map((link, index) => (
+            <div key={index} className="person-form__link-row">
+              <Input
+                value={link.Label}
+                disabled={disabled}
+                placeholder={messages.personLinkLabel}
+                onChange={(e) =>
+                  onChange({
+                    relatedLinks: form.relatedLinks.map((l, i) =>
+                      i === index ? { ...l, Label: e.target.value } : l,
+                    ),
+                  })
                 }
+              />
+              <Input
+                value={link.Url}
+                disabled={disabled}
+                dir="ltr"
+                placeholder={messages.personLinkUrl}
+                onChange={(e) =>
+                  onChange({
+                    relatedLinks: form.relatedLinks.map((l, i) =>
+                      i === index ? { ...l, Url: e.target.value } : l,
+                    ),
+                  })
+                }
+              />
+              <button
+                type="button"
+                className="directory-card__text-btn is-danger"
                 disabled={disabled}
                 onClick={() =>
-                  onChange(
-                    gift
-                      ? { isGift: true, purchasePriceText: "", bookstore: "" }
-                      : { isGift: false, giftFrom: "" },
-                  )
+                  onChange({
+                    relatedLinks: form.relatedLinks.filter((_, i) => i !== index),
+                  })
                 }
               >
-                {label}
+                {messages.personLinkRemove}
               </button>
-            ))}
-          </div>
-        </div>
-        <TomanField
-          id="sheet-cover-price"
-          label={messages.bookCoverPrice}
-          value={form.coverPriceText}
-          disabled={disabled}
-          onChange={(coverPriceText) => onChange({ coverPriceText })}
-        />
-        {!form.isGift ? (
-          <TomanField
-            id="sheet-buy-price"
-            label={messages.bookPurchasePrice}
-            value={form.purchasePriceText}
-            disabled={disabled}
-            onChange={(purchasePriceText) => onChange({ purchasePriceText })}
-          />
-        ) : (
-          <div className="add-book__field">
-            <Label htmlFor="sheet-gift-from">{messages.bookGiftFrom}</Label>
-            <Input
-              id="sheet-gift-from"
-              value={form.giftFrom}
-              maxLength={300}
-              placeholder={messages.bookGiftFromPlaceholder}
-              onChange={(e) => onChange({ giftFrom: e.target.value })}
-            />
-          </div>
-        )}
-        <AcquiredDateField
-          label={messages.bookAcquiredDate}
-          mode={form.acquiredMode}
-          value={form.acquiredDate}
-          isGift={form.isGift}
-          disabled={disabled}
-          placeholder={messages.bookDatePlaceholder}
-          clearLabel={messages.bookDateClear}
-          onChange={({ mode, date }) =>
-            onChange({ acquiredMode: mode, acquiredDate: date })
-          }
-        />
-        {!form.isGift ? (
-          <div className="add-book__field">
-            <Label htmlFor="sheet-bookstore">{messages.bookBookstore}</Label>
-            <BookstoreSelect
-              id="sheet-bookstore"
-              value={form.bookstore}
-              disabled={disabled}
-              messages={messages}
-              onChange={(bookstore) => onChange({ bookstore })}
-            />
-          </div>
-        ) : null}
-        <div className="add-book__field">
-          <Label htmlFor="sheet-storage">{messages.bookStorageLocation}</Label>
-          <CreatableSearchSelect
-            id="sheet-storage"
-            value={form.storageLocation}
-            options={storageOptions}
-            disabled={disabled}
-            placeholder="انتخاب کتابخانه یا محل نگهداری…"
-            searchPlaceholder="جستجو یا نوشتن محل تازه…"
-            emptyLabel="موردی نیست؛ بنویسید تا اضافه شود."
-            addLabel={(q) => `افزودن «${q}»`}
-            onChange={(storageLocation) => onChange({ storageLocation })}
-          />
-        </div>
-        <ConditionField
-          id="sheet-condition"
-          label={messages.bookPhysicalCondition}
-          value={form.physicalCondition}
-          onChange={(physicalCondition) => onChange({ physicalCondition })}
-        />
-        <div className="add-book__field add-book__field--wide">
-          <Label htmlFor="sheet-personal-note">{messages.bookPersonalNote}</Label>
-          <textarea
-            id="sheet-personal-note"
-            className="add-book__textarea"
-            rows={3}
-            value={form.personalNote}
-            maxLength={8000}
-            onChange={(e) => onChange({ personalNote: e.target.value })}
-          />
+            </div>
+          ))}
+          <button
+            type="button"
+            className="directory-card__text-btn"
+            disabled={disabled || form.relatedLinks.length >= 20}
+            onClick={() =>
+              onChange({
+                relatedLinks: [...form.relatedLinks, { Label: "", Url: "" }],
+              })
+            }
+          >
+            {messages.personLinkAdd}
+          </button>
         </div>
       </div>
     </div>
@@ -890,36 +1006,6 @@ function PlacementRow({
     };
   }, [schemeID]);
 
-  async function save() {
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await fetch(`/api/books/${encodeURIComponent(bookID)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          placement: {
-            libraryID: library.LibraryID,
-            shelfID: shelfID.trim() ? shelfID : null,
-          },
-        }),
-      });
-      const data = (await res.json()) as {
-        book?: BookDetailView;
-        error?: string;
-      };
-      if (!res.ok || !data.book) {
-        setError(messages.bookMoveError);
-        return;
-      }
-      onUpdated(data.book);
-    } catch {
-      setError(messages.bookMoveError);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function remove() {
     if (!placement) return;
     setBusy(true);
@@ -977,7 +1063,38 @@ function PlacementRow({
           className="scheme-select"
           value={shelfID}
           disabled={busy}
-          onChange={(e) => setShelfID(e.target.value)}
+          onChange={(e) => {
+            const next = e.target.value;
+            setShelfID(next);
+            void (async () => {
+              setBusy(true);
+              setError(null);
+              try {
+                const res = await fetch(`/api/books/${encodeURIComponent(bookID)}`, {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    placement: {
+                      libraryID: library.LibraryID,
+                      shelfID: next.trim() ? next : null,
+                    },
+                  }),
+                });
+                const data = (await res.json()) as {
+                  book?: BookDetailView;
+                };
+                if (!res.ok || !data.book) {
+                  setError(messages.bookMoveError);
+                  return;
+                }
+                onUpdated(data.book);
+              } catch {
+                setError(messages.bookMoveError);
+              } finally {
+                setBusy(false);
+              }
+            })();
+          }}
         >
           <option value="">{messages.bookPlacementNone}</option>
           {shelves.map((s) => (
@@ -988,11 +1105,8 @@ function PlacementRow({
         </select>
       </div>
       {error ? <p className="book-sheet__inline-error">{error}</p> : null}
-      <div className="book-sheet__placement-actions">
-        <Button type="button" size="sm" disabled={busy} onClick={() => void save()}>
-          {busy ? messages.bookMoving : messages.bookPlacementSave}
-        </Button>
-        {placement ? (
+      {placement ? (
+        <div className="book-sheet__placement-actions">
           <Button
             type="button"
             size="sm"
@@ -1002,8 +1116,8 @@ function PlacementRow({
           >
             {messages.bookPlacementRemove}
           </Button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -1033,10 +1147,22 @@ export function BookDetailSheet({
   const [book, setBook] = useState<BookDetailView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [editing, setEditing] = useState(false);
-  const [bibOpen, setBibOpen] = useState(true);
-  const [readingOpen, setReadingOpen] = useState(true);
-  const [placementsOpen, setPlacementsOpen] = useState(true);
+  const [panelMode, setPanelMode] = useState<"details" | "edit" | null>(null);
+  const editing = panelMode === "edit";
+  const [sheetOpen, setSheetOpen] = useState({
+    main: true,
+    language: false,
+    category: false,
+    keywords: false,
+    publish: false,
+    physical: false,
+    acquisition: false,
+    reading: true,
+    placement: false,
+  });
+  function toggleSheetSection(key: keyof typeof sheetOpen) {
+    setSheetOpen((prev) => ({ ...prev, [key]: !prev[key] }));
+  }
   const [bibForm, setBibForm] = useState<BibForm | null>(null);
   const [readingForm, setReadingForm] = useState<ReadingForm | null>(null);
   const [savingBib, setSavingBib] = useState(false);
@@ -1047,6 +1173,7 @@ export function BookDetailSheet({
   const [readingError, setReadingError] = useState<string | null>(null);
   const [queueBusy, setQueueBusy] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
+  const [deletingBook, setDeletingBook] = useState(false);
   const [coverError, setCoverError] = useState<string | null>(null);
 
   const placementsByLib = useMemo(() => {
@@ -1138,6 +1265,24 @@ export function BookDetailSheet({
     onBookChanged?.(next);
   }
 
+  async function deleteBook() {
+    if (!bookID || !window.confirm(messages.bookDeleteConfirm)) return;
+    setDeletingBook(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/books/${bookID}`, { method: "DELETE" });
+      if (!res.ok) {
+        setError(messages.bookDeleteError);
+        return;
+      }
+      onClose();
+    } catch {
+      setError(messages.bookDeleteError);
+    } finally {
+      setDeletingBook(false);
+    }
+  }
+
   async function saveBib() {
     if (!book || !bibForm) return;
     if (!bibForm.title.trim()) {
@@ -1174,12 +1319,13 @@ export function BookDetailSheet({
           isbn: bibForm.isbn,
           editionNote: bibForm.editionNote,
           description: bibForm.description,
+          bookTypeID: bibForm.bookTypeID || undefined,
           workKind: bibForm.workKind,
           coverColor: bibForm.coverColor,
-          primaryCategory: bibForm.primaryCategory,
-          topics: bibForm.topics,
-          keywords: bibForm.keywords,
-          genres: bibForm.genres,
+          mainCategoryID: bibForm.mainCategoryID || null,
+          subCategoryID: bibForm.subCategoryID || null,
+          keywordIDs: bibForm.keywords.map((k) => k.KeywordID),
+          genreIDs: bibForm.genreIDs,
           printRun: bibForm.printRun,
           editionNumber: bibForm.editionNumber,
           volumeNumber: bibForm.isMultiVolume ? bibForm.volumeNumber : "",
@@ -1209,9 +1355,13 @@ export function BookDetailSheet({
           storageLocation: bibForm.storageLocation,
           physicalCondition: bibForm.physicalCondition,
           personalNote: bibForm.personalNote,
+          relatedLinks: serializeRelatedLinks(bibForm.relatedLinks),
           ...(normalizeRating(bibForm.userRating) !==
           normalizeRating(book.UserRating)
             ? { userRating: normalizeRating(bibForm.userRating) }
+            : {}),
+          ...((bibForm.masterpieceTier || "") !== (book.MasterpieceTier || "")
+            ? { masterpieceTier: bibForm.masterpieceTier || "" }
             : {}),
         }),
       });
@@ -1228,11 +1378,34 @@ export function BookDetailSheet({
         return;
       }
       applyBook(data.book);
-      setEditing(false);
+      setPanelMode("details");
     } catch {
       setBibError(messages.bookEditError);
     } finally {
       setSavingBib(false);
+    }
+  }
+
+  async function setMasterpiece(next: string) {
+    if (!book) return;
+    setRatingBusy(true);
+    setRatingError(null);
+    try {
+      const res = await fetch(`/api/books/${encodeURIComponent(book.BookID)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ masterpieceTier: next }),
+      });
+      const data = (await res.json()) as { book?: BookDetailView };
+      if (!res.ok || !data.book) {
+        setRatingError(messages.bookRatingError);
+        return;
+      }
+      applyBook(data.book);
+    } catch {
+      setRatingError(messages.bookRatingError);
+    } finally {
+      setRatingBusy(false);
     }
   }
 
@@ -1248,12 +1421,12 @@ export function BookDetailSheet({
       });
       const data = (await res.json()) as { book?: BookDetailView };
       if (!res.ok || !data.book) {
-        setRatingError(messages.bookEditError);
+        setRatingError(messages.bookRatingError);
         return;
       }
       applyBook(data.book);
     } catch {
-      setRatingError(messages.bookEditError);
+      setRatingError(messages.bookRatingError);
     } finally {
       setRatingBusy(false);
     }
@@ -1282,7 +1455,7 @@ export function BookDetailSheet({
         return;
       }
       applyBook(data.book);
-      setEditing(false);
+      setPanelMode("details");
     } catch {
       setReadingError(messages.bookEditError);
     } finally {
@@ -1463,6 +1636,19 @@ export function BookDetailSheet({
                   <h2 id={titleId} className="book-sheet__title">
                     {book.Title}
                   </h2>
+                  <HonorMark
+                    tier={book.MasterpieceTier}
+                    kind="book"
+                    label={honorMarkLabel(
+                      "book",
+                      book.MasterpieceTier || "",
+                      messages,
+                    )}
+                  />
+                  <RatingBadge
+                    value={book.UserRating}
+                    label={messages.bookUserRating}
+                  />
                   {(() => {
                     const st = realStatus(book, messages);
                     return (
@@ -1517,9 +1703,25 @@ export function BookDetailSheet({
                             <span className="book-sheet__credit-body">
                               <span className="book-sheet__credit-name">
                                 {person.Name}
+                                <HonorMark
+                                  tier={person.MythicTier}
+                                  kind="person"
+                                  label={honorMarkLabel(
+                                    "person",
+                                    person.MythicTier || "",
+                                    messages,
+                                  )}
+                                />
                               </span>
                               <span className="book-sheet__credit-role">
                                 {role}
+                                {person.Role === "translator" ? (
+                                  <RatingBadge
+                                    className="book-sheet__credit-rating"
+                                    value={person.UserRating}
+                                    label={messages.entityRating}
+                                  />
+                                ) : null}
                               </span>
                             </span>
                           </a>
@@ -1595,58 +1797,193 @@ export function BookDetailSheet({
               </div>
             </div>
 
-            {!editing ? (
-              <>
-              <div className="book-sheet__edit-entry">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setEditing(true)}
-                >
-                  <Pencil size={14} aria-hidden /> ویرایش اطلاعات
-                </Button>
-              </div>
-              <div className="book-sheet__rating">
-                <Label>{messages.bookUserRating}</Label>
+            <div className="book-sheet__edit-entry">
+              <Button
+                type="button"
+                variant={panelMode === "details" ? "default" : "outline"}
+                size="sm"
+                onClick={() =>
+                  setPanelMode((m) => (m === "details" ? null : "details"))
+                }
+              >
+                {messages.bookDetails}
+              </Button>
+              <Button
+                type="button"
+                variant={panelMode === "edit" ? "default" : "outline"}
+                size="sm"
+                onClick={() => {
+                  setPanelMode((m) => (m === "edit" ? null : "edit"));
+                  setSheetOpen((prev) => ({ ...prev, main: true }));
+                }}
+              >
+                <Pencil size={14} aria-hidden /> {messages.bookEdit}
+              </Button>
+            </div>
+
+            <div className="book-sheet__rating">
+              <Label>{messages.bookUserRating}</Label>
+              <p className="book-lang__hint">{messages.bookUserRatingHint}</p>
+              <RatingWithHonor
+                honor={
+                  <HonorPicker
+                    title={messages.bookHonorTitle}
+                    value={book.MasterpieceTier || ""}
+                    scoreLabel={messages.bookHonorScore}
+                    goldLabel={messages.bookHonorGold}
+                    silverLabel={messages.bookHonorSilver}
+                    bronzeLabel={messages.bookHonorBronze}
+                    disabled={ratingBusy || editing}
+                    onChange={(next) => void setMasterpiece(next)}
+                  />
+                }
+              >
                 <BookRating
                   value={normalizeRating(book.UserRating)}
-                  disabled={ratingBusy}
+                  disabled={ratingBusy || editing}
                   clearLabel={messages.bookUserRatingClear}
                   onChange={(next) => void rateBook(next)}
                 />
-                {ratingError ? (
-                  <p className="book-sheet__inline-error">{ratingError}</p>
+              </RatingWithHonor>
+              {ratingError ? (
+                <p className="book-sheet__inline-error">{ratingError}</p>
+              ) : null}
+            </div>
+
+            {panelMode === "details" ? (
+              <div className="add-book book-sheet__tabs">
+                <CollapsibleSection
+                  title={messages.sectionMain}
+                  open={sheetOpen.main}
+                  onToggle={() => toggleSheetSection("main")}
+                  complete
+                >
+                  <BookViewSummary book={book} messages={messages} expanded />
+                </CollapsibleSection>
+                <CollapsibleSection
+                  title={messages.sectionLanguage}
+                  open={sheetOpen.language}
+                  onToggle={() => toggleSheetSection("language")}
+                  complete={Boolean(book.IsTranslation || book.Translator)}
+                >
+                  <dl className="book-sheet__view-facts">
+                    <div className="book-sheet__view-fact">
+                      <dt>{messages.bookOriginalLanguage}</dt>
+                      <dd>{book.OriginalLanguage || book.Language}</dd>
+                    </div>
+                    {book.IsTranslation ? (
+                      <>
+                        <div className="book-sheet__view-fact">
+                          <dt>{messages.bookSourceLanguage}</dt>
+                          <dd>{book.SourceLanguage || "—"}</dd>
+                        </div>
+                        <div className="book-sheet__view-fact">
+                          <dt>{messages.bookContentLanguage}</dt>
+                          <dd>{book.Language || "—"}</dd>
+                        </div>
+                      </>
+                    ) : null}
+                    {book.Translator ? (
+                      <div className="book-sheet__view-fact">
+                        <dt>{messages.bookTranslator}</dt>
+                        <dd>
+                          <AuthorLinks names={book.Translator} />
+                        </dd>
+                      </div>
+                    ) : null}
+                  </dl>
+                </CollapsibleSection>
+                <CollapsibleSection
+                  title={messages.sectionReading}
+                  open={sheetOpen.reading}
+                  onToggle={() => toggleSheetSection("reading")}
+                >
+                  <label className="book-sheet__queue-toggle">
+                    <input
+                      type="checkbox"
+                      disabled={queueBusy}
+                      checked={book.QueuePriority !== null}
+                      onChange={(e) =>
+                        void toggleQueue("queue", e.target.checked)
+                      }
+                    />
+                    {messages.bookDetailInQueue}
+                  </label>
+                  <label className="book-sheet__queue-toggle">
+                    <input
+                      type="checkbox"
+                      disabled={queueBusy}
+                      checked={book.PurchaseQueuePriority !== null}
+                      onChange={(e) =>
+                        void toggleQueue("purchaseQueue", e.target.checked)
+                      }
+                    />
+                    {messages.bookDetailInPurchaseQueue}
+                  </label>
+                </CollapsibleSection>
+                {ownerLibraries.length > 0 ? (
+                  <CollapsibleSection
+                    title={messages.bookPlacementTitle}
+                    open={sheetOpen.placement}
+                    onToggle={() => toggleSheetSection("placement")}
+                  >
+                    <div className="book-sheet__placements">
+                      {ownerLibraries.map((lib) => (
+                        <PlacementRow
+                          key={lib.LibraryID}
+                          library={lib}
+                          placement={placementsByLib.get(lib.LibraryID)}
+                          messages={messages}
+                          bookID={book.BookID}
+                          onUpdated={applyBook}
+                        />
+                      ))}
+                    </div>
+                  </CollapsibleSection>
                 ) : null}
+                <BookStudyPanel
+                  book={book}
+                  messages={messages}
+                  onBookChanged={(next) => applyBook(next as BookDetailView)}
+                />
               </div>
-              <BookViewSummary book={book} messages={messages} />
-              <BookStudyPanel
-                book={book}
-                messages={messages}
-                onBookChanged={(next) => applyBook(next as BookDetailView)}
-              />
-              </>
             ) : null}
 
-            {editing ? (
-            <>
-            <div className="book-sheet__section">
-              <SectionToggle
-                title={messages.bookDetailBibTitle}
-                open={bibOpen}
-                onToggle={() => setBibOpen((v) => !v)}
-              />
-              {bibOpen ? (
-                <div className="book-sheet__section-body">
+            {editing && bibForm ? (
+              <div className="add-book book-sheet__tabs">
+                <CollapsibleSection
+                  title={messages.sectionMain}
+                  open={sheetOpen.main}
+                  onToggle={() => toggleSheetSection("main")}
+                  complete={Boolean(bibForm.title.trim() && bibForm.author.trim())}
+                >
                   <div className="book-sheet__edit-grid">
                     <div className="book-sheet__edit-row book-sheet__edit-row--wide">
                       <Label>{messages.bookUserRating}</Label>
-                      <BookRating
-                        value={bibForm.userRating}
-                        disabled={savingBib}
-                        clearLabel={messages.bookUserRatingClear}
-                        onChange={(next) => setBib({ userRating: next })}
-                      />
+                      <p className="book-lang__hint">{messages.bookUserRatingHint}</p>
+                      <RatingWithHonor
+                        honor={
+                          <HonorPicker
+                            title={messages.bookHonorTitle}
+                            value={bibForm.masterpieceTier}
+                            scoreLabel={messages.bookHonorScore}
+                            goldLabel={messages.bookHonorGold}
+                            silverLabel={messages.bookHonorSilver}
+                            bronzeLabel={messages.bookHonorBronze}
+                            disabled={savingBib}
+                            onChange={(masterpieceTier) =>
+                              setBib({ masterpieceTier })
+                            }
+                          />
+                        }
+                      >
+                        <BookRating
+                          value={bibForm.userRating}
+                          disabled={savingBib}
+                          clearLabel={messages.bookUserRatingClear}
+                          onChange={(next) => setBib({ userRating: next })}
+                        />
+                      </RatingWithHonor>
                     </div>
                     <div className="book-sheet__edit-row">
                       <Label>{messages.bookTitleFa}</Label>
@@ -1683,34 +2020,124 @@ export function BookDetailSheet({
                       }
                     />
                   </div>
-                  <div className="book-sheet__edit-grid">
-                    <div className="book-sheet__edit-row">
-                      <Label htmlFor="sheet-author">{messages.bookAuthor}</Label>
-                      <NamePicker
-                        id="sheet-author"
-                        source="people"
-                        multiple
-                        value={bibForm.author}
-                        disabled={savingBib}
-                        placeholder="جستجو در نویسندگان یا افزودن…"
-                        onChange={(author) => setBib({ author })}
-                      />
-                    </div>
-                    <div className="book-sheet__edit-row">
-                      <Label htmlFor="sheet-translator">
-                        {messages.bookTranslator}
-                      </Label>
-                      <NamePicker
-                        id="sheet-translator"
-                        source="people"
-                        multiple
-                        value={bibForm.translator}
-                        disabled={savingBib}
-                        placeholder="جستجو در مترجمان یا افزودن…"
-                        onChange={(translator) => setBib({ translator })}
-                      />
-                    </div>
+                  <div className="book-sheet__edit-row">
+                    <Label htmlFor="sheet-author">{messages.bookAuthor}</Label>
+                    <NamePicker
+                      id="sheet-author"
+                      source="people"
+                      multiple
+                      value={bibForm.author}
+                      disabled={savingBib}
+                      placeholder="جستجو در اشخاص یا افزودن…"
+                      onChange={(author) => setBib({ author })}
+                    />
                   </div>
+                  <div className="book-sheet__edit-row">
+                    <Label>{messages.bookWorkKind}</Label>
+                    <BookTypeSelect
+                      value={bibForm.bookTypeID}
+                      fallbackCode={bibForm.workKind}
+                      disabled={savingBib}
+                      placeholder={messages.bookWorkKindPlaceholder}
+                      searchPlaceholder={messages.bookWorkKindSearch}
+                      emptyLabel={messages.bookWorkKindEmpty}
+                      onChange={(bookTypeID) =>
+                        setBibForm((f) =>
+                          f ? { ...f, bookTypeID, workKind: "" } : f,
+                        )
+                      }
+                    />
+                  </div>
+                  <div className="book-sheet__edit-row">
+                    <Label>{messages.bookDescription}</Label>
+                    <textarea
+                      className="book-sheet__textarea"
+                      rows={4}
+                      value={bibForm.description}
+                      onChange={(e) =>
+                        setBibForm((f) =>
+                          f ? { ...f, description: e.target.value } : f,
+                        )
+                      }
+                    />
+                  </div>
+                </CollapsibleSection>
+
+                <CollapsibleSection
+                  title={messages.sectionLanguage}
+                  open={sheetOpen.language}
+                  onToggle={() => toggleSheetSection("language")}
+                >
+                  <BookLanguageFields
+                    messages={messages}
+                    disabled={savingBib}
+                    values={{
+                      isTranslation: bibForm.isTranslation,
+                      originalLanguage: bibForm.originalLanguage,
+                      sourceLanguage: bibForm.sourceLanguage,
+                      contentLanguage: bibForm.contentLanguage,
+                      translator: bibForm.translator,
+                    }}
+                    onChange={(next) =>
+                      setBibForm((f) => (f ? { ...f, ...next } : f))
+                    }
+                    translatorPeople={(book.People ?? [])
+                      .filter((p) => p.Role === "translator")
+                      .map((p) => ({
+                        PersonID: p.PersonID,
+                        Name: p.Name,
+                        UserRating: p.UserRating ?? null,
+                      }))}
+                    onTranslatorRated={(personID, rating) => {
+                      setBook((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              People: (prev.People ?? []).map((p) =>
+                                p.PersonID === personID
+                                  ? { ...p, UserRating: rating }
+                                  : p,
+                              ),
+                            }
+                          : prev,
+                      );
+                    }}
+                  />
+                </CollapsibleSection>
+
+                <CollapsibleSection
+                  title={messages.sectionCategory}
+                  open={sheetOpen.category}
+                  onToggle={() => toggleSheetSection("category")}
+                >
+                  <BookExtraEditFields
+                    section="category"
+                    form={bibForm}
+                    disabled={savingBib}
+                    messages={messages}
+                    onChange={setBib}
+                  />
+                </CollapsibleSection>
+
+                <CollapsibleSection
+                  title={messages.sectionKeywords}
+                  open={sheetOpen.keywords}
+                  onToggle={() => toggleSheetSection("keywords")}
+                >
+                  <BookExtraEditFields
+                    section="keywords"
+                    form={bibForm}
+                    disabled={savingBib}
+                    messages={messages}
+                    onChange={setBib}
+                  />
+                </CollapsibleSection>
+
+                <CollapsibleSection
+                  title={messages.sectionPublish}
+                  open={sheetOpen.publish}
+                  onToggle={() => toggleSheetSection("publish")}
+                >
                   <div className="book-sheet__edit-grid">
                     <div className="book-sheet__edit-row">
                       <Label htmlFor="sheet-publisher">
@@ -1736,8 +2163,6 @@ export function BookDetailSheet({
                         }
                       />
                     </div>
-                  </div>
-                  <div className="book-sheet__edit-grid">
                     <div className="book-sheet__edit-row">
                       <Label>{messages.bookIsbn}</Label>
                       <Input
@@ -1749,98 +2174,49 @@ export function BookDetailSheet({
                         }
                       />
                     </div>
-                    <div className="book-sheet__edit-row book-sheet__edit-row--wide">
-                      <BookLanguageFields
-                        messages={messages}
-                        disabled={savingBib}
-                        values={{
-                          isTranslation: bibForm.isTranslation,
-                          originalLanguage: bibForm.originalLanguage,
-                          sourceLanguage: bibForm.sourceLanguage,
-                          contentLanguage: bibForm.contentLanguage,
-                        }}
-                        onChange={(next) =>
-                          setBibForm((f) => (f ? { ...f, ...next } : f))
-                        }
-                      />
-                    </div>
-                  </div>
-                  <div className="book-sheet__edit-row">
-                    <Label>{messages.bookEdition}</Label>
-                    <Input
-                      value={bibForm.editionNote}
-                      onChange={(e) =>
-                        setBibForm((f) =>
-                          f ? { ...f, editionNote: e.target.value } : f,
-                        )
-                      }
-                    />
-                  </div>
-                  <div className="book-sheet__edit-row">
-                    <Label>{messages.bookWorkKind}</Label>
-                    <select
-                      className="scheme-select"
-                      value={bibForm.workKind}
-                      onChange={(e) =>
-                        setBibForm((f) =>
-                          f ? { ...f, workKind: e.target.value } : f,
-                        )
-                      }
-                    >
-                      {BOOK_TYPES.filter(
-                        (o) =>
-                          ![
-                            "poetry",
-                            "play",
-                            "screenplay",
-                            "essay",
-                          ].includes(o.value),
-                      ).map((kind) => (
-                        <option key={kind.value} value={kind.value}>
-                          {workKindLabel(kind.value, messages)}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="book-sheet__edit-row">
-                    <Label>{messages.bookDescription}</Label>
-                    <textarea
-                      className="book-sheet__textarea"
-                      rows={4}
-                      value={bibForm.description}
-                      onChange={(e) =>
-                        setBibForm((f) =>
-                          f ? { ...f, description: e.target.value } : f,
-                        )
-                      }
-                    />
                   </div>
                   <BookExtraEditFields
+                    section="publish"
                     form={bibForm}
                     disabled={savingBib}
                     messages={messages}
                     onChange={setBib}
                   />
-                  {book.EnrichmentSource.trim() ? (                    <p className="book-sheet__source">
-                      {messages.bookLookupSource}: {book.EnrichmentSource}
-                    </p>
-                  ) : null}
-                  {bibError ? (
-                    <p className="book-sheet__inline-error">{bibError}</p>
-                  ) : null}
+                </CollapsibleSection>
 
-                </div>
-              ) : null}
-            </div>
+                <CollapsibleSection
+                  title={messages.sectionPhysical}
+                  open={sheetOpen.physical}
+                  onToggle={() => toggleSheetSection("physical")}
+                >
+                  <BookExtraEditFields
+                    section="physical"
+                    form={bibForm}
+                    disabled={savingBib}
+                    messages={messages}
+                    onChange={setBib}
+                  />
+                </CollapsibleSection>
 
-            <div className="book-sheet__section">
-              <SectionToggle
-                title={messages.bookDetailReadingTitle}
-                open={readingOpen}
-                onToggle={() => setReadingOpen((v) => !v)}
-              />
-              {readingOpen ? (
-                <div className="book-sheet__section-body">
+                <CollapsibleSection
+                  title={messages.sectionAcquisition}
+                  open={sheetOpen.acquisition}
+                  onToggle={() => toggleSheetSection("acquisition")}
+                >
+                  <BookExtraEditFields
+                    section="acquisition"
+                    form={bibForm}
+                    disabled={savingBib}
+                    messages={messages}
+                    onChange={setBib}
+                  />
+                </CollapsibleSection>
+
+                <CollapsibleSection
+                  title={messages.sectionReading}
+                  open={sheetOpen.reading}
+                  onToggle={() => toggleSheetSection("reading")}
+                >
                   <label className="book-sheet__queue-toggle">
                     <input
                       type="checkbox"
@@ -1863,48 +2239,62 @@ export function BookDetailSheet({
                     />
                     {messages.bookDetailInPurchaseQueue}
                   </label>
-                </div>
-              ) : null}
-            </div>
+                </CollapsibleSection>
 
-            {ownerLibraries.length > 0 ? (
-              <div className="book-sheet__section">
-                <SectionToggle
-                  title={messages.bookDetailPlacementsTitle}
-                  open={placementsOpen}
-                  onToggle={() => setPlacementsOpen((v) => !v)}
-                />
-                {placementsOpen ? (
-                  <div className="book-sheet__placements">
-                    {ownerLibraries.map((lib) => (
-                      <PlacementRow
-                        key={lib.LibraryID}
-                        library={lib}
-                        placement={placementsByLib.get(lib.LibraryID)}
-                        messages={messages}
-                        bookID={book.BookID}
-                        onUpdated={applyBook}
-                      />
-                    ))}
-                  </div>
+                {ownerLibraries.length > 0 ? (
+                  <CollapsibleSection
+                    title={messages.bookPlacementTitle}
+                    open={sheetOpen.placement}
+                    onToggle={() => toggleSheetSection("placement")}
+                  >
+                    <div className="book-sheet__placements">
+                      {ownerLibraries.map((lib) => (
+                        <PlacementRow
+                          key={lib.LibraryID}
+                          library={lib}
+                          placement={placementsByLib.get(lib.LibraryID)}
+                          messages={messages}
+                          bookID={book.BookID}
+                          onUpdated={applyBook}
+                        />
+                      ))}
+                    </div>
+                  </CollapsibleSection>
+                ) : null}
+
+                {book.EnrichmentSource.trim() ? (
+                  <p className="book-sheet__source">
+                    {messages.bookLookupSource}: {book.EnrichmentSource}
+                  </p>
+                ) : null}
+                {bibError ? (
+                  <p className="book-sheet__inline-error">{bibError}</p>
                 ) : null}
               </div>
             ) : null}
-            </>
-            ) : null}
 
             <div className="book-sheet__footer">
+              {editing ? (
+                <Button
+                  type="button"
+                  disabled={savingBib}
+                  onClick={() => void saveBib()}
+                >
+                  {savingBib ? messages.bookSaving : "ذخیره"}
+                </Button>
+              ) : null}
               <Button
                 type="button"
-                disabled={!editing || savingBib}
-                onClick={() => void saveBib()}
+                variant="outline"
+                disabled={savingBib || deletingBook}
+                onClick={() => void deleteBook()}
               >
-                {savingBib ? messages.bookSaving : "ذخیره"}
+                {deletingBook ? "…" : messages.bookDelete}
               </Button>
               <Button
                 type="button"
                 variant="ghost"
-                disabled={savingBib}
+                disabled={savingBib || deletingBook}
                 onClick={requestClose}
               >
                 بستن

@@ -9,6 +9,7 @@ import { BookRating } from "@/components/ui/book-rating";
 import { ImageSlot } from "@/components/ui/image-slot";
 import { BUILTIN_BOOKSTORE_NAMES } from "@/lib/catalogs/bookstores";
 import type { Messages } from "@/lib/i18n";
+import { normalizeNameKey } from "@/lib/name-key";
 import { normalizeRating } from "@/lib/rating";
 
 type BookstoreRow = {
@@ -17,6 +18,7 @@ type BookstoreRow = {
   PhotoPath?: string | null;
   UserRating?: number | null;
   IsBuiltin?: boolean;
+  CanEdit?: boolean;
 };
 
 export function BookstoreSelect({
@@ -70,7 +72,13 @@ export function BookstoreSelect({
     void load();
   }, [load]);
 
-  const selected = rows.find((r) => r.Name === value) ?? null;
+  const valueKey = normalizeNameKey(value);
+  const selected =
+    rows.find((r) => r.Name === value) ??
+    (valueKey
+      ? rows.find((r) => normalizeNameKey(r.Name) === valueKey)
+      : undefined) ??
+    null;
   const photoUrl = selected?.PhotoPath
     ? `/api/covers/${selected.PhotoPath}`
     : null;
@@ -130,7 +138,7 @@ export function BookstoreSelect({
             }
           }}
         />
-        {selected ? (
+        {selected && selected.CanEdit !== false ? (
           <div className="bookstore-select__photo">
             <ImageSlot
               shape="avatar"

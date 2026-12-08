@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Camera } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -32,18 +33,26 @@ export function ImageSlot({
   /** Fallback glyph when no image (e.g. first letter). */
   initial?: string;
 }) {
+  const [broken, setBroken] = useState(false);
+  useEffect(() => setBroken(false), [src]);
+  const shown = src && !broken ? src : null;
   return (
     <label
       className={cn(
         "image-slot",
         shape === "avatar" && "image-slot--avatar",
-        src && "has-image",
+        shown && "has-image",
         className,
       )}
     >
-      {src ? (
+      {shown ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt={alt} draggable={false} />
+        <img
+          src={shown}
+          alt={alt}
+          draggable={false}
+          onError={() => setBroken(true)}
+        />
       ) : initial ? (
         <span className="image-slot__initial" aria-hidden>
           {initial.slice(0, 1)}

@@ -1,12 +1,12 @@
 export const THEMES = [
-  { key: "library", labelFa: "قفسهٔ چوبی", swatch: ["#e2cfa9", "#8a3b2c", "#a9743f"] },
-  { key: "wood", labelFa: "گردوی تیره", swatch: ["#e8dccb", "#8a4b22", "#6b4423"] },
-  { key: "navy", labelFa: "سرمه‌ای", swatch: ["#e4e9f1", "#1f3a68", "#14213d"] },
-  { key: "cream", labelFa: "کرم", swatch: ["#f7f3ec", "#7d3b40", "#c6b9a4"] },
-  { key: "rainbow", labelFa: "رنگین‌کمانی", swatch: ["#e5484d", "#f5a524", "#3e9b4f"] },
-  { key: "green", labelFa: "طیف سبز", swatch: ["#e6eee4", "#2f6b4a", "#3f6b45"] },
-  { key: "yellow", labelFa: "طیف زرد", swatch: ["#f5efd9", "#9a6a00", "#a5801d"] },
-  { key: "slate", labelFa: "خاکستری آرام", swatch: ["#eaedf0", "#3d5a73", "#55636e"] },
+  { key: "library", labelFa: "قفسهٔ چوبی", swatch: ["#4a301c", "#7a4a28", "#d0894a"] },
+  { key: "wood", labelFa: "گردوی تیره", swatch: ["#2a1810", "#6b3f24", "#a67c52"] },
+  { key: "navy", labelFa: "سرمه‌ای", swatch: ["#0b1224", "#1a2f55", "#3d5a8a"] },
+  { key: "cream", labelFa: "کرم", swatch: ["#e4d5b8", "#7d3b40", "#f0e2c6"] },
+  { key: "rainbow", labelFa: "رنگین‌کمانی", swatch: ["#e5484d", "#3e63dd", "#3e9b4f"] },
+  { key: "green", labelFa: "طیف سبز", swatch: ["#1a2a1c", "#3d8f5c", "#243a28"] },
+  { key: "yellow", labelFa: "طیف زرد", swatch: ["#ffe566", "#d4a000", "#ffd12a"] },
+  { key: "slate", labelFa: "طوسی آرام", swatch: ["#9e9e9e", "#3f3f3f", "#bcbcbc"] },
 ] as const;
 
 export type ThemeKey = (typeof THEMES)[number]["key"];

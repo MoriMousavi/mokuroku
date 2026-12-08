@@ -1,12 +1,17 @@
 "use client";
 
-import { GripVertical } from "lucide-react";
+import { BookOpen, GripVertical } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { armTouchDrag, useCoarsePointer, useTouchDragScrollLock } from "@/lib/touch-drag";
+import {
+  armTouchDrag,
+  useCoarsePointer,
+  useTouchDragScrollLock,
+} from "@/lib/touch-drag";
 import { Button } from "@/components/ui/button";
 import { EntityThumb } from "@/components/ui/entity-thumb";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { BookCountBadge } from "@/components/library/book-count-badge";
 import {
   BookCatalog,
   type CatalogItem,
@@ -16,6 +21,7 @@ import {
   type QueueItem,
 } from "@/components/library/queue-board";
 import type { Messages } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 type ListRow = {
   BookListID: string;
@@ -33,18 +39,20 @@ type ListItem = {
   CoverColor?: string | null;
 };
 
+const TOUCH_DRAG_DELAY_MS = 380;
+
 export function BookListsPanel({
   libraryID,
   readingQueue,
   purchaseQueue,
   catalog,
-  initialShowAll = false,
   messages,
 }: {
   libraryID: string;
   readingQueue: QueueItem[];
   purchaseQueue: QueueItem[];
   catalog: CatalogItem[];
+  /** @deprecated Always shows کل کتاب‌ها; kept for call-site compatibility. */
   initialShowAll?: boolean;
   messages: Messages;
 }) {
@@ -56,7 +64,6 @@ export function BookListsPanel({
   const [itemNote, setItemNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showAllBooks, setShowAllBooks] = useState(initialShowAll);
   const [dragId, setDragId] = useState<string | null>(null);
   const coarse = useCoarsePointer();
   const listRef = useRef<HTMLUListElement | null>(null);
@@ -176,14 +183,8 @@ export function BookListsPanel({
   }
 
   return (
-    <div className="library-stage">
-      <QueueBoard
-        key={`reading-${readingQueue.map((q) => q.BookID).join(",")}`}
-        libraryID={libraryID}
-        kind="reading"
-        initialItems={readingQueue}
-        messages={messages}
-      />
+    <div className="library-stage lists-stage">
+      {/* Fixed top three: purchase → reading → all books */}
       <QueueBoard
         key={`purchase-${purchaseQueue.map((q) => q.BookID).join(",")}`}
         libraryID={libraryID}
@@ -191,14 +192,42 @@ export function BookListsPanel({
         initialItems={purchaseQueue}
         messages={messages}
       />
+      <QueueBoard
+        key={`reading-${readingQueue.map((q) => q.BookID).join(",")}`}
+        libraryID={libraryID}
+        kind="reading"
+        initialItems={readingQueue}
+        messages={messages}
+      />
 
-      <div className="tool-panel people-panel">
+      <section
+        className="queue-board lists-all-books"
+        aria-label={messages.listAllBooksTitle}
+      >
+        <div className="queue-board__head">
+          <div className="queue-board__title-row">
+            <BookOpen size={18} strokeWidth={2} aria-hidden />
+            <h2 className="queue-board__title">{messages.listAllBooksTitle}</h2>
+            <BookCountBadge
+              count={catalog.length}
+              label={messages.shelfBookCount}
+            />
+          </div>
+        </div>
+        <BookCatalog
+          libraryID={libraryID}
+          initialItems={catalog}
+          messages={messages}
+        />
+      </section>
+
+      {/* Custom lists */}
+      <div className="tool-panel people-panel lists-custom">
         <div className="settings-card people-create">
-          <h2 className="settings-card__title">فهرست دلخواه بسازید</h2>
-          <p className="settings-card__hint">
-            مثلاً «برای سفر»، «هدیه»، «بعداً می‌خوانم». بعد از ساخت، کتاب‌ها را
-            از لیست کتاب‌های خودتان به آن اضافه کنید.
-          </p>
+          <h2 className="settings-card__title">{messages.listCustomSection}</h2>
+          {messages.listCustomHint ? (
+            <p className="settings-card__hint">{messages.listCustomHint}</p>
+          ) : null}
           <div className="people-create__grid">
             <div className="people-create__wide">
               <Label htmlFor="list-name">{messages.listName}</Label>
@@ -229,17 +258,16 @@ export function BookListsPanel({
           <p className="explore-empty">{messages.listEmpty}</p>
         ) : (
           <>
-            <p className="settings-card__hint">
-              ترتیب فهرست‌ها را با کشیدن دستگیره (⋮⋮) تغییر دهید.
-            </p>
+            <p className="settings-card__hint">{messages.listCustomReorderHint}</p>
             <ul className="people-list" ref={listRef}>
               {lists.map((list) => (
                 <li
                   key={list.BookListID}
                   data-list-row={list.BookListID}
-                  className={`people-list__item people-list__item--stack${
-                    dragId === list.BookListID ? " is-dragging" : ""
-                  }`}
+                  className={cn(
+                    "people-list__item people-list__item--stack",
+                    dragId === list.BookListID && "is-dragging",
+                  )}
                   onDragOver={(e) => {
                     if (dragId) e.preventDefault();
                   }}
@@ -254,13 +282,13 @@ export function BookListsPanel({
                       type="button"
                       className="list-grip"
                       aria-label="جابه‌جایی فهرست"
-                      title="بکشید تا ترتیب عوض شود"
+                      title="نگه دارید و بکشید تا ترتیب عوض شود"
                       draggable={!coarse}
                       onPointerDown={(e) => {
                         if (!coarse) return;
                         const fromID = list.BookListID;
                         armTouchDrag(e, {
-                          delay: 0,
+                          delay: TOUCH_DRAG_DELAY_MS,
                           hoverSelector: "[data-list-row]",
                           onEnd: () => setDragId(null),
                           onDrop: (target) => {
@@ -302,7 +330,10 @@ export function BookListsPanel({
                       ) : (
                         <ul className="list-items__rows">
                           {items.map((item) => (
-                            <li key={item.BookListItemID} className="list-items__row">
+                            <li
+                              key={item.BookListItemID}
+                              className="list-items__row"
+                            >
                               <EntityThumb
                                 kind="book"
                                 name={item.Title}
@@ -335,7 +366,8 @@ export function BookListsPanel({
                           <option value="">انتخاب کتاب…</option>
                           {catalog
                             .filter(
-                              (b) => !items.some((it) => it.BookID === b.BookID),
+                              (b) =>
+                                !items.some((it) => it.BookID === b.BookID),
                             )
                             .map((b) => (
                               <option key={b.BookID} value={b.BookID}>
@@ -368,31 +400,6 @@ export function BookListsPanel({
             </ul>
           </>
         )}
-
-        <div className="settings-card">
-          <div className="list-all-books__head">
-            <h2 className="settings-card__title">{messages.listAllBooksTitle}</h2>
-            <Button
-              type="button"
-              size="sm"
-              variant={showAllBooks ? "outline" : "default"}
-              onClick={() => setShowAllBooks((v) => !v)}
-            >
-              {showAllBooks
-                ? messages.listAllBooksHide
-                : messages.listAllBooksShow}
-            </Button>
-          </div>
-          <p className="settings-card__hint">{messages.listAllBooksHint}</p>
-        </div>
-
-        {showAllBooks ? (
-          <BookCatalog
-            libraryID={libraryID}
-            initialItems={catalog}
-            messages={messages}
-          />
-        ) : null}
       </div>
     </div>
   );

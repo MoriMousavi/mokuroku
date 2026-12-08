@@ -6,6 +6,11 @@ import {
   SearchableSelect,
   type SearchableSelectOption,
 } from "@/components/ui/searchable-select";
+import { NamePicker } from "@/components/library/name-picker";
+import {
+  TranslatorRatings,
+  type TranslatorCredit,
+} from "@/components/library/translator-ratings";
 import type { Messages } from "@/lib/i18n";
 import {
   DEFAULT_LANGUAGE_CODE,
@@ -19,6 +24,7 @@ export type BookLanguageValues = {
   originalLanguage: string;
   sourceLanguage: string;
   contentLanguage: string;
+  translator: string;
 };
 
 export function BookLanguageFields({
@@ -26,11 +32,15 @@ export function BookLanguageFields({
   onChange,
   messages,
   disabled = false,
+  translatorPeople = [],
+  onTranslatorRated,
 }: {
   values: BookLanguageValues;
   onChange: (next: Partial<BookLanguageValues>) => void;
   messages: Messages;
   disabled?: boolean;
+  translatorPeople?: TranslatorCredit[];
+  onTranslatorRated?: (personID: string, rating: number | null) => void;
 }) {
   const options = useMemo(
     () =>
@@ -160,6 +170,27 @@ export function BookLanguageFields({
           </div>
         </div>
       ) : null}
+
+      <div className="book-lang__field">
+        <Label htmlFor="book-lang-translators">{messages.bookTranslator}</Label>
+        <NamePicker
+          id="book-lang-translators"
+          source="people"
+          personKind="translator"
+          multiple
+          value={values.translator}
+          disabled={disabled}
+          placeholder="جستجو در مترجمان یا افزودن…"
+          onChange={(translator) => onChange({ translator })}
+        />
+      </div>
+      <TranslatorRatings
+        translatorNames={values.translator}
+        people={translatorPeople}
+        messages={messages}
+        disabled={disabled}
+        onPersonRated={onTranslatorRated}
+      />
     </div>
   );
 }

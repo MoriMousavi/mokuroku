@@ -7,9 +7,7 @@ import { toPersianDigits } from "@/lib/persian-digits";
 type UserRow = {
   UserID: string;
   DisplayName: string;
-  Email: string;
   ReputationScore: number;
-  Role: string;
 };
 
 export function UsersTable({ messages }: { messages: Messages }) {
@@ -40,18 +38,14 @@ export function UsersTable({ messages }: { messages: Messages }) {
           <thead>
             <tr>
               <th scope="col">{messages.usersName}</th>
-              <th scope="col">{messages.usersEmail}</th>
               <th scope="col">{messages.usersReputation}</th>
-              <th scope="col">{messages.usersRole}</th>
             </tr>
           </thead>
           <tbody>
             {users.map((user) => (
               <tr key={user.UserID}>
                 <td>{user.DisplayName}</td>
-                <td lang="en">{user.Email}</td>
                 <td>{toPersianDigits(String(user.ReputationScore))}</td>
-                <td lang="en">{user.Role}</td>
               </tr>
             ))}
           </tbody>
