@@ -34,6 +34,13 @@ import {
   insertPastReadings,
   upsertActiveReadingRecord,
 } from "@/lib/reading-records";
+import {
+  backfillBookGenresFromJson,
+  listBookGenreRefs,
+  normalizeIncomingGenreIDs,
+  replaceBookGenres,
+  type BookGenreRef,
+} from "@/lib/genres";
 
 function resolveBookTitles(input: {
   title?: string;
@@ -77,7 +84,11 @@ export type BookDetail = {
   Description: string;
   WorkKind: string;
   PrimaryCategory: string;
+  /** Denormalized genre titles (from GenresJson / linked Genres). */
   Genres: string[];
+  /** Linked Genre catalog IDs (BookGenres M2M). */
+  GenreIDs: string[];
+  GenreDetails: BookGenreRef[];
   Topics: string[];
   Keywords: string[];
   PrintRun: string;
@@ -581,7 +592,7 @@ export async function getBookDetailForUser(
   if (!book) return null;
 
   const publisherName = book.Publisher ?? "";
-  const [shelf, publisherRow, bookstoreRow, placements, people] =
+  const [shelf, publisherRow, bookstoreRow, placements, people, genreRefs] =
     await Promise.all([
       book.ShelfID
         ? db
@@ -604,7 +615,19 @@ export async function getBookDetailForUser(
         : Promise.resolve(null),
       listPlacementsForBook(book.BookID),
       listBookPeople(book.BookID, ownerUserID),
+      (async () => {
+        let refs = await listBookGenreRefs(book.BookID);
+        if (refs.length === 0 && parseStringList(book.GenresJson).length > 0) {
+          refs = await backfillBookGenresFromJson(book.BookID, ownerUserID);
+        }
+        return refs;
+      })(),
     ]);
+
+  const genreTitles =
+    genreRefs.length > 0
+      ? genreRefs.map((g) => g.Title)
+      : parseStringList(book.GenresJson);
 
   return {
     BookID: book.BookID,
@@ -635,7 +658,9 @@ export async function getBookDetailForUser(
     Description: book.Description ?? "",
     WorkKind: book.WorkKind ?? "general",
     PrimaryCategory: book.PrimaryCategory ?? "",
-    Genres: parseStringList(book.GenresJson),
+    Genres: genreTitles,
+    GenreIDs: genreRefs.map((g) => g.GenreID),
+    GenreDetails: genreRefs,
     Topics: parseStringList(book.TopicsJson),
     Keywords: parseStringList(book.KeywordsJson),
     PrintRun: book.PrintRun ?? "",
@@ -761,6 +786,7 @@ export type UpdateBookFieldsInput = {
   description?: string;
   workKind?: string;
   primaryCategory?: string;
+  genreIDs?: string[];
   genres?: string[];
   topics?: string[];
   keywords?: string[];
@@ -971,10 +997,8 @@ export async function updateBookFields(
         params.primaryCategory !== undefined
           ? params.primaryCategory.trim()
           : book.PrimaryCategory ?? "",
-      GenresJson:
-        params.genres !== undefined
-          ? serializeStringList(params.genres)
-          : book.GenresJson ?? "[]",
+      // GenresJson is refreshed by replaceBookGenres when genreIDs/genres are provided.
+      GenresJson: book.GenresJson ?? "[]",
       TopicsJson:
         params.topics !== undefined
           ? serializeStringList(params.topics)
@@ -1168,6 +1192,18 @@ export async function updateBookFields(
       translator: nextTranslator,
       publisher: nextPublisher,
       bookstore: nextBookstore,
+    });
+  }
+
+  const nextGenreIDs = await normalizeIncomingGenreIDs({
+    genreIDs: params.genreIDs,
+    genres: params.genres,
+  });
+  if (nextGenreIDs !== undefined) {
+    await replaceBookGenres({
+      bookID: params.bookID,
+      actorUserID: params.actorUserID,
+      genreIDs: nextGenreIDs,
     });
   }
 
@@ -1517,6 +1553,7 @@ export type CreateBookInput = {
   description?: string;
   workKind?: string;
   primaryCategory?: string;
+  genreIDs?: string[];
   genres?: string[];
   topics?: string[];
   keywords?: string[];
@@ -1658,7 +1695,7 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     Description: (input.description ?? "").trim(),
     WorkKind: (input.workKind ?? "general").trim() || "general",
     PrimaryCategory: (input.primaryCategory ?? "").trim(),
-    GenresJson: serializeStringList(input.genres ?? []),
+    GenresJson: "[]",
     TopicsJson: serializeStringList(input.topics ?? []),
     KeywordsJson: serializeStringList(input.keywords ?? []),
     PrintRun: (input.printRun ?? "").trim(),
@@ -1761,6 +1798,19 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     publisher: (input.publisher ?? "").trim(),
     bookstore: input.isGift ? "" : (input.bookstore ?? "").trim(),
   });
+
+  const nextGenreIDs =
+    (await normalizeIncomingGenreIDs({
+      genreIDs: input.genreIDs,
+      genres: input.genres,
+    })) ?? [];
+  if (nextGenreIDs.length > 0) {
+    await replaceBookGenres({
+      bookID,
+      actorUserID: input.actorUserID,
+      genreIDs: nextGenreIDs,
+    });
+  }
 
   const created = await getOwnedBookForUser(input.actorUserID, bookID);
   if (!created) throw new Error("create_failed");

@@ -65,6 +65,7 @@ export async function POST(request: Request) {
       description: d.description,
       workKind: d.workKind,
       primaryCategory: d.primaryCategory,
+      genreIDs: d.genreIDs,
       genres: d.genres,
       topics: d.topics,
       keywords: d.keywords,

@@ -22,6 +22,9 @@ export const bookFieldsSchema = z.object({
   description: z.string().max(8000).optional(),
   workKind: z.enum(BOOK_WORK_KINDS).optional(),
   primaryCategory: z.string().max(80).optional(),
+  /** Preferred: GenreIDs from the Genre catalog (M2M). */
+  genreIDs: z.array(z.string().min(1).max(80)).max(40).optional(),
+  /** Legacy: catalog keys or free titles; resolved server-side when genreIDs absent. */
   genres: stringList,
   topics: stringList,
   keywords: stringList,

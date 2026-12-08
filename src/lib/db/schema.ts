@@ -560,6 +560,55 @@ export const bookPeople = pgTable("BookPeople", {
   CreatedDateTime: text("CreatedDateTime").notNull(),
 });
 
+/**
+ * Genre = style/kind of work (independent of Book Type and subject categories).
+ * Groups organize genres for pickers; a genre belongs to exactly one group.
+ */
+export const genreGroups = pgTable("GenreGroups", {
+  GenreGroupID: text("GenreGroupID").primaryKey(),
+  Title: text("Title").notNull(),
+  Description: text("Description").notNull().default(""),
+  SortOrder: integer("SortOrder").notNull().default(0),
+  IsActive: boolean("IsActive").notNull().default(true),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
+export const genres = pgTable("Genres", {
+  GenreID: text("GenreID").primaryKey(),
+  GenreGroupID: text("GenreGroupID")
+    .notNull()
+    .references(() => genreGroups.GenreGroupID),
+  Title: text("Title").notNull(),
+  Description: text("Description").notNull().default(""),
+  SortOrder: integer("SortOrder").notNull().default(0),
+  IsActive: boolean("IsActive").notNull().default(true),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
+/** Book ↔ Genre many-to-many (optional; multi-select across groups). */
+export const bookGenres = pgTable("BookGenres", {
+  BookGenreID: text("BookGenreID").primaryKey(),
+  BookID: text("BookID")
+    .notNull()
+    .references(() => books.BookID),
+  GenreID: text("GenreID")
+    .notNull()
+    .references(() => genres.GenreID),
+  SortOrder: integer("SortOrder").notNull().default(0),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+});
+
+export type GenreGroup = typeof genreGroups.$inferSelect;
+export type Genre = typeof genres.$inferSelect;
+export type BookGenre = typeof bookGenres.$inferSelect;
+
 export const bookLists = pgTable("BookLists", {
   BookListID: text("BookListID").primaryKey(),
   LibraryID: text("LibraryID")
