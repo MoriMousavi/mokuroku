@@ -15,6 +15,7 @@ const createSchema = z.object({
   nameEn: z.string().max(300).optional(),
   notes: z.string().max(2000).optional(),
   works: z.array(catalogWorkSchema).max(80).optional(),
+  userRating: z.number().min(0).max(10).nullable().optional(),
 });
 
 export async function GET(request: Request) {
@@ -83,6 +84,7 @@ export async function POST(request: Request) {
       nameEn: parsed.data.nameEn,
       notes: parsed.data.notes,
       works: parsed.data.works,
+      userRating: parsed.data.userRating,
       adminForce: admin,
     });
     return NextResponse.json({ ok: true, publisher, existing: !created });

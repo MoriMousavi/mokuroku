@@ -16,6 +16,7 @@ const createSchema = z
     address: z.string().max(500).optional(),
     isOnline: z.boolean().optional(),
     isInPerson: z.boolean().optional(),
+    userRating: z.number().min(0).max(10).nullable().optional(),
   })
   .refine(
     (v) =>
@@ -83,7 +84,8 @@ export async function POST(request: Request) {
       parsed.data.address !== undefined ||
       parsed.data.notes !== undefined ||
       parsed.data.isOnline !== undefined ||
-      parsed.data.isInPerson !== undefined
+      parsed.data.isInPerson !== undefined ||
+      parsed.data.userRating !== undefined
     ) {
       try {
         await updateBookstoreFields({
@@ -93,17 +95,22 @@ export async function POST(request: Request) {
           notes: parsed.data.notes,
           isOnline: parsed.data.isOnline,
           isInPerson: parsed.data.isInPerson,
+          userRating: parsed.data.userRating,
         });
       } catch (err) {
-        // Shared reuse: personal notes still apply; core edits may be refused.
+        // Shared reuse: personal notes/rating still apply; core edits may be refused.
         if (!(err instanceof Error && err.message === "shared_readonly")) {
           throw err;
         }
-        if (parsed.data.notes !== undefined) {
+        if (
+          parsed.data.notes !== undefined ||
+          parsed.data.userRating !== undefined
+        ) {
           await updateBookstoreFields({
             ownerUserID: session.user.id,
             bookstoreID: row.BookstoreID,
             notes: parsed.data.notes,
+            userRating: parsed.data.userRating,
           });
         }
       }

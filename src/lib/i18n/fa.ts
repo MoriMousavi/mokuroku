@@ -248,7 +248,7 @@ export const fa = {
   translatorRatingHint: "برای هر مترجم جداگانه؛ مربوط به شخص مترجم است نه کتاب.",
   translatorRatingsTitle: "مترجم‌ها و امتیازشان",
 
-  entityRating: "امتیاز این شخص / ناشر",
+  entityRating: "امتیاز این شخص / ناشر / کتابفروشی",
   entityRatingClear: "بدون امتیاز",
   bookCharactersEmpty: "هنوز شخصیتی اضافه نشده.",
   bookCharactersAdd: "افزودن شخصیت",

@@ -18,7 +18,7 @@ import { ImageSlot } from "@/components/ui/image-slot";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Messages } from "@/lib/i18n";
-import { normalizeRating } from "@/lib/rating";
+import { formatRatingDisplay, normalizeRating } from "@/lib/rating";
 import { shuffle } from "@/lib/shuffle";
 import { cn } from "@/lib/utils";
 
@@ -206,10 +206,21 @@ function PublisherCard({
 
   const photoUrl =
     photoPath && !photoBroken ? `/api/covers/${photoPath}` : null;
+  const ratingLabel = formatRatingDisplay(publisher.UserRating, "fa");
+
   return (
-    <article className="directory-card">
-      <div className="directory-card__top">
-        <label className="directory-card__avatar-wrap">
+    <article
+      className={cn(
+        "person-accordion",
+        open && "is-open",
+        editing && "is-editing",
+      )}
+    >
+      <div className="person-accordion__summary">
+        <label
+          className="directory-card__avatar-wrap person-accordion__avatar"
+          onClick={(e) => e.stopPropagation()}
+        >
           <span
             className={cn(
               "directory-card__avatar",
@@ -246,173 +257,221 @@ function PublisherCard({
           />
         </label>
 
-        <div className="directory-card__main">
-          {editing ? (
-            <div className="directory-card__edit">
+        <button
+          type="button"
+          className="person-accordion__toggle"
+          aria-expanded={open}
+          onClick={() => void toggle()}
+        >
+          <div className="person-accordion__heading">
+            <h3 className="directory-card__name">{publisher.Name}</h3>
+            <BookCountBadge
+              count={publisher.BookCount ?? 0}
+              label={messages.publisherBooksLabel}
+            />
+            {ratingLabel ? (
+              <span className="directory-card__badge" title={messages.entityRating}>
+                {ratingLabel}
+              </span>
+            ) : null}
+          </div>
+          {publisher.NameEn?.trim() ? (
+            <p className="directory-card__alt-names" dir="ltr">
+              {publisher.NameEn}
+            </p>
+          ) : null}
+          <div className="person-accordion__summary-meta">
+            <span className="person-accordion__hint">
+              {open
+                ? messages.personCollapseDetails
+                : messages.personExpandDetails}
+            </span>
+            {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          </div>
+        </button>
+      </div>
+
+      {editing ? (
+        <div className="person-accordion__panel directory-card__edit">
+          <h4 className="directory-create__title">{messages.publisherEdit}</h4>
+          <div className="directory-card__edit-actions">
+            <Button
+              type="button"
+              size="sm"
+              disabled={busy}
+              onClick={() => void save()}
+            >
+              {messages.publisherSave}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => {
+                setEditing(false);
+                setError(null);
+                setName(publisher.Name);
+                setNameEn(publisher.NameEn ?? "");
+                setNotes(publisher.Notes);
+                setWorks(parseCatalogWorks(publisher.Works));
+                setRating(publisher.UserRating ?? null);
+              }}
+            >
+              {messages.cancel}
+            </Button>
+          </div>
+          <div className="directory-create__grid">
+            <div>
+              <Label htmlFor={`pub-edit-name-${publisher.PublisherID}`}>
+                {messages.publisherName}
+              </Label>
               <Input
+                id={`pub-edit-name-${publisher.PublisherID}`}
                 value={name}
                 maxLength={300}
-                disabled={!canEdit}
+                disabled={!canEdit || busy}
                 onChange={(e) => setName(e.target.value)}
-                aria-label={messages.publisherName}
               />
+            </div>
+            <div>
+              <Label htmlFor={`pub-edit-en-${publisher.PublisherID}`}>
+                {messages.publisherNameLatin}
+              </Label>
               <Input
+                id={`pub-edit-en-${publisher.PublisherID}`}
                 value={nameEn}
                 maxLength={300}
                 dir="ltr"
-                disabled={!canEdit}
+                disabled={!canEdit || busy}
                 onChange={(e) => setNameEn(e.target.value)}
-                aria-label={messages.publisherNameLatin}
-                placeholder={messages.publisherNameLatin}
               />
+            </div>
+            <div className="directory-create__wide">
+              <Label>{messages.entityRating}</Label>
+              <BookRating
+                value={rating}
+                clearLabel={messages.entityRatingClear}
+                disabled={busy}
+                onChange={setRating}
+              />
+            </div>
+            <div className="directory-create__wide">
+              <Label htmlFor={`pub-edit-notes-${publisher.PublisherID}`}>
+                {messages.publisherNotes}
+              </Label>
               <Input
+                id={`pub-edit-notes-${publisher.PublisherID}`}
                 value={notes}
                 maxLength={2000}
+                disabled={busy}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder={messages.publisherNotes}
               />
-              {canEdit ? (
-                <div>
-                  <Label>{messages.personProfileBooks}</Label>
-                  <CatalogWorkEditor
-                    works={works}
-                    disabled={busy}
-                    messages={messages}
-                    onChange={setWorks}
-                  />
-                </div>
-              ) : null}
-              {!canEdit ? (
-                <p className="directory-card__status">
-                  {messages.sharedReadOnlyNote}
-                </p>
-              ) : null}
-              {error ? <p className="settings-card__error">{error}</p> : null}
-              <div className="directory-card__edit-actions">
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => void save()}
-                >
-                  {messages.publisherSave}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => {
-                    setEditing(false);
-                    setName(publisher.Name);
-                    setNameEn(publisher.NameEn ?? "");
-                    setNotes(publisher.Notes);
-                    setWorks(parseCatalogWorks(publisher.Works));
-                    setRating(publisher.UserRating ?? null);
-                  }}
-                >
-                  {messages.cancel}
-                </Button>
-              </div>
             </div>
-          ) : (
-            <>
-              <div className="directory-card__title-row">
-                <h3 className="directory-card__name">{publisher.Name}</h3>
-                <BookCountBadge
-                  count={publisher.BookCount ?? 0}
-                  label={messages.publisherBooksLabel}
+            {canEdit ? (
+              <div className="directory-create__wide">
+                <Label>{messages.personProfileBooks}</Label>
+                <CatalogWorkEditor
+                  works={works}
+                  disabled={busy}
+                  messages={messages}
+                  onChange={setWorks}
                 />
               </div>
-              {publisher.NameEn?.trim() ? (
-                <p className="directory-card__latin" dir="ltr">
-                  {publisher.NameEn}
-                </p>
-              ) : null}
-              {publisher.Notes.trim() ? (
-                <p className="directory-card__notes">{publisher.Notes}</p>
-              ) : null}
-              <div className="directory-card__rating">
-                <BookRating
-                  value={publisher.UserRating ?? null}
-                  clearLabel={messages.entityRatingClear}
-                  onChange={(next) => void saveRating(next)}
-                />
-              </div>
-              <div className="directory-card__meta">
-                <button
-                  type="button"
-                  className="directory-card__text-btn"
-                  onClick={() => setEditing(true)}
-                >
-                  {messages.publisherEdit}
-                </button>
-                {canEdit ? (
-                  <button
-                    type="button"
-                    className="directory-card__text-btn is-danger"
-                    disabled={busy}
-                    onClick={() => void remove()}
-                  >
-                    {messages.publisherDelete}
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  className="directory-card__text-btn"
-                  aria-expanded={open}
-                  onClick={() => void toggle()}
-                >
-                  {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                  {open ? messages.listHideItems : messages.listViewItems}
-                </button>
-              </div>
-              {error && !editing ? (
-                <p className="directory-card__status" role="alert">
-                  {error}
-                </p>
-              ) : null}
-            </>
-          )}
+            ) : null}
+          </div>
+          {!canEdit ? (
+            <p className="directory-card__status">
+              {messages.sharedReadOnlyNote}
+            </p>
+          ) : null}
+          {error ? <p className="settings-card__error">{error}</p> : null}
         </div>
-      </div>
-
-      {open ? (
-        <div className="directory-card__books">
-          <h4 className="person-detail__title">
-            {messages.personLibraryBooks}
-          </h4>
-          {loading ? (
-            <p className="directory-card__status">
-              {messages.publisherBooksLoading}
+      ) : open ? (
+        <div className="person-accordion__panel">
+          <div className="person-accordion__rating">
+            <Label>{messages.entityRating}</Label>
+            <BookRating
+              value={publisher.UserRating ?? null}
+              clearLabel={messages.entityRatingClear}
+              onChange={(next) => void saveRating(next)}
+            />
+          </div>
+          {publisher.Notes.trim() ? (
+            <p className="directory-card__notes">{publisher.Notes}</p>
+          ) : null}
+          <div className="directory-card__books person-accordion__books">
+            <h4 className="person-detail__title">
+              {messages.personLibraryBooks}
+            </h4>
+            {loading ? (
+              <p className="directory-card__status">
+                {messages.publisherBooksLoading}
+              </p>
+            ) : !books || books.length === 0 ? (
+              <p className="directory-card__status">
+                {messages.publisherBooksEmpty}
+              </p>
+            ) : (
+              <ul className="catalog-works__list">
+                {books.map((b) => (
+                  <li key={b.BookID}>
+                    <Link
+                      href={`/?openBook=${encodeURIComponent(b.BookID)}`}
+                      className="directory-card__book-link"
+                    >
+                      {b.Title}
+                    </Link>
+                    {[b.Publisher, b.Translator]
+                      .map((part) => (part ?? "").trim())
+                      .filter(Boolean)
+                      .map((part) => ` — ${part}`)}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <h4 className="person-detail__title">
+              {messages.personProfileBooks}
+            </h4>
+            <CatalogWorkList
+              works={profileWorks}
+              empty={messages.personProfileBooksEmpty}
+            />
+          </div>
+          <div className="directory-card__meta person-accordion__actions">
+            <button
+              type="button"
+              className="directory-card__text-btn"
+              onClick={() => setEditing(true)}
+            >
+              {messages.publisherEdit}
+            </button>
+            {canEdit ? (
+              <button
+                type="button"
+                className="directory-card__text-btn is-danger"
+                disabled={busy}
+                onClick={() => void remove()}
+              >
+                {messages.publisherDelete}
+              </button>
+            ) : null}
+          </div>
+          {error ? (
+            <p className="directory-card__status" role="alert">
+              {error}
             </p>
-          ) : !books || books.length === 0 ? (
-            <p className="directory-card__status">
-              {messages.publisherBooksEmpty}
-            </p>
-          ) : (
-            <ul className="catalog-works__list">
-              {books.map((b) => (
-                <li key={b.BookID}>
-                  <Link
-                    href={`/?openBook=${encodeURIComponent(b.BookID)}`}
-                    className="directory-card__book-link"
-                  >
-                    {b.Title}
-                  </Link>
-                  {[b.Publisher, b.Translator]
-                    .map((part) => (part ?? "").trim())
-                    .filter(Boolean)
-                    .map((part) => ` — ${part}`)}
-                </li>
-              ))}
-            </ul>
-          )}
-          <h4 className="person-detail__title">{messages.personProfileBooks}</h4>
-          <CatalogWorkList
-            works={profileWorks}
-            empty={messages.personProfileBooksEmpty}
-          />
+          ) : null}
+          <div className="person-accordion__panel-close">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => setOpen(false)}
+            >
+              {messages.personCollapseDetails}
+            </Button>
+          </div>
         </div>
       ) : null}
     </article>
@@ -427,11 +486,12 @@ export function PublishersPanel({
   isAdmin?: boolean;
 }) {
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<"random" | "name">("random");
+  const [sort, setSort] = useState<"random" | "name" | "rating">("random");
   const [publishers, setPublishers] = useState<PublisherRow[]>([]);
   const [name, setName] = useState("");
   const [nameEn, setNameEn] = useState("");
   const [notes, setNotes] = useState("");
+  const [createRating, setCreateRating] = useState<number | null>(null);
   const [works, setWorks] = useState<CatalogWork[]>([]);
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
@@ -451,6 +511,7 @@ export function PublishersPanel({
     setName("");
     setNameEn("");
     setNotes("");
+    setCreateRating(null);
     setWorks([]);
     setLogoFile(null);
     setLogoPreview(null);
@@ -472,6 +533,14 @@ export function PublishersPanel({
     if (sort === "name") {
       return [...publishers].sort((a, b) => a.Name.localeCompare(b.Name, "fa"));
     }
+    if (sort === "rating") {
+      return [...publishers].sort((a, b) => {
+        const ar = a.UserRating ?? -1;
+        const br = b.UserRating ?? -1;
+        if (br !== ar) return br - ar;
+        return a.Name.localeCompare(b.Name, "fa");
+      });
+    }
     return shuffle(publishers);
   }, [publishers, sort]);
 
@@ -488,6 +557,7 @@ export function PublishersPanel({
           nameEn: nameEn.trim() || undefined,
           notes: notes.trim() || undefined,
           works,
+          userRating: normalizeRating(createRating),
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -544,10 +614,13 @@ export function PublishersPanel({
           <select
             aria-label={messages.personSortLabel}
             value={sort}
-            onChange={(e) => setSort(e.target.value as "random" | "name")}
+            onChange={(e) =>
+              setSort(e.target.value as "random" | "name" | "rating")
+            }
           >
             <option value="random">{messages.personSortRandom}</option>
             <option value="name">{messages.personSortName}</option>
+            <option value="rating">{messages.personSortRating}</option>
           </select>
         </label>
         <Button
@@ -599,6 +672,15 @@ export function PublishersPanel({
                 dir="ltr"
                 disabled={busy}
                 onChange={(e) => setNameEn(e.target.value)}
+              />
+            </div>
+            <div className="directory-create__wide">
+              <Label>{messages.entityRating}</Label>
+              <BookRating
+                value={createRating}
+                clearLabel={messages.entityRatingClear}
+                disabled={busy}
+                onChange={setCreateRating}
               />
             </div>
             <div className="directory-create__wide">
@@ -659,7 +741,7 @@ export function PublishersPanel({
       {publishers.length === 0 ? (
         <p className="directory-empty">{messages.publisherEmpty}</p>
       ) : (
-        <div className="directory-grid">
+        <div className="directory-grid person-accordion-list">
           {shown.map((p) => (
             <PublisherCard
               key={p.PublisherID}

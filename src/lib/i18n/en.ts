@@ -248,7 +248,7 @@ export const en = {
   translatorRatingHint: "Separate score per translator (person rating, not the book).",
   translatorRatingsTitle: "Translators and their ratings",
 
-  entityRating: "Person / publisher rating",
+  entityRating: "Person / publisher / bookstore rating",
   entityRatingClear: "Clear rating",
   bookCharactersEmpty: "No characters yet.",
   bookCharactersAdd: "Add character",

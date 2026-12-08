@@ -4,11 +4,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronDown, Globe, MapPin, Plus, Store } from "lucide-react";
 import { BookCountBadge } from "@/components/library/book-count-badge";
 import { Button } from "@/components/ui/button";
+import { BookRating } from "@/components/ui/book-rating";
 import { ImageSlot } from "@/components/ui/image-slot";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AuthorLinks, BookLink } from "@/components/library/book-links";
 import { formatMoneyAmount, rialsToToman } from "@/lib/money";
+import { formatRatingDisplay, normalizeRating } from "@/lib/rating";
 import { shuffle } from "@/lib/shuffle";
 import { cn } from "@/lib/utils";
 
@@ -18,8 +20,10 @@ type BookstoreRow = {
   IsBuiltin: boolean;
   PhotoPath: string | null;
   Address: string;
+  Notes?: string;
   IsOnline: boolean;
   IsInPerson?: boolean;
+  UserRating?: number | null;
   CanEdit?: boolean;
 };
 
@@ -121,7 +125,9 @@ function StoreItem({
 }) {
   const channels = rowChannels(row);
   const [address, setAddress] = useState(row.Address ?? "");
+  const [notes, setNotes] = useState(row.Notes ?? "");
   const [kind, setKind] = useState<ChannelFlags>(channels);
+  const [rating, setRating] = useState<number | null>(row.UserRating ?? null);
   const [photoPath, setPhotoPath] = useState(row.PhotoPath);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -130,7 +136,9 @@ function StoreItem({
 
   useEffect(() => {
     setAddress(row.Address ?? "");
+    setNotes(row.Notes ?? "");
     setKind(rowChannels(row));
+    setRating(row.UserRating ?? null);
     setPhotoPath(row.PhotoPath);
     setPhotoBroken(false);
   }, [row]);
@@ -138,21 +146,31 @@ function StoreItem({
   const canEdit = row.CanEdit !== false;
   const dirty =
     address.trim() !== (row.Address ?? "").trim() ||
+    notes.trim() !== (row.Notes ?? "").trim() ||
     kind.online !== channels.online ||
-    kind.inPerson !== channels.inPerson;
+    kind.inPerson !== channels.inPerson ||
+    normalizeRating(rating) !== normalizeRating(row.UserRating ?? null);
 
   async function save() {
     setBusy(true);
     setMessage(null);
     try {
+      const body = canEdit
+        ? {
+            address: address.trim(),
+            notes: notes.trim(),
+            isOnline: kind.online,
+            isInPerson: kind.inPerson,
+            userRating: normalizeRating(rating),
+          }
+        : {
+            notes: notes.trim(),
+            userRating: normalizeRating(rating),
+          };
       const res = await fetch(`/api/bookstores/${row.BookstoreID}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          address: address.trim(),
-          isOnline: kind.online,
-          isInPerson: kind.inPerson,
-        }),
+        body: JSON.stringify(body),
       });
       if (!res.ok) {
         setMessage(
@@ -169,6 +187,16 @@ function StoreItem({
     } finally {
       setBusy(false);
     }
+  }
+
+  async function saveRating(next: number | null) {
+    setRating(next);
+    const res = await fetch(`/api/bookstores/${row.BookstoreID}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userRating: normalizeRating(next) }),
+    });
+    if (res.ok) await onChanged();
   }
 
   async function uploadPhoto(file: File) {
@@ -199,6 +227,7 @@ function StoreItem({
       : kind.online
         ? "نشانی وب‌سایت"
         : "آدرس کتابفروشی";
+  const ratingLabel = formatRatingDisplay(row.UserRating, "fa");
 
   return (
     <li className={cn("stores__item", open && "is-open")}>
@@ -224,6 +253,9 @@ function StoreItem({
           <span className="stores__name-row">
             <span className="stores__name">{row.Name}</span>
             <BookCountBadge count={list.length} label="کتاب" />
+            {ratingLabel ? (
+              <span className="directory-card__badge">{ratingLabel}</span>
+            ) : null}
           </span>
           <span className="stores__tags">
             {channels.inPerson ? (
@@ -263,6 +295,14 @@ function StoreItem({
             />
             <div className="stores__fields">
               <div className="stores__field">
+                <Label>امتیاز</Label>
+                <BookRating
+                  value={row.UserRating ?? null}
+                  clearLabel="بدون امتیاز"
+                  onChange={(next) => void saveRating(next)}
+                />
+              </div>
+              <div className="stores__field">
                 <Label>نوع کتابفروشی</Label>
                 <KindSwitch
                   value={kind}
@@ -287,6 +327,16 @@ function StoreItem({
                   onChange={(e) => setAddress(e.target.value)}
                 />
               </div>
+              <div className="stores__field">
+                <Label htmlFor={`store-notes-${row.BookstoreID}`}>یادداشت</Label>
+                <Input
+                  id={`store-notes-${row.BookstoreID}`}
+                  value={notes}
+                  maxLength={2000}
+                  disabled={busy}
+                  onChange={(e) => setNotes(e.target.value)}
+                />
+              </div>
               <div className="stores__actions">
                 {canEdit ? (
                   <Button
@@ -300,9 +350,23 @@ function StoreItem({
                 ) : (
                   <span className="stores__msg">
                     این کتابفروشی را کاربر دیگری در فهرست مشترک ثبت کرده است؛ فقط
-                    سازنده می‌تواند مشخصات آن را ویرایش کند.
+                    سازنده می‌تواند مشخصات آن را ویرایش کند. امتیاز و یادداشت
+                    شخصی شما ذخیره می‌شود.
                   </span>
                 )}
+                {!canEdit ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={
+                      busy ||
+                      notes.trim() === (row.Notes ?? "").trim()
+                    }
+                    onClick={() => void save()}
+                  >
+                    ذخیره یادداشت
+                  </Button>
+                ) : null}
                 {message ? <span className="stores__msg">{message}</span> : null}
               </div>
             </div>
@@ -335,6 +399,7 @@ function emptyCreateForm() {
     name: "",
     address: "",
     notes: "",
+    rating: null as number | null,
     kind: { online: false, inPerson: true } as ChannelFlags,
     photoFile: null as File | null,
     photoPreview: null as string | null,
@@ -412,6 +477,7 @@ export function BookstoresPanel() {
           notes: form.notes.trim() || undefined,
           isOnline: form.kind.online,
           isInPerson: form.kind.inPerson,
+          userRating: normalizeRating(form.rating),
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -542,6 +608,15 @@ export function BookstoresPanel() {
                 onChange={(e) =>
                   setForm((f) => ({ ...f, notes: e.target.value }))
                 }
+              />
+            </div>
+            <div className="stores__field stores__field--wide">
+              <Label>امتیاز</Label>
+              <BookRating
+                value={form.rating}
+                clearLabel="بدون امتیاز"
+                disabled={busy}
+                onChange={(rating) => setForm((f) => ({ ...f, rating }))}
               />
             </div>
             <div className="stores__field">
