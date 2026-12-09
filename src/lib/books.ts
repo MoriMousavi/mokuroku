@@ -13,6 +13,7 @@ import {
 import { getOwnedShelfForUser, listSchemeShelves } from "@/lib/schemes";
 import { syncBookCredits } from "@/lib/credits";
 import {
+  ensureShelvedOnDefaultLibrary,
   listPlacementsForBook,
   placeBookAcrossOwnerLibraries,
   upsertBookPlacement,
@@ -844,6 +845,8 @@ export async function updateBookShelf(params: {
 export type UpdateBookFieldsInput = {
   bookID: string;
   actorUserID: string;
+  /** When auto-shelving after purchase/reading, prefer this shelf. */
+  preferredShelfID?: string | null;
   title?: string;
   titleFa?: string;
   titleEn?: string;
@@ -1009,7 +1012,48 @@ export async function updateBookFields(
 
   const nextReadingStatus =
     readingMirror?.ReadingStatus ?? book.ReadingStatus ?? "unread";
-  const leaveReadingQueue = nextReadingStatus === "read";
+  const leaveReadingQueue =
+    nextReadingStatus === "read" || nextReadingStatus === "reading";
+  const becomingReading =
+    nextReadingStatus === "reading" &&
+    (book.ReadingStatus ?? "unread") !== "reading";
+
+  const acquisitionTouched =
+    params.acquiredDate !== undefined ||
+    params.purchasePriceAmount !== undefined ||
+    params.bookstore !== undefined ||
+    params.isGift !== undefined ||
+    params.giftFrom !== undefined;
+  const leaveIsGift =
+    params.isGift !== undefined ? params.isGift : !!book.IsGift;
+  const leaveGiftFrom =
+    params.giftFrom !== undefined
+      ? params.giftFrom.trim()
+      : book.GiftFrom ?? "";
+  const leaveBookstore = leaveIsGift
+    ? ""
+    : params.bookstore !== undefined
+      ? params.bookstore.trim()
+      : book.Bookstore ?? "";
+  const leaveAcquiredDate =
+    params.acquiredDate !== undefined
+      ? params.acquiredDate.trim().slice(0, 10)
+      : book.AcquiredDate ?? "";
+  const leavePurchasePrice = leaveIsGift
+    ? null
+    : params.purchasePriceAmount !== undefined
+      ? parseMoneyAmount(params.purchasePriceAmount)
+      : book.PurchasePriceAmount ?? null;
+  const hasAcquisitionInfo =
+    leaveIsGift ||
+    !!leaveGiftFrom ||
+    !!leaveBookstore ||
+    !!leaveAcquiredDate ||
+    leavePurchasePrice != null;
+  const leavePurchaseQueue =
+    acquisitionTouched &&
+    hasAcquisitionInfo &&
+    book.PurchaseQueuePriority != null;
 
   await db
     .update(books)
@@ -1294,10 +1338,24 @@ export async function updateBookFields(
           }
         : {}),
       ...(leaveReadingQueue ? { QueuePriority: null } : {}),
+      ...(leavePurchaseQueue
+        ? {
+            PurchaseQueuePriority: null,
+            PurchasedDateTime: book.PurchasedDateTime ?? now,
+          }
+        : {}),
       ModifiedBy: params.actorUserID,
       ModifiedDateTime: now,
     })
     .where(eq(books.BookID, params.bookID));
+
+  if (becomingReading || leavePurchaseQueue) {
+    await ensureShelvedOnDefaultLibrary({
+      bookID: params.bookID,
+      actorUserID: params.actorUserID,
+      preferredShelfID: params.preferredShelfID,
+    });
+  }
 
   if (
     params.mainCategoryID !== undefined ||
@@ -1535,8 +1593,11 @@ export async function updateBookReading(params: {
     readingStatus = params.readingStatus;
   }
 
-  // Finished books leave the reading queue automatically.
-  if (readingStatus === "read") {
+  // Starting or finishing reading leaves the reading queue automatically.
+  const becomingReading =
+    readingStatus === "reading" &&
+    (book.ReadingStatus ?? "unread") !== "reading";
+  if (readingStatus === "read" || readingStatus === "reading") {
     queuePriority = null;
   }
 
@@ -1603,6 +1664,13 @@ export async function updateBookReading(params: {
       ModifiedDateTime: now,
     })
     .where(eq(books.BookID, params.bookID));
+
+  if (becomingReading) {
+    await ensureShelvedOnDefaultLibrary({
+      bookID: params.bookID,
+      actorUserID: params.actorUserID,
+    });
+  }
 
   return {
     ...book,

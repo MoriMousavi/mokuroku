@@ -125,6 +125,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       await updateBookFields({
         bookID: bookId,
         actorUserID: session.user.id,
+        preferredShelfID: data.shelfID,
         purchasePriceAmount: data.purchasePriceAmount,
         purchasePriceCurrency: data.purchasePriceCurrency,
         bookstore: data.bookstore,
@@ -132,13 +133,6 @@ export async function PATCH(request: Request, context: RouteContext) {
         isGift: data.isGift,
         giftFrom: data.giftFrom,
       });
-      if (data.shelfID !== undefined) {
-        await updateBookShelf({
-          bookID: bookId,
-          actorUserID: session.user.id,
-          shelfID: data.shelfID,
-        });
-      }
       await updateBookPurchaseQueue({
         bookID: bookId,
         actorUserID: session.user.id,

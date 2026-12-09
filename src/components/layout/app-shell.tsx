@@ -370,7 +370,7 @@ export function AppShell({
   const catalogItems: NavItem[] = [
     {
       href: "/lists?view=books",
-      label: "فهرست کتاب‌ها",
+      label: "کتاب‌ها",
       icon: BookOpen,
       active: pathname === "/lists" && view === "books",
     },

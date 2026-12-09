@@ -158,10 +158,10 @@ export function QueueBoard({
 
   function renderActions(item: QueueItem) {
     return (
-      <div className="queue-board__actions">
+      <div className="queue-board__actions" role="group">
         <button
           type="button"
-          className="shelf-board__action"
+          className="queue-board__btn"
           disabled={busy}
           onClick={() => void patch(item.BookID, queueField)}
         >
@@ -170,7 +170,7 @@ export function QueueBoard({
         {kind === "purchase" ? (
           <button
             type="button"
-            className="shelf-board__action shelf-board__action--primary"
+            className="queue-board__btn queue-board__btn--primary"
             disabled={busy}
             onClick={() =>
               openBook(item.BookID, { edit: true, focus: "acquisition" })
@@ -181,16 +181,11 @@ export function QueueBoard({
         ) : (
           <button
             type="button"
-            className="shelf-board__action shelf-board__action--primary"
+            className="queue-board__btn queue-board__btn--primary"
             disabled={busy}
-            onClick={() => {
-              void (async () => {
-                if (item.ReadingStatus === "unread") {
-                  await patch(item.BookID, { readingStatus: "reading" });
-                }
-                openBook(item.BookID, { edit: true, focus: "reading" });
-              })();
-            }}
+            onClick={() =>
+              openBook(item.BookID, { edit: true, focus: "reading" })
+            }
           >
             {messages.readingStartReading}
           </button>
