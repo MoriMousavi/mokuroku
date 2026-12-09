@@ -24,7 +24,11 @@ export default async function middleware(request: NextRequest) {
 }
 
 export const config = {
+  // Skip auth only for Next internals and intentional public brand assets.
+  // Do not blanket-skip image extensions — that would leave accidental
+  // shipped files (e.g. legacy data/covers) reachable without a session.
+  // Book covers and entity photos are served only via /api/covers (auth + ACL).
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|manifest\\.webmanifest$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest\\.webmanifest$|icons/|badges/|brand/|.*\\.svg$).*)",
   ],
 };
