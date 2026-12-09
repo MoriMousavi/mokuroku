@@ -5,9 +5,22 @@ import { cn } from "@/lib/utils";
 
 export const OPEN_BOOK_EVENT = "mokuroku:open-book";
 
-export function openBook(bookID: string) {
+export type OpenBookDetail = {
+  bookID: string;
+  /** Open directly in edit mode. */
+  edit?: boolean;
+  /** Which accordion section to leave open in edit mode. */
+  focus?: "reading" | "acquisition" | "main";
+};
+
+export function openBook(
+  bookID: string,
+  opts?: Omit<OpenBookDetail, "bookID">,
+) {
   window.dispatchEvent(
-    new CustomEvent<{ bookID: string }>(OPEN_BOOK_EVENT, { detail: { bookID } }),
+    new CustomEvent<OpenBookDetail>(OPEN_BOOK_EVENT, {
+      detail: { bookID, ...opts },
+    }),
   );
 }
 

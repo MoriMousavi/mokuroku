@@ -36,6 +36,7 @@ import { signOut } from "next-auth/react";
 import dynamic from "next/dynamic";
 import { ThemePicker } from "@/components/layout/theme-picker";
 import { BrandLogo } from "@/components/brand/logo";
+import { BookCountBadge } from "@/components/library/book-count-badge";
 import { brand } from "@/lib/brand";
 import type { AppShellLabels } from "@/lib/nav";
 import { NAV_REFRESH_EVENT } from "@/lib/nav-events";
@@ -59,6 +60,7 @@ export type NavLibrary = {
 type NavCounts = {
   books: number;
   readingQueue: number;
+  purchaseQueue: number;
   lent: number;
   borrowed: number;
 };
@@ -69,10 +71,26 @@ type NavItem = {
   icon: React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }>;
   active: boolean;
   count?: number;
+  /** Use the shelf icon badge for book-related counts. */
+  bookCount?: boolean;
 };
 
-function CountBadge({ value }: { value?: number }) {
-  if (!value || value <= 0) return null;
+function CountBadge({
+  value,
+  bookCount,
+}: {
+  value?: number;
+  bookCount?: boolean;
+}) {
+  if (value == null || value <= 0) return null;
+  if (bookCount) {
+    return (
+      <BookCountBadge
+        count={value}
+        className="app-drawer__book-count"
+      />
+    );
+  }
   return <span className="app-drawer__count">{value > 99 ? "99+" : value}</span>;
 }
 
@@ -95,7 +113,7 @@ function NavLink({
         <Icon size={17} strokeWidth={item.active ? 2.15 : 1.75} aria-hidden />
         <span className="app-drawer__label">{item.label}</span>
       </span>
-      <CountBadge value={item.count} />
+      <CountBadge value={item.count} bookCount={item.bookCount} />
     </Link>
   );
 }
@@ -265,6 +283,7 @@ export function AppShell({
       icon: Library,
       active: onLibraryHome && isActiveLib,
       count: isActiveLib ? counts?.books : undefined,
+      bookCount: true,
     };
   });
 
@@ -283,12 +302,15 @@ export function AppShell({
       icon: ListOrdered,
       active: pathname === "/reading" && queueParam !== "purchase",
       count: counts?.readingQueue,
+      bookCount: true,
     },
     {
       href: "/reading?queue=purchase",
       label: "صف خرید",
       icon: ShoppingBag,
       active: pathname === "/reading" && queueParam === "purchase",
+      count: counts?.purchaseQueue,
+      bookCount: true,
     },
     {
       href: "/books/new",
@@ -377,16 +399,16 @@ export function AppShell({
       active: pathname === "/bookstores",
     },
     {
-      href: "/admin/catalog",
-      label: labels.adminCatalog,
-      icon: ClipboardList,
-      active: pathname.startsWith("/admin/catalog"),
-    },
-    {
       href: "/admin/categories",
       label: labels.adminCategories,
       icon: Tags,
       active: pathname.startsWith("/admin/categories"),
+    },
+    {
+      href: "/admin/base",
+      label: labels.adminBase,
+      icon: ListOrdered,
+      active: pathname.startsWith("/admin/base"),
     },
     {
       href: "/admin/book-types",
@@ -395,10 +417,10 @@ export function AppShell({
       active: pathname.startsWith("/admin/book-types"),
     },
     {
-      href: "/admin/base",
-      label: labels.adminBase,
-      icon: ListOrdered,
-      active: pathname.startsWith("/admin/base"),
+      href: "/admin/catalog",
+      label: labels.adminCatalog,
+      icon: ClipboardList,
+      active: pathname.startsWith("/admin/catalog"),
     },
   ];
 

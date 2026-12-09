@@ -3,7 +3,10 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { OPEN_BOOK_EVENT } from "@/components/library/book-links";
+import {
+  OPEN_BOOK_EVENT,
+  type OpenBookDetail,
+} from "@/components/library/book-links";
 import { getMessages } from "@/lib/i18n";
 import { NAV_REFRESH_EVENT } from "@/lib/nav-events";
 
@@ -20,30 +23,32 @@ const BookDetailSheet = dynamic(
 /** Opens the book sheet from any page (search results, study notes, people…). */
 export function GlobalBookSheet() {
   const router = useRouter();
-  const [bookID, setBookID] = useState<string | null>(null);
+  const [open, setOpen] = useState<OpenBookDetail | null>(null);
 
   useEffect(() => {
     function onOpen(e: Event) {
-      const id = (e as CustomEvent<{ bookID?: string }>).detail?.bookID;
-      if (id) setBookID(id);
+      const detail = (e as CustomEvent<OpenBookDetail>).detail;
+      if (detail?.bookID) setOpen(detail);
     }
     window.addEventListener(OPEN_BOOK_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_BOOK_EVENT, onOpen);
   }, []);
 
-  if (!bookID) return null;
+  if (!open) return null;
   return (
     <BookDetailSheet
-      key={bookID}
-      bookID={bookID}
+      key={`${open.bookID}:${open.focus ?? ""}:${open.edit ? "e" : "v"}`}
+      bookID={open.bookID}
       schemes={[]}
       activeSchemeID=""
       activeLibraryID=""
       initialShelves={[]}
       ownerLibraries={[]}
       messages={messages}
+      initialEdit={Boolean(open.edit)}
+      initialFocus={open.focus}
       onClose={() => {
-        setBookID(null);
+        setOpen(null);
         router.refresh();
       }}
       onBookChanged={() => {

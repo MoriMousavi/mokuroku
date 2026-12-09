@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, Plus } from "lucide-react";
+import { BookCountBadge } from "@/components/library/book-count-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -202,13 +203,19 @@ export function SubjectCategoriesPanel({ messages }: { messages: Messages }) {
                     setOpenId(open ? null : main.CategoryID)
                   }
                 >
-                  <span>
-                    {main.Title}
-                    {!main.IsActive ? (
-                      <span className="subject-admin__badge">
-                        {messages.categoryInactive}
-                      </span>
-                    ) : null}
+                  <span className="subject-admin__main-label">
+                    <span className="subject-admin__main-title">
+                      {main.Title}
+                      {!main.IsActive ? (
+                        <span className="subject-admin__badge">
+                          {messages.categoryInactive}
+                        </span>
+                      ) : null}
+                    </span>
+                    <BookCountBadge
+                      count={main.BookCount ?? 0}
+                      label={messages.shelfBookCount}
+                    />
                   </span>
                   {open ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
                 </button>
@@ -320,15 +327,21 @@ function CategoryEditor({
   if (!editing) {
     return (
       <div className="subject-admin__row">
-        <div>
-          <strong>{category.Title}</strong>
+        <div className="subject-admin__row-main">
+          <div className="subject-admin__row-title">
+            <strong>{category.Title}</strong>
+            {!category.IsActive ? (
+              <span className="subject-admin__badge">
+                {messages.categoryInactive}
+              </span>
+            ) : null}
+            <BookCountBadge
+              count={category.BookCount ?? 0}
+              label={messages.shelfBookCount}
+            />
+          </div>
           {category.Description ? (
             <p className="subject-admin__desc">{category.Description}</p>
-          ) : null}
-          {!category.IsActive ? (
-            <span className="subject-admin__badge">
-              {messages.categoryInactive}
-            </span>
           ) : null}
         </div>
         <div className="subject-admin__actions">
