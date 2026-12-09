@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { BookCountBadge } from "@/components/library/book-count-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -204,9 +205,10 @@ export function BookTypesPanel({ messages }: { messages: Messages }) {
                       {messages.bookTypesInactive}
                     </span>
                   ) : null}
-                  <span className="book-types-admin__count">
-                    {row.SelectionCount}
-                  </span>
+                  <BookCountBadge
+                    count={row.SelectionCount}
+                    label={messages.shelfBookCount}
+                  />
                 </div>
                 {row.BookTypeDescription ? (
                   <p className="book-types-admin__desc">

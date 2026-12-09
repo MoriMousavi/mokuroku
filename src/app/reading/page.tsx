@@ -12,7 +12,11 @@ import { AppShell } from "@/components/layout/app-shell";
 import { QueueBoard } from "@/components/library/queue-board";
 import { redirect } from "next/navigation";
 
-export default async function ReadingPage() {
+export default async function ReadingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ queue?: string }>;
+}) {
   const session = await auth();
   if (!session?.user?.id) {
     redirect("/login");
@@ -20,6 +24,9 @@ export default async function ReadingPage() {
   if (session.user.mustChangePassword) {
     redirect("/set-password");
   }
+
+  const params = await searchParams;
+  const kind = params.queue === "purchase" ? "purchase" : "reading";
 
   const messages = t("fa");
   const defaultLibrary = await ensureDefaultLibrary(session.user.id);
@@ -41,10 +48,15 @@ export default async function ReadingPage() {
     defaultScheme.ShelfSchemeID,
   );
 
-  const [readingQueue, purchaseQueue] = await Promise.all([
-    listReadingQueue(defaultLibrary.LibraryID),
-    listPurchaseQueue(defaultLibrary.LibraryID),
-  ]);
+  const items =
+    kind === "purchase"
+      ? await listPurchaseQueue(defaultLibrary.LibraryID)
+      : await listReadingQueue(defaultLibrary.LibraryID);
+
+  const title =
+    kind === "purchase"
+      ? messages.purchaseQueueTitle
+      : messages.readingQueueTitle;
 
   return (
     <AppShell
@@ -58,22 +70,15 @@ export default async function ReadingPage() {
       labels={appShellLabels(messages)}
     >
       <section className="library-hero">
-        <h1 className="library-hero__title">{messages.queuesPageTitle}</h1>
+        <h1 className="library-hero__title">{title}</h1>
       </section>
 
       <div className="library-stage">
         <QueueBoard
-          key={`reading-${readingQueue.map((q) => q.BookID).join(",")}`}
+          key={`${kind}-${items.map((q) => q.BookID).join(",")}`}
           libraryID={defaultLibrary.LibraryID}
-          kind="reading"
-          initialItems={readingQueue}
-          messages={messages}
-        />
-        <QueueBoard
-          key={`purchase-${purchaseQueue.map((q) => q.BookID).join(",")}`}
-          libraryID={defaultLibrary.LibraryID}
-          kind="purchase"
-          initialItems={purchaseQueue}
+          kind={kind}
+          initialItems={items}
           messages={messages}
         />
       </div>

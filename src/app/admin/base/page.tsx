@@ -34,10 +34,9 @@ export default async function AdminBaseInfoPage() {
         <h1 className="library-hero__title">{messages.adminBaseTitle}</h1>
         <p className="library-hero__meta">{messages.adminBaseSubtitle}</p>
       </section>
-      <section className="settings-card">
-        <h2 className="settings-card__title">{messages.genreAdminSection}</h2>
-        <p className="settings-card__hint">{messages.genreAdminHint}</p>
-      </section>
+      <p className="settings-card__hint admin-base__hint">
+        {messages.genreAdminHint}
+      </p>
       <GenreAdminPanel messages={messages} />
     </AppShell>
   );

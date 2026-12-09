@@ -3,6 +3,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import {
   countActiveBooksInLibrary,
+  countPurchaseQueue,
   countReadingQueue,
 } from "@/lib/books";
 import { db } from "@/lib/db";
@@ -30,36 +31,39 @@ export async function GET(request: Request) {
   const openStatuses = ["requested", "approved"] as const;
 
   try {
-    const [queueCount, booksCount, lentRow, borrowedRow] = await Promise.all([
-      countReadingQueue(libraryId),
-      countActiveBooksInLibrary(libraryId),
-      db
-        .select({ count: sql<number>`count(*)` })
-        .from(lendingRequests)
-        .where(
-          and(
-            eq(lendingRequests.OwnerUserID, session.user.id),
-            inArray(lendingRequests.Status, [...openStatuses]),
-          ),
-        )
-        .then((rows) => rows[0]),
-      db
-        .select({ count: sql<number>`count(*)` })
-        .from(lendingRequests)
-        .where(
-          and(
-            eq(lendingRequests.BorrowerUserID, session.user.id),
-            inArray(lendingRequests.Status, [...openStatuses]),
-          ),
-        )
-        .then((rows) => rows[0]),
-    ]);
+    const [queueCount, purchaseCount, booksCount, lentRow, borrowedRow] =
+      await Promise.all([
+        countReadingQueue(libraryId),
+        countPurchaseQueue(libraryId),
+        countActiveBooksInLibrary(libraryId),
+        db
+          .select({ count: sql<number>`count(*)` })
+          .from(lendingRequests)
+          .where(
+            and(
+              eq(lendingRequests.OwnerUserID, session.user.id),
+              inArray(lendingRequests.Status, [...openStatuses]),
+            ),
+          )
+          .then((rows) => rows[0]),
+        db
+          .select({ count: sql<number>`count(*)` })
+          .from(lendingRequests)
+          .where(
+            and(
+              eq(lendingRequests.BorrowerUserID, session.user.id),
+              inArray(lendingRequests.Status, [...openStatuses]),
+            ),
+          )
+          .then((rows) => rows[0]),
+      ]);
 
     return NextResponse.json({
       ok: true,
       counts: {
         books: booksCount,
         readingQueue: queueCount,
+        purchaseQueue: purchaseCount,
         lent: Number(lentRow?.count ?? 0),
         borrowed: Number(borrowedRow?.count ?? 0),
       },

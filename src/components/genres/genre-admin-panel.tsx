@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { BookCountBadge } from "@/components/library/book-count-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -397,19 +398,19 @@ export function GenreAdminPanel({ messages }: { messages: Messages }) {
           <ul className="genre-admin__list">
             {group.Genres.map((genre) => (
               <li key={genre.GenreID} className="genre-admin__item">
-                <div>
-                  <strong>{genre.Title}</strong>
-                  {!genre.IsActive ? (
-                    <span className="genre-admin__badge">
-                      {messages.genreAdminInactive}
-                    </span>
-                  ) : null}
-                  <span className="genre-admin__meta">
-                    {messages.genreAdminBookCount.replace(
-                      "{count}",
-                      String(genre.BookCount),
-                    )}
-                  </span>
+                <div className="genre-admin__item-main">
+                  <div className="genre-admin__item-title">
+                    <strong>{genre.Title}</strong>
+                    {!genre.IsActive ? (
+                      <span className="genre-admin__badge">
+                        {messages.genreAdminInactive}
+                      </span>
+                    ) : null}
+                    <BookCountBadge
+                      count={genre.BookCount}
+                      label={messages.shelfBookCount}
+                    />
+                  </div>
                   {genre.Description ? (
                     <p className="settings-card__hint">{genre.Description}</p>
                   ) : null}

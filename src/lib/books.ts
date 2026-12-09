@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNotNull, ilike, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
+  bookPlacements,
   books,
   libraries,
   shelves,
@@ -518,17 +519,47 @@ export async function listLibraryBooks(
   }));
 }
 
+/**
+ * Books that live on a shelf in this library.
+ * Queue-only / unshelved books (null ShelfID placement) are excluded so the
+ * sidebar library badge matches the empty-shelf view.
+ */
 export async function countActiveBooksInLibrary(
   libraryID: string,
 ): Promise<number> {
-  const row = await db
+  const placed = await db
+    .select({
+      count: sql<number>`count(distinct ${books.BookID})`,
+    })
+    .from(books)
+    .innerJoin(bookPlacements, eq(bookPlacements.BookID, books.BookID))
+    .where(
+      and(
+        eq(books.LibraryID, libraryID),
+        eq(books.IsActive, true),
+        eq(bookPlacements.LibraryID, libraryID),
+        isNotNull(bookPlacements.ShelfID),
+      ),
+    )
+    .then((rows) => rows[0]);
+  const viaPlacement = Number(placed?.count ?? 0);
+  if (viaPlacement > 0) return viaPlacement;
+
+  // Legacy rows without BookPlacements still count when Books.ShelfID is set.
+  const legacy = await db
     .select({
       count: sql<number>`count(*)`,
     })
     .from(books)
-    .where(and(eq(books.LibraryID, libraryID), eq(books.IsActive, true)))
+    .where(
+      and(
+        eq(books.LibraryID, libraryID),
+        eq(books.IsActive, true),
+        isNotNull(books.ShelfID),
+      ),
+    )
     .then((rows) => rows[0]);
-  return Number(row?.count ?? 0);
+  return Number(legacy?.count ?? 0);
 }
 
 export async function countReadingQueue(libraryID: string): Promise<number> {
@@ -540,6 +571,21 @@ export async function countReadingQueue(libraryID: string): Promise<number> {
         eq(books.LibraryID, libraryID),
         eq(books.IsActive, true),
         isNotNull(books.QueuePriority),
+      ),
+    )
+    .then((rows) => rows[0]);
+  return Number(row?.count ?? 0);
+}
+
+export async function countPurchaseQueue(libraryID: string): Promise<number> {
+  const row = await db
+    .select({ count: sql<number>`count(*)` })
+    .from(books)
+    .where(
+      and(
+        eq(books.LibraryID, libraryID),
+        eq(books.IsActive, true),
+        isNotNull(books.PurchaseQueuePriority),
       ),
     )
     .then((rows) => rows[0]);
@@ -1512,7 +1558,7 @@ export async function updateBookReading(params: {
         )
         .then((rows) => Number(rows[0]?.max ?? -1));
       queuePriority = max + 1;
-      if (readingStatus === "unread") readingStatus = "reading";
+      // Stay on the queue status — do not auto-flip to "reading".
     }
   } else if (params.queue === "up" || params.queue === "down") {
     const queue = await listReadingQueue(book.LibraryID);

@@ -11,7 +11,7 @@ import {
 import { serializeStringList } from "@/lib/catalogs/book-catalogs";
 
 export type CategoryTreeNode = Category & {
-  Children: Category[];
+  Children: Array<Category & { BookCount: number; Children: Category[] }>;
   BookCount: number;
 };
 
@@ -119,7 +119,11 @@ export async function listCategoryTree(params?: {
 
   return mains.map((main) => ({
     ...main,
-    Children: byParent.get(main.CategoryID) ?? [],
+    Children: (byParent.get(main.CategoryID) ?? []).map((child) => ({
+      ...child,
+      BookCount: counts.get(child.CategoryID) ?? 0,
+      Children: [] as Category[],
+    })),
     BookCount: counts.get(main.CategoryID) ?? 0,
   }));
 }

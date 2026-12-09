@@ -1132,6 +1132,8 @@ export function BookDetailSheet({
   messages,
   onClose,
   onBookChanged,
+  initialEdit = false,
+  initialFocus,
 }: {
   bookID: string;
   schemes: SchemeOption[];
@@ -1142,23 +1144,46 @@ export function BookDetailSheet({
   messages: Messages;
   onClose: () => void;
   onBookChanged?: (book: BookDetailView) => void;
+  /** Open already in edit mode (e.g. queue “start reading”). */
+  initialEdit?: boolean;
+  /** Which section stays open when starting in edit mode. */
+  initialFocus?: "reading" | "acquisition" | "main";
 }) {
   const titleId = useId();
   const [book, setBook] = useState<BookDetailView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [panelMode, setPanelMode] = useState<"details" | "edit" | null>(null);
+  const [panelMode, setPanelMode] = useState<"details" | "edit" | null>(
+    initialEdit ? "edit" : null,
+  );
   const editing = panelMode === "edit";
-  const [sheetOpen, setSheetOpen] = useState({
-    main: true,
-    language: false,
-    category: false,
-    keywords: false,
-    publish: false,
-    physical: false,
-    acquisition: false,
-    reading: true,
-    placement: false,
+  const [sheetOpen, setSheetOpen] = useState(() => {
+    const focus = initialFocus ?? (initialEdit ? "main" : null);
+    const closed = {
+      main: false,
+      language: false,
+      category: false,
+      keywords: false,
+      publish: false,
+      physical: false,
+      acquisition: false,
+      reading: false,
+      placement: false,
+    };
+    if (focus === "reading") return { ...closed, reading: true };
+    if (focus === "acquisition") return { ...closed, acquisition: true };
+    if (focus === "main") return { ...closed, main: true };
+    return {
+      main: true,
+      language: false,
+      category: false,
+      keywords: false,
+      publish: false,
+      physical: false,
+      acquisition: false,
+      reading: true,
+      placement: false,
+    };
   });
   function toggleSheetSection(key: keyof typeof sheetOpen) {
     setSheetOpen((prev) => ({ ...prev, [key]: !prev[key] }));

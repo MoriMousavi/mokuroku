@@ -1035,6 +1035,19 @@ button {
   font-feature-settings: "tnum" 1;
 }
 
+.app-drawer__book-count {
+  width: 1.85rem;
+  height: 1.85rem;
+  flex: 0 0 auto;
+}
+
+.app-drawer__book-count .book-count-mark__pill {
+  font-size: 0.62rem;
+  min-width: 1.15rem;
+  padding: 0.08rem 0.28rem;
+  inset-inline-end: -0.35rem;
+}
+
 .app-drawer__link.is-active .app-drawer__count {
   background: color-mix(
     in oklab,
@@ -9066,11 +9079,17 @@ body:has(.person-accordion.is-open) .directory-empty {
   border-radius: var(--radius);
   background: color-mix(in oklab, var(--color-surface-solid) 88%, transparent);
 }
-.genre-admin__item > div:first-child {
+.genre-admin__item-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.genre-admin__item-title {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.4rem 0.65rem;
+  align-items: center;
+  gap: 0.45rem 0.65rem;
 }
 .genre-admin__badge {
   display: inline-flex;
@@ -9080,10 +9099,6 @@ body:has(.person-accordion.is-open) .directory-empty {
   font-size: 0.72rem;
   background: color-mix(in oklab, var(--color-muted-foreground) 18%, transparent);
 }
-.genre-admin__meta {
-  font-size: 0.78rem;
-  color: var(--color-muted-foreground);
-}
 .genre-admin__edit {
   display: grid;
   gap: 0.35rem;
@@ -9092,7 +9107,10 @@ body:has(.person-accordion.is-open) .directory-empty {
 @media (max-width: 640px) {
   .genre-select__groups {
     max-height: 14rem;
-/* Subject category admin (اطلاعات پایه) */
+  }
+}
+
+/* Subject category admin */
 .subject-admin {
   display: grid;
   gap: 1rem;
@@ -9135,6 +9153,21 @@ body:has(.person-accordion.is-open) .directory-empty {
   text-align: right;
 }
 
+.subject-admin__main-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.65rem;
+  min-width: 0;
+}
+
+.subject-admin__main-title {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
 .subject-admin__subs {
   list-style: none;
   margin: 0.55rem 0 0;
@@ -9151,6 +9184,20 @@ body:has(.person-accordion.is-open) .directory-empty {
   margin-top: 0.45rem;
 }
 
+.subject-admin__row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.subject-admin__row-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+}
+
 .subject-admin__actions {
   display: flex;
   flex-wrap: wrap;
@@ -9165,7 +9212,7 @@ body:has(.person-accordion.is-open) .directory-empty {
 
 .subject-admin__badge {
   display: inline-block;
-  margin-inline-start: 0.4rem;
+  margin-inline-start: 0.15rem;
   font-size: 0.72rem;
   color: var(--color-muted-foreground);
 }
@@ -9174,6 +9221,16 @@ body:has(.person-accordion.is-open) .directory-empty {
   margin: 0.35rem 0 0;
   font-size: 0.82rem;
   color: var(--color-muted-foreground);
+}
+
+.admin-base__hint {
+  margin: 0 0 0.85rem;
+  padding-inline: 0.15rem;
+}
+
+.shelf-board__action--primary {
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-accent);
 }
 
 @media (max-width: 640px) {
