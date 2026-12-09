@@ -497,6 +497,57 @@ export async function resolveDefaultShelfID(
   return rows[0]?.ShelfID ?? null;
 }
 
+/**
+ * Put a queue-only book onto a shelf after leaving a queue.
+ * Prefer an explicit shelf; otherwise keep any existing shelved placement;
+ * otherwise use the default shelf of the owner's default library.
+ */
+export async function ensureShelvedOnDefaultLibrary(params: {
+  bookID: string;
+  actorUserID: string;
+  preferredShelfID?: string | null;
+}): Promise<void> {
+  const book = await getOwnedBookRow(params.actorUserID, params.bookID);
+  if (!book) return;
+
+  const preferred = (params.preferredShelfID ?? "").trim();
+  if (preferred) {
+    const ownedShelf = await getOwnedShelfForUser(
+      params.actorUserID,
+      preferred,
+    );
+    if (ownedShelf) {
+      await upsertBookPlacement({
+        actorUserID: params.actorUserID,
+        bookID: params.bookID,
+        libraryID: ownedShelf.scheme.LibraryID,
+        shelfID: ownedShelf.shelf.ShelfID,
+      });
+      return;
+    }
+  }
+
+  if (book.ShelfID) return;
+
+  const placements = await listPlacementsForBook(params.bookID);
+  if (placements.some((p) => p.ShelfID)) return;
+
+  const { ensureDefaultLibrary } = await import("@/lib/libraries");
+  const defaultLib = await ensureDefaultLibrary(params.actorUserID);
+  const shelfID = await resolveDefaultShelfID(
+    defaultLib.LibraryID,
+    params.actorUserID,
+  );
+  if (!shelfID) return;
+
+  await upsertBookPlacement({
+    actorUserID: params.actorUserID,
+    bookID: params.bookID,
+    libraryID: defaultLib.LibraryID,
+    shelfID,
+  });
+}
+
 /** Keep a single null-shelf row so queue-only books stay out of shelves. */
 async function ensureUnshelvedPlacement(params: {
   bookID: string;
