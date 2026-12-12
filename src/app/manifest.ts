@@ -3,9 +3,10 @@ import { brand } from "@/lib/brand";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: `${brand.APP_NAME} · ${brand.APP_NAME_EN}`,
-    short_name: brand.APP_NAME,
-    description: brand.APP_NAME,
+    // Add to Home Screen / PWA: English brand name + app icons (not Persian).
+    name: brand.APP_NAME_EN,
+    short_name: brand.APP_NAME_EN,
+    description: brand.APP_TAGLINE_EN,
     start_url: "/",
     scope: "/",
     display: "standalone",

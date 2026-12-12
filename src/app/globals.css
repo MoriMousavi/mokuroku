@@ -57,6 +57,8 @@
   /* —— Typography families —— */
   --font-sans: var(--font-ui), "Segoe UI", "Tahoma", sans-serif;
   --font-literary: var(--font-naskh), "Georgia", "Times New Roman", serif;
+  /* Stack for English brand (Libre Baskerville var + Times-like fallbacks). */
+  --font-en: var(--font-brand-en), "Times New Roman", Times, "Liberation Serif", Georgia, serif;
   --font-mono: ui-monospace, "Cascadia Code", "Segoe UI Mono", monospace;
 
   --font-weight-normal: 400;
@@ -7060,13 +7062,33 @@ html[data-theme="library"] .shelf-board.is-dragging {
   text-decoration: none;
 }
 
+.brand-en,
+.auth-brand__name-en,
+.app-sidebar__name-en,
+.app-drawer__name-en,
+.app-topbar__brand-en,
+.catalog-header__eyebrow {
+  font-family: var(--font-en);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
 .auth-brand__name-en {
   margin: 0.15rem 0 0;
   font-size: 0.95rem;
-  font-weight: 600;
-  letter-spacing: 0.32em;
+  font-weight: 700;
+  letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--color-muted-foreground);
+}
+
+.app-sidebar__name-en,
+.app-drawer__name-en,
+.app-topbar__brand-en {
+  margin: 0.05rem 0 0;
+  font-size: 0.72rem;
+  color: var(--color-muted-foreground);
+  text-transform: none;
 }
 
 /* Rating control forces its own LTR geometry; do not flip half-fill in RTL. */

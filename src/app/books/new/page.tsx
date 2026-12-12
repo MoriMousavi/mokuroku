@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth";
+import { brand } from "@/lib/brand";
 import { t } from "@/lib/i18n";
 import { ensureLibraryCatalog } from "@/lib/books";
 import {
@@ -86,7 +87,9 @@ export default async function NewBookPage({ searchParams }: PageProps) {
     >
       <header className="page-header catalog-header has-close">
         <PageClose />
-        <p className="type-meta catalog-header__eyebrow">Mokuroku</p>
+        <p className="type-meta catalog-header__eyebrow brand-en" lang="en" dir="ltr">
+          {brand.APP_NAME_EN}
+        </p>
         <h1 className="page-header__title type-page-title">
           {messages.addBookTitle}
         </h1>

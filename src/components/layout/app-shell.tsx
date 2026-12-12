@@ -550,6 +550,9 @@ export function AppShell({
           <BrandLogo size={34} />
           <div>
             <p className="app-sidebar__title">{brand.APP_NAME}</p>
+            <p className="app-sidebar__name-en brand-en" lang="en" dir="ltr">
+              {brand.APP_NAME_EN}
+            </p>
             <p className="app-sidebar__sub" dir="ltr">
               {brand.APP_TAGLINE_EN}
             </p>
@@ -577,8 +580,8 @@ export function AppShell({
           <Link href="/" className="app-topbar__brand">
             <span className="app-topbar__brand-stack">
               <span className="app-topbar__brand-text">{brand.APP_NAME}</span>
-              <span className="app-topbar__brand-tag" dir="ltr">
-                {brand.APP_TAGLINE_EN}
+              <span className="app-topbar__brand-en brand-en" lang="en" dir="ltr">
+                {brand.APP_NAME_EN}
               </span>
             </span>
           </Link>
@@ -612,6 +615,9 @@ export function AppShell({
               <div>
                 <p id={titleId} className="app-drawer__title">
                   {brand.APP_NAME}
+                </p>
+                <p className="app-drawer__name-en brand-en" lang="en" dir="ltr">
+                  {brand.APP_NAME_EN}
                 </p>
                 <p className="app-drawer__sub" dir="ltr">
                   {brand.APP_TAGLINE_EN}
