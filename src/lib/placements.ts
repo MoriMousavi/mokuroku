@@ -221,6 +221,12 @@ export type ShelfBookRow = {
   ShelfID: string | null;
   SortOrder: number;
   PublisherPhotoPath: string | null;
+  PageCount: number | null;
+  TrimSize: string;
+  VolumeNumber: string;
+  TotalVolumes: string;
+  ReadingStatus: string;
+  ReadingProgressPercent: number;
 };
 
 async function attachPublisherLogos(
@@ -249,6 +255,12 @@ export async function listShelfBooksForLibrary(
       CoverColor: books.CoverColor,
       UserRating: books.UserRating,
       MasterpieceTier: books.MasterpieceTier,
+      PageCount: books.PageCount,
+      TrimSize: books.TrimSize,
+      VolumeNumber: books.VolumeNumber,
+      TotalVolumes: books.TotalVolumes,
+      ReadingStatus: books.ReadingStatus,
+      ReadingProgressPercent: books.ReadingProgressPercent,
       ShelfID: bookPlacements.ShelfID,
       SortOrder: bookPlacements.SortOrder,
     })
@@ -285,6 +297,12 @@ export async function listShelfBooksForLibrary(
         CoverColor: r.CoverColor ?? "",
         UserRating: r.UserRating ?? null,
         MasterpieceTier: r.MasterpieceTier ?? "",
+        PageCount: r.PageCount ?? null,
+        TrimSize: r.TrimSize ?? "",
+        VolumeNumber: r.VolumeNumber ?? "",
+        TotalVolumes: r.TotalVolumes ?? "",
+        ReadingStatus: r.ReadingStatus ?? "unread",
+        ReadingProgressPercent: r.ReadingProgressPercent ?? 0,
         ShelfID: r.ShelfID ?? null,
         SortOrder: r.SortOrder ?? 0,
       });
@@ -302,6 +320,12 @@ export async function listShelfBooksForLibrary(
       CoverColor: books.CoverColor,
       UserRating: books.UserRating,
       MasterpieceTier: books.MasterpieceTier,
+      PageCount: books.PageCount,
+      TrimSize: books.TrimSize,
+      VolumeNumber: books.VolumeNumber,
+      TotalVolumes: books.TotalVolumes,
+      ReadingStatus: books.ReadingStatus,
+      ReadingProgressPercent: books.ReadingProgressPercent,
       ShelfID: books.ShelfID,
     })
     .from(books)
@@ -324,6 +348,12 @@ export async function listShelfBooksForLibrary(
       CoverColor: r.CoverColor ?? "",
       UserRating: r.UserRating ?? null,
       MasterpieceTier: r.MasterpieceTier ?? "",
+      PageCount: r.PageCount ?? null,
+      TrimSize: r.TrimSize ?? "",
+      VolumeNumber: r.VolumeNumber ?? "",
+      TotalVolumes: r.TotalVolumes ?? "",
+      ReadingStatus: r.ReadingStatus ?? "unread",
+      ReadingProgressPercent: r.ReadingProgressPercent ?? 0,
       ShelfID: r.ShelfID ?? null,
       SortOrder: index,
     })),

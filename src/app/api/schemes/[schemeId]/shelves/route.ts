@@ -47,6 +47,8 @@ export async function GET(_request: Request, context: RouteContext) {
       ShelfID: s.ShelfID,
       Name: s.Name,
       BookCount: counts[s.ShelfID] ?? 0,
+      ViewMode: s.ViewMode ?? "spine",
+      LayoutJson: s.LayoutJson ?? "{\"Version\":1,\"Blocks\":[]}",
     })),
   });
 }

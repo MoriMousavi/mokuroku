@@ -20,6 +20,7 @@ import {
 } from "@/components/people/person-form-fields";
 import { BookRating } from "@/components/ui/book-rating";
 import { HonorPicker, RatingWithHonor } from "@/components/ui/honor-picker";
+import { BookCountBadge } from "@/components/library/book-count-badge";
 import { RatingBadge } from "@/components/ui/rating-badge";
 import {
   AwardMarks,
@@ -536,6 +537,11 @@ function PersonCard({
         >
           <div className="person-accordion__heading">
             <h3 className="directory-card__name">{displayName}</h3>
+            <BookCountBadge
+              count={person.BookCount ?? 0}
+              label={messages.personLibraryBooks}
+              onClick={() => void expand(true)}
+            />
             {flag ? (
               <span
                 className="directory-card__flag person-accordion__flag"

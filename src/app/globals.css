@@ -5718,7 +5718,8 @@ button.shelf-book.shelf-book--spine {
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   background: color-mix(in oklab, var(--color-surface-elevated) 70%, transparent);
-  overflow: hidden;
+  /* Allow searchable selects to escape the section instead of clipping. */
+  overflow: visible;
   scroll-margin-top: 4.5rem;
   transition: border-color 160ms ease;
 }
@@ -9307,4 +9308,187 @@ body:has(.person-accordion.is-open) .directory-empty {
   .subject-admin__actions {
     width: 100%;
   }
+}
+
+/* ---- Batch shelf UX: list view, hover strip, volume badge, layout ---- */
+.shelf-books-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.shelf-hover-strip {
+  min-height: 1.35rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 0.4rem;
+  background: color-mix(in oklab, var(--color-surface-solid) 88%, var(--color-accent-soft));
+  border: 1px solid color-mix(in oklab, var(--color-border) 80%, transparent);
+  font-size: 0.78rem;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shelf-hover-strip--empty {
+  background: transparent;
+  border-color: transparent;
+}
+.shelf-volume-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding: 0 0.28rem;
+  border-radius: 0.35rem;
+  font-size: 0.68rem;
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  background: color-mix(in oklab, var(--color-accent-soft) 80%, transparent);
+  color: var(--color-accent);
+  border: 1px solid color-mix(in oklab, var(--color-accent) 25%, transparent);
+  line-height: 1;
+}
+.shelf-volume-badge--on-spine {
+  position: absolute;
+  top: 0.2rem;
+  inset-inline-end: 0.12rem;
+  z-index: 2;
+  min-width: 0.95rem;
+  height: 0.95rem;
+  font-size: 0.55rem;
+  pointer-events: none;
+}
+.shelf-book-item.is-drop-before {
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+.shelf-list {
+  width: 100%;
+  min-width: 0;
+}
+.shelf-list__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.shelf-list__row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.4rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.55rem;
+  background: color-mix(in oklab, var(--color-surface-solid) 92%, transparent);
+}
+.shelf-list__main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.shelf-list__cover {
+  flex: 0 0 auto;
+  width: 2.4rem;
+  height: 3.2rem;
+  border-radius: 0.28rem;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: color-mix(in oklab, var(--color-muted) 70%, transparent);
+  font-size: 0.85rem;
+  font-weight: var(--font-weight-semibold);
+}
+.shelf-list__cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.shelf-list__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+}
+.shelf-list__title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.shelf-list__title {
+  font-weight: var(--font-weight-semibold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shelf-list__author,
+.shelf-list__progress {
+  font-size: 0.75rem;
+  color: var(--color-muted-foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shelf-list__actions {
+  flex: 0 0 auto;
+}
+.shelf-layout-blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.shelf-layout-block__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--color-muted-foreground);
+}
+.shelf-layout-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.45rem;
+}
+.shelf-books--vertical-block {
+  flex-direction: column;
+  align-items: flex-start;
+  overflow-x: hidden;
+  overflow-y: auto;
+  max-height: 14rem;
+}
+.shelf-book--spine {
+  width: var(--book-spine-w, var(--shelf-spine-w));
+  height: var(--book-cover-h, var(--shelf-cover-h));
+  min-width: 0.78rem;
+  max-width: 2.4rem;
+  position: relative;
+}
+.book-count-mark.is-clickable {
+  cursor: pointer;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font: inherit;
+}
+.book-count-mark.is-clickable:hover .book-count-mark__pill {
+  background: var(--color-accent);
+  color: #fff;
+}
+.genre-admin__books {
+  margin-top: 0.35rem;
 }

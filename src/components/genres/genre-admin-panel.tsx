@@ -6,8 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Messages } from "@/lib/i18n";
-import { toPersianDigits } from "@/lib/persian-digits";
-import { cn } from "@/lib/utils";
 
 type GenreRow = {
   GenreID: string;
@@ -33,6 +31,12 @@ export function GenreAdminPanel({ messages }: { messages: Messages }) {
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [expandedGenreID, setExpandedGenreID] = useState<string | null>(null);
+  const [genreBooks, setGenreBooks] = useState<
+    Record<string, Array<{ BookID: string; Title: string; Author: string }>>
+  >({});
+  const [genreBooksLoading, setGenreBooksLoading] = useState<string | null>(
+    null,
+  );
 
   const [newGroupTitle, setNewGroupTitle] = useState("");
   const [newGroupDesc, setNewGroupDesc] = useState("");
@@ -337,33 +341,64 @@ export function GenreAdminPanel({ messages }: { messages: Messages }) {
                           {messages.genreAdminInactive}
                         </span>
                       ) : null}
-                      <button
-                        type="button"
-                        className={cn(
-                          "genre-admin__count-btn",
-                          expanded && "is-open",
-                        )}
-                        aria-expanded={expanded}
-                        aria-label={messages.shelfBookCount}
-                        onClick={() =>
-                          setExpandedGenreID(expanded ? null : genre.GenreID)
-                        }
-                      >
-                        <BookCountBadge
-                          count={genre.BookCount}
-                          label={messages.shelfBookCount}
-                        />
-                      </button>
+                      <BookCountBadge
+                        count={genre.BookCount}
+                        label={messages.shelfBookCount}
+                        onClick={() => {
+                          const next = expanded ? null : genre.GenreID;
+                          setExpandedGenreID(next);
+                          if (next && !genreBooks[next]) {
+                            setGenreBooksLoading(next);
+                            void fetch(
+                              `/api/admin/genres/${encodeURIComponent(next)}/books`,
+                            )
+                              .then((r) => r.json())
+                              .then(
+                                (d: {
+                                  books?: Array<{
+                                    BookID: string;
+                                    Title: string;
+                                    Author: string;
+                                  }>;
+                                }) => {
+                                  setGenreBooks((prev) => ({
+                                    ...prev,
+                                    [next]: d.books ?? [],
+                                  }));
+                                },
+                              )
+                              .finally(() => setGenreBooksLoading(null));
+                          }
+                        }}
+                      />
                     </div>
                     {genre.Description ? (
                       <p className="settings-card__hint">{genre.Description}</p>
                     ) : null}
                     {expanded ? (
-                      <p className="genre-admin__books-hint settings-card__hint">
-                        {genre.BookCount > 0
-                          ? `${toPersianDigits(genre.BookCount)} ${messages.shelfBookCount}`
-                          : "کتابی با این ژانر ثبت نشده است."}
-                      </p>
+                      <div className="genre-admin__books">
+                        {genreBooksLoading === genre.GenreID ? (
+                          <p className="settings-card__hint">در حال بارگذاری…</p>
+                        ) : (genreBooks[genre.GenreID] ?? []).length === 0 ? (
+                          <p className="settings-card__hint">
+                            کتابی با این ژانر ثبت نشده است.
+                          </p>
+                        ) : (
+                          <ul className="catalog-works__list">
+                            {(genreBooks[genre.GenreID] ?? []).map((b) => (
+                              <li key={b.BookID}>
+                                <a
+                                  href={`/?openBook=${encodeURIComponent(b.BookID)}`}
+                                  className="directory-card__book-link"
+                                >
+                                  {b.Title}
+                                </a>
+                                {b.Author ? ` — ${b.Author}` : ""}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
                     ) : null}
                   </div>
                 </li>

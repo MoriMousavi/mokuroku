@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { asc, count, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   bookGenres,
   books,
   genreGroups,
   genres,
+  libraries,
   type Genre,
   type GenreGroup,
 } from "@/lib/db/schema";
@@ -525,4 +526,42 @@ export async function normalizeIncomingGenreIDs(params: {
     return resolved.map((g) => g.GenreID);
   }
   return undefined;
+}
+
+export type GenreBookLink = {
+  BookID: string;
+  Title: string;
+  Author: string;
+};
+
+/** Books owned by the viewer that are tagged with this genre. */
+export async function listBooksForGenre(
+  viewerUserID: string,
+  genreID: string,
+): Promise<GenreBookLink[]> {
+  const rows = await db
+    .select({
+      BookID: books.BookID,
+      Title: books.Title,
+      Author: books.Author,
+    })
+    .from(bookGenres)
+    .innerJoin(books, eq(books.BookID, bookGenres.BookID))
+    .innerJoin(libraries, eq(libraries.LibraryID, books.LibraryID))
+    .where(
+      and(
+        eq(bookGenres.GenreID, genreID),
+        eq(books.IsActive, true),
+        eq(libraries.IsActive, true),
+        eq(libraries.OwnerUserID, viewerUserID),
+      ),
+    )
+    .orderBy(asc(books.Title))
+    .limit(200);
+
+  return rows.map((r) => ({
+    BookID: r.BookID,
+    Title: r.Title,
+    Author: r.Author ?? "",
+  }));
 }

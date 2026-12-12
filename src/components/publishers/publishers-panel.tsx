@@ -268,6 +268,9 @@ function PublisherCard({
             <BookCountBadge
               count={publisher.BookCount ?? 0}
               label={messages.publisherBooksLabel}
+              onClick={() => {
+                if (!open) void toggle();
+              }}
             />
             <RatingBadge
               value={publisher.UserRating}

@@ -1,6 +1,9 @@
 import { auth } from "@/lib/auth";
 import { t } from "@/lib/i18n";
-import { ensureLibraryCatalog } from "@/lib/books";
+import {
+  countActiveBooksInLibrary,
+  ensureLibraryCatalog,
+} from "@/lib/books";
 import { listShelfBooksForLibrary } from "@/lib/placements";
 import { getOwnedLibrary, listOwnerLibraries } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
@@ -66,7 +69,10 @@ export default async function LibraryPage({ params }: PageProps) {
 
   const shelfRows = await listSchemeShelves(defaultScheme.ShelfSchemeID);
   const shelfIDs = shelfRows.map((s) => s.ShelfID);
-  const books = await listShelfBooksForLibrary(library.LibraryID, shelfIDs);
+  const [books, libraryBookCount] = await Promise.all([
+    listShelfBooksForLibrary(library.LibraryID, shelfIDs),
+    countActiveBooksInLibrary(library.LibraryID),
+  ]);
   const counts: Record<string, number> = {};
   for (const id of shelfIDs) counts[id] = 0;
   for (const book of books) {
@@ -105,8 +111,11 @@ export default async function LibraryPage({ params }: PageProps) {
           ShelfID: s.ShelfID,
           Name: s.Name,
           BookCount: counts[s.ShelfID] ?? 0,
+          ViewMode: s.ViewMode ?? "spine",
+          LayoutJson: s.LayoutJson ?? "{\"Version\":1,\"Blocks\":[]}",
         }))}
         books={books}
+        libraryBookCount={libraryBookCount}
         ownerLibraries={libraries.map((lib) => ({
           LibraryID: lib.LibraryID,
           Name: lib.Name,
