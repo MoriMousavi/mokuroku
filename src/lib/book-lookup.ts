@@ -1,5 +1,6 @@
 /**
- * Free web metadata lookup (Open Library + Google Books).
+ * Free web metadata lookup (Wikipedia, Open Library, Google Books,
+ * plus best-effort Digikala / IranKetab / 30book scrapers).
  * Prefers Persian-script results when the query is Persian.
  * Optional OpenAI vision for cover OCR when OPENAI_API_KEY is set.
  */
@@ -249,6 +250,8 @@ async function lookupGoogleBooks(
 }
 
 const WIKI_UA = "Mokuroku/1.0 (personal library app)";
+const LOOKUP_UA =
+  "Mokuroku/1.0 (personal library app; +https://github.com/mokuroku)";
 
 function toLatinDigits(value: string) {
   return value
@@ -319,6 +322,463 @@ function titleKey(value: string): string {
     .replace(/[\u200c\u200b\s]+/g, "")
     .replace(/[،,.\-–—]/g, "")
     .toLocaleLowerCase("fa");
+}
+
+/** Tokens that rarely distinguish book titles (Persian + English). */
+const TITLE_STOPWORDS = new Set([
+  "و",
+  "از",
+  "در",
+  "به",
+  "با",
+  "را",
+  "که",
+  "این",
+  "آن",
+  "یک",
+  "یا",
+  "تا",
+  "بر",
+  "برای",
+  "کتاب",
+  "the",
+  "a",
+  "an",
+  "of",
+  "and",
+  "in",
+  "on",
+  "to",
+  "for",
+  "by",
+  "book",
+]);
+
+function meaningfulTitleTokens(value: string): string[] {
+  return cleanQuery(value)
+    .toLocaleLowerCase("fa")
+    .split(/[\s\u200c\u200b]+/)
+    .map((t) => t.replace(/[،,.\!\?\-–—:;]/g, "").trim())
+    .filter((t) => t.length >= 2 && !TITLE_STOPWORDS.has(t));
+}
+
+/**
+ * 0..1 title relevance using compact key equality/includes and token overlap.
+ * Wrong titles (e.g. «صد سال تنهایی» for «درک و دریافت موسیقی») score near 0.
+ */
+function titleRelevanceScore(query: string, title: string): number {
+  const qKey = titleKey(query);
+  const tKey = titleKey(title);
+  if (!qKey || !tKey) return 0;
+  if (qKey === tKey) return 1;
+  if (qKey.length >= 4 && tKey.length >= 4) {
+    if (tKey.includes(qKey) || qKey.includes(tKey)) {
+      const shorter = Math.min(qKey.length, tKey.length);
+      const longer = Math.max(qKey.length, tKey.length);
+      return Math.min(0.95, 0.55 + (shorter / longer) * 0.4);
+    }
+  }
+
+  const qTokens = meaningfulTitleTokens(query);
+  const tTokens = meaningfulTitleTokens(title);
+  if (qTokens.length === 0) return tKey.includes(qKey) || qKey.includes(tKey) ? 0.4 : 0.15;
+
+  const tSet = new Set(tTokens);
+  let hits = 0;
+  for (const tok of qTokens) {
+    if (tSet.has(tok)) {
+      hits += 1;
+      continue;
+    }
+    // Soft match only for longer stems as a shared prefix (not infix),
+    // so Persian plural fragments like «هایی» never hit «تنهایی».
+    for (const tt of tTokens) {
+      const [shorter, longer] =
+        tok.length <= tt.length ? [tok, tt] : [tt, tok];
+      if (shorter.length >= 5 && longer.startsWith(shorter)) {
+        hits += 0.7;
+        break;
+      }
+    }
+  }
+  const overlap = hits / qTokens.length;
+  if (overlap <= 0) return 0;
+  return Math.min(0.92, 0.12 + overlap * 0.8);
+}
+
+function stripHtml(value: string): string {
+  return value
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#x27;|&apos;/gi, "'")
+    .replace(/&#(\d+);/g, (_, n) => {
+      const code = Number(n);
+      return Number.isFinite(code) ? String.fromCharCode(code) : "";
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => {
+      const code = Number.parseInt(h, 16);
+      return Number.isFinite(code) ? String.fromCharCode(code) : "";
+    })
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function absUrl(base: string, maybe: string): string {
+  const src = maybe.trim();
+  if (!src) return "";
+  try {
+    return new URL(src, base).toString();
+  } catch {
+    return src.startsWith("//") ? `https:${src}` : src;
+  }
+}
+
+function emptySuggestion(
+  partial: Partial<BookLookupSuggestion> & Pick<BookLookupSuggestion, "Title" | "Source" | "Confidence">,
+): BookLookupSuggestion {
+  return {
+    ...EMPTY_EXTRA,
+    Author: "",
+    Publisher: "",
+    Translator: "",
+    ISBN: "",
+    PublishYear: "",
+    Language: "fa",
+    Description: "",
+    CoverURL: "",
+    ...partial,
+  };
+}
+
+/** Digikala product search — API first, HTML fallback; empty on any failure. */
+async function lookupDigikala(query: string): Promise<BookLookupSuggestion[]> {
+  try {
+    const headers = {
+      Accept: "application/json, text/html;q=0.8,*/*;q=0.5",
+      "User-Agent": LOOKUP_UA,
+      Origin: "https://www.digikala.com",
+      Referer: "https://www.digikala.com/",
+    };
+    const apiUrl = new URL("https://api.digikala.com/v1/search/");
+    apiUrl.searchParams.set("q", query);
+    apiUrl.searchParams.set("page", "1");
+
+    const apiRes = await fetch(apiUrl, {
+      headers,
+      signal: AbortSignal.timeout(10000),
+      redirect: "follow",
+    });
+    if (apiRes.ok) {
+      const ctype = apiRes.headers.get("content-type") ?? "";
+      if (ctype.includes("json")) {
+        const data = (await apiRes.json()) as {
+          data?: { products?: Array<Record<string, unknown>> };
+        };
+        const products = data.data?.products ?? [];
+        return products.slice(0, 8).flatMap((product, index) => {
+          const title = String(
+            product.title_fa ?? product.title ?? product.persian_title ?? "",
+          ).trim();
+          if (!title) return [];
+          const images =
+            product.images && typeof product.images === "object"
+              ? (product.images as Record<string, unknown>)
+              : {};
+          const main =
+            images.main && typeof images.main === "object"
+              ? (images.main as Record<string, unknown>)
+              : {};
+          const cover =
+            String(main.url ?? "") ||
+            (Array.isArray(main.urls) ? String(main.urls[0] ?? "") : "") ||
+            String(
+              (product as { image?: { url?: string } }).image?.url ?? "",
+            );
+          const props = Array.isArray(product.properties)
+            ? (product.properties as Array<{ title?: string; values?: string[] }>)
+            : [];
+          const authorProp = props.find((p) =>
+            /نویس|مولف|مؤلف|author/i.test(String(p.title ?? "")),
+          );
+          const publisherProp = props.find((p) =>
+            /ناشر|publisher/i.test(String(p.title ?? "")),
+          );
+          return [
+            emptySuggestion({
+              Title: title.replace(/^کتاب\s+/u, "").trim() || title,
+              Author: (authorProp?.values ?? []).filter(Boolean).join("، "),
+              Publisher: (publisherProp?.values ?? []).filter(Boolean).join("، "),
+              CoverURL: cover,
+              Language: "fa",
+              Source: "digikala",
+              Confidence: Math.max(0.42, 0.78 - index * 0.05),
+            }),
+          ];
+        });
+      }
+    }
+
+    // HTML fallback: look for embedded product JSON snippets.
+    const htmlUrl = new URL("https://www.digikala.com/search/");
+    htmlUrl.searchParams.set("q", query);
+    const htmlRes = await fetch(htmlUrl, {
+      headers: { Accept: "text/html", "User-Agent": LOOKUP_UA },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!htmlRes.ok) return [];
+    const html = await htmlRes.text();
+    const out: BookLookupSuggestion[] = [];
+    const titleFaRe = /"title_fa"\s*:\s*"((?:\\.|[^"\\])*)"/g;
+    let m: RegExpExecArray | null;
+    while ((m = titleFaRe.exec(html)) && out.length < 8) {
+      const title = JSON.parse(`"${m[1]}"`) as string;
+      if (!title?.trim()) continue;
+      out.push(
+        emptySuggestion({
+          Title: title.replace(/^کتاب\s+/u, "").trim() || title.trim(),
+          Language: "fa",
+          Source: "digikala",
+          Confidence: Math.max(0.4, 0.72 - out.length * 0.05),
+        }),
+      );
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+/** IranKetab search/result pages — empty on any failure. */
+async function lookupIranKetab(query: string): Promise<BookLookupSuggestion[]> {
+  try {
+    const headers = {
+      Accept: "text/html, application/json;q=0.9,*/*;q=0.5",
+      "User-Agent": LOOKUP_UA,
+    };
+    const encoded = encodeURIComponent(cleanQuery(query));
+    const urls = [
+      `https://www.iranketab.ir/result/${encoded}`,
+      `https://www.iranketab.ir/search/book?q=${encoded}`,
+    ];
+
+    let html = "";
+    for (const url of urls) {
+      try {
+        const res = await fetch(url, {
+          headers,
+          signal: AbortSignal.timeout(12000),
+        });
+        if (!res.ok) continue;
+        const body = await res.text();
+        if (body.trim().startsWith("{")) {
+          try {
+            const data = JSON.parse(body) as {
+              data?: { content?: string };
+            };
+            html = String(data.data?.content ?? "");
+          } catch {
+            html = "";
+          }
+        } else {
+          html = body;
+        }
+        if (/\/book\/\d+/i.test(html)) break;
+      } catch {
+        /* try next */
+      }
+    }
+    if (!html) return [];
+
+    const out: BookLookupSuggestion[] = [];
+    const seen = new Set<string>();
+    const cardRe =
+      /<a[^>]+href="(\/book\/\d+[^"]*)"[^>]*>([\s\S]*?)<\/a>/gi;
+    let card: RegExpExecArray | null;
+    while ((card = cardRe.exec(html)) && out.length < 8) {
+      const body = card[2] ?? "";
+      if (!/fa-book/i.test(body)) continue;
+      const href = card[1] ?? "";
+      if (seen.has(href)) continue;
+      seen.add(href);
+
+      const titleMatch = body.match(
+        /fa-book[^>]*>\s*<\/i>\s*([^<]+)|fa-book[^>]*>\s*([^<]+)/i,
+      );
+      let title = stripHtml(
+        (titleMatch?.[1] || titleMatch?.[2] || "").replace(/^<\/i>/i, ""),
+      );
+      title = title.replace(/^کتاب\s+/u, "").trim();
+      if (!title) continue;
+
+      const lines = Array.from(
+        body.matchAll(
+          /<div[^>]*class="[^"]*truncate[^"]*"[^>]*>([\s\S]*?)<\/div>/gi,
+        ),
+      )
+        .map((x) => stripHtml(x[1] ?? ""))
+        .filter(Boolean);
+
+      // lines: [title, optional subtitle, author]
+      const author =
+        lines.find(
+          (l, i) =>
+            i > 0 &&
+            l !== title &&
+            !/^\(/.test(l) &&
+            !/ویراست|جلد|چاپ/u.test(l),
+        ) ?? "";
+
+      const img =
+        body.match(/<img[^>]+src="([^"]+)"/i)?.[1] ??
+        body.match(/src="(https:\/\/img\.iranketab\.ir[^"]+)"/i)?.[1] ??
+        "";
+
+      // Publisher rarely appears on result cards; leave empty when unknown.
+      out.push(
+        emptySuggestion({
+          Title: title,
+          Author: author,
+          CoverURL: absUrl("https://www.iranketab.ir", img),
+          Language: "fa",
+          Source: "iranketab",
+          Confidence: Math.max(0.45, 0.82 - out.length * 0.04),
+        }),
+      );
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Parse 30book SEO slugs:
+ * /book/123/کتاب-{title}-اثر-{author}-ناشر-{publisher}
+ */
+function parse30BookSlug(href: string): {
+  Title: string;
+  Author: string;
+  Publisher: string;
+} | null {
+  let path = href;
+  try {
+    path = decodeURIComponent(href);
+  } catch {
+    /* keep raw */
+  }
+  path = path
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) =>
+      String.fromCharCode(Number.parseInt(h, 16)),
+    )
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
+
+  const m = path.match(/\/book\/\d+\/([^?#]*)/);
+  if (!m) return null;
+  let slug = (m[1] ?? "").replace(/\/+$/, "");
+  if (!slug) return null;
+  slug = slug.replace(/^کتاب-/, "");
+
+  let title = slug;
+  let author = "";
+  let publisher = "";
+  const pubIdx = slug.lastIndexOf("-ناشر-");
+  if (pubIdx >= 0) {
+    publisher = slug.slice(pubIdx + "-ناشر-".length).replace(/-/g, " ").trim();
+    slug = slug.slice(0, pubIdx);
+  }
+  const authIdx = slug.lastIndexOf("-اثر-");
+  if (authIdx >= 0) {
+    author = slug.slice(authIdx + "-اثر-".length).replace(/-/g, " ").trim();
+    title = slug.slice(0, authIdx).replace(/-/g, " ").trim();
+  } else {
+    title = slug.replace(/-/g, " ").trim();
+  }
+  title = title.replace(/^کتاب\s+/u, "").trim();
+  if (!title) return null;
+  return { Title: title, Author: author, Publisher: publisher };
+}
+
+/** 30book search pages — empty on any failure. */
+async function lookup30Book(query: string): Promise<BookLookupSuggestion[]> {
+  try {
+    const headers = {
+      Accept: "text/html",
+      "User-Agent": LOOKUP_UA,
+    };
+    const cleaned = cleanQuery(query);
+    const encoded = encodeURIComponent(cleaned);
+    const dashed = encodeURIComponent(cleaned.replace(/\s+/g, "-"));
+    const urls = [
+      `https://www.30book.com/?s=${encoded}&post_type=product`,
+      `https://www.30book.com/search/${encoded}`,
+      `https://www.30book.com/search/${dashed}`,
+      `https://www.30book.com/?s=${encoded}`,
+    ];
+
+    let html = "";
+    for (const url of urls) {
+      try {
+        const res = await fetch(url, {
+          headers,
+          signal: AbortSignal.timeout(12000),
+          redirect: "follow",
+        });
+        if (!res.ok) continue;
+        const body = await res.text();
+        if (/\/book\/\d+/i.test(body)) {
+          html = body;
+          break;
+        }
+        if (!html && body.length > 1000) html = body;
+      } catch {
+        /* try next */
+      }
+    }
+    if (!html) return [];
+
+    const out: BookLookupSuggestion[] = [];
+    const seen = new Set<string>();
+    const linkRe = /href="(\/book\/\d+\/[^"]+)"/gi;
+    let link: RegExpExecArray | null;
+    while ((link = linkRe.exec(html)) && out.length < 10) {
+      const href = link[1] ?? "";
+      const idMatch = href.match(/\/book\/(\d+)/);
+      const id = idMatch?.[1] ?? href;
+      if (seen.has(id)) continue;
+      const parsed = parse30BookSlug(href);
+      if (!parsed) continue;
+      // Skip obviously unrelated homepage noise when the query is specific.
+      const rel = titleRelevanceScore(query, parsed.Title);
+      const qTokens = meaningfulTitleTokens(query);
+      if (qTokens.length >= 2 && rel < 0.25) continue;
+      seen.add(id);
+
+      // Cover often sits near the link; best-effort nearby img.
+      const idx = link.index ?? 0;
+      const window = html.slice(Math.max(0, idx - 400), idx + 900);
+      const img =
+        window.match(
+          /(?:src|data-src)="(\/Media\/[^"]+|https?:\/\/[^"]*30book[^"]*)"/i,
+        )?.[1] ?? "";
+
+      out.push(
+        emptySuggestion({
+          Title: parsed.Title,
+          Author: parsed.Author,
+          Publisher: parsed.Publisher,
+          CoverURL: absUrl("https://www.30book.com", img),
+          Language: "fa",
+          Source: "30book",
+          Confidence: Math.max(0.4, 0.76 - out.length * 0.04) + rel * 0.1,
+        }),
+      );
+    }
+    return out;
+  } catch {
+    return [];
+  }
 }
 
 function joinNames(value: string): string {
@@ -535,19 +995,37 @@ async function lookupWikipedia(query: string): Promise<BookLookupSuggestion[]> {
 function dedupeSuggestions(
   items: BookLookupSuggestion[],
   wantPersian: boolean,
+  query = "",
 ): BookLookupSuggestion[] {
   const seen = new Set<string>();
   const out: BookLookupSuggestion[] = [];
+  const qTokens = meaningfulTitleTokens(query);
+  const requireTitleOverlap = qTokens.length >= 2;
+
   for (const item of items) {
     if (!item.Title) continue;
+    const relevance = query ? titleRelevanceScore(query, item.Title) : 0.5;
+    // Drop near-zero title overlap when the query has enough signal.
+    if (requireTitleOverlap && relevance < 0.08) continue;
+
     const key = `${item.Title}|${item.Author}|${item.ISBN}|${item.Publisher}`
       .toLocaleLowerCase("fa")
       .replace(/\s+/g, " ");
     if (seen.has(key)) continue;
     seen.add(key);
+
+    let confidence =
+      item.Confidence + scorePersianFit(item, wantPersian) + relevance * 0.55;
+    // Heavy penalty for weak title match so unrelated bestsellers cannot win.
+    if (requireTitleOverlap && relevance < 0.22) {
+      confidence -= 0.55;
+    } else if (requireTitleOverlap && relevance < 0.4) {
+      confidence -= 0.2;
+    }
+
     out.push({
       ...item,
-      Confidence: item.Confidence + scorePersianFit(item, wantPersian),
+      Confidence: confidence,
     });
   }
   return out.sort((a, b) => b.Confidence - a.Confidence).slice(0, 12);
@@ -618,13 +1096,16 @@ async function lookupBookMetadataUncached(
     lookupWikipedia(q),
     lookupOpenLibrary(q, wantPersian),
     lookupGoogleBooks(q, wantPersian),
+    lookupDigikala(q),
+    lookupIranKetab(q),
+    lookup30Book(q),
   ]);
 
   const merged: BookLookupSuggestion[] = [];
   for (const result of settled) {
     if (result.status === "fulfilled") merged.push(...result.value);
   }
-  return dedupeSuggestions(enrichFromPeers(merged), wantPersian);
+  return dedupeSuggestions(enrichFromPeers(merged), wantPersian, q);
 }
 
 export type CoverVisionResult = {
