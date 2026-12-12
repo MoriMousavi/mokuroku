@@ -88,6 +88,13 @@ export const shelves = pgTable("Shelves", {
   SortOrder: integer("SortOrder").notNull().default(0),
   IsLocked: boolean("IsLocked").notNull().default(false),
   IsActive: boolean("IsActive").notNull().default(true),
+  /**
+   * Free mixed layout for this shelf: ordered blocks with
+   * Orientation horizontal|vertical and BookIDs (not pixel coords).
+   */
+  LayoutJson: text("LayoutJson").notNull().default("{\"Version\":1,\"Blocks\":[]}"),
+  /** spine | list — display mode for this shelf. */
+  ViewMode: text("ViewMode").notNull().default("spine"),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
   ModifiedBy: text("ModifiedBy").notNull(),

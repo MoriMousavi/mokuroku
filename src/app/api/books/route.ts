@@ -45,7 +45,18 @@ export async function POST(request: Request) {
 
   try {
     const d = parsed.data;
-    const book = await createBook({
+    const totalVolumes = Number(
+      String(d.totalVolumes ?? "")
+        .replace(/[^\d]/g, "")
+        .trim(),
+    );
+    const createAll =
+      !!d.createAllVolumes &&
+      Number.isFinite(totalVolumes) &&
+      totalVolumes >= 2 &&
+      totalVolumes <= 40;
+
+    const baseInput = {
       libraryID: d.libraryID,
       actorUserID: session.user.id,
       title: d.title,
@@ -115,10 +126,48 @@ export async function POST(request: Request) {
       addToQueue: d.addToQueue ?? false,
       addToPurchaseQueue: d.addToPurchaseQueue ?? false,
       placements: d.placements,
-    });
+    };
+
+    let book;
+    let createdCount = 1;
+    if (createAll) {
+      const first = await createBook({
+        ...baseInput,
+        volumeNumber: "1",
+        totalVolumes: String(totalVolumes),
+      });
+      book = first;
+      for (let n = 2; n <= totalVolumes; n += 1) {
+        await createBook({
+          ...baseInput,
+          workID: first.WorkID || first.BookID,
+          volumeNumber: String(n),
+          totalVolumes: String(totalVolumes),
+          // Avoid N duplicate queue entries for the same multi-volume set.
+          addToQueue: false,
+          addToPurchaseQueue: false,
+          // Page/study stay empty for copies — user fills later.
+          pageCount: null,
+          chapterCount: null,
+          durationMinutes: null,
+          readingStatus: "unread",
+          readingStartedAt: "",
+          readingFinishedAt: "",
+          readingProgressPercent: 0,
+          readingNotes: "",
+          quotes: "",
+          pastReadings: [],
+          userRating: null,
+        });
+      }
+      createdCount = totalVolumes;
+    } else {
+      book = await createBook(baseInput);
+    }
 
     return NextResponse.json({
       ok: true,
+      createdCount,
       book: {
         BookID: book.BookID,
         Title: book.Title,

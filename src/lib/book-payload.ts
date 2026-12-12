@@ -101,6 +101,8 @@ export const createBookBodySchema = bookFieldsSchema.extend({
   shelfID: z.string().uuid().nullable().optional(),
   addToQueue: z.boolean().optional(),
   addToPurchaseQueue: z.boolean().optional(),
+  /** When true with totalVolumes N>1, create N copies (VolumeNumber 1..N). */
+  createAllVolumes: z.boolean().optional(),
   pastReadings: z
     .array(
       z.object({

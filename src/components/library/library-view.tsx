@@ -17,8 +17,6 @@ import { compareHonorThenRating, normalizeHonorTier } from "@/lib/honor-tier";
 import type { Messages } from "@/lib/i18n";
 import { NAV_REFRESH_EVENT } from "@/lib/nav-events";
 import { shuffle } from "@/lib/shuffle";
-import { workIdentityKey } from "@/lib/work-identity";
-
 const BookDetailSheet = dynamic(
   () =>
     import("@/components/library/book-detail-sheet").then((m) => ({
@@ -36,6 +34,7 @@ export function LibraryView({
   activeSchemeID: initialSchemeID,
   shelves: initialShelves,
   books: initialBooks,
+  libraryBookCount,
   ownerLibraries = [],
   messages,
 }: {
@@ -47,6 +46,8 @@ export function LibraryView({
   activeSchemeID: string;
   shelves: SchemePanelShelf[];
   books: ShelfBookVisual[];
+  /** Shelved books only (excludes queue-only) — matches nav drawer. */
+  libraryBookCount?: number;
   ownerLibraries?: { LibraryID: string; Name: string }[];
   messages: Messages;
 }) {
@@ -219,11 +220,8 @@ export function LibraryView({
         accessLevel={accessLevel}
         isDefault={isDefault}
         bookCount={
-          new Set(
-            books.map((b) =>
-              workIdentityKey({ title: b.Title, author: b.Author }),
-            ),
-          ).size
+          libraryBookCount ??
+          new Set(books.map((b) => b.BookID)).size
         }
         schemes={schemes}
         activeSchemeID={activeSchemeID}

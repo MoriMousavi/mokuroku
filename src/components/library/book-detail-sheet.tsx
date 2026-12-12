@@ -1661,6 +1661,23 @@ export function BookDetailSheet({
                   <h2 id={titleId} className="book-sheet__title">
                     {book.Title}
                   </h2>
+                  {(() => {
+                    const total = Number(
+                      String(book.TotalVolumes ?? "").replace(/[^\d]/g, ""),
+                    );
+                    const vol = String(book.VolumeNumber ?? "").trim();
+                    if (!(Number.isFinite(total) && total > 1) && (!vol || vol === "1")) {
+                      return null;
+                    }
+                    return (
+                      <span
+                        className="shelf-volume-badge"
+                        title={`جلد ${vol || "1"}`}
+                      >
+                        {vol || "1"}
+                      </span>
+                    );
+                  })()}
                   <HonorMark
                     tier={book.MasterpieceTier}
                     kind="book"
@@ -1875,6 +1892,15 @@ export function BookDetailSheet({
               ) : null}
             </div>
 
+            <div className="add-book book-sheet__tabs">
+              {/* Study dossier always under main info; fine details follow. */}
+              <BookStudyPanel
+                book={book}
+                messages={messages}
+                onBookChanged={(next) => applyBook(next as BookDetailView)}
+              />
+            </div>
+
             {panelMode === "details" ? (
               <div className="add-book book-sheet__tabs">
                 <CollapsibleSection
@@ -1966,11 +1992,6 @@ export function BookDetailSheet({
                     </div>
                   </CollapsibleSection>
                 ) : null}
-                <BookStudyPanel
-                  book={book}
-                  messages={messages}
-                  onBookChanged={(next) => applyBook(next as BookDetailView)}
-                />
               </div>
             ) : null}
 

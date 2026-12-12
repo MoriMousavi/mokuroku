@@ -1,25 +1,11 @@
+import type { MouseEvent } from "react";
 import { toPersianDigits } from "@/lib/persian-digits";
 import { cn } from "@/lib/utils";
 
-/** Three books on a shelf + ochre count pill (matches product icon). */
-export function BookCountBadge({
-  count,
-  className,
-  label,
-}: {
-  count: number;
-  className?: string;
-  label?: string;
-}) {
+function BadgeMark({ count }: { count: number }) {
   const digits = toPersianDigits(count);
-  const aria = label ? `${digits} ${label}` : digits;
   return (
-    <span
-      className={cn("book-count-mark", className)}
-      title={aria}
-      aria-label={aria}
-      role="img"
-    >
+    <>
       <svg
         className="book-count-mark__svg"
         viewBox="0 0 64 64"
@@ -34,10 +20,8 @@ export function BookCountBadge({
           height="56"
           rx="14"
         />
-        {/* upright books */}
         <rect className="book-count-mark__book" x="16" y="22" width="9" height="26" rx="1.5" />
         <rect className="book-count-mark__book" x="27" y="20" width="9" height="28" rx="1.5" />
-        {/* leaning book */}
         <g transform="rotate(14 42 34)">
           <rect className="book-count-mark__book" x="37.5" y="18" width="9" height="28" rx="1.5" />
           <rect className="book-count-mark__stripe" x="39.2" y="22" width="5.6" height="1.6" rx="0.6" />
@@ -52,6 +36,52 @@ export function BookCountBadge({
       <span className="book-count-mark__pill" lang="fa">
         {digits}
       </span>
+    </>
+  );
+}
+
+/** Three books on a shelf + ochre count pill (matches product icon). */
+export function BookCountBadge({
+  count,
+  className,
+  label,
+  onClick,
+}: {
+  count: number;
+  className?: string;
+  label?: string;
+  /** When set, badge opens the entity's book list. */
+  onClick?: () => void;
+}) {
+  const digits = toPersianDigits(count);
+  const aria = label ? `${digits} ${label}` : digits;
+
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        className={cn("book-count-mark is-clickable", className)}
+        title={aria}
+        aria-label={aria}
+        onClick={(e: MouseEvent) => {
+          e.preventDefault();
+          e.stopPropagation();
+          onClick();
+        }}
+      >
+        <BadgeMark count={count} />
+      </button>
+    );
+  }
+
+  return (
+    <span
+      className={cn("book-count-mark", className)}
+      title={aria}
+      aria-label={aria}
+      role="img"
+    >
+      <BadgeMark count={count} />
     </span>
   );
 }

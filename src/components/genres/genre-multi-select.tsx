@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Check, Search, X } from "lucide-react";
+import { toPersianDigits } from "@/lib/persian-digits";
 import { cn } from "@/lib/utils";
 
 export type GenreOption = {
@@ -25,7 +26,7 @@ type GenreGroupPayload = {
   }>;
 };
 
-/** Grouped multi-select with search + removable chips (RTL). */
+/** Cascading genre picker: group first, then multi-select subgenres (RTL). */
 export function GenreMultiSelect({
   id,
   values,
@@ -45,6 +46,7 @@ export function GenreMultiSelect({
   const [groups, setGroups] = useState<GenreGroupPayload[]>([]);
   const [query, setQuery] = useState("");
   const [loaded, setLoaded] = useState(false);
+  const [activeGroupID, setActiveGroupID] = useState<string | null>(null);
 
   useEffect(() => {
     const needAll = keepGenreIDs.length > 0;
@@ -81,9 +83,10 @@ export function GenreMultiSelect({
 
   const keepSet = useMemo(() => new Set(keepGenreIDs), [keepGenreIDs]);
   const selectedSet = useMemo(() => new Set(values), [values]);
+  const q = query.trim().toLowerCase();
+  const searching = q.length > 0;
 
-  const filteredGroups = useMemo(() => {
-    const q = query.trim().toLowerCase();
+  const visibleGroups = useMemo(() => {
     return groups
       .map((group) => {
         const genres = group.Genres.filter((genre) => {
@@ -91,7 +94,7 @@ export function GenreMultiSelect({
             selectedSet.has(genre.GenreID) || keepSet.has(genre.GenreID);
           if (!genre.IsActive && !keep) return false;
           if (!group.IsActive && !keep) return false;
-          if (!q) return true;
+          if (!searching) return true;
           return (
             genre.Title.toLowerCase().includes(q) ||
             group.Title.toLowerCase().includes(q)
@@ -99,8 +102,35 @@ export function GenreMultiSelect({
         });
         return { ...group, Genres: genres };
       })
-      .filter((g) => g.Genres.length > 0);
-  }, [groups, query, selectedSet, keepSet]);
+      .filter((g) => {
+        if (searching) return g.Genres.length > 0;
+        const keepGroup =
+          g.IsActive ||
+          g.Genres.some(
+            (genre) =>
+              selectedSet.has(genre.GenreID) || keepSet.has(genre.GenreID),
+          );
+        return keepGroup;
+      });
+  }, [groups, searching, q, selectedSet, keepSet]);
+
+  // Keep active group valid when catalog/filter changes.
+  useEffect(() => {
+    if (searching) return;
+    if (
+      activeGroupID &&
+      !visibleGroups.some((g) => g.GenreGroupID === activeGroupID)
+    ) {
+      setActiveGroupID(null);
+    }
+  }, [activeGroupID, searching, visibleGroups]);
+
+  const activeGroup = useMemo(() => {
+    if (searching) return null;
+    return (
+      visibleGroups.find((g) => g.GenreGroupID === activeGroupID) ?? null
+    );
+  }, [visibleGroups, activeGroupID, searching]);
 
   function toggle(genreID: string) {
     if (disabled) return;
@@ -109,6 +139,37 @@ export function GenreMultiSelect({
     } else {
       onChange([...values, genreID].slice(0, 40));
     }
+  }
+
+  function renderGenreChips(
+    genres: GenreGroupPayload["Genres"],
+  ): ReactNode {
+    return (
+      <div className="chip-select genre-select__chips-row">
+        {genres.map((genre) => {
+          const active = selectedSet.has(genre.GenreID);
+          return (
+            <button
+              key={genre.GenreID}
+              type="button"
+              className={cn(
+                "chip-select__item",
+                active && "is-active",
+                !genre.IsActive && "is-inactive",
+              )}
+              disabled={disabled}
+              aria-pressed={active}
+              onClick={() => toggle(genre.GenreID)}
+            >
+              {active ? (
+                <Check size={14} strokeWidth={3} aria-hidden />
+              ) : null}
+              <span>{genre.Title}</span>
+            </button>
+          );
+        })}
+      </div>
+    );
   }
 
   return (
@@ -154,38 +215,71 @@ export function GenreMultiSelect({
       <div className="genre-select__groups" role="group" aria-label="ژانر">
         {!loaded ? (
           <p className="genre-select__hint">در حال بارگذاری…</p>
-        ) : filteredGroups.length === 0 ? (
+        ) : visibleGroups.length === 0 ? (
           <p className="genre-select__hint">ژانری یافت نشد.</p>
-        ) : (
-          filteredGroups.map((group) => (
+        ) : searching ? (
+          visibleGroups.map((group) => (
             <section key={group.GenreGroupID} className="genre-select__group">
               <h4 className="genre-select__group-title">{group.Title}</h4>
-              <div className="chip-select genre-select__chips-row">
-                {group.Genres.map((genre) => {
-                  const active = selectedSet.has(genre.GenreID);
-                  return (
-                    <button
-                      key={genre.GenreID}
-                      type="button"
-                      className={cn(
-                        "chip-select__item",
-                        active && "is-active",
-                        !genre.IsActive && "is-inactive",
-                      )}
-                      disabled={disabled}
-                      aria-pressed={active}
-                      onClick={() => toggle(genre.GenreID)}
-                    >
-                      {active ? (
-                        <Check size={14} strokeWidth={3} aria-hidden />
-                      ) : null}
-                      <span>{genre.Title}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              {renderGenreChips(group.Genres)}
             </section>
           ))
+        ) : (
+          <>
+            <div
+              className="chip-select genre-select__group-picker"
+              role="listbox"
+              aria-label="گروه ژانر"
+            >
+              {visibleGroups.map((group) => {
+                const selected = activeGroupID === group.GenreGroupID;
+                const selectedInGroup = group.Genres.filter((g) =>
+                  selectedSet.has(g.GenreID),
+                ).length;
+                return (
+                  <button
+                    key={group.GenreGroupID}
+                    type="button"
+                    role="option"
+                    aria-selected={selected}
+                    className={cn(
+                      "chip-select__item",
+                      selected && "is-active",
+                      !group.IsActive && "is-inactive",
+                    )}
+                    disabled={disabled}
+                    onClick={() =>
+                      setActiveGroupID(selected ? null : group.GenreGroupID)
+                    }
+                  >
+                    <span>{group.Title}</span>
+                    {selectedInGroup > 0 ? (
+                      <span className="genre-select__group-count">
+                        {toPersianDigits(selectedInGroup)}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+
+            {activeGroup ? (
+              <section className="genre-select__group">
+                <h4 className="genre-select__group-title">
+                  زیرژانرهای «{activeGroup.Title}»
+                </h4>
+                {activeGroup.Genres.length === 0 ? (
+                  <p className="genre-select__hint">ژانری در این گروه نیست.</p>
+                ) : (
+                  renderGenreChips(activeGroup.Genres)
+                )}
+              </section>
+            ) : (
+              <p className="genre-select__hint">
+                ابتدا یک گروه ژانر را انتخاب کنید.
+              </p>
+            )}
+          </>
         )}
       </div>
     </div>

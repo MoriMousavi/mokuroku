@@ -120,6 +120,8 @@ async function createShelfInScheme(params: {
     SortOrder: sortOrder,
     IsLocked: false,
     IsActive: true,
+    LayoutJson: "{\"Version\":1,\"Blocks\":[]}",
+    ViewMode: "spine",
     CreatedBy: params.actorUserID,
     CreatedDateTime: now,
     ModifiedBy: params.actorUserID,
@@ -452,6 +454,36 @@ export async function renameShelf(params: {
 
   bumpSchemeReads(row.ShelfSchemeID);
   return { ...row, Name: name };
+}
+
+export async function updateShelfPresentation(params: {
+  shelfID: string;
+  actorUserID: string;
+  layoutJson?: string;
+  viewMode?: "spine" | "list";
+}): Promise<Shelf> {
+  const owned = await getOwnedShelfForUser(params.actorUserID, params.shelfID);
+  if (!owned) throw new Error("not_found");
+
+  const now = new Date().toISOString();
+  const patch: Partial<Shelf> = {
+    ModifiedBy: params.actorUserID,
+    ModifiedDateTime: now,
+  };
+  if (params.layoutJson !== undefined) {
+    patch.LayoutJson = params.layoutJson;
+  }
+  if (params.viewMode !== undefined) {
+    patch.ViewMode = params.viewMode === "list" ? "list" : "spine";
+  }
+
+  await db
+    .update(shelves)
+    .set(patch)
+    .where(eq(shelves.ShelfID, params.shelfID));
+
+  bumpSchemeReads(owned.scheme.ShelfSchemeID, owned.scheme.LibraryID);
+  return { ...owned.shelf, ...patch };
 }
 
 export async function softDeleteShelf(params: {

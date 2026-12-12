@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans_Arabic, Noto_Naskh_Arabic } from "next/font/google";
+import {
+  IBM_Plex_Sans_Arabic,
+  Libre_Baskerville,
+  Noto_Naskh_Arabic,
+} from "next/font/google";
 import { eq } from "drizzle-orm";
 import { brand } from "@/lib/brand";
 import { auth } from "@/lib/auth";
@@ -31,13 +35,23 @@ const naskh = Noto_Naskh_Arabic({
   display: "swap",
 });
 
+/**
+ * English brand serif — Times New Roman–like face for Mokuroku / Latin labels.
+ */
+const brandEn = Libre_Baskerville({
+  variable: "--font-brand-en",
+  subsets: ["latin"],
+  weight: ["400", "700"],
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: `${brand.APP_NAME} · ${brand.APP_NAME_EN}`,
   description: brand.APP_NAME,
   applicationName: brand.APP_NAME_EN,
   appleWebApp: {
     capable: true,
-    title: brand.APP_NAME,
+    title: brand.APP_NAME_EN,
     statusBarStyle: "default",
   },
   formatDetection: {
@@ -83,7 +97,7 @@ export default async function RootLayout({
       lang="fa"
       dir="rtl"
       data-theme={theme}
-      className={`${plexArabic.variable} ${naskh.variable} ${plexArabic.className} h-full antialiased`}
+      className={`${plexArabic.variable} ${naskh.variable} ${brandEn.variable} ${plexArabic.className} h-full antialiased`}
     >
       <body className="min-h-full font-sans antialiased">
         <AuthSessionProvider>{children}</AuthSessionProvider>

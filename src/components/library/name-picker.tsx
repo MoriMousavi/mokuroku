@@ -86,24 +86,40 @@ function loadOptions(
   if (!pending) {
     // People API pages by default (20, random). Ask for the full directory so
     // every defined person is findable in book-form pickers.
-    // Author picker: all people (no kind). Translator: kind=translator only.
-    const url =
+    // Author picker: all people. Translator: prefer translator kind, then merge
+    // the full directory so authors who also translate remain searchable.
+    const urls =
       source === "people"
-        ? personKind
-          ? `/api/people?pageSize=0&sort=name&kind=${encodeURIComponent(personKind)}`
-          : "/api/people?pageSize=0&sort=name"
-        : "/api/publishers";
-    pending = fetch(url)
-      .then((r) => r.json())
-      .then(
-        (d: {
-          people?: PersonRow[];
-          publishers?: PublisherRow[];
-        }) => {
-          if (source === "people") return personOptions(d.people ?? []);
-          return publisherOptions(d.publishers ?? []);
-        },
-      )
+        ? personKind === "translator"
+          ? [
+              `/api/people?pageSize=0&sort=name&kind=translator`,
+              "/api/people?pageSize=0&sort=name",
+            ]
+          : personKind
+            ? [
+                `/api/people?pageSize=0&sort=name&kind=${encodeURIComponent(personKind)}`,
+              ]
+            : ["/api/people?pageSize=0&sort=name"]
+        : ["/api/publishers"];
+    pending = Promise.all(
+      urls.map((url) =>
+        fetch(url)
+          .then((r) => r.json())
+          .catch(() => ({})),
+      ),
+    )
+      .then((payloads) => {
+        if (source === "people") {
+          const people = payloads.flatMap(
+            (d: { people?: PersonRow[] }) => d.people ?? [],
+          );
+          return personOptions(people);
+        }
+        const publishers = payloads.flatMap(
+          (d: { publishers?: PublisherRow[] }) => d.publishers ?? [],
+        );
+        return publisherOptions(publishers);
+      })
       .catch(() => {
         cache.delete(key);
         return [];
