@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Messages } from "@/lib/i18n";
+import { toPersianDigits } from "@/lib/persian-digits";
+import { cn } from "@/lib/utils";
 
 type GenreRow = {
   GenreID: string;
@@ -30,6 +32,7 @@ export function GenreAdminPanel({ messages }: { messages: Messages }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
+  const [expandedGenreID, setExpandedGenreID] = useState<string | null>(null);
 
   const [newGroupTitle, setNewGroupTitle] = useState("");
   const [newGroupDesc, setNewGroupDesc] = useState("");
@@ -40,11 +43,6 @@ export function GenreAdminPanel({ messages }: { messages: Messages }) {
   const [editGroupID, setEditGroupID] = useState<string | null>(null);
   const [editGroupTitle, setEditGroupTitle] = useState("");
   const [editGroupDesc, setEditGroupDesc] = useState("");
-
-  const [editGenreID, setEditGenreID] = useState<string | null>(null);
-  const [editGenreTitle, setEditGenreTitle] = useState("");
-  const [editGenreDesc, setEditGenreDesc] = useState("");
-  const [editGenreGroupID, setEditGenreGroupID] = useState("");
 
   const load = useCallback(async () => {
     const res = await fetch("/api/admin/genres");
@@ -143,33 +141,6 @@ export function GenreAdminPanel({ messages }: { messages: Messages }) {
     }
   }
 
-  async function saveGenre() {
-    if (!editGenreID) return;
-    setBusy(true);
-    setError(null);
-    setOk(null);
-    try {
-      const res = await fetch(`/api/admin/genres/${editGenreID}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: editGenreTitle,
-          description: editGenreDesc,
-          genreGroupID: editGenreGroupID,
-        }),
-      });
-      if (!res.ok) {
-        setError(messages.genreAdminSaveError);
-        return;
-      }
-      setEditGenreID(null);
-      setOk(messages.genreAdminSaved);
-      await load();
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function setGroupActive(groupID: string, isActive: boolean) {
     setBusy(true);
     setError(null);
@@ -182,48 +153,6 @@ export function GenreAdminPanel({ messages }: { messages: Messages }) {
       if (!res.ok) {
         setError(messages.genreAdminSaveError);
         return;
-      }
-      await load();
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function setGenreActive(genreID: string, isActive: boolean) {
-    setBusy(true);
-    setError(null);
-    setOk(null);
-    try {
-      if (!isActive) {
-        const res = await fetch(`/api/admin/genres/${genreID}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ deactivate: true }),
-        });
-        const data = (await res.json()) as {
-          bookCount?: number;
-          error?: string;
-        };
-        if (!res.ok) {
-          setError(messages.genreAdminSaveError);
-          return;
-        }
-        if ((data.bookCount ?? 0) > 0) {
-          setOk(messages.genreAdminDeactivatedInUse);
-        } else {
-          setOk(messages.genreAdminSaved);
-        }
-      } else {
-        const res = await fetch(`/api/admin/genres/${genreID}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ isActive: true }),
-        });
-        if (!res.ok) {
-          setError(messages.genreAdminSaveError);
-          return;
-        }
-        setOk(messages.genreAdminSaved);
       }
       await load();
     } finally {
@@ -396,101 +325,50 @@ export function GenreAdminPanel({ messages }: { messages: Messages }) {
           ) : null}
 
           <ul className="genre-admin__list">
-            {group.Genres.map((genre) => (
-              <li key={genre.GenreID} className="genre-admin__item">
-                <div className="genre-admin__item-main">
-                  <div className="genre-admin__item-title">
-                    <strong>{genre.Title}</strong>
-                    {!genre.IsActive ? (
-                      <span className="genre-admin__badge">
-                        {messages.genreAdminInactive}
-                      </span>
-                    ) : null}
-                    <BookCountBadge
-                      count={genre.BookCount}
-                      label={messages.shelfBookCount}
-                    />
-                  </div>
-                  {genre.Description ? (
-                    <p className="settings-card__hint">{genre.Description}</p>
-                  ) : null}
-                </div>
-                <div className="genre-admin__actions">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => {
-                      setEditGenreID(genre.GenreID);
-                      setEditGenreTitle(genre.Title);
-                      setEditGenreDesc(genre.Description ?? "");
-                      setEditGenreGroupID(genre.GenreGroupID);
-                    }}
-                  >
-                    {messages.genreAdminEdit}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() =>
-                      void setGenreActive(genre.GenreID, !genre.IsActive)
-                    }
-                  >
-                    {genre.IsActive
-                      ? messages.genreAdminDeactivate
-                      : messages.genreAdminActivate}
-                  </Button>
-                </div>
-
-                {editGenreID === genre.GenreID ? (
-                  <div className="genre-admin__edit">
-                    <Label>{messages.genreAdminTitle}</Label>
-                    <Input
-                      value={editGenreTitle}
-                      onChange={(e) => setEditGenreTitle(e.target.value)}
-                      disabled={busy}
-                    />
-                    <Label>{messages.genreAdminDescription}</Label>
-                    <Input
-                      value={editGenreDesc}
-                      onChange={(e) => setEditGenreDesc(e.target.value)}
-                      disabled={busy}
-                    />
-                    <Label>{messages.genreAdminMoveGroup}</Label>
-                    <select
-                      className="scheme-select"
-                      value={editGenreGroupID}
-                      disabled={busy}
-                      onChange={(e) => setEditGenreGroupID(e.target.value)}
-                    >
-                      {groups.map((g) => (
-                        <option key={g.GenreGroupID} value={g.GenreGroupID}>
-                          {g.Title}
-                        </option>
-                      ))}
-                    </select>
-                    <div className="settings-card__actions">
-                      <Button
+            {group.Genres.map((genre) => {
+              const expanded = expandedGenreID === genre.GenreID;
+              return (
+                <li key={genre.GenreID} className="genre-admin__item">
+                  <div className="genre-admin__item-main">
+                    <div className="genre-admin__item-title">
+                      <strong>{genre.Title}</strong>
+                      {!genre.IsActive ? (
+                        <span className="genre-admin__badge">
+                          {messages.genreAdminInactive}
+                        </span>
+                      ) : null}
+                      <button
                         type="button"
-                        disabled={busy}
-                        onClick={() => void saveGenre()}
+                        className={cn(
+                          "genre-admin__count-btn",
+                          expanded && "is-open",
+                        )}
+                        aria-expanded={expanded}
+                        aria-label={messages.shelfBookCount}
+                        onClick={() =>
+                          setExpandedGenreID(expanded ? null : genre.GenreID)
+                        }
                       >
-                        {messages.genreAdminSave}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => setEditGenreID(null)}
-                      >
-                        {messages.genreAdminCancel}
-                      </Button>
+                        <BookCountBadge
+                          count={genre.BookCount}
+                          label={messages.shelfBookCount}
+                        />
+                      </button>
                     </div>
+                    {genre.Description ? (
+                      <p className="settings-card__hint">{genre.Description}</p>
+                    ) : null}
+                    {expanded ? (
+                      <p className="genre-admin__books-hint settings-card__hint">
+                        {genre.BookCount > 0
+                          ? `${toPersianDigits(genre.BookCount)} ${messages.shelfBookCount}`
+                          : "کتابی با این ژانر ثبت نشده است."}
+                      </p>
+                    ) : null}
                   </div>
-                ) : null}
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
         </section>
       ))}

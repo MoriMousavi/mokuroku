@@ -9068,6 +9068,26 @@ body:has(.person-accordion.is-open) .directory-empty {
 .genre-select__chips-row {
   gap: 0.35rem;
 }
+.genre-select__group-picker {
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+.genre-select__group-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding: 0 0.3rem;
+  margin-inline-start: 0.2rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 650;
+  background: color-mix(in oklab, var(--color-foreground) 12%, transparent);
+}
+.chip-select__item.is-active .genre-select__group-count {
+  background: color-mix(in oklab, var(--color-background) 35%, transparent);
+}
 .genre-select__hint {
   margin: 0;
   font-size: 0.85rem;
@@ -9132,6 +9152,22 @@ body:has(.person-accordion.is-open) .directory-empty {
   border-radius: 999px;
   font-size: 0.72rem;
   background: color-mix(in oklab, var(--color-muted-foreground) 18%, transparent);
+}
+.genre-admin__count-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: var(--radius);
+}
+.genre-admin__count-btn:focus-visible {
+  outline: 2px solid var(--color-ring, var(--color-foreground));
+  outline-offset: 2px;
+}
+.genre-admin__books-hint {
+  margin-top: 0.15rem;
 }
 .genre-admin__edit {
   display: grid;
