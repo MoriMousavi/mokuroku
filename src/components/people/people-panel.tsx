@@ -304,6 +304,7 @@ function PersonCard({
   messages,
   onUpdated,
   autoOpen = false,
+  autoEdit = false,
   isAdmin = false,
   countryUsage,
   cityUsage,
@@ -312,6 +313,7 @@ function PersonCard({
   messages: Messages;
   onUpdated: () => void;
   autoOpen?: boolean;
+  autoEdit?: boolean;
   isAdmin?: boolean;
   countryUsage?: Record<string, number>;
   cityUsage?: Record<string, number>;
@@ -337,12 +339,17 @@ function PersonCard({
 
   const autoOpened = useRef(false);
   useEffect(() => {
+    if (autoEdit) {
+      void expand(true);
+      setEditing(true);
+      return;
+    }
     if (autoOpen && !autoOpened.current) {
       autoOpened.current = true;
       void expand(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoOpen]);
+  }, [autoOpen, autoEdit]);
 
   async function expand(next: boolean) {
     setOpen(next);
@@ -1077,6 +1084,13 @@ export function PeoplePanel({
   const [error, setError] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [createdReview, setCreatedReview] = useState<{
+    PersonID: string;
+    Name: string;
+    Roles: string[];
+    UserRating: number | null;
+  } | null>(null);
+  const [focusPersonID, setFocusPersonID] = useState<string | null>(null);
   const [countryUsage, setCountryUsage] = useState<Record<string, number>>({});
   const [cityUsage, setCityUsage] = useState<Record<string, number>>({});
   const [pageSize, setPageSize] = useState(20);
@@ -1175,6 +1189,7 @@ export function PeoplePanel({
       };
       if (data.queued) {
         setNotice(messages.personQueuedNotice);
+        setCreatedReview(null);
         setForm(emptyPersonFormValues());
         setPendingPhoto(null);
         if (!andAdd) setShowCreate(false);
@@ -1192,10 +1207,22 @@ export function PeoplePanel({
           body,
         });
       }
+      const created = data.person;
+      const review = {
+        PersonID: created.PersonID,
+        Name: created.Name,
+        Roles: rolesFromPerson(created),
+        UserRating: created.UserRating ?? form.userRating,
+      };
       setForm(emptyPersonFormValues());
       setPendingPhoto(null);
       setNotice(data.existing ? messages.sharedReusedNotice : null);
-      if (!andAdd) setShowCreate(false);
+      if (!andAdd) {
+        setShowCreate(false);
+        setCreatedReview(review);
+      } else {
+        setCreatedReview(null);
+      }
       await load();
     } finally {
       setBusy(false);
@@ -1412,6 +1439,44 @@ export function PeoplePanel({
         </div>
       ) : null}
 
+      {createdReview ? (
+        <section
+          className="directory-create-review surface-panel"
+          aria-live="polite"
+        >
+          <h2 className="directory-create-review__title">
+            «{createdReview.Name}» {messages.createReviewSaved}
+          </h2>
+          <p className="directory-create-review__meta">
+            {createdReview.Roles.map((r) => personKindLabel(r, messages)).join(
+              " · ",
+            )}
+            {createdReview.UserRating != null
+              ? ` · ${messages.entityRating}: ${createdReview.UserRating}`
+              : ""}
+          </p>
+          <div className="directory-create-review__actions">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setFocusPersonID(createdReview.PersonID);
+                setCreatedReview(null);
+              }}
+            >
+              {messages.bookEdit}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setCreatedReview(null)}
+            >
+              {messages.personClose}
+            </Button>
+          </div>
+        </section>
+      ) : null}
+
       {notice ? <p className="directory-panel__hint">{notice}</p> : null}
 
       {people.length === 0 ? (
@@ -1427,10 +1492,15 @@ export function PeoplePanel({
               countryUsage={countryUsage}
               cityUsage={cityUsage}
               autoOpen={
-                !!query.trim() &&
-                (people.length === 1 || p.Name.trim() === query.trim())
+                focusPersonID === p.PersonID ||
+                (!!query.trim() &&
+                  (people.length === 1 || p.Name.trim() === query.trim()))
               }
-              onUpdated={() => void load()}
+              autoEdit={focusPersonID === p.PersonID}
+              onUpdated={() => {
+                if (focusPersonID === p.PersonID) setFocusPersonID(null);
+                void load();
+              }}
             />
           ))}
         </div>

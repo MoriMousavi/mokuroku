@@ -85,6 +85,20 @@ export function compareIsoDates(
   return aa.localeCompare(bb);
 }
 
+/** Inclusive calendar-day span between two ISO dates; null if either missing/invalid. */
+export function inclusiveDaySpan(
+  startIso: string | null | undefined,
+  endIso: string | null | undefined,
+): number | null {
+  const a = parseIsoDate(startIso);
+  const b = parseIsoDate(endIso ?? startIso);
+  if (!a || !b) return null;
+  const start = Date.UTC(a.gy, a.gm - 1, a.gd);
+  const end = Date.UTC(b.gy, b.gm - 1, b.gd);
+  if (end < start) return null;
+  return Math.floor((end - start) / 86_400_000) + 1;
+}
+
 export const JALALI_MONTH_NAMES_FA = [
   "فروردین",
   "اردیبهشت",

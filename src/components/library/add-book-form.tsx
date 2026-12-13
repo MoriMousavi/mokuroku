@@ -133,6 +133,7 @@ type FormState = {
   editionNumber: string;
   volumeNumber: string;
   totalVolumes: string;
+  isSetPrice: boolean;
   coverPriceText: string;
   purchasePriceText: string;
   bookFormat: string;
@@ -296,6 +297,7 @@ export function AddBookForm({
       editionNumber: "1",
       volumeNumber: "1",
       totalVolumes: "1",
+      isSetPrice: false,
       coverPriceText: "",
       purchasePriceText: "",
       bookFormat: "print",
@@ -740,6 +742,7 @@ export function AddBookForm({
       isMultiVolume: on,
       volumeNumber: on ? form.volumeNumber || "1" : "",
       totalVolumes: on ? form.totalVolumes || "1" : "",
+      isSetPrice: on ? form.isSetPrice : false,
     });
   }
 
@@ -841,6 +844,7 @@ export function AddBookForm({
           volumeNumber: form.isMultiVolume ? form.volumeNumber || "1" : "",
           totalVolumes: form.isMultiVolume ? form.totalVolumes || "1" : "",
           createAllVolumes: form.isMultiVolume,
+          isSetPrice: form.isMultiVolume && form.isSetPrice,
           coverPriceAmount: tomanToRial(form.coverPriceText),
           purchasePriceAmount: form.isGift
             ? null
@@ -1150,10 +1154,65 @@ export function AddBookForm({
   const previewWorkKind = form.bookTypeTitle;
 
   if (saved) {
+    const volumeLabel = form.isMultiVolume
+      ? [form.volumeNumber, form.totalVolumes].filter(Boolean).join(" از ")
+      : "";
+    const shelfLabels = Object.entries(placements)
+      .flatMap(([libID, lib]) => {
+        const libName =
+          libraries.find((l) => l.LibraryID === libID)?.Name ?? "";
+        return lib.schemes
+          .filter((s) => s.enabled && s.shelfID)
+          .map((s) => {
+            const shelfName =
+              s.shelves.find((x) => x.ShelfID === s.shelfID)?.Name ?? "";
+            return [libName, shelfName].filter(Boolean).join(" · ");
+          });
+      })
+      .filter(Boolean);
+    const reviewRows: Array<{ label: string; value: string }> = [
+      { label: messages.bookTitle, value: form.title.trim() || saved.title },
+      { label: messages.bookAuthor, value: form.author.trim() },
+      { label: messages.bookPublisher, value: form.publisher.trim() },
+      { label: "جلد", value: volumeLabel },
+      {
+        label: messages.bookCoverPrice,
+        value: form.coverPriceText.trim()
+          ? `${moneyDisplay(form.coverPriceText)} تومان`
+          : "",
+      },
+      {
+        label: form.isGift
+          ? messages.bookAcquisitionGift
+          : messages.bookPurchasePrice,
+        value: form.isGift
+          ? form.giftFrom.trim()
+          : form.purchasePriceText.trim()
+            ? `${moneyDisplay(form.purchasePriceText)} تومان`
+            : "",
+      },
+      {
+        label: messages.bookShelf,
+        value: shelfLabels.join("؛ "),
+      },
+    ].filter((row) => row.value);
+
     return (
       <div className="add-book">
         <section className="add-book__saved surface-panel" aria-live="polite">
-          <h2 className="add-book__saved-title">«{saved.title}» ثبت شد</h2>
+          <h2 className="add-book__saved-title">
+            «{saved.title}» {messages.createReviewSaved}
+          </h2>
+          {reviewRows.length > 0 ? (
+            <dl className="add-book__saved-review">
+              {reviewRows.map((row) => (
+                <div key={row.label} className="add-book__saved-review-row">
+                  <dt>{row.label}</dt>
+                  <dd>{row.value}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
           <ul className="add-book__saved-queues">
             <li>
               {saved.queued ? (
@@ -1196,6 +1255,13 @@ export function AddBookForm({
           </ul>
           {queueError ? <p className="add-book__error">{queueError}</p> : null}
           <div className="add-book__saved-actions">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setSaved(null)}
+            >
+              {messages.bookEdit}
+            </Button>
             <Button type="button" onClick={() => router.push(returnHref)}>
               بازگشت به کتابخانه
             </Button>
@@ -1682,6 +1748,20 @@ export function AddBookForm({
                           patch({ totalVolumes: e.target.value })
                         }
                       />
+                    </div>
+                    <div className="add-book__field add-book__field--check">
+                      <label className="add-book__check">
+                        <input
+                          type="checkbox"
+                          checked={form.isSetPrice}
+                          disabled={busy}
+                          onChange={(e) =>
+                            patch({ isSetPrice: e.target.checked })
+                          }
+                        />
+                        <span>{messages.bookSetPrice}</span>
+                      </label>
+                      <p className="book-lang__hint">{messages.bookSetPriceHint}</p>
                     </div>
                   </>
                 ) : null}

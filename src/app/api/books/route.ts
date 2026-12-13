@@ -88,6 +88,7 @@ export async function POST(request: Request) {
       editionNumber: d.editionNumber,
       volumeNumber: d.volumeNumber,
       totalVolumes: d.totalVolumes,
+      isSetPrice: d.isSetPrice ?? false,
       coverPriceAmount: d.coverPriceAmount,
       coverPriceCurrency: d.coverPriceCurrency,
       bookFormat: d.bookFormat,
@@ -158,6 +159,14 @@ export async function POST(request: Request) {
           quotes: "",
           pastReadings: [],
           userRating: null,
+          // Set/series price lives on volume 1 only.
+          ...(d.isSetPrice
+            ? {
+                isSetPrice: true,
+                coverPriceAmount: null,
+                purchasePriceAmount: null,
+              }
+            : { isSetPrice: false }),
         });
       }
       createdCount = totalVolumes;

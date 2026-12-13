@@ -41,6 +41,8 @@ export const bookFieldsSchema = z.object({
   editionNumber: z.string().max(40).optional(),
   volumeNumber: z.string().max(40).optional(),
   totalVolumes: z.string().max(40).optional(),
+  /** Volume-1 set/series cover price applies to later volumes. */
+  isSetPrice: z.boolean().optional(),
   coverPriceAmount: z.union([z.number(), z.string(), z.null()]).optional(),
   coverPriceCurrency: z.string().max(8).optional(),
   bookFormat: z.string().max(40).optional(),

@@ -118,6 +118,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       data.purchaseQueue === "bought" &&
       (data.shelfID !== undefined ||
         data.purchasePriceAmount !== undefined ||
+        data.coverPriceAmount !== undefined ||
         data.bookstore !== undefined ||
         data.acquiredDate !== undefined ||
         data.isGift !== undefined)
@@ -128,6 +129,8 @@ export async function PATCH(request: Request, context: RouteContext) {
         preferredShelfID: data.shelfID,
         purchasePriceAmount: data.purchasePriceAmount,
         purchasePriceCurrency: data.purchasePriceCurrency,
+        coverPriceAmount: data.coverPriceAmount,
+        coverPriceCurrency: data.coverPriceCurrency,
         bookstore: data.bookstore,
         acquiredDate: data.acquiredDate,
         isGift: data.isGift,
@@ -197,6 +200,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       "editionNumber",
       "volumeNumber",
       "totalVolumes",
+      "isSetPrice",
       "coverPriceAmount",
       "coverPriceCurrency",
       "bookFormat",
@@ -271,6 +275,7 @@ export async function PATCH(request: Request, context: RouteContext) {
         editionNumber: data.editionNumber,
         volumeNumber: data.volumeNumber,
         totalVolumes: data.totalVolumes,
+        isSetPrice: data.isSetPrice,
         coverPriceAmount: data.coverPriceAmount,
         coverPriceCurrency: data.coverPriceCurrency,
         bookFormat: data.bookFormat,

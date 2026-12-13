@@ -21,6 +21,7 @@ import {
   ShoppingBag,
   Store,
   LogOut,
+  Menu,
   Palette,
   Plus,
   Repeat2,
@@ -546,7 +547,17 @@ export function AppShell({
       <div className="auth-orb auth-orb--sand" aria-hidden />
 
       <aside className="app-sidebar" aria-label={labels.libraries}>
-        <div className="app-sidebar__brand">
+        <Link
+          href={
+            defaultLibrary
+              ? defaultLibrary.IsDefault
+                ? "/"
+                : `/libraries/${defaultLibrary.LibraryID}`
+              : "/"
+          }
+          className="app-sidebar__brand"
+          aria-label={brand.APP_NAME}
+        >
           <BrandLogo size={34} />
           <div>
             <p className="app-sidebar__title">{brand.APP_NAME}</p>
@@ -557,7 +568,7 @@ export function AppShell({
               {brand.APP_TAGLINE_EN}
             </p>
           </div>
-        </div>
+        </Link>
         <nav className="app-sidebar__nav" aria-label={labels.sectionLibrary}>
           {navBody}
         </nav>
@@ -574,10 +585,21 @@ export function AppShell({
             aria-controls="app-drawer"
             onClick={() => setDrawerOpen(true)}
           >
-            <BrandLogo size={34} className="app-topbar__menu-logo" />
+            <Menu size={22} strokeWidth={2.25} aria-hidden />
           </button>
 
-          <Link href="/" className="app-topbar__brand">
+          <Link
+            href={
+              defaultLibrary
+                ? defaultLibrary.IsDefault
+                  ? "/"
+                  : `/libraries/${defaultLibrary.LibraryID}`
+                : "/"
+            }
+            className="app-topbar__brand"
+            aria-label={brand.APP_NAME}
+          >
+            <BrandLogo size={34} className="app-topbar__menu-logo" />
             <span className="app-topbar__brand-stack">
               <span className="app-topbar__brand-text">{brand.APP_NAME}</span>
               <span className="app-topbar__brand-en brand-en" lang="en" dir="ltr">

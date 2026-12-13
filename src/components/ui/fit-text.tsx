@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 /**
  * Single-line label that shrinks font until the text fits the box,
  * then ellipsizes if still too long at the minimum size.
+ * Caches by text + parent box size so desktop shelves don't "breathe".
  */
 export function FitText({
   text,
@@ -25,6 +26,7 @@ export function FitText({
   lang?: string;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
+  const cacheKeyRef = useRef("");
   const dir = titleDirection(text);
 
   useLayoutEffect(() => {
@@ -34,6 +36,12 @@ export function FitText({
     if (!parent) return;
 
     const fit = () => {
+      const boxW = parent.clientWidth;
+      const boxH = parent.clientHeight;
+      const key = `${text}|${boxW}x${boxH}|${minPx}|${maxPx ?? ""}`;
+      if (key === cacheKeyRef.current && el.style.fontSize) return;
+      cacheKeyRef.current = key;
+
       const cs = getComputedStyle(el);
       const start =
         maxPx ??
@@ -48,8 +56,8 @@ export function FitText({
       const overflows = () =>
         el.scrollWidth > el.clientWidth + 0.5 ||
         el.scrollHeight > el.clientHeight + 0.5 ||
-        el.scrollWidth > parent.clientWidth + 0.5 ||
-        el.scrollHeight > parent.clientHeight + 0.5;
+        el.scrollWidth > boxW + 0.5 ||
+        el.scrollHeight > boxH + 0.5;
 
       if (!overflows()) {
         el.style.fontSize = "";
@@ -66,10 +74,16 @@ export function FitText({
     };
 
     fit();
-    const ro = new ResizeObserver(fit);
+    let frame = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    });
     ro.observe(parent);
-    ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+    };
   }, [text, minPx, maxPx]);
 
   return (

@@ -10,7 +10,20 @@ import {
   JALALI_MONTH_NAMES_FA,
   todayJalali,
 } from "@/lib/dates/jalali";
+import { toPersianDigits } from "@/lib/persian-digits";
 import { cn } from "@/lib/utils";
+
+const WEEKDAY_LABELS = ["ش", "ی", "د", "س", "چ", "پ", "ج"] as const;
+
+/** Saturday=0 … Friday=6 for Jalali calendar grids. */
+function jalaliWeekdayIndex(jy: number, jm: number, jd: number): number {
+  const iso = jalaliToIso(jy, jm, jd);
+  if (!iso) return 0;
+  const [y, m, d] = iso.split("-").map(Number);
+  const date = new Date(Date.UTC(y!, m! - 1, d!));
+  // JS: Sun=0 … Sat=6 → shift so Sat=0.
+  return (date.getUTCDay() + 1) % 7;
+}
 
 export function JalaliDatePicker({
   value,
@@ -36,14 +49,12 @@ export function JalaliDatePicker({
   const [open, setOpen] = useState(false);
   const [jy, setJy] = useState(parsed?.jy ?? today.jy);
   const [jm, setJm] = useState(parsed?.jm ?? today.jm);
-  const [jd, setJd] = useState(parsed?.jd ?? today.jd);
 
   useEffect(() => {
     const next = isoToJalali(value);
     if (!next) return;
     setJy(next.jy);
     setJm(next.jm);
-    setJd(next.jd);
   }, [value]);
 
   useEffect(() => {
@@ -55,8 +66,6 @@ export function JalaliDatePicker({
   }, []);
 
   const maxDay = daysInJalaliMonth(jy, jm);
-  const day = Math.min(jd, maxDay);
-
   const years = useMemo(() => {
     const start = today.jy - 120;
     const end = today.jy + 5;
@@ -65,8 +74,11 @@ export function JalaliDatePicker({
     return list;
   }, [today.jy]);
 
-  function commit(nextJy: number, nextJm: number, nextJd: number) {
-    const iso = jalaliToIso(nextJy, nextJm, nextJd);
+  const selected = parsed;
+  const lead = jalaliWeekdayIndex(jy, jm, 1);
+
+  function pickDay(day: number) {
+    const iso = jalaliToIso(jy, jm, day);
     if (!iso) return;
     onChange(iso);
     setOpen(false);
@@ -106,7 +118,7 @@ export function JalaliDatePicker({
             >
               {years.map((y) => (
                 <option key={y} value={y}>
-                  {y}
+                  {toPersianDigits(y)}
                 </option>
               ))}
             </select>
@@ -122,27 +134,52 @@ export function JalaliDatePicker({
                 </option>
               ))}
             </select>
-            <select
-              className="scheme-select"
-              value={day}
-              aria-label="روز"
-              onChange={(e) => setJd(Number(e.target.value))}
-            >
-              {Array.from({ length: maxDay }, (_, i) => i + 1).map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </select>
           </div>
+
+          {selected ? (
+            <p className="jalali-picker__selected" dir="rtl">
+              انتخاب‌شده: {formatJalaliDisplay(value)}
+            </p>
+          ) : null}
+
+          <div className="jalali-picker__weekdays" aria-hidden>
+            {WEEKDAY_LABELS.map((label) => (
+              <span key={label}>{label}</span>
+            ))}
+          </div>
+          <div className="jalali-picker__grid" role="grid">
+            {Array.from({ length: lead }, (_, i) => (
+              <span key={`pad-${i}`} className="jalali-picker__day is-empty" />
+            ))}
+            {Array.from({ length: maxDay }, (_, i) => {
+              const day = i + 1;
+              const isSelected =
+                !!selected &&
+                selected.jy === jy &&
+                selected.jm === jm &&
+                selected.jd === day;
+              const isToday =
+                today.jy === jy && today.jm === jm && today.jd === day;
+              return (
+                <button
+                  key={day}
+                  type="button"
+                  role="gridcell"
+                  className={cn(
+                    "jalali-picker__day",
+                    isSelected && "is-selected",
+                    isToday && "is-today",
+                  )}
+                  aria-selected={isSelected}
+                  onClick={() => pickDay(day)}
+                >
+                  {toPersianDigits(day)}
+                </button>
+              );
+            })}
+          </div>
+
           <div className="jalali-picker__actions">
-            <button
-              type="button"
-              className="shelf-board__action"
-              onClick={() => commit(jy, jm, day)}
-            >
-              تأیید
-            </button>
             <button
               type="button"
               className="shelf-board__action"

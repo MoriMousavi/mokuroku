@@ -5,9 +5,10 @@ import Link from "next/link";
 import { BookOpenText } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { JalaliDatePicker } from "@/components/ui/jalali-date-picker";
-import { compareIsoDates } from "@/lib/dates/jalali";
+import { compareIsoDates, inclusiveDaySpan } from "@/lib/dates/jalali";
 import type { Messages } from "@/lib/i18n";
 import type { BookStudyView } from "@/lib/book-study";
+import { toPersianDigits } from "@/lib/persian-digits";
 import { cn } from "@/lib/utils";
 import { FormButtons, StudySection } from "@/components/study/study-shared";
 import { QuickCapture, type CaptureResult } from "@/components/study/study-capture";
@@ -238,8 +239,17 @@ export function BookStudyPanel({
     }
   }
 
-  async function saveReadingInfo() {
-    if (startedAt && finishedAt && compareIsoDates(finishedAt, startedAt) < 0) {
+  async function saveReadingInfo(overrides?: {
+    startedAt?: string;
+    finishedAt?: string;
+  }) {
+    const nextStarted = overrides?.startedAt ?? startedAt;
+    const nextFinished = overrides?.finishedAt ?? finishedAt;
+    if (
+      nextStarted &&
+      nextFinished &&
+      compareIsoDates(nextFinished, nextStarted) < 0
+    ) {
       setError(messages.bookDatesInvalid);
       return;
     }
@@ -264,7 +274,7 @@ export function BookStudyPanel({
       } else if (status === "reread") {
         await patchBook({
           readingStatus: "reading",
-          readingStartedAt: startedAt,
+          readingStartedAt: nextStarted,
           readingFinishedAt: "",
           readingProgressPercent: progress,
           reread: true,
@@ -272,9 +282,9 @@ export function BookStudyPanel({
       } else {
         await patchBook({
           readingStatus: status,
-          readingStartedAt: startedAt,
+          readingStartedAt: nextStarted,
           readingFinishedAt:
-            status === "read" || status === "abandoned" ? finishedAt : "",
+            status === "read" || status === "abandoned" ? nextFinished : "",
           readingProgressPercent: status === "read" ? 100 : progress,
         });
       }
@@ -289,6 +299,10 @@ export function BookStudyPanel({
     status === "paused" ||
     status === "abandoned";
   const showStart = status !== "unread" && status !== "queued";
+  const studyDays =
+    startedAt.trim().length > 0
+      ? inclusiveDaySpan(startedAt, finishedAt || todayIso())
+      : null;
 
   const loading = loadFailed ? (
     <p className="study-empty">{messages.studyError}</p>
@@ -329,7 +343,10 @@ export function BookStudyPanel({
                   <Label>{messages.bookReadingStartedAt}</Label>
                   <JalaliDatePicker
                     value={startedAt}
-                    onChange={setStartedAt}
+                    onChange={(next) => {
+                      setStartedAt(next);
+                      void saveReadingInfo({ startedAt: next });
+                    }}
                     placeholder={messages.bookDatePlaceholder}
                     clearLabel={messages.bookDateClear}
                   />
@@ -340,13 +357,22 @@ export function BookStudyPanel({
                   <Label>{messages.bookReadingFinishedAt}</Label>
                   <JalaliDatePicker
                     value={finishedAt}
-                    onChange={setFinishedAt}
+                    onChange={(next) => {
+                      setFinishedAt(next);
+                      void saveReadingInfo({ finishedAt: next });
+                    }}
                     placeholder={messages.bookDatePlaceholder}
                     clearLabel={messages.bookDateClear}
                   />
                 </div>
               ) : null}
             </div>
+          ) : null}
+          {studyDays != null ? (
+            <p className="study-duration">
+              {messages.studyDuration}: {toPersianDigits(studyDays)}{" "}
+              {messages.studyDurationDays}
+            </p>
           ) : null}
           {showProgress ? (
             <div className="study-field">
