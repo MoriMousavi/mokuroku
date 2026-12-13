@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Camera, ChevronDown, ChevronUp, Plus, Search } from "lucide-react";
 import {
   CatalogWorkEditor,
@@ -46,11 +46,15 @@ function PublisherCard({
   publisher,
   messages,
   onUpdated,
+  autoOpen = false,
+  autoEdit = false,
   isAdmin = false,
 }: {
   publisher: PublisherRow;
   messages: Messages;
   onUpdated: () => void;
+  autoOpen?: boolean;
+  autoEdit?: boolean;
   isAdmin?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -84,8 +88,7 @@ function PublisherCard({
     setPhotoBroken(false);
   }, [publisher]);
 
-  async function toggle() {
-    const next = !open;
+  async function expand(next: boolean) {
     setOpen(next);
     if (next && books === null) {
       setLoading(true);
@@ -99,6 +102,24 @@ function PublisherCard({
         setLoading(false);
       }
     }
+  }
+
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    if (autoEdit) {
+      void expand(true);
+      setEditing(true);
+      return;
+    }
+    if (autoOpen && !autoOpened.current) {
+      autoOpened.current = true;
+      void expand(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoOpen, autoEdit]);
+
+  async function toggle() {
+    await expand(!open);
   }
 
   async function save() {
@@ -501,6 +522,14 @@ export function PublishersPanel({
   const [error, setError] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [createdReview, setCreatedReview] = useState<{
+    PublisherID: string;
+    Name: string;
+    UserRating: number | null;
+  } | null>(null);
+  const [focusPublisherID, setFocusPublisherID] = useState<string | null>(
+    null,
+  );
 
   useEffect(() => {
     return () => {
@@ -580,8 +609,22 @@ export function PublishersPanel({
           body,
         });
       }
+      const created = data.publisher;
       resetCreateFields();
-      if (!andAdd) setShowCreate(false);
+      if (!andAdd) {
+        setShowCreate(false);
+        if (created && !data.queued) {
+          setCreatedReview({
+            PublisherID: created.PublisherID,
+            Name: created.Name,
+            UserRating: created.UserRating ?? createRating,
+          });
+        } else {
+          setCreatedReview(null);
+        }
+      } else {
+        setCreatedReview(null);
+      }
       setNotice(
         data.queued
           ? messages.personQueuedNotice
@@ -738,6 +781,42 @@ export function PublishersPanel({
         </div>
       ) : null}
 
+      {createdReview ? (
+        <section
+          className="directory-create-review surface-panel"
+          aria-live="polite"
+        >
+          <h2 className="directory-create-review__title">
+            «{createdReview.Name}» {messages.createReviewSaved}
+          </h2>
+          <p className="directory-create-review__meta">
+            {messages.bookPublisher}
+            {createdReview.UserRating != null
+              ? ` · ${messages.entityRating}: ${createdReview.UserRating}`
+              : ""}
+          </p>
+          <div className="directory-create-review__actions">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setFocusPublisherID(createdReview.PublisherID);
+                setCreatedReview(null);
+              }}
+            >
+              {messages.bookEdit}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setCreatedReview(null)}
+            >
+              {messages.personClose}
+            </Button>
+          </div>
+        </section>
+      ) : null}
+
       {notice ? <p className="directory-panel__hint">{notice}</p> : null}
 
       {publishers.length === 0 ? (
@@ -750,7 +829,14 @@ export function PublishersPanel({
               publisher={p}
               messages={messages}
               isAdmin={isAdmin}
-              onUpdated={() => void load()}
+              autoOpen={focusPublisherID === p.PublisherID}
+              autoEdit={focusPublisherID === p.PublisherID}
+              onUpdated={() => {
+                if (focusPublisherID === p.PublisherID) {
+                  setFocusPublisherID(null);
+                }
+                void load();
+              }}
             />
           ))}
         </div>

@@ -230,6 +230,11 @@ export const books = pgTable("Books", {
   EditionNumber: text("EditionNumber").notNull().default(""),
   VolumeNumber: text("VolumeNumber").notNull().default(""),
   TotalVolumes: text("TotalVolumes").notNull().default(""),
+  /**
+   * When true on volume 1 of a multi-volume set, CoverPriceAmount is the
+   * set/series price shared by later volumes (shown read-only there).
+   */
+  IsSetPrice: boolean("IsSetPrice").notNull().default(false),
   /** Cover list price (numeric minor units / whole IRR). */
   CoverPriceAmount: integer("CoverPriceAmount"),
   CoverPriceCurrency: text("CoverPriceCurrency").notNull().default("IRR"),

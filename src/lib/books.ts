@@ -116,6 +116,9 @@ export type BookDetail = {
   EditionNumber: string;
   VolumeNumber: string;
   TotalVolumes: string;
+  IsSetPrice: boolean;
+  /** True when this volume inherits set price from volume 1 (read-only). */
+  SetPriceLocked: boolean;
   CoverPriceAmount: number | null;
   CoverPriceCurrency: string;
   BookFormat: string;
@@ -521,25 +524,53 @@ export async function listLibraryBooks(
 }
 
 /**
- * Books that live on a shelf in this library.
- * Queue-only / unshelved books (null ShelfID placement) are excluded so the
- * sidebar library badge matches the empty-shelf view.
+ * Books that live on an active shelf in this library's default scheme
+ * (falls back to any active scheme). Queue-only / unshelved placements and
+ * inactive shelves/schemes are excluded so the drawer badge matches the
+ * spines the user sees on the library home — not study/purchase queues.
  */
 export async function countActiveBooksInLibrary(
   libraryID: string,
 ): Promise<number> {
+  const defaultScheme = await db
+    .select({ ShelfSchemeID: shelfSchemes.ShelfSchemeID })
+    .from(shelfSchemes)
+    .where(
+      and(
+        eq(shelfSchemes.LibraryID, libraryID),
+        eq(shelfSchemes.IsActive, true),
+        eq(shelfSchemes.IsDefault, true),
+      ),
+    )
+    .then((rows) => rows[0]);
+
+  const schemeFilter = defaultScheme
+    ? eq(shelves.ShelfSchemeID, defaultScheme.ShelfSchemeID)
+    : undefined;
+
   const placed = await db
     .select({
       count: sql<number>`count(distinct ${books.BookID})`,
     })
     .from(books)
     .innerJoin(bookPlacements, eq(bookPlacements.BookID, books.BookID))
+    .innerJoin(shelves, eq(shelves.ShelfID, bookPlacements.ShelfID))
+    .innerJoin(
+      shelfSchemes,
+      eq(shelfSchemes.ShelfSchemeID, shelves.ShelfSchemeID),
+    )
     .where(
       and(
         eq(books.LibraryID, libraryID),
         eq(books.IsActive, true),
         eq(bookPlacements.LibraryID, libraryID),
         isNotNull(bookPlacements.ShelfID),
+        eq(shelves.IsActive, true),
+        eq(shelfSchemes.IsActive, true),
+        eq(shelfSchemes.LibraryID, libraryID),
+        schemeFilter,
+        // Purchase-queue books are unshelved; reading-queue books that remain
+        // shelved still count as library copies. Do not add queue totals here.
       ),
     )
     .then((rows) => rows[0]);
@@ -696,10 +727,42 @@ export async function getBookDetailForUser(
       ? genreRefs.map((g) => g.Title)
       : parseStringList(book.GenresJson);
 
+  const workID = book.WorkID || book.BookID;
+  const volumeNum = (book.VolumeNumber ?? "").trim();
+  let isSetPrice = !!book.IsSetPrice;
+  let coverPriceAmount = book.CoverPriceAmount ?? null;
+  let coverPriceCurrency = moneyCurrencyOrDefault(book.CoverPriceCurrency);
+  let setPriceLocked = false;
+  if (workID && volumeNum && volumeNum !== "1") {
+    const vol1 = await db
+      .select({
+        IsSetPrice: books.IsSetPrice,
+        CoverPriceAmount: books.CoverPriceAmount,
+        CoverPriceCurrency: books.CoverPriceCurrency,
+      })
+      .from(books)
+      .where(
+        and(
+          eq(books.WorkID, workID),
+          eq(books.LibraryID, book.LibraryID),
+          eq(books.IsActive, true),
+          or(eq(books.VolumeNumber, "1"), eq(books.VolumeNumber, "")),
+        ),
+      )
+      .limit(1)
+      .then((rows) => rows[0] ?? null);
+    if (vol1?.IsSetPrice) {
+      isSetPrice = true;
+      setPriceLocked = true;
+      coverPriceAmount = vol1.CoverPriceAmount ?? null;
+      coverPriceCurrency = moneyCurrencyOrDefault(vol1.CoverPriceCurrency);
+    }
+  }
+
   return {
     BookID: book.BookID,
     LibraryID: book.LibraryID,
-    WorkID: book.WorkID || book.BookID,
+    WorkID: workID,
     Title: book.Title,
     TitleFa: book.TitleFa || book.Title || "",
     TitleEn: book.TitleEn ?? "",
@@ -743,8 +806,10 @@ export async function getBookDetailForUser(
     EditionNumber: book.EditionNumber ?? "",
     VolumeNumber: book.VolumeNumber ?? "",
     TotalVolumes: book.TotalVolumes ?? "",
-    CoverPriceAmount: book.CoverPriceAmount ?? null,
-    CoverPriceCurrency: moneyCurrencyOrDefault(book.CoverPriceCurrency),
+    IsSetPrice: isSetPrice,
+    SetPriceLocked: setPriceLocked,
+    CoverPriceAmount: coverPriceAmount,
+    CoverPriceCurrency: coverPriceCurrency,
     BookFormat: book.BookFormat || "print",
     BindingType: book.BindingType || "paperback",
     TrimSize: book.TrimSize ?? "",
@@ -876,6 +941,7 @@ export type UpdateBookFieldsInput = {
   editionNumber?: string;
   volumeNumber?: string;
   totalVolumes?: string;
+  isSetPrice?: boolean;
   coverPriceAmount?: number | null | string;
   coverPriceCurrency?: string;
   bookFormat?: string;
@@ -1205,6 +1271,10 @@ export async function updateBookFields(
         params.totalVolumes !== undefined
           ? params.totalVolumes.trim()
           : book.TotalVolumes ?? "",
+      IsSetPrice:
+        params.isSetPrice !== undefined
+          ? !!params.isSetPrice
+          : !!book.IsSetPrice,
       CoverPriceAmount:
         params.coverPriceAmount !== undefined
           ? parseMoneyAmount(params.coverPriceAmount)
@@ -1807,6 +1877,7 @@ export type CreateBookInput = {
   editionNumber?: string;
   volumeNumber?: string;
   totalVolumes?: string;
+  isSetPrice?: boolean;
   coverPriceAmount?: number | null | string;
   coverPriceCurrency?: string;
   bookFormat?: string;
@@ -1966,6 +2037,7 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     EditionNumber: (input.editionNumber ?? "").trim(),
     VolumeNumber: (input.volumeNumber ?? "").trim(),
     TotalVolumes: (input.totalVolumes ?? "").trim(),
+    IsSetPrice: !!input.isSetPrice,
     CoverPriceAmount: parseMoneyAmount(input.coverPriceAmount),
     CoverPriceCurrency: moneyCurrencyOrDefault(
       input.coverPriceCurrency ?? DEFAULT_CURRENCY,

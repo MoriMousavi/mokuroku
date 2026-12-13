@@ -136,6 +136,8 @@ export type BookDetailView = {
   EditionNumber?: string;
   VolumeNumber?: string;
   TotalVolumes?: string;
+  IsSetPrice?: boolean;
+  SetPriceLocked?: boolean;
   CoverPriceAmount?: number | null;
   CoverPriceCurrency?: string;
   BookFormat?: string;
@@ -575,12 +577,16 @@ function BookExtraEditFields({
   messages,
   onChange,
   section,
+  setPriceLocked = false,
+  isSetPrice = false,
 }: {
   form: BibForm;
   disabled: boolean;
   messages: Messages;
   onChange: (next: Partial<BibForm>) => void;
   section: ExtraSection;
+  setPriceLocked?: boolean;
+  isSetPrice?: boolean;
 }) {
   const { storageOptions } = useStorageOptions();
   const digital = isDigitalFormat(form.bookFormat);
@@ -789,13 +795,25 @@ function BookExtraEditFields({
           ))}
         </div>
       </div>
-      <TomanField
-        id="sheet-cover-price"
-        label={messages.bookCoverPrice}
-        value={form.coverPriceText}
-        disabled={disabled}
-        onChange={(coverPriceText) => onChange({ coverPriceText })}
-      />
+      {setPriceLocked ? (
+        <div className="add-book__field">
+          <Label>{messages.bookSetPriceReadonly}</Label>
+          <Input
+            value={form.coverPriceText}
+            disabled
+            readOnly
+            aria-readonly="true"
+          />
+        </div>
+      ) : (
+        <TomanField
+          id="sheet-cover-price"
+          label={isSetPrice ? messages.bookSetPrice : messages.bookCoverPrice}
+          value={form.coverPriceText}
+          disabled={disabled}
+          onChange={(coverPriceText) => onChange({ coverPriceText })}
+        />
+      )}
       {!form.isGift ? (
         <TomanField
           id="sheet-buy-price"
@@ -1153,13 +1171,15 @@ export function BookDetailSheet({
   const [book, setBook] = useState<BookDetailView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [panelMode, setPanelMode] = useState<"details" | "edit" | null>(
+  const [panelMode, setPanelMode] = useState<"edit" | null>(
     initialEdit ? "edit" : null,
   );
   const editing = panelMode === "edit";
   const [sheetOpen, setSheetOpen] = useState(() => {
     const focus = initialFocus ?? (initialEdit ? "main" : null);
     const closed = {
+      study: false,
+      registered: false,
       main: false,
       language: false,
       category: false,
@@ -1170,19 +1190,21 @@ export function BookDetailSheet({
       reading: false,
       placement: false,
     };
-    if (focus === "reading") return { ...closed, reading: true };
-    if (focus === "acquisition") return { ...closed, acquisition: true };
-    if (focus === "main") return { ...closed, main: true };
+    if (focus === "reading") {
+      return { ...closed, study: true, registered: true, reading: true };
+    }
+    if (focus === "acquisition") {
+      return { ...closed, registered: true, acquisition: true };
+    }
+    if (focus === "main") {
+      return { ...closed, registered: true, main: true };
+    }
     return {
+      ...closed,
+      study: false,
+      registered: false,
       main: true,
-      language: false,
-      category: false,
-      keywords: false,
-      publish: false,
-      physical: false,
-      acquisition: false,
       reading: true,
-      placement: false,
     };
   });
   function toggleSheetSection(key: keyof typeof sheetOpen) {
@@ -1403,7 +1425,7 @@ export function BookDetailSheet({
         return;
       }
       applyBook(data.book);
-      setPanelMode("details");
+      setPanelMode(null);
     } catch {
       setBibError(messages.bookEditError);
     } finally {
@@ -1480,7 +1502,7 @@ export function BookDetailSheet({
         return;
       }
       applyBook(data.book);
-      setPanelMode("details");
+      setPanelMode(null);
     } catch {
       setReadingError(messages.bookEditError);
     } finally {
@@ -1563,14 +1585,42 @@ export function BookDetailSheet({
       >
         <header className="book-sheet__head">
           <p className="book-sheet__kicker">{messages.bookDetailTitle}</p>
-          <button
-            type="button"
-            className="book-sheet__close"
-            aria-label={messages.bookDetailClose}
-            onClick={requestClose}
-          >
-            <X size={22} strokeWidth={2.4} />
-          </button>
+          <div className="book-sheet__head-actions">
+            {book && bibForm && readingForm ? (
+              <Button
+                type="button"
+                size="sm"
+                variant={editing ? "default" : "outline"}
+                disabled={savingBib || deletingBook}
+                onClick={() => {
+                  if (editing) {
+                    setBibForm(toBibForm(book));
+                    setReadingForm(toReadingForm(book));
+                    setBibError(null);
+                    setPanelMode(null);
+                    return;
+                  }
+                  setPanelMode("edit");
+                  setSheetOpen((prev) => ({
+                    ...prev,
+                    registered: true,
+                    main: true,
+                  }));
+                }}
+              >
+                <Pencil size={14} aria-hidden />{" "}
+                {editing ? messages.bookEditBack : messages.bookEdit}
+              </Button>
+            ) : null}
+            <button
+              type="button"
+              className="book-sheet__close"
+              aria-label={messages.bookDetailClose}
+              onClick={requestClose}
+            >
+              <X size={22} strokeWidth={2.4} />
+            </button>
+          </div>
         </header>
         {confirmClose ? (
           <div className="book-sheet__confirm" role="alertdialog">
@@ -1839,30 +1889,6 @@ export function BookDetailSheet({
               </div>
             </div>
 
-            <div className="book-sheet__edit-entry">
-              <Button
-                type="button"
-                variant={panelMode === "details" ? "default" : "outline"}
-                size="sm"
-                onClick={() =>
-                  setPanelMode((m) => (m === "details" ? null : "details"))
-                }
-              >
-                {messages.bookDetails}
-              </Button>
-              <Button
-                type="button"
-                variant={panelMode === "edit" ? "default" : "outline"}
-                size="sm"
-                onClick={() => {
-                  setPanelMode((m) => (m === "edit" ? null : "edit"));
-                  setSheetOpen((prev) => ({ ...prev, main: true }));
-                }}
-              >
-                <Pencil size={14} aria-hidden /> {messages.bookEdit}
-              </Button>
-            </div>
-
             <div className="book-sheet__rating">
               <Label>{messages.bookUserRating}</Label>
               <p className="book-lang__hint">{messages.bookUserRatingHint}</p>
@@ -1893,431 +1919,458 @@ export function BookDetailSheet({
             </div>
 
             <div className="add-book book-sheet__tabs">
-              {/* Study dossier always under main info; fine details follow. */}
-              <BookStudyPanel
-                book={book}
-                messages={messages}
-                onBookChanged={(next) => applyBook(next as BookDetailView)}
-              />
-            </div>
+              <CollapsibleSection
+                title={messages.studyDossier}
+                open={sheetOpen.study}
+                onToggle={() => toggleSheetSection("study")}
+              >
+                <BookStudyPanel
+                  book={book}
+                  messages={messages}
+                  onBookChanged={(next) => applyBook(next as BookDetailView)}
+                />
+              </CollapsibleSection>
 
-            {panelMode === "details" ? (
-              <div className="add-book book-sheet__tabs">
-                <CollapsibleSection
-                  title={messages.sectionMain}
-                  open={sheetOpen.main}
-                  onToggle={() => toggleSheetSection("main")}
-                  complete
-                >
-                  <BookViewSummary book={book} messages={messages} expanded />
-                </CollapsibleSection>
-                <CollapsibleSection
-                  title={messages.sectionLanguage}
-                  open={sheetOpen.language}
-                  onToggle={() => toggleSheetSection("language")}
-                  complete={Boolean(book.IsTranslation || book.Translator)}
-                >
-                  <dl className="book-sheet__view-facts">
-                    <div className="book-sheet__view-fact">
-                      <dt>{messages.bookOriginalLanguage}</dt>
-                      <dd>{book.OriginalLanguage || book.Language}</dd>
-                    </div>
-                    {book.IsTranslation ? (
-                      <>
+              <CollapsibleSection
+                title={messages.bookRegisteredDetails}
+                open={sheetOpen.registered}
+                onToggle={() => toggleSheetSection("registered")}
+              >
+                {!editing ? (
+                  <>
+                    <CollapsibleSection
+                      title={messages.sectionMain}
+                      open={sheetOpen.main}
+                      onToggle={() => toggleSheetSection("main")}
+                      complete
+                    >
+                      <BookViewSummary
+                        book={book}
+                        messages={messages}
+                        expanded
+                      />
+                    </CollapsibleSection>
+                    <CollapsibleSection
+                      title={messages.sectionLanguage}
+                      open={sheetOpen.language}
+                      onToggle={() => toggleSheetSection("language")}
+                      complete={Boolean(
+                        book.IsTranslation || book.Translator,
+                      )}
+                    >
+                      <dl className="book-sheet__view-facts">
                         <div className="book-sheet__view-fact">
-                          <dt>{messages.bookSourceLanguage}</dt>
-                          <dd>{book.SourceLanguage || "—"}</dd>
+                          <dt>{messages.bookOriginalLanguage}</dt>
+                          <dd>{book.OriginalLanguage || book.Language}</dd>
                         </div>
-                        <div className="book-sheet__view-fact">
-                          <dt>{messages.bookContentLanguage}</dt>
-                          <dd>{book.Language || "—"}</dd>
-                        </div>
-                      </>
-                    ) : null}
-                    {book.Translator ? (
-                      <div className="book-sheet__view-fact">
-                        <dt>{messages.bookTranslator}</dt>
-                        <dd>
-                          <AuthorLinks names={book.Translator} />
-                        </dd>
-                      </div>
-                    ) : null}
-                  </dl>
-                </CollapsibleSection>
-                <CollapsibleSection
-                  title={messages.sectionReading}
-                  open={sheetOpen.reading}
-                  onToggle={() => toggleSheetSection("reading")}
-                >
-                  <label className="book-sheet__queue-toggle">
-                    <input
-                      type="checkbox"
-                      disabled={queueBusy}
-                      checked={book.QueuePriority !== null}
-                      onChange={(e) =>
-                        void toggleQueue("queue", e.target.checked)
-                      }
-                    />
-                    {messages.bookDetailInQueue}
-                  </label>
-                  <label className="book-sheet__queue-toggle">
-                    <input
-                      type="checkbox"
-                      disabled={queueBusy}
-                      checked={book.PurchaseQueuePriority !== null}
-                      onChange={(e) =>
-                        void toggleQueue("purchaseQueue", e.target.checked)
-                      }
-                    />
-                    {messages.bookDetailInPurchaseQueue}
-                  </label>
-                </CollapsibleSection>
-                {ownerLibraries.length > 0 ? (
-                  <CollapsibleSection
-                    title={messages.bookPlacementTitle}
-                    open={sheetOpen.placement}
-                    onToggle={() => toggleSheetSection("placement")}
-                  >
-                    <div className="book-sheet__placements">
-                      {ownerLibraries.map((lib) => (
-                        <PlacementRow
-                          key={lib.LibraryID}
-                          library={lib}
-                          placement={placementsByLib.get(lib.LibraryID)}
-                          messages={messages}
-                          bookID={book.BookID}
-                          onUpdated={applyBook}
+                        {book.IsTranslation ? (
+                          <>
+                            <div className="book-sheet__view-fact">
+                              <dt>{messages.bookSourceLanguage}</dt>
+                              <dd>{book.SourceLanguage || "—"}</dd>
+                            </div>
+                            <div className="book-sheet__view-fact">
+                              <dt>{messages.bookContentLanguage}</dt>
+                              <dd>{book.Language || "—"}</dd>
+                            </div>
+                          </>
+                        ) : null}
+                        {book.Translator ? (
+                          <div className="book-sheet__view-fact">
+                            <dt>{messages.bookTranslator}</dt>
+                            <dd>
+                              <AuthorLinks names={book.Translator} />
+                            </dd>
+                          </div>
+                        ) : null}
+                      </dl>
+                    </CollapsibleSection>
+                    <CollapsibleSection
+                      title={messages.sectionReading}
+                      open={sheetOpen.reading}
+                      onToggle={() => toggleSheetSection("reading")}
+                    >
+                      <label className="book-sheet__queue-toggle">
+                        <input
+                          type="checkbox"
+                          disabled={queueBusy}
+                          checked={book.QueuePriority !== null}
+                          onChange={(e) =>
+                            void toggleQueue("queue", e.target.checked)
+                          }
                         />
-                      ))}
-                    </div>
-                  </CollapsibleSection>
-                ) : null}
-              </div>
-            ) : null}
-
-            {editing && bibForm ? (
-              <div className="add-book book-sheet__tabs">
-                <CollapsibleSection
-                  title={messages.sectionMain}
-                  open={sheetOpen.main}
-                  onToggle={() => toggleSheetSection("main")}
-                  complete={Boolean(bibForm.title.trim() && bibForm.author.trim())}
-                >
-                  <div className="book-sheet__edit-grid">
-                    <div className="book-sheet__edit-row book-sheet__edit-row--wide">
-                      <Label>{messages.bookUserRating}</Label>
-                      <p className="book-lang__hint">{messages.bookUserRatingHint}</p>
-                      <RatingWithHonor
-                        honor={
-                          <HonorPicker
-                            title={messages.bookHonorTitle}
-                            value={bibForm.masterpieceTier}
-                            scoreLabel={messages.bookHonorScore}
-                            goldLabel={messages.bookHonorGold}
-                            silverLabel={messages.bookHonorSilver}
-                            bronzeLabel={messages.bookHonorBronze}
-                            disabled={savingBib}
-                            onChange={(masterpieceTier) =>
-                              setBib({ masterpieceTier })
+                        {messages.bookDetailInQueue}
+                      </label>
+                      <label className="book-sheet__queue-toggle">
+                        <input
+                          type="checkbox"
+                          disabled={queueBusy}
+                          checked={book.PurchaseQueuePriority !== null}
+                          onChange={(e) =>
+                            void toggleQueue("purchaseQueue", e.target.checked)
+                          }
+                        />
+                        {messages.bookDetailInPurchaseQueue}
+                      </label>
+                    </CollapsibleSection>
+                    {ownerLibraries.length > 0 ? (
+                      <CollapsibleSection
+                        title={messages.bookPlacementTitle}
+                        open={sheetOpen.placement}
+                        onToggle={() => toggleSheetSection("placement")}
+                      >
+                        <div className="book-sheet__placements">
+                          {ownerLibraries.map((lib) => (
+                            <PlacementRow
+                              key={lib.LibraryID}
+                              library={lib}
+                              placement={placementsByLib.get(lib.LibraryID)}
+                              messages={messages}
+                              bookID={book.BookID}
+                              onUpdated={applyBook}
+                            />
+                          ))}
+                        </div>
+                      </CollapsibleSection>
+                    ) : null}
+                  </>
+                ) : bibForm ? (
+                  <>
+                    <CollapsibleSection
+                      title={messages.sectionMain}
+                      open={sheetOpen.main}
+                      onToggle={() => toggleSheetSection("main")}
+                      complete={Boolean(
+                        bibForm.title.trim() && bibForm.author.trim(),
+                      )}
+                    >
+                      <div className="book-sheet__edit-grid">
+                        <div className="book-sheet__edit-row book-sheet__edit-row--wide">
+                          <Label>{messages.bookUserRating}</Label>
+                          <p className="book-lang__hint">
+                            {messages.bookUserRatingHint}
+                          </p>
+                          <RatingWithHonor
+                            honor={
+                              <HonorPicker
+                                title={messages.bookHonorTitle}
+                                value={bibForm.masterpieceTier}
+                                scoreLabel={messages.bookHonorScore}
+                                goldLabel={messages.bookHonorGold}
+                                silverLabel={messages.bookHonorSilver}
+                                bronzeLabel={messages.bookHonorBronze}
+                                disabled={savingBib}
+                                onChange={(masterpieceTier) =>
+                                  setBib({ masterpieceTier })
+                                }
+                              />
+                            }
+                          >
+                            <BookRating
+                              value={bibForm.userRating}
+                              disabled={savingBib}
+                              clearLabel={messages.bookUserRatingClear}
+                              onChange={(next) =>
+                                setBib({ userRating: next })
+                              }
+                            />
+                          </RatingWithHonor>
+                        </div>
+                        <div className="book-sheet__edit-row">
+                          <Label>{messages.bookTitleFa}</Label>
+                          <Input
+                            value={bibForm.title}
+                            onChange={(e) =>
+                              setBibForm((f) =>
+                                f ? { ...f, title: e.target.value } : f,
+                              )
                             }
                           />
-                        }
-                      >
-                        <BookRating
-                          value={bibForm.userRating}
-                          disabled={savingBib}
-                          clearLabel={messages.bookUserRatingClear}
-                          onChange={(next) => setBib({ userRating: next })}
-                        />
-                      </RatingWithHonor>
-                    </div>
-                    <div className="book-sheet__edit-row">
-                      <Label>{messages.bookTitleFa}</Label>
-                      <Input
-                        value={bibForm.title}
-                        onChange={(e) =>
-                          setBibForm((f) =>
-                            f ? { ...f, title: e.target.value } : f,
-                          )
-                        }
-                      />
-                    </div>
-                    <div className="book-sheet__edit-row">
-                      <Label>{messages.bookTitleEn}</Label>
-                      <Input
-                        value={bibForm.titleEn}
-                        dir="ltr"
-                        onChange={(e) =>
-                          setBibForm((f) =>
-                            f ? { ...f, titleEn: e.target.value } : f,
-                          )
-                        }
-                      />
-                    </div>
-                  </div>
-                  <div className="book-sheet__edit-row">
-                    <Label>{messages.bookTitleOriginal}</Label>
-                    <Input
-                      value={bibForm.titleOriginal}
-                      onChange={(e) =>
-                        setBibForm((f) =>
-                          f ? { ...f, titleOriginal: e.target.value } : f,
-                        )
-                      }
-                    />
-                  </div>
-                  <div className="book-sheet__edit-row">
-                    <Label htmlFor="sheet-author">{messages.bookAuthor}</Label>
-                    <NamePicker
-                      id="sheet-author"
-                      source="people"
-                      multiple
-                      value={bibForm.author}
-                      disabled={savingBib}
-                      placeholder="جستجو در اشخاص یا افزودن…"
-                      onChange={(author) => setBib({ author })}
-                    />
-                  </div>
-                  <div className="book-sheet__edit-row">
-                    <Label>{messages.bookWorkKind}</Label>
-                    <BookTypeSelect
-                      value={bibForm.bookTypeID}
-                      fallbackCode={bibForm.workKind}
-                      disabled={savingBib}
-                      placeholder={messages.bookWorkKindPlaceholder}
-                      searchPlaceholder={messages.bookWorkKindSearch}
-                      emptyLabel={messages.bookWorkKindEmpty}
-                      onChange={(bookTypeID) =>
-                        setBibForm((f) =>
-                          f ? { ...f, bookTypeID, workKind: "" } : f,
-                        )
-                      }
-                    />
-                  </div>
-                  <div className="book-sheet__edit-row">
-                    <Label>{messages.bookDescription}</Label>
-                    <textarea
-                      className="book-sheet__textarea"
-                      rows={4}
-                      value={bibForm.description}
-                      onChange={(e) =>
-                        setBibForm((f) =>
-                          f ? { ...f, description: e.target.value } : f,
-                        )
-                      }
-                    />
-                  </div>
-                </CollapsibleSection>
-
-                <CollapsibleSection
-                  title={messages.sectionLanguage}
-                  open={sheetOpen.language}
-                  onToggle={() => toggleSheetSection("language")}
-                >
-                  <BookLanguageFields
-                    messages={messages}
-                    disabled={savingBib}
-                    values={{
-                      isTranslation: bibForm.isTranslation,
-                      originalLanguage: bibForm.originalLanguage,
-                      sourceLanguage: bibForm.sourceLanguage,
-                      contentLanguage: bibForm.contentLanguage,
-                      translator: bibForm.translator,
-                    }}
-                    onChange={(next) =>
-                      setBibForm((f) => (f ? { ...f, ...next } : f))
-                    }
-                    translatorPeople={(book.People ?? [])
-                      .filter((p) => p.Role === "translator")
-                      .map((p) => ({
-                        PersonID: p.PersonID,
-                        Name: p.Name,
-                        UserRating: p.UserRating ?? null,
-                      }))}
-                    onTranslatorRated={(personID, rating) => {
-                      setBook((prev) =>
-                        prev
-                          ? {
-                              ...prev,
-                              People: (prev.People ?? []).map((p) =>
-                                p.PersonID === personID
-                                  ? { ...p, UserRating: rating }
-                                  : p,
-                              ),
+                        </div>
+                        <div className="book-sheet__edit-row">
+                          <Label>{messages.bookTitleEn}</Label>
+                          <Input
+                            value={bibForm.titleEn}
+                            dir="ltr"
+                            onChange={(e) =>
+                              setBibForm((f) =>
+                                f ? { ...f, titleEn: e.target.value } : f,
+                              )
                             }
-                          : prev,
-                      );
-                    }}
-                  />
-                </CollapsibleSection>
-
-                <CollapsibleSection
-                  title={messages.sectionCategory}
-                  open={sheetOpen.category}
-                  onToggle={() => toggleSheetSection("category")}
-                >
-                  <BookExtraEditFields
-                    section="category"
-                    form={bibForm}
-                    disabled={savingBib}
-                    messages={messages}
-                    onChange={setBib}
-                  />
-                </CollapsibleSection>
-
-                <CollapsibleSection
-                  title={messages.sectionKeywords}
-                  open={sheetOpen.keywords}
-                  onToggle={() => toggleSheetSection("keywords")}
-                >
-                  <BookExtraEditFields
-                    section="keywords"
-                    form={bibForm}
-                    disabled={savingBib}
-                    messages={messages}
-                    onChange={setBib}
-                  />
-                </CollapsibleSection>
-
-                <CollapsibleSection
-                  title={messages.sectionPublish}
-                  open={sheetOpen.publish}
-                  onToggle={() => toggleSheetSection("publish")}
-                >
-                  <div className="book-sheet__edit-grid">
-                    <div className="book-sheet__edit-row">
-                      <Label htmlFor="sheet-publisher">
-                        {messages.bookPublisher}
-                      </Label>
-                      <NamePicker
-                        id="sheet-publisher"
-                        source="publishers"
-                        value={bibForm.publisher}
-                        disabled={savingBib}
-                        placeholder="جستجو در ناشران یا افزودن…"
-                        onChange={(publisher) => setBib({ publisher })}
-                      />
-                    </div>
-                    <div className="book-sheet__edit-row">
-                      <Label>{messages.bookYear}</Label>
-                      <Input
-                        value={bibForm.publishYear}
-                        onChange={(e) =>
-                          setBibForm((f) =>
-                            f ? { ...f, publishYear: e.target.value } : f,
-                          )
-                        }
-                      />
-                    </div>
-                    <div className="book-sheet__edit-row">
-                      <Label>{messages.bookIsbn}</Label>
-                      <Input
-                        value={bibForm.isbn}
-                        onChange={(e) =>
-                          setBibForm((f) =>
-                            f ? { ...f, isbn: e.target.value } : f,
-                          )
-                        }
-                      />
-                    </div>
-                  </div>
-                  <BookExtraEditFields
-                    section="publish"
-                    form={bibForm}
-                    disabled={savingBib}
-                    messages={messages}
-                    onChange={setBib}
-                  />
-                </CollapsibleSection>
-
-                <CollapsibleSection
-                  title={messages.sectionPhysical}
-                  open={sheetOpen.physical}
-                  onToggle={() => toggleSheetSection("physical")}
-                >
-                  <BookExtraEditFields
-                    section="physical"
-                    form={bibForm}
-                    disabled={savingBib}
-                    messages={messages}
-                    onChange={setBib}
-                  />
-                </CollapsibleSection>
-
-                <CollapsibleSection
-                  title={messages.sectionAcquisition}
-                  open={sheetOpen.acquisition}
-                  onToggle={() => toggleSheetSection("acquisition")}
-                >
-                  <BookExtraEditFields
-                    section="acquisition"
-                    form={bibForm}
-                    disabled={savingBib}
-                    messages={messages}
-                    onChange={setBib}
-                  />
-                </CollapsibleSection>
-
-                <CollapsibleSection
-                  title={messages.sectionReading}
-                  open={sheetOpen.reading}
-                  onToggle={() => toggleSheetSection("reading")}
-                >
-                  <label className="book-sheet__queue-toggle">
-                    <input
-                      type="checkbox"
-                      disabled={queueBusy}
-                      checked={book.QueuePriority !== null}
-                      onChange={(e) =>
-                        void toggleQueue("queue", e.target.checked)
-                      }
-                    />
-                    {messages.bookDetailInQueue}
-                  </label>
-                  <label className="book-sheet__queue-toggle">
-                    <input
-                      type="checkbox"
-                      disabled={queueBusy}
-                      checked={book.PurchaseQueuePriority !== null}
-                      onChange={(e) =>
-                        void toggleQueue("purchaseQueue", e.target.checked)
-                      }
-                    />
-                    {messages.bookDetailInPurchaseQueue}
-                  </label>
-                </CollapsibleSection>
-
-                {ownerLibraries.length > 0 ? (
-                  <CollapsibleSection
-                    title={messages.bookPlacementTitle}
-                    open={sheetOpen.placement}
-                    onToggle={() => toggleSheetSection("placement")}
-                  >
-                    <div className="book-sheet__placements">
-                      {ownerLibraries.map((lib) => (
-                        <PlacementRow
-                          key={lib.LibraryID}
-                          library={lib}
-                          placement={placementsByLib.get(lib.LibraryID)}
-                          messages={messages}
-                          bookID={book.BookID}
-                          onUpdated={applyBook}
+                          />
+                        </div>
+                      </div>
+                      <div className="book-sheet__edit-row">
+                        <Label>{messages.bookTitleOriginal}</Label>
+                        <Input
+                          value={bibForm.titleOriginal}
+                          onChange={(e) =>
+                            setBibForm((f) =>
+                              f
+                                ? { ...f, titleOriginal: e.target.value }
+                                : f,
+                            )
+                          }
                         />
-                      ))}
-                    </div>
-                  </CollapsibleSection>
-                ) : null}
+                      </div>
+                      <div className="book-sheet__edit-row">
+                        <Label htmlFor="sheet-author">
+                          {messages.bookAuthor}
+                        </Label>
+                        <NamePicker
+                          id="sheet-author"
+                          source="people"
+                          multiple
+                          value={bibForm.author}
+                          disabled={savingBib}
+                          placeholder="جستجو در اشخاص یا افزودن…"
+                          onChange={(author) => setBib({ author })}
+                        />
+                      </div>
+                      <div className="book-sheet__edit-row">
+                        <Label>{messages.bookWorkKind}</Label>
+                        <BookTypeSelect
+                          value={bibForm.bookTypeID}
+                          fallbackCode={bibForm.workKind}
+                          disabled={savingBib}
+                          placeholder={messages.bookWorkKindPlaceholder}
+                          searchPlaceholder={messages.bookWorkKindSearch}
+                          emptyLabel={messages.bookWorkKindEmpty}
+                          onChange={(bookTypeID) =>
+                            setBibForm((f) =>
+                              f ? { ...f, bookTypeID, workKind: "" } : f,
+                            )
+                          }
+                        />
+                      </div>
+                      <div className="book-sheet__edit-row">
+                        <Label>{messages.bookDescription}</Label>
+                        <textarea
+                          className="book-sheet__textarea"
+                          rows={4}
+                          value={bibForm.description}
+                          onChange={(e) =>
+                            setBibForm((f) =>
+                              f ? { ...f, description: e.target.value } : f,
+                            )
+                          }
+                        />
+                      </div>
+                    </CollapsibleSection>
 
-                {book.EnrichmentSource.trim() ? (
-                  <p className="book-sheet__source">
-                    {messages.bookLookupSource}: {book.EnrichmentSource}
-                  </p>
+                    <CollapsibleSection
+                      title={messages.sectionLanguage}
+                      open={sheetOpen.language}
+                      onToggle={() => toggleSheetSection("language")}
+                    >
+                      <BookLanguageFields
+                        messages={messages}
+                        disabled={savingBib}
+                        values={{
+                          isTranslation: bibForm.isTranslation,
+                          originalLanguage: bibForm.originalLanguage,
+                          sourceLanguage: bibForm.sourceLanguage,
+                          contentLanguage: bibForm.contentLanguage,
+                          translator: bibForm.translator,
+                        }}
+                        onChange={(next) =>
+                          setBibForm((f) => (f ? { ...f, ...next } : f))
+                        }
+                        translatorPeople={(book.People ?? [])
+                          .filter((p) => p.Role === "translator")
+                          .map((p) => ({
+                            PersonID: p.PersonID,
+                            Name: p.Name,
+                            UserRating: p.UserRating ?? null,
+                          }))}
+                        onTranslatorRated={(personID, rating) => {
+                          setBook((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  People: (prev.People ?? []).map((p) =>
+                                    p.PersonID === personID
+                                      ? { ...p, UserRating: rating }
+                                      : p,
+                                  ),
+                                }
+                              : prev,
+                          );
+                        }}
+                      />
+                    </CollapsibleSection>
+
+                    <CollapsibleSection
+                      title={messages.sectionCategory}
+                      open={sheetOpen.category}
+                      onToggle={() => toggleSheetSection("category")}
+                    >
+                      <BookExtraEditFields
+                        section="category"
+                        form={bibForm}
+                        disabled={savingBib}
+                        messages={messages}
+                        onChange={setBib}
+                      />
+                    </CollapsibleSection>
+
+                    <CollapsibleSection
+                      title={messages.sectionKeywords}
+                      open={sheetOpen.keywords}
+                      onToggle={() => toggleSheetSection("keywords")}
+                    >
+                      <BookExtraEditFields
+                        section="keywords"
+                        form={bibForm}
+                        disabled={savingBib}
+                        messages={messages}
+                        onChange={setBib}
+                      />
+                    </CollapsibleSection>
+
+                    <CollapsibleSection
+                      title={messages.sectionPublish}
+                      open={sheetOpen.publish}
+                      onToggle={() => toggleSheetSection("publish")}
+                    >
+                      <div className="book-sheet__edit-grid">
+                        <div className="book-sheet__edit-row">
+                          <Label htmlFor="sheet-publisher">
+                            {messages.bookPublisher}
+                          </Label>
+                          <NamePicker
+                            id="sheet-publisher"
+                            source="publishers"
+                            value={bibForm.publisher}
+                            disabled={savingBib}
+                            placeholder="جستجو در ناشران یا افزودن…"
+                            onChange={(publisher) => setBib({ publisher })}
+                          />
+                        </div>
+                        <div className="book-sheet__edit-row">
+                          <Label>{messages.bookYear}</Label>
+                          <Input
+                            value={bibForm.publishYear}
+                            onChange={(e) =>
+                              setBibForm((f) =>
+                                f ? { ...f, publishYear: e.target.value } : f,
+                              )
+                            }
+                          />
+                        </div>
+                        <div className="book-sheet__edit-row">
+                          <Label>{messages.bookIsbn}</Label>
+                          <Input
+                            value={bibForm.isbn}
+                            onChange={(e) =>
+                              setBibForm((f) =>
+                                f ? { ...f, isbn: e.target.value } : f,
+                              )
+                            }
+                          />
+                        </div>
+                      </div>
+                      <BookExtraEditFields
+                        section="publish"
+                        form={bibForm}
+                        disabled={savingBib}
+                        messages={messages}
+                        onChange={setBib}
+                      />
+                    </CollapsibleSection>
+
+                    <CollapsibleSection
+                      title={messages.sectionPhysical}
+                      open={sheetOpen.physical}
+                      onToggle={() => toggleSheetSection("physical")}
+                    >
+                      <BookExtraEditFields
+                        section="physical"
+                        form={bibForm}
+                        disabled={savingBib}
+                        messages={messages}
+                        onChange={setBib}
+                      />
+                    </CollapsibleSection>
+
+                    <CollapsibleSection
+                      title={messages.sectionAcquisition}
+                      open={sheetOpen.acquisition}
+                      onToggle={() => toggleSheetSection("acquisition")}
+                    >
+                      <BookExtraEditFields
+                        section="acquisition"
+                        form={bibForm}
+                        disabled={savingBib}
+                        messages={messages}
+                        onChange={setBib}
+                        setPriceLocked={!!book.SetPriceLocked}
+                        isSetPrice={!!book.IsSetPrice}
+                      />
+                    </CollapsibleSection>
+
+                    <CollapsibleSection
+                      title={messages.sectionReading}
+                      open={sheetOpen.reading}
+                      onToggle={() => toggleSheetSection("reading")}
+                    >
+                      <label className="book-sheet__queue-toggle">
+                        <input
+                          type="checkbox"
+                          disabled={queueBusy}
+                          checked={book.QueuePriority !== null}
+                          onChange={(e) =>
+                            void toggleQueue("queue", e.target.checked)
+                          }
+                        />
+                        {messages.bookDetailInQueue}
+                      </label>
+                      <label className="book-sheet__queue-toggle">
+                        <input
+                          type="checkbox"
+                          disabled={queueBusy}
+                          checked={book.PurchaseQueuePriority !== null}
+                          onChange={(e) =>
+                            void toggleQueue("purchaseQueue", e.target.checked)
+                          }
+                        />
+                        {messages.bookDetailInPurchaseQueue}
+                      </label>
+                    </CollapsibleSection>
+
+                    {ownerLibraries.length > 0 ? (
+                      <CollapsibleSection
+                        title={messages.bookPlacementTitle}
+                        open={sheetOpen.placement}
+                        onToggle={() => toggleSheetSection("placement")}
+                      >
+                        <div className="book-sheet__placements">
+                          {ownerLibraries.map((lib) => (
+                            <PlacementRow
+                              key={lib.LibraryID}
+                              library={lib}
+                              placement={placementsByLib.get(lib.LibraryID)}
+                              messages={messages}
+                              bookID={book.BookID}
+                              onUpdated={applyBook}
+                            />
+                          ))}
+                        </div>
+                      </CollapsibleSection>
+                    ) : null}
+
+                    {book.EnrichmentSource.trim() ? (
+                      <p className="book-sheet__source">
+                        {messages.bookLookupSource}: {book.EnrichmentSource}
+                      </p>
+                    ) : null}
+                    {bibError ? (
+                      <p className="book-sheet__inline-error">{bibError}</p>
+                    ) : null}
+                  </>
                 ) : null}
-                {bibError ? (
-                  <p className="book-sheet__inline-error">{bibError}</p>
-                ) : null}
-              </div>
-            ) : null}
+              </CollapsibleSection>
+            </div>
 
             <div className="book-sheet__footer">
               {editing ? (

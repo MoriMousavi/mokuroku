@@ -95,6 +95,8 @@ export function ShelfBooks({
   disabled = false,
   viewMode = "spine",
   orientation = "horizontal",
+  /** Free-layout horizontal block: books lie flat / rotated. */
+  laidFlat = false,
 }: {
   books: ShelfBookVisual[];
   shelfID: string;
@@ -108,6 +110,7 @@ export function ShelfBooks({
   disabled?: boolean;
   viewMode?: "spine" | "list";
   orientation?: "horizontal" | "vertical";
+  laidFlat?: boolean;
 }) {
   const didDragRef = useRef(false);
   const dragFromIndex = useRef<number | null>(null);
@@ -143,7 +146,8 @@ export function ShelfBooks({
   }
 
   const dense = viewMode === "spine" && books.length > 4;
-  const verticalBlock = orientation === "vertical";
+  const verticalBlock = orientation === "vertical" && !laidFlat;
+  const showLaidFlat = laidFlat;
 
   function startDrag(e: DragEvent, bookID: string, index: number) {
     if (disabled || !onReorder) {
@@ -328,6 +332,7 @@ export function ShelfBooks({
       className={cn(
         "shelf-books-wrap",
         verticalBlock && "shelf-books-wrap--vertical",
+        showLaidFlat && "shelf-books-wrap--horizontal",
       )}
       onPointerLeave={() => setHoverTitle(null)}
     >
@@ -343,7 +348,9 @@ export function ShelfBooks({
           "shelf-books",
           dense ? "shelf-books--dense" : "shelf-books--covers",
           verticalBlock && "shelf-books--vertical-block",
+          showLaidFlat && "shelf-books--horizontal-block",
         )}
+        dir="rtl"
       >
         {books.map((book, index) => {
           const palette = getCoverColor(book.CoverColor);
@@ -368,6 +375,7 @@ export function ShelfBooks({
               key={book.BookID}
               className={cn(
                 "shelf-book-item",
+                showLaidFlat && "shelf-book-item--horizontal",
                 onReorder && !disabled && "is-draggable",
                 dropIndex === index && "is-drop-before",
               )}
@@ -415,6 +423,7 @@ export function ShelfBooks({
                 className={cn(
                   "shelf-book",
                   dense ? "shelf-book--spine" : "shelf-book--cover",
+                  showLaidFlat && "shelf-book--laid-flat",
                   !coverUrl && tone.className,
                   coverInkClass(inkLuminance),
                   coverUrl && "has-photo",
