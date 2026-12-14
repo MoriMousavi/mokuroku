@@ -459,7 +459,6 @@ export async function renameShelf(params: {
 export async function updateShelfPresentation(params: {
   shelfID: string;
   actorUserID: string;
-  layoutJson?: string;
   viewMode?: "spine" | "list";
 }): Promise<Shelf> {
   const owned = await getOwnedShelfForUser(params.actorUserID, params.shelfID);
@@ -470,9 +469,6 @@ export async function updateShelfPresentation(params: {
     ModifiedBy: params.actorUserID,
     ModifiedDateTime: now,
   };
-  if (params.layoutJson !== undefined) {
-    patch.LayoutJson = params.layoutJson;
-  }
   if (params.viewMode !== undefined) {
     patch.ViewMode = params.viewMode === "list" ? "list" : "spine";
   }

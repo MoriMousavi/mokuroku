@@ -12,18 +12,8 @@ import { BookCountBadge } from "@/components/library/book-count-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { arrayMove } from "@/lib/array-move";
 import type { Messages } from "@/lib/i18n";
-import {
-  deleteLayoutBlock,
-  flattenLayoutBookIDs,
-  materializeShelfLayout,
-  moveBookInLayout,
-  newLayoutBlock,
-  parseShelfLayout,
-  serializeShelfLayout,
-  type ShelfLayout,
-  type ShelfLayoutBlock,
-} from "@/lib/shelf-layout";
 import {
   armTouchDrag,
   useCoarsePointer,
@@ -45,7 +35,6 @@ export type SchemePanelShelf = {
   Name: string;
   BookCount?: number;
   ViewMode?: "spine" | "list" | string;
-  LayoutJson?: string;
 };
 
 const SHELF_DRAG_MIME = "application/x-mokuroku-shelf";
@@ -81,16 +70,13 @@ export function SchemePanel({
   const [shelfMenuID, setShelfMenuID] = useState<string | null>(null);
   const shelfInputRef = useRef<HTMLInputElement>(null);
   const [dragId, setDragId] = useState<string | null>(null);
-  const [layoutEditShelfID, setLayoutEditShelfID] = useState<string | null>(
-    null,
-  );
   const coarse = useCoarsePointer();
   const gridRef = useRef<HTMLDivElement>(null);
   useTouchDragScrollLock(gridRef);
 
-  async function persistShelfPresentation(
+  async function persistShelfViewMode(
     shelfID: string,
-    patch: { viewMode?: "spine" | "list"; layout?: ReturnType<typeof parseShelfLayout> },
+    viewMode: "spine" | "list",
   ) {
     setMutating(true);
     setError(null);
@@ -98,29 +84,21 @@ export function SchemePanel({
       const res = await fetch(`/api/shelves/${shelfID}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          viewMode: patch.viewMode,
-          layout: patch.layout,
-        }),
+        body: JSON.stringify({ viewMode }),
       });
       if (!res.ok) {
         setError(messages.shelfRenameError);
         return;
       }
       const data = (await res.json()) as {
-        shelf?: { ViewMode?: string; LayoutJson?: string };
+        shelf?: { ViewMode?: string };
       };
       setShelves((prev) =>
         prev.map((s) =>
           s.ShelfID === shelfID
             ? {
                 ...s,
-                ViewMode: data.shelf?.ViewMode ?? patch.viewMode ?? s.ViewMode,
-                LayoutJson:
-                  data.shelf?.LayoutJson ??
-                  (patch.layout
-                    ? serializeShelfLayout(patch.layout)
-                    : s.LayoutJson),
+                ViewMode: data.shelf?.ViewMode ?? viewMode,
               }
             : s,
         ),
@@ -235,155 +213,43 @@ export function SchemePanel({
     }
   }
 
-  function layoutForShelf(shelf: SchemePanelShelf, bookIDs: string[]) {
-    return materializeShelfLayout(parseShelfLayout(shelf.LayoutJson), bookIDs);
-  }
-
-  function persistLayoutAndOrder(
-    shelfID: string,
-    nextBlocks: ShelfLayoutBlock[],
-    previousBooks: Record<string, ShelfBookVisual[]>,
-  ) {
-    const flatIDs = flattenLayoutBookIDs(nextBlocks);
-    const byId = new Map(
-      (previousBooks[shelfID] ?? []).map((b) => [b.BookID, b]),
-    );
-    const ordered = flatIDs
-      .map((id) => byId.get(id))
-      .filter((b): b is ShelfBookVisual => !!b);
-    // Keep any books missing from layout at the end.
-    for (const b of previousBooks[shelfID] ?? []) {
-      if (!flatIDs.includes(b.BookID)) ordered.push(b);
-    }
-    const nextBooks = { ...previousBooks, [shelfID]: ordered };
-    setBooksByShelf(nextBooks);
-    onBooksChange?.(nextBooks);
-    const layout: ShelfLayout = { Version: 1, Blocks: nextBlocks };
-    setShelves((prev) =>
-      prev.map((s) =>
-        s.ShelfID === shelfID
-          ? { ...s, LayoutJson: serializeShelfLayout(layout) }
-          : s,
-      ),
-    );
-    void persistShelfPresentation(shelfID, { layout });
-    void persistBookOrders(previousBooks, nextBooks, [shelfID]);
-  }
-
+  /** Flat SortOrder move shared by spine + list views. */
   function moveBook(payload: {
     bookID: string;
     fromShelfID: string;
     toShelfID: string;
     toIndex: number;
-    toBlockID?: string;
   }) {
     if (mutating) return;
     const previous = booksByShelf;
-    const fromList = [...(previous[payload.fromShelfID] ?? [])];
+    const fromList = previous[payload.fromShelfID] ?? [];
     const fromIndex = fromList.findIndex((b) => b.BookID === payload.bookID);
     if (fromIndex < 0) return;
 
-    const [moved] = fromList.splice(fromIndex, 1);
-    if (!moved) return;
-
-    let toList =
-      payload.fromShelfID === payload.toShelfID
-        ? fromList
-        : [...(previous[payload.toShelfID] ?? [])];
-
-    let insertAt = Math.max(0, Math.min(payload.toIndex, toList.length));
-    if (
-      payload.fromShelfID === payload.toShelfID &&
-      fromIndex < insertAt
-    ) {
-      insertAt -= 1;
-    }
-
-    if (
-      payload.fromShelfID === payload.toShelfID &&
-      fromIndex === insertAt &&
-      !payload.toBlockID
-    ) {
-      return;
-    }
-
-    toList.splice(insertAt, 0, { ...moved, ShelfID: payload.toShelfID });
-
-    const next: Record<string, ShelfBookVisual[]> = {
-      ...previous,
-      [payload.fromShelfID]:
-        payload.fromShelfID === payload.toShelfID ? toList : fromList,
-      [payload.toShelfID]: toList,
-    };
-
-    // Same-shelf free layout: rewrite LayoutJson BookIDs so H/V blocks stick.
-    if (
-      payload.fromShelfID === payload.toShelfID &&
-      payload.toBlockID
-    ) {
-      const shelf = shelves.find((s) => s.ShelfID === payload.toShelfID);
-      if (shelf) {
-        const current = layoutForShelf(
-          shelf,
-          (previous[payload.toShelfID] ?? []).map((b) => b.BookID),
-        );
-        const nextBlocks = moveBookInLayout(
-          current,
-          payload.bookID,
-          payload.toBlockID,
-          payload.toIndex,
-        );
-        persistLayoutAndOrder(payload.toShelfID, nextBlocks, previous);
-        return;
-      }
-    }
+    let next: Record<string, ShelfBookVisual[]>;
 
     if (payload.fromShelfID === payload.toShelfID) {
-      const shelf = shelves.find((s) => s.ShelfID === payload.toShelfID);
-      if (shelf) {
-        const current = layoutForShelf(
-          shelf,
-          (previous[payload.toShelfID] ?? []).map((b) => b.BookID),
-        );
-        if (current.length > 1) {
-          // Flat reorder across multi-block shelf: rebuild block membership
-          // by walking the new flat order while keeping block boundaries.
-          const sizes = current.map((b) => b.BookIDs.length);
-          const flat = toList.map((b) => b.BookID);
-          let offset = 0;
-          const nextBlocks = current.map((block, i) => {
-            const slice = flat.slice(offset, offset + sizes[i]!);
-            offset += sizes[i]!;
-            return { ...block, BookIDs: slice };
-          });
-          // Leftovers (size drift) go to last block.
-          if (offset < flat.length) {
-            const last = nextBlocks[nextBlocks.length - 1]!;
-            last.BookIDs.push(...flat.slice(offset));
-          }
-          persistLayoutAndOrder(payload.toShelfID, nextBlocks, previous);
-          return;
-        }
-      }
-    }
-
-    // Cross-shelf: drop from source layout and append into target layout.
-    if (payload.fromShelfID !== payload.toShelfID) {
-      for (const shelfID of [payload.fromShelfID, payload.toShelfID]) {
-        const shelf = shelves.find((s) => s.ShelfID === shelfID);
-        if (!shelf) continue;
-        const ids = (next[shelfID] ?? []).map((b) => b.BookID);
-        const blocks = layoutForShelf(shelf, ids);
-        const layout: ShelfLayout = { Version: 1, Blocks: blocks };
-        setShelves((prev) =>
-          prev.map((s) =>
-            s.ShelfID === shelfID
-              ? { ...s, LayoutJson: serializeShelfLayout(layout) }
-              : s,
-          ),
-        );
-        void persistShelfPresentation(shelfID, { layout });
-      }
+      const reordered = arrayMove(fromList, fromIndex, payload.toIndex);
+      if (reordered === fromList) return;
+      next = {
+        ...previous,
+        [payload.toShelfID]: reordered.map((b) => ({
+          ...b,
+          ShelfID: payload.toShelfID,
+        })),
+      };
+    } else {
+      const source = [...fromList];
+      const [moved] = source.splice(fromIndex, 1);
+      if (!moved) return;
+      const target = [...(previous[payload.toShelfID] ?? [])];
+      const insertAt = Math.max(0, Math.min(payload.toIndex, target.length));
+      target.splice(insertAt, 0, { ...moved, ShelfID: payload.toShelfID });
+      next = {
+        ...previous,
+        [payload.fromShelfID]: source,
+        [payload.toShelfID]: target,
+      };
     }
 
     setBooksByShelf(next);
@@ -525,16 +391,10 @@ export function SchemePanel({
             : null),
         }}
       >
-        {visibleShelves.map((shelf, index) => {
+        {visibleShelves.map((shelf) => {
           const shelfBooks = booksByShelf[shelf.ShelfID] ?? [];
           const viewMode =
             shelf.ViewMode === "list" ? ("list" as const) : ("spine" as const);
-          const layoutBlocks = materializeShelfLayout(
-            parseShelfLayout(shelf.LayoutJson),
-            shelfBooks.map((b) => b.BookID),
-          );
-          const layoutEditing = layoutEditShelfID === shelf.ShelfID;
-          const booksById = new Map(shelfBooks.map((b) => [b.BookID, b]));
           return (
             <article
               key={shelf.ShelfID}
@@ -543,7 +403,6 @@ export function SchemePanel({
                 "shelf-board",
                 shelf.ShelfID.startsWith("temp-") && "is-pending",
                 dragId === shelf.ShelfID && "is-dragging",
-                layoutEditing && "is-layout-editing",
               )}
               onDragOver={(e) => {
                 e.preventDefault();
@@ -668,209 +527,14 @@ export function SchemePanel({
               )}
 
               <div className="shelf-board__books">
-                {viewMode === "list" ? (
-                  <ShelfBooks
-                    books={
-                      layoutBlocks.length <= 1
-                        ? shelfBooks
-                        : layoutBlocks.flatMap((block) =>
-                            block.BookIDs.map((id) => booksById.get(id)).filter(
-                              (b): b is ShelfBookVisual => !!b,
-                            ),
-                          )
-                    }
-                    shelfID={shelf.ShelfID}
-                    onSelectBook={onSelectBook}
-                    onReorder={moveBook}
-                    disabled={mutating || shelf.ShelfID.startsWith("temp-")}
-                    viewMode="list"
-                    orientation="horizontal"
-                  />
-                ) : layoutBlocks.length <= 1 && !layoutEditing ? (
-                  <ShelfBooks
-                    books={
-                      layoutBlocks.length <= 1
-                        ? shelfBooks
-                        : layoutBlocks.flatMap((block) =>
-                            block.BookIDs.map((id) => booksById.get(id)).filter(
-                              (b): b is ShelfBookVisual => !!b,
-                            ),
-                          )
-                    }
-                    shelfID={shelf.ShelfID}
-                    onSelectBook={onSelectBook}
-                    onReorder={moveBook}
-                    disabled={mutating || shelf.ShelfID.startsWith("temp-")}
-                    viewMode="spine"
-                    orientation={layoutBlocks[0]?.Orientation ?? "horizontal"}
-                  />
-                ) : (
-                  <div className="shelf-layout-blocks">
-                    {layoutBlocks.map((block) => {
-                      const blockBooks = block.BookIDs.map((id) =>
-                        booksById.get(id),
-                      ).filter((b): b is ShelfBookVisual => !!b);
-                      return (
-                        <div
-                          key={block.BlockID}
-                          className={cn(
-                            "shelf-layout-block",
-                            `shelf-layout-block--${block.Orientation}`,
-                          )}
-                          data-layout-block={block.BlockID}
-                          onDragOver={(e) => {
-                            if (!layoutEditing) return;
-                            e.preventDefault();
-                            e.dataTransfer.dropEffect = "move";
-                          }}
-                          onDrop={(e) => {
-                            if (!layoutEditing) return;
-                            e.preventDefault();
-                            e.stopPropagation();
-                            const bookPayload = parseBookDrag(e.dataTransfer);
-                            if (!bookPayload) return;
-                            moveBook({
-                              bookID: bookPayload.bookID,
-                              fromShelfID: bookPayload.shelfID,
-                              toShelfID: shelf.ShelfID,
-                              toIndex: block.BookIDs.length,
-                              toBlockID: block.BlockID,
-                            });
-                          }}
-                        >
-                          {layoutEditing ? (
-                            <div className="shelf-layout-block__bar">
-                              <span>
-                                {block.Orientation === "vertical"
-                                  ? "بلوک عمودی"
-                                  : "بلوک افقی"}
-                              </span>
-                              <div className="shelf-layout-block__bar-actions">
-                                <button
-                                  type="button"
-                                  className="directory-card__text-btn"
-                                  disabled={mutating}
-                                  onClick={() => {
-                                    const nextBlocks: ShelfLayoutBlock[] =
-                                      layoutBlocks.map((b) =>
-                                        b.BlockID === block.BlockID
-                                          ? {
-                                              ...b,
-                                              Orientation:
-                                                b.Orientation === "vertical"
-                                                  ? "horizontal"
-                                                  : "vertical",
-                                            }
-                                          : b,
-                                      );
-                                    void persistShelfPresentation(
-                                      shelf.ShelfID,
-                                      {
-                                        layout: {
-                                          Version: 1,
-                                          Blocks: nextBlocks,
-                                        },
-                                      },
-                                    );
-                                  }}
-                                >
-                                  چرخش جهت
-                                </button>
-                                <button
-                                  type="button"
-                                  className="directory-card__text-btn"
-                                  disabled={mutating || layoutBlocks.length <= 1}
-                                  onClick={() => {
-                                    const nextBlocks = deleteLayoutBlock(
-                                      layoutBlocks,
-                                      block.BlockID,
-                                    );
-                                    persistLayoutAndOrder(
-                                      shelf.ShelfID,
-                                      nextBlocks,
-                                      booksByShelf,
-                                    );
-                                  }}
-                                >
-                                  حذف بلوک
-                                </button>
-                              </div>
-                            </div>
-                          ) : null}
-                          <ShelfBooks
-                            books={blockBooks}
-                            shelfID={shelf.ShelfID}
-                            onSelectBook={onSelectBook}
-                            onReorder={(payload) => {
-                              if (payload.toShelfID !== shelf.ShelfID) {
-                                moveBook(payload);
-                                return;
-                              }
-                              moveBook({
-                                ...payload,
-                                toBlockID: block.BlockID,
-                                toIndex: payload.toIndex,
-                              });
-                            }}
-                            disabled={
-                              mutating || shelf.ShelfID.startsWith("temp-")
-                            }
-                            viewMode="spine"
-                            orientation={block.Orientation}
-                            laidFlat={block.Orientation === "horizontal"}
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-                {layoutEditing ? (
-                  <div className="shelf-layout-edit-actions">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={mutating}
-                      onClick={() => {
-                        const next = [
-                          ...layoutBlocks,
-                          newLayoutBlock("horizontal", layoutBlocks.length),
-                        ];
-                        void persistShelfPresentation(shelf.ShelfID, {
-                          layout: { Version: 1, Blocks: next },
-                        });
-                      }}
-                    >
-                      افزودن بلوک افقی
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={mutating}
-                      onClick={() => {
-                        const next = [
-                          ...layoutBlocks,
-                          newLayoutBlock("vertical", layoutBlocks.length),
-                        ];
-                        void persistShelfPresentation(shelf.ShelfID, {
-                          layout: { Version: 1, Blocks: next },
-                        });
-                      }}
-                    >
-                      افزودن بلوک عمودی
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      disabled={mutating}
-                      onClick={() => setLayoutEditShelfID(null)}
-                    >
-                      پایان ویرایش چیدمان
-                    </Button>
-                  </div>
-                ) : null}
+                <ShelfBooks
+                  books={shelfBooks}
+                  shelfID={shelf.ShelfID}
+                  onSelectBook={onSelectBook}
+                  onReorder={moveBook}
+                  disabled={mutating || shelf.ShelfID.startsWith("temp-")}
+                  viewMode={viewMode}
+                />
               </div>
               <div className="shelf-board__actions">
                   {!shelf.ShelfID.startsWith("temp-") ? (
@@ -920,29 +584,15 @@ export function SchemePanel({
                             role="menuitem"
                             onClick={() => {
                               setShelfMenuID(null);
-                              void persistShelfPresentation(shelf.ShelfID, {
-                                viewMode:
-                                  viewMode === "list" ? "spine" : "list",
-                              });
+                              void persistShelfViewMode(
+                                shelf.ShelfID,
+                                viewMode === "list" ? "spine" : "list",
+                              );
                             }}
                           >
                             {viewMode === "list"
                               ? "نمای عطف"
                               : "نمای فهرست"}
-                          </button>
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                              setShelfMenuID(null);
-                              setLayoutEditShelfID((id) =>
-                                id === shelf.ShelfID ? null : shelf.ShelfID,
-                              );
-                            }}
-                          >
-                            {layoutEditing
-                              ? "پایان ویرایش چیدمان"
-                              : "ویرایش چیدمان آزاد"}
                           </button>
                           <button
                             type="button"

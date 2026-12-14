@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
-import { serializeShelfLayout, type ShelfLayout } from "@/lib/shelf-layout";
 import {
   getOwnedShelfForUser,
   renameShelf,
@@ -15,24 +14,10 @@ const bodySchema = z
   .object({
     name: z.string().min(1).max(120).optional(),
     viewMode: z.enum(["spine", "list"]).optional(),
-    layout: z
-      .object({
-        Version: z.literal(1),
-        Blocks: z.array(
-          z.object({
-            BlockID: z.string().min(1).max(80),
-            Orientation: z.enum(["horizontal", "vertical"]),
-            SortOrder: z.number().int().optional(),
-            BookIDs: z.array(z.string().uuid()).max(500),
-          }),
-        ),
-      })
-      .optional(),
   })
-  .refine(
-    (v) => v.name !== undefined || v.viewMode !== undefined || v.layout !== undefined,
-    { message: "empty" },
-  );
+  .refine((v) => v.name !== undefined || v.viewMode !== undefined, {
+    message: "empty",
+  });
 
 export async function PATCH(request: Request, context: RouteContext) {
   const session = await auth();
@@ -67,16 +52,11 @@ export async function PATCH(request: Request, context: RouteContext) {
         actorUserID: session.user.id,
       });
     }
-    if (parsed.data.viewMode !== undefined || parsed.data.layout !== undefined) {
-      const layoutJson =
-        parsed.data.layout !== undefined
-          ? serializeShelfLayout(parsed.data.layout as ShelfLayout)
-          : undefined;
+    if (parsed.data.viewMode !== undefined) {
       shelf = await updateShelfPresentation({
         shelfID: shelfId,
         actorUserID: session.user.id,
         viewMode: parsed.data.viewMode,
-        layoutJson,
       });
     }
     return NextResponse.json({
@@ -85,7 +65,6 @@ export async function PATCH(request: Request, context: RouteContext) {
         ShelfID: shelf.ShelfID,
         Name: shelf.Name,
         ViewMode: shelf.ViewMode,
-        LayoutJson: shelf.LayoutJson,
       },
     });
   } catch (err) {
@@ -119,7 +98,7 @@ export async function DELETE(_request: Request, context: RouteContext) {
   } catch (err) {
     const message = err instanceof Error ? err.message : "delete_failed";
     if (message === "not_found") {
-      return NextResponse.json({ error: message }, { status: 404 });
+      return NextResponse.json({ error: "not_found" }, { status: 404 });
     }
     if (message === "last_shelf" || message === "locked") {
       return NextResponse.json({ error: message }, { status: 400 });
