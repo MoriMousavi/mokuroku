@@ -7,6 +7,7 @@ import {
   formatJalaliDisplay,
   isoToJalali,
   jalaliToIso,
+  jalaliWeekdayIndex,
   JALALI_MONTH_NAMES_FA,
   todayJalali,
 } from "@/lib/dates/jalali";
@@ -15,14 +16,8 @@ import { cn } from "@/lib/utils";
 
 const WEEKDAY_LABELS = ["ش", "ی", "د", "س", "چ", "پ", "ج"] as const;
 
-/** Saturday=0 … Friday=6 for Jalali calendar grids. */
-function jalaliWeekdayIndex(jy: number, jm: number, jd: number): number {
-  const iso = jalaliToIso(jy, jm, jd);
-  if (!iso) return 0;
-  const [y, m, d] = iso.split("-").map(Number);
-  const date = new Date(Date.UTC(y!, m! - 1, d!));
-  // JS: Sun=0 … Sat=6 → shift so Sat=0.
-  return (date.getUTCDay() + 1) % 7;
+function displayDate(iso: string): string {
+  return toPersianDigits(formatJalaliDisplay(iso));
 }
 
 export function JalaliDatePicker({
@@ -102,7 +97,7 @@ export function JalaliDatePicker({
         }}
       >
         <span className={cn(!value && "is-placeholder")}>
-          {value ? formatJalaliDisplay(value) : placeholder}
+          {value ? displayDate(value) : placeholder}
         </span>
         <CalendarDays size={14} strokeWidth={2} aria-hidden />
       </button>
@@ -138,7 +133,7 @@ export function JalaliDatePicker({
 
           {selected ? (
             <p className="jalali-picker__selected" dir="rtl">
-              انتخاب‌شده: {formatJalaliDisplay(value)}
+              انتخاب‌شده: {displayDate(value)}
             </p>
           ) : null}
 

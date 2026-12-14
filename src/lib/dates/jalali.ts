@@ -65,12 +65,39 @@ export function jalaliToIso(jy: number, jm: number, jd: number): string | null {
   return toIsoDate(g.gy, g.gm, g.gd);
 }
 
+/** Saturday=0 … Friday=6 (Iran week start). */
+export const JALALI_WEEKDAY_NAMES_FA = [
+  "شنبه",
+  "یکشنبه",
+  "دوشنبه",
+  "سه‌شنبه",
+  "چهارشنبه",
+  "پنجشنبه",
+  "جمعه",
+] as const;
+
+export function jalaliWeekdayIndex(jy: number, jm: number, jd: number): number {
+  const iso = jalaliToIso(jy, jm, jd);
+  if (!iso) return 0;
+  const g = parseIsoDate(iso);
+  if (!g) return 0;
+  const date = new Date(Date.UTC(g.gy, g.gm - 1, g.gd));
+  // JS: Sun=0 … Sat=6 → shift so Sat=0.
+  return (date.getUTCDay() + 1) % 7;
+}
+
+export function jalaliWeekdayName(jy: number, jm: number, jd: number): string {
+  return JALALI_WEEKDAY_NAMES_FA[jalaliWeekdayIndex(jy, jm, jd)]!;
+}
+
+/** e.g. `شنبه 1397/01/01` — weekday always included for start/end pickers. */
 export function formatJalaliDisplay(
   iso: string | null | undefined,
 ): string {
   const j = isoToJalali(iso);
   if (!j) return "";
-  return `${j.jy}/${String(j.jm).padStart(2, "0")}/${String(j.jd).padStart(2, "0")}`;
+  const date = `${j.jy}/${String(j.jm).padStart(2, "0")}/${String(j.jd).padStart(2, "0")}`;
+  return `${jalaliWeekdayName(j.jy, j.jm, j.jd)} ${date}`;
 }
 
 export function compareIsoDates(
