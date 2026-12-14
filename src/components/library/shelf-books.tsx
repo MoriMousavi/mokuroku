@@ -94,9 +94,6 @@ export function ShelfBooks({
   onReorder,
   disabled = false,
   viewMode = "spine",
-  orientation = "horizontal",
-  /** Free-layout horizontal block: books lie flat / rotated. */
-  laidFlat = false,
 }: {
   books: ShelfBookVisual[];
   shelfID: string;
@@ -109,8 +106,6 @@ export function ShelfBooks({
   }) => void;
   disabled?: boolean;
   viewMode?: "spine" | "list";
-  orientation?: "horizontal" | "vertical";
-  laidFlat?: boolean;
 }) {
   const didDragRef = useRef(false);
   const dragFromIndex = useRef<number | null>(null);
@@ -146,8 +141,6 @@ export function ShelfBooks({
   }
 
   const dense = viewMode === "spine" && books.length > 4;
-  const verticalBlock = orientation === "vertical" && !laidFlat;
-  const showLaidFlat = laidFlat;
 
   function startDrag(e: DragEvent, bookID: string, index: number) {
     if (disabled || !onReorder) {
@@ -177,14 +170,19 @@ export function ShelfBooks({
           didDragRef.current = false;
         }, 400);
       },
-      onDrop: (target, x) => {
+      onDrop: (target, x, y) => {
         const item = target?.closest<HTMLElement>("[data-book-item]");
         if (item?.dataset.shelfId) {
           onReorder({
             bookID,
             fromShelfID: shelfID,
             toShelfID: item.dataset.shelfId,
-            toIndex: insertionIndex(item, Number(item.dataset.index ?? 0), x),
+            toIndex: insertionIndex(
+              item,
+              Number(item.dataset.index ?? 0),
+              x,
+              y,
+            ),
           });
           return;
         }
@@ -204,8 +202,13 @@ export function ShelfBooks({
     });
   }
 
-  function resolveDropIndex(el: HTMLElement, index: number, clientX: number) {
-    return insertionIndex(el, index, clientX);
+  function resolveDropIndex(
+    el: HTMLElement,
+    index: number,
+    clientX: number,
+    clientY: number,
+  ) {
+    return insertionIndex(el, index, clientX, clientY);
   }
 
   function dropOnIndex(e: DragEvent, index: number) {
@@ -223,6 +226,7 @@ export function ShelfBooks({
         e.currentTarget as HTMLElement,
         index,
         e.clientX,
+        e.clientY,
       ),
     });
   }
@@ -267,6 +271,7 @@ export function ShelfBooks({
                       e.currentTarget as HTMLElement,
                       index,
                       e.clientX,
+                      e.clientY,
                     ),
                   );
                 }}
@@ -329,11 +334,7 @@ export function ShelfBooks({
 
   return (
     <div
-      className={cn(
-        "shelf-books-wrap",
-        verticalBlock && "shelf-books-wrap--vertical",
-        showLaidFlat && "shelf-books-wrap--horizontal",
-      )}
+      className="shelf-books-wrap"
       onPointerLeave={() => setHoverTitle(null)}
     >
       {hoverTitle ? (
@@ -347,8 +348,6 @@ export function ShelfBooks({
         className={cn(
           "shelf-books",
           dense ? "shelf-books--dense" : "shelf-books--covers",
-          verticalBlock && "shelf-books--vertical-block",
-          showLaidFlat && "shelf-books--horizontal-block",
         )}
         dir="rtl"
       >
@@ -375,7 +374,6 @@ export function ShelfBooks({
               key={book.BookID}
               className={cn(
                 "shelf-book-item",
-                showLaidFlat && "shelf-book-item--horizontal",
                 onReorder && !disabled && "is-draggable",
                 dropIndex === index && "is-drop-before",
               )}
@@ -406,6 +404,7 @@ export function ShelfBooks({
                     e.currentTarget as HTMLElement,
                     index,
                     e.clientX,
+                    e.clientY,
                   ),
                 );
               }}
@@ -423,7 +422,6 @@ export function ShelfBooks({
                 className={cn(
                   "shelf-book",
                   dense ? "shelf-book--spine" : "shelf-book--cover",
-                  showLaidFlat && "shelf-book--laid-flat",
                   !coverUrl && tone.className,
                   coverInkClass(inkLuminance),
                   coverUrl && "has-photo",

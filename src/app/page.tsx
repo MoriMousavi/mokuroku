@@ -102,7 +102,6 @@ export default async function HomePage() {
           Name: s.Name,
           BookCount: counts[s.ShelfID] ?? 0,
           ViewMode: s.ViewMode ?? "spine",
-          LayoutJson: s.LayoutJson ?? "{\"Version\":1,\"Blocks\":[]}",
         }))}
         books={books}
         libraryBookCount={libraryBookCount}

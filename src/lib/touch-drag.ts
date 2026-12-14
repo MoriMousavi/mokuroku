@@ -36,12 +36,27 @@ export function useTouchDragScrollLock(ref: RefObject<HTMLElement | null>) {
   }, [ref]);
 }
 
-/** Insertion index (before-position) for a drop on a list item, honoring RTL. */
-export function insertionIndex(item: HTMLElement, index: number, x: number) {
+/**
+ * Insertion index (before-position) for a drop on a list/spine item.
+ * Vertical rows (list view) use Y; horizontal spines use X and honor RTL.
+ */
+export function insertionIndex(
+  item: HTMLElement,
+  index: number,
+  x: number,
+  y = x,
+) {
   const r = item.getBoundingClientRect();
-  const rtl = getComputedStyle(item).direction === "rtl";
-  const mid = r.left + r.width / 2;
-  const after = rtl ? x < mid : x > mid;
+  const vertical = r.height > r.width * 1.15;
+  if (vertical) {
+    const midY = r.top + r.height / 2;
+    return index + (y > midY ? 1 : 0);
+  }
+  const rtl =
+    getComputedStyle(item).direction === "rtl" ||
+    item.closest("[dir='rtl']") != null;
+  const midX = r.left + r.width / 2;
+  const after = rtl ? x < midX : x > midX;
   return index + (after ? 1 : 0);
 }
 
