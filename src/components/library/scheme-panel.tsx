@@ -12,7 +12,7 @@ import { BookCountBadge } from "@/components/library/book-count-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { arrayMove } from "@/lib/array-move";
+import { arrayMove, reorderBooksByShelf } from "@/lib/array-move";
 import type { Messages } from "@/lib/i18n";
 import {
   armTouchDrag,
@@ -213,7 +213,7 @@ export function SchemePanel({
     }
   }
 
-  /** Flat SortOrder move shared by spine + list views. */
+  /** Flat SortOrder move shared by spine + list views (same arrayMove helper). */
   function moveBook(payload: {
     bookID: string;
     fromShelfID: string;
@@ -222,35 +222,8 @@ export function SchemePanel({
   }) {
     if (mutating) return;
     const previous = booksByShelf;
-    const fromList = previous[payload.fromShelfID] ?? [];
-    const fromIndex = fromList.findIndex((b) => b.BookID === payload.bookID);
-    if (fromIndex < 0) return;
-
-    let next: Record<string, ShelfBookVisual[]>;
-
-    if (payload.fromShelfID === payload.toShelfID) {
-      const reordered = arrayMove(fromList, fromIndex, payload.toIndex);
-      if (reordered === fromList) return;
-      next = {
-        ...previous,
-        [payload.toShelfID]: reordered.map((b) => ({
-          ...b,
-          ShelfID: payload.toShelfID,
-        })),
-      };
-    } else {
-      const source = [...fromList];
-      const [moved] = source.splice(fromIndex, 1);
-      if (!moved) return;
-      const target = [...(previous[payload.toShelfID] ?? [])];
-      const insertAt = Math.max(0, Math.min(payload.toIndex, target.length));
-      target.splice(insertAt, 0, { ...moved, ShelfID: payload.toShelfID });
-      next = {
-        ...previous,
-        [payload.fromShelfID]: source,
-        [payload.toShelfID]: target,
-      };
-    }
+    const next = reorderBooksByShelf(previous, payload);
+    if (!next) return;
 
     setBooksByShelf(next);
     onBooksChange?.(next);
