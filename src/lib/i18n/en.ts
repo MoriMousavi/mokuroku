@@ -193,7 +193,7 @@ export const en = {
   queueDragHint: "Drag books to reorder.",
   shelfBookCount: "books",
   libraryBookCount: "books",
-  bookDragHint: "Drag a book within a shelf or onto another shelf.",
+  bookDragHint: "To reorder books, switch to list view and drag a row.",
   bookReorderError: "Could not move the book.",
   shelfMenu: "Shelf tools",
   addBook: "Add book",

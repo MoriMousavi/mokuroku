@@ -9404,6 +9404,20 @@ body:has(.person-accordion.is-open) .directory-empty {
 .shelf-list__row.is-drop-before {
   box-shadow: inset 0 3px 0 var(--color-accent);
 }
+.shelf-list__end-drop {
+  list-style: none;
+  min-height: 0.55rem;
+  border-radius: 0.35rem;
+}
+.shelf-list__end-drop.is-drop-before {
+  box-shadow: inset 0 3px 0 var(--color-accent);
+  min-height: 0.85rem;
+}
+.shelf-list__row.is-touch-over {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: 0.55rem;
+}
 .shelf-list {
   width: 100%;
   min-width: 0;

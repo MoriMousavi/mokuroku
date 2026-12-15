@@ -193,7 +193,7 @@ export const fa = {
   queueDragHint: "برای تغییر ترتیب، کتاب را بکشید و رها کنید.",
   shelfBookCount: "کتاب",
   libraryBookCount: "کتاب",
-  bookDragHint: "کتاب را داخل قفسه یا بین قفسه‌ها بکشید.",
+  bookDragHint: "برای جابه‌جایی ترتیب، نمای فهرست را باز کنید و ردیف کتاب را بکشید.",
   bookReorderError: "جابه‌جایی کتاب ممکن نشد.",
   shelfMenu: "ابزار قفسه",
   addBook: "افزودن کتاب",

@@ -15,8 +15,7 @@ import {
   spineWidthRem,
   truncateSpineTitle,
 } from "@/lib/spine-metrics";
-import type { DnDAxis } from "@/lib/dnd-insertion";
-import { armTouchDrag, insertionIndex, useCoarsePointer } from "@/lib/touch-drag";
+import { armTouchDrag, useCoarsePointer } from "@/lib/touch-drag";
 import { cn } from "@/lib/utils";
 
 export type ShelfBookVisual = {
@@ -88,6 +87,10 @@ function readingLabel(book: ShelfBookVisual): string {
   return base;
 }
 
+/**
+ * List reorder uses explicit row indices only (insert-before / end slot).
+ * Spine view never starts or accepts pointer reorder — display-only by SortOrder.
+ */
 export function ShelfBooks({
   books,
   shelfID,
@@ -109,13 +112,12 @@ export function ShelfBooks({
   viewMode?: "spine" | "list";
 }) {
   const didDragRef = useRef(false);
-  const dragFromIndex = useRef<number | null>(null);
   const coarse = useCoarsePointer();
   const [hoverTitle, setHoverTitle] = useState<string | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
-  // Spine/cover row is horizontal RTL (X); list is vertical (Y).
-  // Never infer from item aspect ratio — spines are tall/narrow.
-  const dndAxis: DnDAxis = viewMode === "list" ? "y" : "x";
+
+  // Path 2: spine/عطف is display-only — no pointer reorder.
+  const canReorder = viewMode === "list" && !!onReorder && !disabled;
 
   if (books.length === 0) {
     return (
@@ -123,14 +125,14 @@ export function ShelfBooks({
         className="shelf-books shelf-books--empty"
         data-shelf-drop={shelfID}
         onDragOver={(e) => {
-          if (!onReorder || disabled) return;
+          if (!canReorder) return;
           e.preventDefault();
           e.stopPropagation();
         }}
         onDrop={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          if (!onReorder || disabled) return;
+          if (!canReorder || !onReorder) return;
           const payload = parseBookDrag(e.dataTransfer);
           if (!payload) return;
           onReorder({
@@ -146,13 +148,12 @@ export function ShelfBooks({
 
   const dense = viewMode === "spine" && books.length > 4;
 
-  function startDrag(e: DragEvent, bookID: string, index: number) {
-    if (disabled || !onReorder) {
+  function startDrag(e: DragEvent, bookID: string) {
+    if (!canReorder) {
       e.preventDefault();
       return;
     }
     didDragRef.current = true;
-    dragFromIndex.current = index;
     const payload: BookDragPayload = { bookID, shelfID };
     const serialized = JSON.stringify(payload);
     e.dataTransfer.effectAllowed = "move";
@@ -160,35 +161,61 @@ export function ShelfBooks({
     e.dataTransfer.setData("text/plain", `${BOOK_DRAG_PREFIX}${serialized}`);
   }
 
-  function touchStart(
-    e: React.PointerEvent<HTMLElement>,
-    bookID: string,
-  ) {
-    if (!coarse || disabled || !onReorder) return;
+  function emitReorder(bookID: string, toShelfID: string, toIndex: number) {
+    if (!onReorder) return;
+    onReorder({
+      bookID,
+      fromShelfID: shelfID,
+      toShelfID,
+      toIndex,
+    });
+  }
+
+  /**
+   * Explicit index drop: target row → insert before that index;
+   * end slot → append (toIndex === books.length). No midpoint geometry.
+   */
+  function dropAtExplicitIndex(e: DragEvent, toIndex: number) {
+    e.preventDefault();
+    e.stopPropagation();
+    setDropIndex(null);
+    if (!canReorder || !onReorder) return;
+    const payload = parseBookDrag(e.dataTransfer);
+    if (!payload) return;
+    onReorder({
+      bookID: payload.bookID,
+      fromShelfID: payload.shelfID,
+      toShelfID: shelfID,
+      toIndex,
+    });
+  }
+
+  function touchStart(e: React.PointerEvent<HTMLElement>, bookID: string) {
+    if (!coarse || !canReorder) return;
     armTouchDrag(e, {
       delay: 380,
-      hoverSelector: "[data-book-item], [data-shelf-board]",
+      hoverSelector: "[data-book-item], [data-list-end-drop], [data-shelf-board]",
       onEnd: () => {
         didDragRef.current = true;
         window.setTimeout(() => {
           didDragRef.current = false;
         }, 400);
       },
-      onDrop: (target, x, y) => {
+      onDrop: (target) => {
+        const end = target?.closest<HTMLElement>("[data-list-end-drop]");
+        if (end?.dataset.shelfId === shelfID || end?.dataset.shelfId) {
+          const toShelf = end.dataset.shelfId ?? shelfID;
+          const len = Number(end.dataset.endIndex ?? 0);
+          emitReorder(bookID, toShelf, len);
+          return;
+        }
         const item = target?.closest<HTMLElement>("[data-book-item]");
-        if (item?.dataset.shelfId) {
-          onReorder({
+        if (item?.dataset.shelfId != null && item.dataset.index != null) {
+          emitReorder(
             bookID,
-            fromShelfID: shelfID,
-            toShelfID: item.dataset.shelfId,
-            toIndex: insertionIndex(
-              item,
-              Number(item.dataset.index ?? 0),
-              x,
-              y,
-              dndAxis,
-            ),
-          });
+            item.dataset.shelfId,
+            Number(item.dataset.index),
+          );
           return;
         }
         const board = target?.closest<HTMLElement>("[data-shelf-board]");
@@ -196,43 +223,9 @@ export function ShelfBooks({
           board?.dataset.shelfBoard ??
           target?.closest<HTMLElement>("[data-shelf-drop]")?.dataset.shelfDrop;
         if (dropShelf) {
-          onReorder({
-            bookID,
-            fromShelfID: shelfID,
-            toShelfID: dropShelf,
-            toIndex: 1_000_000,
-          });
+          emitReorder(bookID, dropShelf, 1_000_000);
         }
       },
-    });
-  }
-
-  function resolveDropIndex(
-    el: HTMLElement,
-    index: number,
-    clientX: number,
-    clientY: number,
-  ) {
-    return insertionIndex(el, index, clientX, clientY, dndAxis);
-  }
-
-  function dropOnIndex(e: DragEvent, index: number) {
-    e.preventDefault();
-    e.stopPropagation();
-    setDropIndex(null);
-    if (!onReorder || disabled) return;
-    const payload = parseBookDrag(e.dataTransfer);
-    if (!payload) return;
-    onReorder({
-      bookID: payload.bookID,
-      fromShelfID: payload.shelfID,
-      toShelfID: shelfID,
-      toIndex: resolveDropIndex(
-        e.currentTarget as HTMLElement,
-        index,
-        e.clientX,
-        e.clientY,
-      ),
     });
   }
 
@@ -250,37 +243,32 @@ export function ShelfBooks({
                 key={book.BookID}
                 className={cn(
                   "shelf-list__row",
-                  onReorder && !disabled && "is-draggable",
+                  canReorder && "is-draggable",
                   dropIndex === index && "is-drop-before",
                 )}
                 data-book-item
                 data-shelf-id={shelfID}
                 data-index={index}
-                draggable={!coarse && !!onReorder && !disabled}
+                draggable={!coarse && canReorder}
                 onPointerDown={(e) => touchStart(e, book.BookID)}
-                onDragStart={(e) => startDrag(e, book.BookID, index)}
+                onDragStart={(e) => startDrag(e, book.BookID)}
                 onDragEnd={() => {
-                  dragFromIndex.current = null;
                   setDropIndex(null);
                   window.setTimeout(() => {
                     didDragRef.current = false;
                   }, 0);
                 }}
                 onDragOver={(e) => {
-                  if (!onReorder || disabled) return;
+                  if (!canReorder) return;
                   e.preventDefault();
                   e.stopPropagation();
                   e.dataTransfer.dropEffect = "move";
-                  setDropIndex(
-                    resolveDropIndex(
-                      e.currentTarget as HTMLElement,
-                      index,
-                      e.clientX,
-                      e.clientY,
-                    ),
-                  );
+                  setDropIndex(index);
                 }}
-                onDrop={(e) => dropOnIndex(e, index)}
+                onDragLeave={() => {
+                  setDropIndex((cur) => (cur === index ? null : cur));
+                }}
+                onDrop={(e) => dropAtExplicitIndex(e, index)}
               >
                 <button
                   type="button"
@@ -332,11 +320,33 @@ export function ShelfBooks({
               </li>
             );
           })}
+          {canReorder ? (
+            <li
+              className={cn(
+                "shelf-list__end-drop",
+                dropIndex === books.length && "is-drop-before",
+              )}
+              data-list-end-drop
+              data-shelf-id={shelfID}
+              data-end-index={books.length}
+              onDragOver={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                e.dataTransfer.dropEffect = "move";
+                setDropIndex(books.length);
+              }}
+              onDragLeave={() => {
+                setDropIndex((cur) => (cur === books.length ? null : cur));
+              }}
+              onDrop={(e) => dropAtExplicitIndex(e, books.length)}
+            />
+          ) : null}
         </ul>
       </div>
     );
   }
 
+  // Spine / cover view: display by SortOrder only — no drag, no drop on items.
   return (
     <div
       className="shelf-books-wrap"
@@ -356,7 +366,7 @@ export function ShelfBooks({
         )}
         dir="rtl"
       >
-        {books.map((book, index) => {
+        {books.map((book) => {
           const palette = getCoverColor(book.CoverColor);
           const tone = palette
             ? { className: `cover-swatch-${palette.id}`, luminance: palette.luminance }
@@ -377,43 +387,7 @@ export function ShelfBooks({
           return (
             <li
               key={book.BookID}
-              className={cn(
-                "shelf-book-item",
-                onReorder && !disabled && "is-draggable",
-                dropIndex === index && "is-drop-before",
-              )}
-              data-book-item
-              data-shelf-id={shelfID}
-              data-index={index}
-              draggable={!coarse && !!onReorder && !disabled}
-              onPointerDown={(e) => touchStart(e, book.BookID)}
-              onPointerEnter={() => setHoverTitle(label)}
-              onContextMenu={(e) => {
-                if (coarse) e.preventDefault();
-              }}
-              onDragStart={(e) => startDrag(e, book.BookID, index)}
-              onDragEnd={() => {
-                dragFromIndex.current = null;
-                setDropIndex(null);
-                window.setTimeout(() => {
-                  didDragRef.current = false;
-                }, 0);
-              }}
-              onDragOver={(e) => {
-                if (!onReorder || disabled) return;
-                e.preventDefault();
-                e.stopPropagation();
-                e.dataTransfer.dropEffect = "move";
-                setDropIndex(
-                  resolveDropIndex(
-                    e.currentTarget as HTMLElement,
-                    index,
-                    e.clientX,
-                    e.clientY,
-                  ),
-                );
-              }}
-              onDrop={(e) => dropOnIndex(e, index)}
+              className="shelf-book-item"
               style={
                 {
                   ["--book-spine-w"]: dense ? `${width}rem` : undefined,
@@ -434,14 +408,11 @@ export function ShelfBooks({
                 )}
                 title={label}
                 aria-label={label}
-                onClick={() => {
-                  if (didDragRef.current) return;
-                  onSelectBook?.(book.BookID);
-                }}
+                onClick={() => onSelectBook?.(book.BookID)}
+                onPointerEnter={() => setHoverTitle(label)}
                 onKeyDown={(e) => {
                   if (e.key !== "Enter" && e.key !== " ") return;
                   e.preventDefault();
-                  if (didDragRef.current) return;
                   onSelectBook?.(book.BookID);
                 }}
                 style={

@@ -63,9 +63,11 @@ export function LibraryView({
   const [bookQuery, setBookQuery] = useState("");
   const [bookTiers, setBookTiers] = useState<string[]>([]);
   const [bookRatingAbove, setBookRatingAbove] = useState("");
+  // Default to shelf SortOrder so list↔spine match and DnD persists correctly.
+  // Random/title/author sorts must not drive reorder (would scramble SortOrder).
   const [bookSort, setBookSort] = useState<
     "random" | "shelf" | "title" | "author" | "rating"
-  >("random");
+  >("shelf");
 
   useEffect(() => {
     const openBook = searchParams.get("openBook");
@@ -282,11 +284,11 @@ export function LibraryView({
               )
             }
           >
-            <option value="random">{messages.personSortRandom}</option>
             <option value="shelf">{messages.bookSortShelf}</option>
             <option value="rating">{messages.personSortRating}</option>
             <option value="title">{messages.bookSortTitle}</option>
             <option value="author">{messages.bookSortAuthor}</option>
+            <option value="random">{messages.personSortRandom}</option>
           </select>
         </label>
       </div>
@@ -302,6 +304,12 @@ export function LibraryView({
         messages={messages}
         onSelectBook={setSelectedBookID}
         onBooksChange={onBooksChange}
+        bookReorderEnabled={
+          bookSort === "shelf" &&
+          !bookQuery.trim() &&
+          bookTiers.length === 0 &&
+          bookRatingAbove === ""
+        }
       />
 
       {selectedBookID ? (
