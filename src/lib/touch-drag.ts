@@ -6,6 +6,13 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from "react";
+import {
+  insertionIndexFromPoint,
+  type DnDAxis,
+} from "@/lib/dnd-insertion";
+
+export type { DnDAxis } from "@/lib/dnd-insertion";
+export { insertionIndexFromPoint } from "@/lib/dnd-insertion";
 
 let dragActive = false;
 
@@ -38,26 +45,30 @@ export function useTouchDragScrollLock(ref: RefObject<HTMLElement | null>) {
 
 /**
  * Insertion index (before-position) for a drop on a list/spine item.
- * Vertical rows (list view) use Y; horizontal spines use X and honor RTL.
+ * Callers MUST pass the layout axis: spine row = `x`, list column = `y`.
+ * Do not derive axis from spine aspect ratio — spines are tall/narrow and
+ * would wrongly use Y, scrambling horizontal RTL drops.
  */
 export function insertionIndex(
   item: HTMLElement,
   index: number,
   x: number,
-  y = x,
+  y: number,
+  axis: DnDAxis,
 ) {
   const r = item.getBoundingClientRect();
-  const vertical = r.height > r.width * 1.15;
-  if (vertical) {
-    const midY = r.top + r.height / 2;
-    return index + (y > midY ? 1 : 0);
-  }
   const rtl =
-    getComputedStyle(item).direction === "rtl" ||
-    item.closest("[dir='rtl']") != null;
-  const midX = r.left + r.width / 2;
-  const after = rtl ? x < midX : x > midX;
-  return index + (after ? 1 : 0);
+    axis === "x" &&
+    (getComputedStyle(item).direction === "rtl" ||
+      item.closest("[dir='rtl']") != null);
+  return insertionIndexFromPoint({
+    axis,
+    rtl,
+    index,
+    rect: { left: r.left, top: r.top, width: r.width, height: r.height },
+    x,
+    y,
+  });
 }
 
 const QUERY = "(pointer: coarse)";

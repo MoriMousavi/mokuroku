@@ -15,6 +15,7 @@ import {
   spineWidthRem,
   truncateSpineTitle,
 } from "@/lib/spine-metrics";
+import type { DnDAxis } from "@/lib/dnd-insertion";
 import { armTouchDrag, insertionIndex, useCoarsePointer } from "@/lib/touch-drag";
 import { cn } from "@/lib/utils";
 
@@ -112,6 +113,9 @@ export function ShelfBooks({
   const coarse = useCoarsePointer();
   const [hoverTitle, setHoverTitle] = useState<string | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
+  // Spine/cover row is horizontal RTL (X); list is vertical (Y).
+  // Never infer from item aspect ratio — spines are tall/narrow.
+  const dndAxis: DnDAxis = viewMode === "list" ? "y" : "x";
 
   if (books.length === 0) {
     return (
@@ -182,6 +186,7 @@ export function ShelfBooks({
               Number(item.dataset.index ?? 0),
               x,
               y,
+              dndAxis,
             ),
           });
           return;
@@ -208,7 +213,7 @@ export function ShelfBooks({
     clientX: number,
     clientY: number,
   ) {
-    return insertionIndex(el, index, clientX, clientY);
+    return insertionIndex(el, index, clientX, clientY, dndAxis);
   }
 
   function dropOnIndex(e: DragEvent, index: number) {
