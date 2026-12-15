@@ -1,9 +1,9 @@
 /**
- * Scripted verification of shelf book reorder (spine + list share this).
+ * Scripted verification of list-only shelf book reorder (Path 2).
+ * Spine view is display-only; list uses explicit insert-before indices.
  * Run: pnpm exec tsx scripts/verify-shelf-reorder.ts
  */
 import { arrayMove, reorderBooksByShelf } from "../src/lib/array-move";
-import { insertionIndexFromPoint } from "../src/lib/dnd-insertion";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(`FAIL: ${msg}`);
@@ -31,17 +31,24 @@ function check(name: string, fn: () => void) {
 
 const ABCDE = ["A", "B", "C", "D", "E"].map((id) => book(id));
 
-check("arrayMove: first → last", () => {
+check("arrayMove: first → last (drop on end slot)", () => {
   const next = arrayMove(ABCDE, 0, 5);
   assert(ids(next) === "B,C,D,E,A", ids(next));
 });
 
-check("arrayMove: last → first", () => {
+check("arrayMove: last → first (drop on index 0)", () => {
   const next = arrayMove(ABCDE, 4, 0);
   assert(ids(next) === "E,A,B,C,D", ids(next));
 });
 
-check("arrayMove: adjacent swap forward (B after C)", () => {
+check("arrayMove: adjacent forward (A onto C = before index 2)", () => {
+  // Explicit insert-before: drop A(0) on C(2) → toIndex 2
+  const next = arrayMove(ABCDE, 0, 2);
+  assert(ids(next) === "B,A,C,D,E", ids(next));
+});
+
+check("arrayMove: adjacent swap via before next-next", () => {
+  // B after C: drop B(1) on D(3) → toIndex 3
   const next = arrayMove(ABCDE, 1, 3);
   assert(ids(next) === "A,C,B,D,E", ids(next));
 });
@@ -51,29 +58,28 @@ check("arrayMove: adjacent swap backward (C before B)", () => {
   assert(ids(next) === "A,C,B,D,E", ids(next));
 });
 
-check("arrayMove: drop on self (before half) no-op", () => {
+check("arrayMove: drop on self (same index) no-op", () => {
   const next = arrayMove(ABCDE, 2, 2);
   assert(next === ABCDE, "should return same ref");
 });
 
-check("arrayMove: drop on self (after half) no-op", () => {
+check("arrayMove: drop on next row (before next) no-op", () => {
   const next = arrayMove(ABCDE, 2, 3);
   assert(next === ABCDE, "should return same ref");
 });
 
-check("arrayMove: mid → mid (C to after D → index 4)", () => {
+check("arrayMove: mid → mid (C before E → index 4)", () => {
   const next = arrayMove(ABCDE, 2, 4);
   assert(ids(next) === "A,B,D,C,E", ids(next));
 });
 
-check("arrayMove: mid → mid (D to before B → index 1)", () => {
+check("arrayMove: mid → mid (D before B → index 1)", () => {
   const next = arrayMove(ABCDE, 3, 1);
   assert(ids(next) === "A,D,B,C,E", ids(next));
 });
 
 check("arrayMove: only dragged book moves; others keep relative order", () => {
   const next = arrayMove(ABCDE, 0, 3);
-  // A inserted before D: B,C,A,D,E — B before C before D before E
   assert(ids(next) === "B,C,A,D,E", ids(next));
   const rest = next.filter((b) => b.BookID !== "A").map((b) => b.BookID);
   assert(rest.join(",") === "B,C,D,E", rest.join(","));
@@ -102,7 +108,7 @@ check("reorderBooksByShelf: drop on self returns null", () => {
   assert(next === null, "expected no-op");
 });
 
-check("reorderBooksByShelf: cross-shelf insert", () => {
+check("reorderBooksByShelf: cross-shelf insert before index", () => {
   const shelves = {
     s1: [book("A"), book("B")],
     s2: [book("X", "s2"), book("Y", "s2")],
@@ -119,79 +125,28 @@ check("reorderBooksByShelf: cross-shelf insert", () => {
   assert(next!.s2![1]!.ShelfID === "s2", "ShelfID updated");
 });
 
-// Spine geometry: tall narrow rects — axis MUST be x+rtl, not aspect heuristic
-const spineRect = { left: 100, top: 50, width: 16, height: 80 };
-
-check("spine RTL: pointer left of mid → after (higher index)", () => {
-  const to = insertionIndexFromPoint({
-    axis: "x",
-    rtl: true,
-    index: 2,
-    rect: spineRect,
-    x: 102, // left of mid 108
-    y: 90, // would be "after" if wrongly using Y
-  });
-  assert(to === 3, `got ${to}`);
+check("list top→bottom maps to spine right→left (shared SortOrder array)", () => {
+  // List indices 0..n-1 === spine RTL visual order (right→left).
+  const afterListReorder = arrayMove(ABCDE, 0, 5); // first→last in list
+  assert(ids(afterListReorder) === "B,C,D,E,A", ids(afterListReorder));
+  // Spine displays the same array: rightmost=B ... leftmost=A
+  assert(afterListReorder[0]!.BookID === "B", "spine rightmost");
+  assert(afterListReorder[4]!.BookID === "A", "spine leftmost");
 });
 
-check("spine RTL: pointer right of mid → before (same index)", () => {
-  const to = insertionIndexFromPoint({
-    axis: "x",
-    rtl: true,
-    index: 2,
-    rect: spineRect,
-    x: 114, // right of mid
-    y: 60, // would be "before" if wrongly using Y
-  });
-  assert(to === 2, `got ${to}`);
+check("explicit index: drop on row uses row index as toIndex (no geometry)", () => {
+  // Simulates list UI: drop payload carries data-index of target row only.
+  const fromIndex = 4; // E
+  const targetRowIndex = 0; // drop onto A → insert before A
+  const next = arrayMove(ABCDE, fromIndex, targetRowIndex);
+  assert(ids(next) === "E,A,B,C,D", ids(next));
 });
 
-check("BUG REGRESSION: tall spine must NOT use Y when axis=x", () => {
-  // Same X (left = after), but Y above mid — old aspect heuristic returned before
-  const to = insertionIndexFromPoint({
-    axis: "x",
-    rtl: true,
-    index: 1,
-    rect: spineRect,
-    x: 102,
-    y: 55, // above vertical mid → old code would return index (before)
-  });
-  assert(to === 2, `got ${to} — Y must be ignored for spine axis=x`);
-});
-
-check("list axis=y: below mid → after", () => {
-  const row = { left: 0, top: 100, width: 320, height: 48 };
-  const to = insertionIndexFromPoint({
-    axis: "y",
-    rtl: true, // ignored for y
-    index: 1,
-    rect: row,
-    x: 300, // far right — old wide-row heuristic would say "before" in RTL
-    y: 130,
-  });
-  assert(to === 2, `got ${to}`);
-});
-
-check("list axis=y: above mid → before", () => {
-  const row = { left: 0, top: 100, width: 320, height: 48 };
-  const to = insertionIndexFromPoint({
-    axis: "y",
-    rtl: false,
-    index: 1,
-    rect: row,
-    x: 10,
-    y: 110,
-  });
-  assert(to === 1, `got ${to}`);
-});
-
-check("list top→bottom mirrors spine right→left via shared arrayMove", () => {
-  // Visual: spine RTL [A]=rightmost index0 ... [E]=leftmost
-  // List top→bottom [A]..[E] — same SortOrder array
-  const spineOrder = arrayMove(ABCDE, 0, 5); // first→last
-  const listOrder = arrayMove(ABCDE, 0, 5);
-  assert(ids(spineOrder) === ids(listOrder), "orders must match");
-  assert(ids(spineOrder) === "B,C,D,E,A", ids(spineOrder));
+check("explicit index: end slot toIndex === length", () => {
+  const fromIndex = 1; // B
+  const endSlot = ABCDE.length;
+  const next = arrayMove(ABCDE, fromIndex, endSlot);
+  assert(ids(next) === "A,C,D,E,B", ids(next));
 });
 
 console.log(`\n${passed} checks passed.`);

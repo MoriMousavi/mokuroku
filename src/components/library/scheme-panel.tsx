@@ -12,7 +12,7 @@ import { BookCountBadge } from "@/components/library/book-count-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { arrayMove, reorderBooksByShelf } from "@/lib/array-move";
+import { reorderBooksByShelf } from "@/lib/array-move";
 import type { Messages } from "@/lib/i18n";
 import {
   armTouchDrag,
@@ -49,6 +49,7 @@ export function SchemePanel({
   messages,
   onSelectBook,
   onBooksChange,
+  bookReorderEnabled = true,
 }: {
   libraryID: string;
   schemes: SchemePanelScheme[];
@@ -59,6 +60,8 @@ export function SchemePanel({
   messages: Messages;
   onSelectBook?: (bookID: string) => void;
   onBooksChange?: (next: Record<string, ShelfBookVisual[]>) => void;
+  /** When false (non-shelf sort / active filters), list DnD is off. */
+  bookReorderEnabled?: boolean;
 }) {
   const [shelves, setShelves] = useState(initialShelves);
   const [booksByShelf, setBooksByShelf] = useState(booksByShelfProp);
@@ -213,7 +216,7 @@ export function SchemePanel({
     }
   }
 
-  /** Flat SortOrder move shared by spine + list views (same arrayMove helper). */
+  /** Flat SortOrder move from list DnD (spine is display-only). */
   function moveBook(payload: {
     bookID: string;
     fromShelfID: string;
@@ -384,7 +387,9 @@ export function SchemePanel({
               onDrop={(e) => {
                 e.preventDefault();
                 const bookPayload = parseBookDrag(e.dataTransfer);
-                if (bookPayload) {
+                // Book drops only from list DnD (spine never starts a book drag).
+                // Append to this shelf; list rows use explicit indices themselves.
+                if (bookPayload && bookReorderEnabled) {
                   moveBook({
                     bookID: bookPayload.bookID,
                     fromShelfID: bookPayload.shelfID,
@@ -504,7 +509,11 @@ export function SchemePanel({
                   books={shelfBooks}
                   shelfID={shelf.ShelfID}
                   onSelectBook={onSelectBook}
-                  onReorder={moveBook}
+                  onReorder={
+                    bookReorderEnabled && viewMode === "list"
+                      ? moveBook
+                      : undefined
+                  }
                   disabled={mutating || shelf.ShelfID.startsWith("temp-")}
                   viewMode={viewMode}
                 />
