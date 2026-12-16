@@ -1234,6 +1234,25 @@ button {
   color: var(--color-muted-foreground);
 }
 
+.reading-year__empty {
+  margin: 0 0 0.85rem;
+  font-size: 0.88rem;
+  color: var(--color-muted-foreground);
+  line-height: 1.5;
+}
+
+.reading-year__empty--soft {
+  margin-bottom: 0.45rem;
+  font-size: 0.8rem;
+}
+
+.reading-year__note {
+  margin: -0.35rem 0 0.85rem;
+  font-size: 0.78rem;
+  color: var(--color-muted-foreground);
+  line-height: 1.45;
+}
+
 .reading-year__metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
