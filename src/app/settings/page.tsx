@@ -72,6 +72,7 @@ export default async function SettingsPage() {
         schemeName={defaultScheme.Name}
         gridColumns={defaultScheme.GridColumns ?? 1}
         gridRows={defaultScheme.GridRows ?? 0}
+        useCoverImageOnSpine={defaultScheme.UseCoverImageOnSpine ?? true}
         messages={messages}
       />
 

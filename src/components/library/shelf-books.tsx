@@ -98,6 +98,7 @@ export function ShelfBooks({
   onReorder,
   disabled = false,
   viewMode = "spine",
+  useCoverImageOnSpine = true,
 }: {
   books: ShelfBookVisual[];
   shelfID: string;
@@ -110,6 +111,8 @@ export function ShelfBooks({
   }) => void;
   disabled?: boolean;
   viewMode?: "spine" | "list";
+  /** When false, dense spines use CoverColor only (no cover photo background). */
+  useCoverImageOnSpine?: boolean;
 }) {
   const didDragRef = useRef(false);
   const coarse = useCoarsePointer();
@@ -375,8 +378,10 @@ export function ShelfBooks({
           const coverUrl = book.CoverPath
             ? `/api/covers/${book.CoverPath}`
             : null;
-          const showTitle = dense || !coverUrl;
-          const inkLuminance = coverUrl ? 0.12 : tone.luminance;
+          // Dense spines may omit the cover photo when the scheme setting is off.
+          const photoOnSpine = Boolean(coverUrl && (!dense || useCoverImageOnSpine));
+          const showTitle = dense || !photoOnSpine;
+          const inkLuminance = photoOnSpine ? 0.12 : tone.luminance;
           const width = spineWidthRem(book.PageCount);
           const height = spineHeightRem(book.TrimSize);
           const vol = volumeLabel(book);
@@ -401,9 +406,9 @@ export function ShelfBooks({
                 className={cn(
                   "shelf-book",
                   dense ? "shelf-book--spine" : "shelf-book--cover",
-                  !coverUrl && tone.className,
+                  !photoOnSpine && tone.className,
                   coverInkClass(inkLuminance),
-                  coverUrl && "has-photo",
+                  photoOnSpine && "has-photo",
                   onSelectBook && "is-interactive",
                 )}
                 title={label}
@@ -417,7 +422,7 @@ export function ShelfBooks({
                 }}
                 style={
                   {
-                    ...(coverUrl
+                    ...(photoOnSpine
                       ? { ["--shelf-cover"]: `url("${coverUrl}")` }
                       : palette
                         ? { backgroundColor: palette.hex }
@@ -434,11 +439,11 @@ export function ShelfBooks({
                   } as CSSProperties
                 }
               >
-                {coverUrl && !dense ? (
+                {photoOnSpine && !dense ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     className="shelf-book__photo"
-                    src={coverUrl}
+                    src={coverUrl!}
                     alt=""
                     draggable={false}
                   />

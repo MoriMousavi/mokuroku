@@ -144,6 +144,9 @@ export const fa = {
   shelfGridCols: "ستون",
   shelfGridRows: "سطر",
   shelfGridRowsAuto: "خودکار",
+  spineCoverImageLabel: "نمایش عکس جلد روی عطف",
+  spineCoverImageHint:
+    "اگر خاموش باشد، عطف فقط با رنگ کتاب و اطلاعات روی آن نشان داده می‌شود.",
   shelfDragHint: "برای جابه‌جایی بکشید",
   kindPublicationDate: "تاریخ انتشار",
   kindSubjectGenre: "موضوعی",

@@ -103,6 +103,7 @@ async function syncOne(
       IsDefault: false,
       GridColumns: 1,
       GridRows: 0,
+      UseCoverImageOnSpine: true,
       IsActive: true,
       CreatedBy: actorUserID,
       CreatedDateTime: now,

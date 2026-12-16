@@ -11,17 +11,20 @@ export function ShelfGridSettings({
   schemeName,
   gridColumns,
   gridRows,
+  useCoverImageOnSpine,
   messages,
 }: {
   schemeID: string;
   schemeName: string;
   gridColumns: number;
   gridRows: number;
+  useCoverImageOnSpine: boolean;
   messages: Messages;
 }) {
   const router = useRouter();
   const [cols, setCols] = useState(gridColumns);
   const [rows, setRows] = useState(gridRows);
+  const [coverOnSpine, setCoverOnSpine] = useState(useCoverImageOnSpine);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -34,7 +37,11 @@ export function ShelfGridSettings({
       const res = await fetch(`/api/schemes/${schemeID}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ gridColumns: cols, gridRows: rows }),
+        body: JSON.stringify({
+          gridColumns: cols,
+          gridRows: rows,
+          useCoverImageOnSpine: coverOnSpine,
+        }),
       });
       if (!res.ok) {
         setError(messages.schemeCreateError);
@@ -95,6 +102,25 @@ export function ShelfGridSettings({
             ))}
           </select>
         </label>
+      </div>
+
+      <div className="settings-field settings-field--checkbox" dir="rtl">
+        <span className="flex items-center gap-2 text-sm">
+          <input
+            id="settings-spine-cover"
+            type="checkbox"
+            checked={coverOnSpine}
+            disabled={busy}
+            onChange={(e) => {
+              setCoverOnSpine(e.target.checked);
+              setSaved(false);
+            }}
+          />
+          <Label htmlFor="settings-spine-cover">
+            {messages.spineCoverImageLabel}
+          </Label>
+        </span>
+        <span className="settings-card__meta">{messages.spineCoverImageHint}</span>
       </div>
 
       <div className="settings-card__actions">

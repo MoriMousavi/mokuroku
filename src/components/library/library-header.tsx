@@ -86,6 +86,7 @@ export function LibraryHeader({
   const [error, setError] = useState<string | null>(null);
   const [gridCols, setGridCols] = useState(1);
   const [gridRows, setGridRows] = useState(0);
+  const [coverOnSpine, setCoverOnSpine] = useState(true);
   const [gridSaved, setGridSaved] = useState(false);
 
   const activeScheme =
@@ -94,8 +95,14 @@ export function LibraryHeader({
   useEffect(() => {
     setGridCols(Math.min(6, Math.max(1, activeScheme?.GridColumns ?? 1)));
     setGridRows(Math.min(8, Math.max(0, activeScheme?.GridRows ?? 0)));
+    setCoverOnSpine(activeScheme?.UseCoverImageOnSpine ?? true);
     setGridSaved(false);
-  }, [activeScheme?.ShelfSchemeID, activeScheme?.GridColumns, activeScheme?.GridRows]);
+  }, [
+    activeScheme?.ShelfSchemeID,
+    activeScheme?.GridColumns,
+    activeScheme?.GridRows,
+    activeScheme?.UseCoverImageOnSpine,
+  ]);
 
   async function saveRename() {
     setError(null);
@@ -210,7 +217,11 @@ export function LibraryHeader({
       const res = await fetch(`/api/schemes/${activeScheme.ShelfSchemeID}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ gridColumns: gridCols, gridRows }),
+        body: JSON.stringify({
+          gridColumns: gridCols,
+          gridRows,
+          useCoverImageOnSpine: coverOnSpine,
+        }),
       });
       const data = (await res.json()) as {
         error?: string;
@@ -225,6 +236,8 @@ export function LibraryHeader({
         IsDefault: !!data.scheme.IsDefault,
         GridColumns: data.scheme.GridColumns ?? gridCols,
         GridRows: data.scheme.GridRows ?? gridRows,
+        UseCoverImageOnSpine:
+          data.scheme.UseCoverImageOnSpine ?? coverOnSpine,
       });
       setGridSaved(true);
       router.refresh();
@@ -269,6 +282,7 @@ export function LibraryHeader({
         IsDefault: !!data.scheme.IsDefault,
         GridColumns: data.scheme.GridColumns ?? 1,
         GridRows: data.scheme.GridRows ?? 0,
+        UseCoverImageOnSpine: data.scheme.UseCoverImageOnSpine ?? true,
       };
       onSchemeCreated(scheme);
       setShowCreateScheme(false);
@@ -535,6 +549,29 @@ export function LibraryHeader({
                       ))}
                     </select>
                   </label>
+                </div>
+                <div
+                  className="settings-field settings-field--checkbox"
+                  dir="rtl"
+                >
+                  <span className="flex items-center gap-2 text-sm">
+                    <input
+                      id="library-spine-cover"
+                      type="checkbox"
+                      checked={coverOnSpine}
+                      disabled={busy}
+                      onChange={(e) => {
+                        setCoverOnSpine(e.target.checked);
+                        setGridSaved(false);
+                      }}
+                    />
+                    <Label htmlFor="library-spine-cover">
+                      {messages.spineCoverImageLabel}
+                    </Label>
+                  </span>
+                  <span className="settings-card__meta">
+                    {messages.spineCoverImageHint}
+                  </span>
                 </div>
                 <div className="library-settings__row">
                   <Button

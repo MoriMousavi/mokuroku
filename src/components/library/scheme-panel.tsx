@@ -28,6 +28,7 @@ export type SchemePanelScheme = {
   IsDefault: boolean;
   GridColumns?: number;
   GridRows?: number;
+  UseCoverImageOnSpine?: boolean;
 };
 
 export type SchemePanelShelf = {
@@ -144,6 +145,7 @@ export function SchemePanel({
   );
 
   const gridColumns = Math.min(6, Math.max(1, active?.GridColumns ?? 1));
+  const useCoverImageOnSpine = active?.UseCoverImageOnSpine ?? true;
   const gridRows = Math.min(8, Math.max(0, active?.GridRows ?? 0));
 
   async function persistOrder(next: SchemePanelShelf[]) {
@@ -519,6 +521,7 @@ export function SchemePanel({
                   }
                   disabled={mutating || shelf.ShelfID.startsWith("temp-")}
                   viewMode={viewMode}
+                  useCoverImageOnSpine={useCoverImageOnSpine}
                 />
               </div>
               <div className="shelf-board__actions">
