@@ -240,7 +240,7 @@ export function ShelfBooks({
             const vol = volumeLabel(book);
             return (
               <li
-                key={book.BookID}
+                key={`${book.BookID}-${index}`}
                 className={cn(
                   "shelf-list__row",
                   canReorder && "is-draggable",
@@ -366,7 +366,7 @@ export function ShelfBooks({
         )}
         dir="rtl"
       >
-        {books.map((book) => {
+        {books.map((book, index) => {
           const palette = getCoverColor(book.CoverColor);
           const tone = palette
             ? { className: `cover-swatch-${palette.id}`, luminance: palette.luminance }
@@ -386,7 +386,7 @@ export function ShelfBooks({
 
           return (
             <li
-              key={book.BookID}
+              key={`${book.BookID}-${index}`}
               className="shelf-book-item"
               style={
                 {

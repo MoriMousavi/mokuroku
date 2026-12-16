@@ -180,7 +180,20 @@ async function main() {
   });
 
   const stats = await getAnnualReadingStats(userID, 1404);
-  console.log(JSON.stringify(stats, null, 2));
+  console.log(
+    JSON.stringify(
+      {
+        ...stats,
+        yearShelves: stats.yearShelves.map((s) => ({
+          Year: s.Year,
+          Count: s.Count,
+          BookTitles: s.Books.map((b) => b.Title),
+        })),
+      },
+      null,
+      2,
+    ),
+  );
 
   if (stats.totalFinished < 5) {
     throw new Error(`expected >=5 finishes, got ${stats.totalFinished}`);
@@ -196,6 +209,25 @@ async function main() {
   }
   if (stats.finishedThisYear < 4) {
     throw new Error(`finishedThisYear ${stats.finishedThisYear}`);
+  }
+  const datedCount = stats.years.reduce((sum, y) => sum + y.count, 0);
+  if (datedCount + stats.undatedFinished !== stats.totalFinished) {
+    throw new Error(
+      `reconcile fail dated=${datedCount} undated=${stats.undatedFinished} total=${stats.totalFinished}`,
+    );
+  }
+  if (stats.years.some((y) => y.count === 0)) {
+    throw new Error("unexpected zero-pad year");
+  }
+  if (!stats.years.some((y) => y.year === 1402)) {
+    throw new Error("expected year 1402 from reread history");
+  }
+  for (const shelf of stats.yearShelves) {
+    if (shelf.Books.length !== shelf.Count) {
+      throw new Error(
+        `shelf ${shelf.Year} books ${shelf.Books.length} != count ${shelf.Count}`,
+      );
+    }
   }
   console.log("smoke-reading-stats-db: ok");
 }

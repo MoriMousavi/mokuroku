@@ -19,6 +19,34 @@ export type ReadingYearStat = {
   count: number;
 };
 
+/** One finished book slot on a Jalali-year shelf (spine/list visual). */
+export type ReadingYearShelfBook = {
+  BookID: string;
+  Title: string;
+  Author: string;
+  Publisher?: string;
+  ShelfID?: string | null;
+  CoverPath?: string | null;
+  CoverColor?: string | null;
+  UserRating?: number | null;
+  MasterpieceTier?: string | null;
+  PublisherPhotoPath?: string | null;
+  SortOrder?: number;
+  PageCount?: number | null;
+  TrimSize?: string;
+  VolumeNumber?: string;
+  TotalVolumes?: string;
+  ReadingStatus?: string;
+  ReadingProgressPercent?: number;
+  FinishedAt: string;
+};
+
+export type ReadingYearShelf = {
+  Year: number;
+  Count: number;
+  Books: ReadingYearShelfBook[];
+};
+
 export type AnnualReadingStats = {
   focusYear: number;
   finishedThisYear: number;
@@ -27,7 +55,10 @@ export type AnnualReadingStats = {
   totalFinished: number;
   undatedFinished: number;
   months: ReadingMonthStat[];
+  /** Every Jalali year that has at least one dated finish (newest first). */
   years: ReadingYearStat[];
+  /** Shelf groups matching `years` — books finished that year. */
+  yearShelves: ReadingYearShelf[];
 };
 
 /** One finished reading session used for charts/totals. */
@@ -42,9 +73,18 @@ export type ReadingStatsBookRow = {
   status: string;
   finishedAt: string;
   rating: number | null;
+  Title?: string;
+  Author?: string;
+  Publisher?: string;
+  CoverPath?: string | null;
+  CoverColor?: string | null;
+  MasterpieceTier?: string | null;
+  PageCount?: number | null;
+  TrimSize?: string;
+  VolumeNumber?: string;
+  TotalVolumes?: string;
+  ReadingProgressPercent?: number | null;
 };
-
-const YEAR_WINDOW = 6;
 
 const MONTH_SHORT_FA = [
   "فرو",
@@ -108,15 +148,49 @@ export function collectReadingFinishEvents(
   return events;
 }
 
+function bookMetaMap(bookRows: ReadingStatsBookRow[]) {
+  return new Map(bookRows.map((b) => [b.bookID, b] as const));
+}
+
+function toShelfBook(
+  meta: ReadingStatsBookRow | undefined,
+  finish: ReadingFinishEvent,
+  sortOrder: number,
+  shelfID: string,
+): ReadingYearShelfBook {
+  return {
+    BookID: finish.bookID,
+    Title: meta?.Title?.trim() || "بدون عنوان",
+    Author: meta?.Author ?? "",
+    Publisher: meta?.Publisher ?? "",
+    CoverPath: meta?.CoverPath ?? null,
+    CoverColor: meta?.CoverColor ?? "",
+    UserRating: finish.rating ?? meta?.rating ?? null,
+    MasterpieceTier: meta?.MasterpieceTier ?? "",
+    PageCount: meta?.PageCount ?? null,
+    TrimSize: meta?.TrimSize ?? "",
+    VolumeNumber: meta?.VolumeNumber ?? "",
+    TotalVolumes: meta?.TotalVolumes ?? "",
+    ReadingStatus: "read",
+    ReadingProgressPercent: 100,
+    ShelfID: shelfID,
+    SortOrder: sortOrder,
+    FinishedAt: finish.finishedAt,
+  };
+}
+
 /** Pure aggregator — unit-testable without DB. */
 export function buildAnnualReadingStats(input: {
   focusYear: number;
   readingNow: number;
   finishes: ReadingFinishEvent[];
+  bookRows?: ReadingStatsBookRow[];
 }): AnnualReadingStats {
   const { focusYear: year, readingNow, finishes } = input;
+  const metaByID = bookMetaMap(input.bookRows ?? []);
   const monthCounts = Array.from({ length: 12 }, () => 0);
   const yearCounts = new Map<number, number>();
+  const yearFinishes = new Map<number, ReadingFinishEvent[]>();
   let finishedThisYear = 0;
   let totalFinished = 0;
   let undatedFinished = 0;
@@ -131,6 +205,9 @@ export function buildAnnualReadingStats(input: {
     }
 
     yearCounts.set(jalali.jy, (yearCounts.get(jalali.jy) ?? 0) + 1);
+    const bucket = yearFinishes.get(jalali.jy) ?? [];
+    bucket.push(finish);
+    yearFinishes.set(jalali.jy, bucket);
 
     if (jalali.jy === year) {
       finishedThisYear += 1;
@@ -143,11 +220,23 @@ export function buildAnnualReadingStats(input: {
     }
   }
 
-  const startYear = year - (YEAR_WINDOW - 1);
-  const years: ReadingYearStat[] = [];
-  for (let y = startYear; y <= year; y += 1) {
-    years.push({ year: y, count: yearCounts.get(y) ?? 0 });
-  }
+  // All years with dated finishes only — no fixed window pad.
+  const years: ReadingYearStat[] = [...yearCounts.entries()]
+    .map(([y, count]) => ({ year: y, count }))
+    .sort((a, b) => b.year - a.year);
+
+  const yearShelves: ReadingYearShelf[] = years.map(({ year: y, count }) => {
+    const shelfID = `year-${y}`;
+    const events = [...(yearFinishes.get(y) ?? [])].sort((a, b) => {
+      const byDate = b.finishedAt.localeCompare(a.finishedAt);
+      if (byDate !== 0) return byDate;
+      return a.bookID.localeCompare(b.bookID);
+    });
+    const Books = events.map((finish, index) =>
+      toShelfBook(metaByID.get(finish.bookID), finish, index, shelfID),
+    );
+    return { Year: y, Count: count, Books };
+  });
 
   const months: ReadingMonthStat[] = monthCounts.map((count, index) => ({
     month: index + 1,
@@ -174,6 +263,7 @@ export function buildAnnualReadingStats(input: {
     undatedFinished,
     months,
     years,
+    yearShelves,
   };
 }
 
@@ -182,6 +272,7 @@ export function buildAnnualReadingStats(input: {
  * Finish events come from ReadingRecords (incl. inactive reread history)
  * with a legacy fallback to Books when no read records exist.
  * Years/months use the Jalali calendar from finish ISO dates.
+ * Year shelves list every dated finish as a browsable spine group.
  */
 export async function getAnnualReadingStats(
   ownerUserID: string,
@@ -196,6 +287,17 @@ export async function getAnnualReadingStats(
       status: books.ReadingStatus,
       finishedAt: books.ReadingFinishedAt,
       rating: books.UserRating,
+      Title: books.Title,
+      Author: books.Author,
+      Publisher: books.Publisher,
+      CoverPath: books.CoverPath,
+      CoverColor: books.CoverColor,
+      MasterpieceTier: books.MasterpieceTier,
+      PageCount: books.PageCount,
+      TrimSize: books.TrimSize,
+      VolumeNumber: books.VolumeNumber,
+      TotalVolumes: books.TotalVolumes,
+      ReadingProgressPercent: books.ReadingProgressPercent,
     })
     .from(books)
     .innerJoin(libraries, eq(libraries.LibraryID, books.LibraryID))
@@ -222,13 +324,25 @@ export async function getAnnualReadingStats(
           .where(inArray(readingRecords.BookID, bookIDs));
 
   const readingNow = bookRows.filter((r) => r.status === "reading").length;
+  const mappedBooks: ReadingStatsBookRow[] = bookRows.map((r) => ({
+    bookID: r.bookID,
+    status: r.status ?? "unread",
+    finishedAt: r.finishedAt ?? "",
+    rating: r.rating,
+    Title: r.Title,
+    Author: r.Author ?? "",
+    Publisher: r.Publisher ?? "",
+    CoverPath: r.CoverPath ?? null,
+    CoverColor: r.CoverColor ?? "",
+    MasterpieceTier: r.MasterpieceTier ?? "",
+    PageCount: r.PageCount ?? null,
+    TrimSize: r.TrimSize ?? "",
+    VolumeNumber: r.VolumeNumber ?? "",
+    TotalVolumes: r.TotalVolumes ?? "",
+    ReadingProgressPercent: r.ReadingProgressPercent ?? 0,
+  }));
   const finishes = collectReadingFinishEvents(
-    bookRows.map((r) => ({
-      bookID: r.bookID,
-      status: r.status ?? "unread",
-      finishedAt: r.finishedAt ?? "",
-      rating: r.rating,
-    })),
+    mappedBooks,
     recordRows.map((r) => ({
       bookID: r.bookID,
       status: r.status ?? "unread",
@@ -241,5 +355,6 @@ export async function getAnnualReadingStats(
     focusYear: year,
     readingNow,
     finishes,
+    bookRows: mappedBooks,
   });
 }

@@ -7,7 +7,11 @@ import { AppShell } from "@/components/layout/app-shell";
 import { AnnualReadingStatsPanel } from "@/components/reading/annual-reading-stats";
 import { redirect } from "next/navigation";
 
-export default async function ReadingStatsPage() {
+export default async function ReadingStatsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ year?: string }>;
+}) {
   const session = await auth();
   if (!session?.user?.id) {
     redirect("/login");
@@ -16,11 +20,19 @@ export default async function ReadingStatsPage() {
     redirect("/set-password");
   }
 
+  const params = await searchParams;
+  const yearRaw = params.year?.trim() ?? "";
+  const parsedYear = yearRaw ? Number(yearRaw) : NaN;
+  const focusYear =
+    Number.isFinite(parsedYear) && parsedYear >= 1 && parsedYear <= 9999
+      ? Math.trunc(parsedYear)
+      : undefined;
+
   const messages = t("fa");
   const defaultLibrary = await ensureDefaultLibrary(session.user.id);
   const [libraries, readingStats] = await Promise.all([
     listOwnerLibraries(session.user.id),
-    getAnnualReadingStats(session.user.id),
+    getAnnualReadingStats(session.user.id, focusYear),
   ]);
 
   return (
