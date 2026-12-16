@@ -15,6 +15,7 @@ import { syncBookCredits } from "@/lib/credits";
 import {
   ensureShelvedOnDefaultLibrary,
   listPlacementsForBook,
+  pickPlacementForLibrary,
   placeBookAcrossOwnerLibraries,
   upsertBookPlacement,
 } from "@/lib/placements";
@@ -759,6 +760,8 @@ export async function getBookDetailForUser(
     }
   }
 
+  const fromPlacement = pickPlacementForLibrary(placements, book.LibraryID);
+
   return {
     BookID: book.BookID,
     LibraryID: book.LibraryID,
@@ -843,9 +846,12 @@ export async function getBookDetailForUser(
     CoverPath: book.CoverPath ?? null,
     CoverColor: book.CoverColor ?? "",
     EnrichmentSource: book.EnrichmentSource ?? "",
-    ShelfID: book.ShelfID ?? null,
-    ShelfName: shelf?.Name ?? null,
-    ShelfSchemeID: shelf?.ShelfSchemeID ?? null,
+    // Prefer denormalized Books.ShelfID; fall back to a real placement so
+    // detail/edit never show «بدون قفسه» when the book sits on a named shelf.
+    ShelfID: book.ShelfID ?? fromPlacement?.ShelfID ?? null,
+    ShelfName: shelf?.Name ?? fromPlacement?.ShelfName ?? null,
+    ShelfSchemeID:
+      shelf?.ShelfSchemeID ?? fromPlacement?.ShelfSchemeID ?? null,
     ReadingStatus: book.ReadingStatus ?? "unread",
     UserRating: book.UserRating ?? null,
     MasterpieceTier: normalizeHonorTier(book.MasterpieceTier),

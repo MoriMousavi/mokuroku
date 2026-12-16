@@ -81,7 +81,10 @@ import {
 import { compareIsoDates, formatJalaliDisplay } from "@/lib/dates/jalali";
 import type { Messages } from "@/lib/i18n";
 import { DEFAULT_LANGUAGE_CODE } from "@/lib/languages";
-import type { BookPlacementView } from "@/lib/placements";
+import {
+  pickPlacementForLibrary,
+  type BookPlacementView,
+} from "@/lib/placements";
 import { normalizeRating } from "@/lib/rating";
 import { cn } from "@/lib/utils";
 
@@ -957,15 +960,32 @@ function PlacementRow({
   messages,
   bookID,
   onUpdated,
+  preferredSchemeID,
+  fallbackShelfID,
+  initialShelves,
 }: {
   library: OwnerLibrary;
   placement: BookPlacementView | undefined;
   messages: Messages;
   bookID: string;
   onUpdated: (book: BookDetailView) => void;
+  /** Active library scheme — bind shelf from this layout when possible. */
+  preferredSchemeID?: string;
+  /** books.ShelfID fallback when Placements are missing/ambiguous. */
+  fallbackShelfID?: string | null;
+  initialShelves?: ShelfOption[];
 }) {
-  const [schemeID, setSchemeID] = useState(placement?.ShelfSchemeID ?? "");
-  const [shelfID, setShelfID] = useState(placement?.ShelfID ?? "");
+  const initialShelf =
+    placement?.ShelfID ||
+    (fallbackShelfID && preferredSchemeID && placement?.ShelfSchemeID === preferredSchemeID
+      ? fallbackShelfID
+      : "") ||
+    (fallbackShelfID && !placement?.ShelfID ? fallbackShelfID : "") ||
+    "";
+  const [schemeID, setSchemeID] = useState(
+    placement?.ShelfSchemeID || preferredSchemeID || "",
+  );
+  const [shelfID, setShelfID] = useState(initialShelf);
   const [schemes, setSchemes] = useState<SchemeOption[]>([]);
   const [fetchedShelves, setFetchedShelves] = useState<ShelfOption[] | null>(null);
   const [fetchedForScheme, setFetchedForScheme] = useState<string | null>(null);
@@ -977,7 +997,31 @@ function PlacementRow({
       ? []
       : fetchedForScheme === schemeID && fetchedShelves
         ? fetchedShelves
-        : [];
+        : preferredSchemeID &&
+            schemeID === preferredSchemeID &&
+            (initialShelves?.length ?? 0) > 0
+          ? (initialShelves ?? [])
+          : [];
+
+  // Keep local select in sync when the parent re-picks placement after save/load.
+  useEffect(() => {
+    const nextShelf =
+      placement?.ShelfID ||
+      (fallbackShelfID && !placement?.ShelfID ? fallbackShelfID : "") ||
+      "";
+    setShelfID(nextShelf);
+    if (placement?.ShelfSchemeID) {
+      setSchemeID(placement.ShelfSchemeID);
+    } else if (preferredSchemeID) {
+      setSchemeID(preferredSchemeID);
+    }
+  }, [
+    placement?.BookPlacementID,
+    placement?.ShelfID,
+    placement?.ShelfSchemeID,
+    fallbackShelfID,
+    preferredSchemeID,
+  ]);
 
   useEffect(() => {
     let cancelled = false;
@@ -993,6 +1037,10 @@ function PlacementRow({
       setSchemes(list);
       setSchemeID((current) => {
         if (current && list.some((s) => s.ShelfSchemeID === current)) return current;
+        const preferred = (preferredSchemeID ?? "").trim();
+        if (preferred && list.some((s) => s.ShelfSchemeID === preferred)) {
+          return preferred;
+        }
         const own = placement?.ShelfSchemeID;
         return (
           (own && list.some((s) => s.ShelfSchemeID === own) ? own : undefined) ??
@@ -1005,7 +1053,7 @@ function PlacementRow({
     return () => {
       cancelled = true;
     };
-  }, [library.LibraryID, placement?.ShelfSchemeID]);
+  }, [library.LibraryID, placement?.ShelfSchemeID, preferredSchemeID]);
 
   useEffect(() => {
     if (!schemeID) return;
@@ -1023,6 +1071,34 @@ function PlacementRow({
       cancelled = true;
     };
   }, [schemeID]);
+
+  // After shelves load, if select is empty but placement/fallback matches this
+  // scheme, bind it so save-without-change cannot clear the shelf.
+  useEffect(() => {
+    if (!schemeID || shelves.length === 0) return;
+    if (shelfID && shelves.some((s) => s.ShelfID === shelfID)) return;
+    const candidates = [
+      placement?.ShelfSchemeID === schemeID ? placement?.ShelfID : null,
+      preferredSchemeID === schemeID ? fallbackShelfID : null,
+      placement?.ShelfID,
+      fallbackShelfID,
+    ];
+    for (const id of candidates) {
+      const next = (id ?? "").trim();
+      if (next && shelves.some((s) => s.ShelfID === next)) {
+        setShelfID(next);
+        return;
+      }
+    }
+  }, [
+    schemeID,
+    shelves,
+    shelfID,
+    placement?.ShelfID,
+    placement?.ShelfSchemeID,
+    preferredSchemeID,
+    fallbackShelfID,
+  ]);
 
   async function remove() {
     if (!placement) return;
@@ -1225,19 +1301,38 @@ export function BookDetailSheet({
 
   const placementsByLib = useMemo(() => {
     const map = new Map<string, BookPlacementView>();
-    for (const p of book?.Placements ?? []) {
-      map.set(p.LibraryID, p);
+    const list = book?.Placements ?? [];
+    const libraryIDs = new Set(list.map((p) => p.LibraryID));
+    for (const libraryID of libraryIDs) {
+      const preferred =
+        libraryID === activeLibraryID ? activeSchemeID : undefined;
+      const picked = pickPlacementForLibrary(list, libraryID, preferred);
+      if (picked) map.set(libraryID, picked);
     }
     return map;
-  }, [book?.Placements]);
+  }, [book?.Placements, activeLibraryID, activeSchemeID]);
 
   const currentShelfSummary = useMemo(() => {
     if (!book) return "";
     const active = placementsByLib.get(activeLibraryID);
     if (active?.ShelfName?.trim()) return active.ShelfName;
+    if (
+      book.ShelfSchemeID &&
+      activeSchemeID &&
+      book.ShelfSchemeID === activeSchemeID &&
+      book.ShelfName?.trim()
+    ) {
+      return book.ShelfName;
+    }
     if (book.ShelfName?.trim()) return book.ShelfName;
     return messages.bookShelfNone;
-  }, [book, placementsByLib, activeLibraryID, messages.bookShelfNone]);
+  }, [
+    book,
+    placementsByLib,
+    activeLibraryID,
+    activeSchemeID,
+    messages.bookShelfNone,
+  ]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1562,8 +1657,6 @@ export function BookDetailSheet({
 
   const coverUrl = book?.CoverPath ? `/api/covers/${book.CoverPath}` : null;
   void schemes;
-  void activeSchemeID;
-  void initialShelves;
 
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -2024,7 +2117,32 @@ export function BookDetailSheet({
                             <PlacementRow
                               key={lib.LibraryID}
                               library={lib}
-                              placement={placementsByLib.get(lib.LibraryID)}
+                              placement={
+                                placementsByLib.get(lib.LibraryID) ??
+                                pickPlacementForLibrary(
+                                  book.Placements,
+                                  lib.LibraryID,
+                                  lib.LibraryID === activeLibraryID
+                                    ? activeSchemeID
+                                    : undefined,
+                                )
+                              }
+                              preferredSchemeID={
+                                lib.LibraryID === activeLibraryID
+                                  ? activeSchemeID
+                                  : undefined
+                              }
+                              fallbackShelfID={
+                                lib.LibraryID === activeLibraryID ||
+                                lib.LibraryID === book.LibraryID
+                                  ? book.ShelfID
+                                  : null
+                              }
+                              initialShelves={
+                                lib.LibraryID === activeLibraryID
+                                  ? initialShelves
+                                  : undefined
+                              }
                               messages={messages}
                               bookID={book.BookID}
                               onUpdated={applyBook}
@@ -2349,7 +2467,32 @@ export function BookDetailSheet({
                             <PlacementRow
                               key={lib.LibraryID}
                               library={lib}
-                              placement={placementsByLib.get(lib.LibraryID)}
+                              placement={
+                                placementsByLib.get(lib.LibraryID) ??
+                                pickPlacementForLibrary(
+                                  book.Placements,
+                                  lib.LibraryID,
+                                  lib.LibraryID === activeLibraryID
+                                    ? activeSchemeID
+                                    : undefined,
+                                )
+                              }
+                              preferredSchemeID={
+                                lib.LibraryID === activeLibraryID
+                                  ? activeSchemeID
+                                  : undefined
+                              }
+                              fallbackShelfID={
+                                lib.LibraryID === activeLibraryID ||
+                                lib.LibraryID === book.LibraryID
+                                  ? book.ShelfID
+                                  : null
+                              }
+                              initialShelves={
+                                lib.LibraryID === activeLibraryID
+                                  ? initialShelves
+                                  : undefined
+                              }
                               messages={messages}
                               bookID={book.BookID}
                               onUpdated={applyBook}
