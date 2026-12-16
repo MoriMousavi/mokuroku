@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type CSSProperties, type DragEvent } from "react";
+import { Eye } from "lucide-react";
 import { FitText } from "@/components/ui/fit-text";
 import {
   coverInkClass,
@@ -310,11 +311,12 @@ export function ShelfBooks({
                 <div className="shelf-list__actions">
                   <button
                     type="button"
-                    className="scheme-icon-btn"
+                    className="scheme-icon-btn shelf-list__view-btn"
                     aria-label="مشاهده"
+                    title="مشاهده"
                     onClick={() => onSelectBook?.(book.BookID)}
                   >
-                    دیدن
+                    <Eye size={18} aria-hidden />
                   </button>
                 </div>
               </li>
