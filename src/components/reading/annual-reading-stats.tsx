@@ -25,6 +25,9 @@ export function AnnualReadingStatsPanel({
   const maxMonth = Math.max(1, ...stats.months.map((m) => m.count));
   const maxYear = Math.max(1, ...stats.years.map((y) => y.count));
   const chartHeight = 88;
+  const hasAnyActivity =
+    stats.totalFinished > 0 || stats.readingNow > 0 || stats.undatedFinished > 0;
+  const hasDatedFinishes = stats.months.some((m) => m.count > 0);
 
   return (
     <section className="reading-year" aria-labelledby="reading-year-title">
@@ -36,6 +39,10 @@ export function AnnualReadingStatsPanel({
           <p className="reading-year__subtitle">{messages.readingYearSubtitle}</p>
         </div>
       </header>
+
+      {!hasAnyActivity ? (
+        <p className="reading-year__empty">{messages.readingYearEmpty}</p>
+      ) : null}
 
       <dl className="reading-year__metrics">
         <div className="reading-year__metric">
@@ -66,9 +73,27 @@ export function AnnualReadingStatsPanel({
         </div>
       </dl>
 
+      {stats.undatedFinished > 0 ? (
+        <p className="reading-year__note">
+          {messages.readingYearUndated.replace(
+            "{count}",
+            formatCount(stats.undatedFinished, locale),
+          )}
+        </p>
+      ) : null}
+
       <div className="reading-year__chart-block">
         <p className="reading-year__chart-label">{messages.readingYearMonthly}</p>
-        <div className="reading-year__chart" role="img" aria-label={messages.readingYearMonthly}>
+        {!hasDatedFinishes && stats.totalFinished > 0 ? (
+          <p className="reading-year__empty reading-year__empty--soft">
+            {messages.readingYearNoDated}
+          </p>
+        ) : null}
+        <div
+          className="reading-year__chart"
+          role="img"
+          aria-label={messages.readingYearMonthly}
+        >
           <svg
             className="reading-year__bars"
             viewBox={`0 0 ${stats.months.length * 28} ${chartHeight + 22}`}
@@ -137,7 +162,9 @@ export function AnnualReadingStatsPanel({
                 <span className="reading-year__year-track" aria-hidden>
                   <span
                     className="reading-year__year-fill"
-                    style={{ width: `${Math.max(item.count > 0 ? 8 : 0, pct)}%` }}
+                    style={{
+                      width: `${Math.max(item.count > 0 ? 8 : 0, pct)}%`,
+                    }}
                   />
                 </span>
                 <span className="reading-year__year-count">
