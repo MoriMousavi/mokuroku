@@ -22,6 +22,29 @@ export type BookPlacementView = {
   ShelfSchemeID: string | null;
 };
 
+/**
+ * Pick the placement the detail/edit UI should bind for one library.
+ * Prefer a real shelf on the active scheme; never let a null «unshelved»
+ * marker hide a named shelf when both rows exist for the same library.
+ */
+export function pickPlacementForLibrary(
+  placements: BookPlacementView[],
+  libraryID: string,
+  preferredSchemeID?: string,
+): BookPlacementView | undefined {
+  const forLib = placements.filter((p) => p.LibraryID === libraryID);
+  if (forLib.length === 0) return undefined;
+
+  const shelved = forLib.filter((p) => !!p.ShelfID);
+  const pool = shelved.length > 0 ? shelved : forLib;
+  const preferred = (preferredSchemeID ?? "").trim();
+  if (preferred) {
+    const onScheme = pool.find((p) => p.ShelfSchemeID === preferred);
+    if (onScheme) return onScheme;
+  }
+  return pool[0];
+}
+
 async function getOwnedBookRow(ownerUserID: string, bookID: string) {
   return db
     .select({ book: books })
@@ -95,6 +118,7 @@ export async function upsertBookPlacement(params: {
 
   // Detail UI still picks one shelf for a library view; only replace
   // placements that share the target shelf's scheme (keep other layouts).
+  // Also drop null «unshelved» markers so they cannot shadow a named shelf.
   if (nextShelfID) {
     const target = await getOwnedShelfForUser(
       params.actorUserID,
@@ -121,7 +145,13 @@ export async function upsertBookPlacement(params: {
           ),
         );
       for (const row of rows) {
-        if (!row.ShelfID || !schemeShelfIDs.includes(row.ShelfID)) continue;
+        if (!row.ShelfID) {
+          await db
+            .delete(bookPlacements)
+            .where(eq(bookPlacements.BookPlacementID, row.BookPlacementID));
+          continue;
+        }
+        if (!schemeShelfIDs.includes(row.ShelfID)) continue;
         if (row.ShelfID === nextShelfID) continue;
         await db
           .delete(bookPlacements)
@@ -550,7 +580,11 @@ export async function applyShelfBookOrders(params: {
       } else {
         for (const sib of bookPlacementsInLibrary) {
           if (sib.BookID !== bookID) continue;
-          if (!sib.ShelfID || !schemeShelfIDs.has(sib.ShelfID)) continue;
+          // Drop unshelved markers and other shelves in this scheme.
+          if (!sib.ShelfID || !schemeShelfIDs.has(sib.ShelfID)) {
+            if (!sib.ShelfID) deleteIDs.add(sib.BookPlacementID);
+            continue;
+          }
           if (sib.ShelfID === shelf.shelfID) continue;
           deleteIDs.add(sib.BookPlacementID);
         }
@@ -564,6 +598,12 @@ export async function applyShelfBookOrders(params: {
           ShelfID: shelf.shelfID,
           SortOrder: i,
         });
+      }
+
+      // Book is on a real shelf again — drop any leftover null markers.
+      for (const sib of bookPlacementsInLibrary) {
+        if (sib.BookID !== bookID) continue;
+        if (!sib.ShelfID) deleteIDs.add(sib.BookPlacementID);
       }
 
       if (bookLibraryID === params.libraryID) {
