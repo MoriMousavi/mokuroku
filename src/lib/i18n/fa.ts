@@ -187,8 +187,15 @@ export const fa = {
   readingYearMonthly: "ماهانه",
   readingYearTrend: "روند سالانه",
   readingYearEmpty: "هنوز مطالعه‌ای ثبت نشده است.",
-  readingYearUndated: "{count} مورد بدون تاریخ پایان — در نمودار ماهانه نیستند.",
+  readingYearUndated:
+    "{count} مورد بدون تاریخ پایان — در نمودار و قفسه‌های سالانه نیستند؛ فقط در کل خوانده‌شده شمرده می‌شوند.",
   readingYearNoDated: "برای کتاب‌های خوانده‌شده تاریخ پایان ثبت نشده است.",
+  readingYearDatedReconcile:
+    "{dated} مورد تاریخ‌دار در قفسه‌های سالانه — از {total} کل خوانده‌شده.",
+  readingYearShelves: "قفسه‌های سالانه",
+  readingYearShelfTitle: "تمام‌شدهٔ {year}",
+  readingYearNoYearShelves: "سال تاریخ‌داری برای نمایش قفسه نیست.",
+  readingYearBackToStats: "بازگشت به آمار مطالعه",
   purchaseQueueTitle: "صف خرید",
   purchaseQueueEmpty: "هنوز کتابی در صف خرید نیست.",
   purchaseAddToQueue: "افزودن به صف خرید",

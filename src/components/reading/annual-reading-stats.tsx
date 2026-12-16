@@ -1,6 +1,8 @@
+import Link from "next/link";
 import type { Messages } from "@/lib/i18n";
 import type { AnnualReadingStats } from "@/lib/reading-stats";
 import { RatingBadge } from "@/components/ui/rating-badge";
+import { ReadingYearShelves } from "@/components/reading/reading-year-shelves";
 import { toPersianDigits } from "@/lib/persian-digits";
 
 function formatCount(n: number, locale: "fa" | "en") {
@@ -17,10 +19,12 @@ export function AnnualReadingStatsPanel({
   stats,
   messages,
   locale = "fa",
+  showShelves = true,
 }: {
   stats: AnnualReadingStats;
   messages: Messages;
   locale?: "fa" | "en";
+  showShelves?: boolean;
 }) {
   const maxMonth = Math.max(1, ...stats.months.map((m) => m.count));
   const maxYear = Math.max(1, ...stats.years.map((y) => y.count));
@@ -28,6 +32,7 @@ export function AnnualReadingStatsPanel({
   const hasAnyActivity =
     stats.totalFinished > 0 || stats.readingNow > 0 || stats.undatedFinished > 0;
   const hasDatedFinishes = stats.months.some((m) => m.count > 0);
+  const datedInYears = stats.years.reduce((sum, y) => sum + y.count, 0);
 
   return (
     <section className="reading-year" aria-labelledby="reading-year-title">
@@ -79,6 +84,14 @@ export function AnnualReadingStatsPanel({
             "{count}",
             formatCount(stats.undatedFinished, locale),
           )}
+        </p>
+      ) : null}
+
+      {datedInYears > 0 ? (
+        <p className="reading-year__note reading-year__note--quiet">
+          {messages.readingYearDatedReconcile
+            .replace("{dated}", formatCount(datedInYears, locale))
+            .replace("{total}", formatCount(stats.totalFinished, locale))}
         </p>
       ) : null}
 
@@ -143,38 +156,63 @@ export function AnnualReadingStatsPanel({
 
       <div className="reading-year__years-block">
         <p className="reading-year__chart-label">{messages.readingYearTrend}</p>
-        <ul className="reading-year__years">
-          {stats.years.map((item) => {
-            const pct = Math.round((item.count / maxYear) * 100);
-            const isFocus = item.year === stats.focusYear;
-            return (
-              <li
-                key={item.year}
-                className={
-                  isFocus
-                    ? "reading-year__year is-focus"
-                    : "reading-year__year"
-                }
-              >
-                <span className="reading-year__year-label">
-                  {formatYear(item.year, locale)}
-                </span>
-                <span className="reading-year__year-track" aria-hidden>
-                  <span
-                    className="reading-year__year-fill"
-                    style={{
-                      width: `${Math.max(item.count > 0 ? 8 : 0, pct)}%`,
-                    }}
-                  />
-                </span>
-                <span className="reading-year__year-count">
-                  {formatCount(item.count, locale)}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+        {stats.years.length === 0 ? (
+          <p className="reading-year__empty reading-year__empty--soft">
+            {messages.readingYearNoYearShelves}
+          </p>
+        ) : (
+          <ul className="reading-year__years">
+            {stats.years.map((item) => {
+              const pct = Math.round((item.count / maxYear) * 100);
+              const isFocus = item.year === stats.focusYear;
+              return (
+                <li
+                  key={item.year}
+                  className={
+                    isFocus
+                      ? "reading-year__year is-focus"
+                      : "reading-year__year"
+                  }
+                >
+                  <Link
+                    href={`/reading/stats/${item.year}`}
+                    className="reading-year__year-link"
+                  >
+                    <span className="reading-year__year-label">
+                      {formatYear(item.year, locale)}
+                    </span>
+                    <span className="reading-year__year-track" aria-hidden>
+                      <span
+                        className="reading-year__year-fill"
+                        style={{
+                          width: `${Math.max(item.count > 0 ? 8 : 0, pct)}%`,
+                        }}
+                      />
+                    </span>
+                    <span className="reading-year__year-count">
+                      {formatCount(item.count, locale)}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
+
+      {showShelves && stats.yearShelves.length > 0 ? (
+        <div className="reading-year__shelves-block">
+          <p className="reading-year__chart-label">
+            {messages.readingYearShelves}
+          </p>
+          <ReadingYearShelves
+            shelves={stats.yearShelves}
+            messages={messages}
+            locale={locale}
+            focusYear={stats.focusYear}
+          />
+        </div>
+      ) : null}
     </section>
   );
 }

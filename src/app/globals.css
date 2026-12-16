@@ -1253,6 +1253,27 @@ button {
   line-height: 1.45;
 }
 
+.reading-year__note--quiet {
+  margin-top: -0.55rem;
+  opacity: 0.92;
+}
+
+.reading-year__back-wrap {
+  margin: 0 0 0.35rem;
+}
+
+.reading-year__back {
+  color: var(--color-muted-foreground);
+  text-decoration: none;
+  font-size: 0.85rem;
+}
+
+.reading-year__back:hover,
+.reading-year__back:focus-visible {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
 .reading-year__metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1324,11 +1345,28 @@ button {
 }
 
 .reading-year__year {
+  font-size: 0.78rem;
+}
+
+.reading-year__year-link {
   display: grid;
   grid-template-columns: 3.2rem 1fr 1.6rem;
   align-items: center;
   gap: 0.45rem;
-  font-size: 0.78rem;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+  padding: 0.15rem 0.2rem;
+}
+
+.reading-year__year-link:hover .reading-year__year-label,
+.reading-year__year-link:focus-visible .reading-year__year-label {
+  color: var(--color-primary);
+}
+
+.reading-year__year-link:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--color-accent) 55%, transparent);
+  outline-offset: 2px;
 }
 
 .reading-year__year-label {
@@ -1360,6 +1398,42 @@ button {
   text-align: end;
   color: var(--color-primary);
   font-variant-numeric: tabular-nums;
+}
+
+.reading-year__shelves-block {
+  margin-top: 1.1rem;
+}
+
+.reading-year-shelves {
+  display: grid;
+  gap: 0.85rem;
+  margin-top: 0.35rem;
+}
+
+.reading-year-shelf.is-focus {
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-accent) 45%, transparent);
+}
+
+.reading-year-shelf__link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.reading-year-shelf__link:hover,
+.reading-year-shelf__link:focus-visible {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+.reading-year__metrics--compact {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 1rem;
+}
+
+.reading-year--detail {
+  background: transparent;
+  border: none;
+  padding: 0;
 }
 
 @media (max-width: 720px) {

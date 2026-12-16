@@ -188,8 +188,14 @@ export const en = {
   readingYearTrend: "Yearly trend",
   readingYearEmpty: "No reading activity recorded yet.",
   readingYearUndated:
-    "{count} finished without an end date — not shown in the monthly chart.",
+    "{count} finished without an end date — not in charts or year shelves; only in the lifetime total.",
   readingYearNoDated: "Finished books are missing end dates.",
+  readingYearDatedReconcile:
+    "{dated} dated finishes on year shelves — of {total} total finished.",
+  readingYearShelves: "Year shelves",
+  readingYearShelfTitle: "Finished in {year}",
+  readingYearNoYearShelves: "No dated years to show as shelves.",
+  readingYearBackToStats: "Back to reading stats",
   purchaseQueueTitle: "Purchase queue",
   purchaseQueueEmpty: "No books on the purchase queue yet.",
   purchaseAddToQueue: "Add to purchase queue",
