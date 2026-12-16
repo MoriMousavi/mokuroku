@@ -9599,6 +9599,73 @@ body:has(.person-accordion.is-open) .directory-empty {
 }
 .shelf-list__actions {
   flex: 0 0 auto;
+  align-self: center;
+}
+.shelf-list__view-btn {
+  color: var(--color-muted-foreground);
+}
+.shelf-list__view-btn:hover {
+  color: var(--color-foreground);
+}
+
+/* Mobile list: readable multi-line cards instead of single-line ellipsis */
+@media (max-width: 640px) {
+  .shelf-list__rows {
+    gap: 0.55rem;
+  }
+  .shelf-list__row {
+    align-items: flex-start;
+    gap: 0.55rem;
+    padding: 0.65rem 0.7rem;
+    border-radius: 0.75rem;
+    background: color-mix(in oklab, var(--color-surface-solid) 96%, var(--color-accent-soft));
+  }
+  .shelf-list__main {
+    align-items: flex-start;
+    gap: 0.7rem;
+  }
+  .shelf-list__cover {
+    width: 2.85rem;
+    height: 3.85rem;
+    border-radius: 0.35rem;
+  }
+  .shelf-list__meta {
+    gap: 0.22rem;
+    flex: 1 1 auto;
+  }
+  .shelf-list__title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.3rem 0.4rem;
+  }
+  .shelf-list__title {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: unset;
+    overflow-wrap: anywhere;
+    line-height: 1.45;
+    font-size: 0.95rem;
+  }
+  .shelf-list__author {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: unset;
+    overflow-wrap: anywhere;
+    line-height: 1.4;
+  }
+  .shelf-list__progress {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: unset;
+    line-height: 1.35;
+  }
+  .shelf-list__actions {
+    align-self: flex-start;
+    margin-top: 0.1rem;
+  }
 }
 .jalali-picker__selected {
   margin: 0.35rem 0 0.15rem;
