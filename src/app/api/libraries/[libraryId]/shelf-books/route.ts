@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
-import { getOwnedLibrary } from "@/lib/libraries";
 import { applyShelfBookOrders } from "@/lib/placements";
 
 type RouteContext = { params: Promise<{ libraryId: string }> };
@@ -24,10 +23,6 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 
   const { libraryId } = await context.params;
-  const library = await getOwnedLibrary(session.user.id, libraryId);
-  if (!library) {
-    return NextResponse.json({ error: "not_found" }, { status: 404 });
-  }
 
   let json: unknown;
   try {
@@ -42,6 +37,7 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 
   try {
+    // Ownership is enforced inside applyShelfBookOrders (library + shelves + books).
     await applyShelfBookOrders({
       libraryID: libraryId,
       actorUserID: session.user.id,

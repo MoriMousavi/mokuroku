@@ -80,13 +80,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           ? clientIpFromHeaders(request.headers)
           : "unknown";
         const windowMs = 15 * 60 * 1000;
-        const byPair = await takeToken(
-          `login:${clientIp}:${email}`,
-          10,
-          windowMs,
-        );
-        const byIp = await takeToken(`login:ip:${clientIp}`, 40, windowMs);
-        const byEmail = await takeToken(`login:email:${email}`, 60, windowMs);
+        const [byPair, byIp, byEmail] = await Promise.all([
+          takeToken(`login:${clientIp}:${email}`, 10, windowMs),
+          takeToken(`login:ip:${clientIp}`, 40, windowMs),
+          takeToken(`login:email:${email}`, 60, windowMs),
+        ]);
         if (!byPair.ok || !byIp.ok || !byEmail.ok) return null;
 
         const row = await db

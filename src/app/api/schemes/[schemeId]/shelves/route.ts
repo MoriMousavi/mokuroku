@@ -49,6 +49,26 @@ export async function GET(_request: Request, context: RouteContext) {
       BookCount: counts[s.ShelfID] ?? 0,
       ViewMode: s.ViewMode ?? "spine",
     })),
+    // Client scheme switches reuse this instead of a second books round-trip.
+    books: placed.map((b) => ({
+      BookID: b.BookID,
+      Title: b.Title,
+      Author: b.Author,
+      Publisher: b.Publisher,
+      CoverPath: b.CoverPath,
+      CoverColor: b.CoverColor,
+      UserRating: b.UserRating,
+      MasterpieceTier: b.MasterpieceTier,
+      PublisherPhotoPath: b.PublisherPhotoPath,
+      ShelfID: b.ShelfID,
+      SortOrder: b.SortOrder,
+      PageCount: b.PageCount,
+      TrimSize: b.TrimSize,
+      VolumeNumber: b.VolumeNumber,
+      TotalVolumes: b.TotalVolumes,
+      ReadingStatus: b.ReadingStatus,
+      ReadingProgressPercent: b.ReadingProgressPercent,
+    })),
   });
 }
 

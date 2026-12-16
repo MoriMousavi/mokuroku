@@ -47,19 +47,20 @@ export default async function HomePage() {
     );
   }
 
-  await ensureLibraryCatalog(
-    defaultLibrary.LibraryID,
-    session.user.id,
-    defaultScheme.ShelfSchemeID,
-  );
-
   // Don't block first paint on auto author/publisher shelf sync (mobile hosted).
   void syncAutoSchemes(defaultLibrary.LibraryID, session.user.id);
   const allSchemes = schemes.length > 0 ? schemes : [defaultScheme];
 
   const shelfRows = await listSchemeShelves(defaultScheme.ShelfSchemeID);
   const shelfIDs = shelfRows.map((s) => s.ShelfID);
-  const [books, libraryBookCount] = await Promise.all([
+  // Catalog probe + shelf books + count in parallel (no second shelves fetch).
+  const [, books, libraryBookCount] = await Promise.all([
+    ensureLibraryCatalog(
+      defaultLibrary.LibraryID,
+      session.user.id,
+      defaultScheme.ShelfSchemeID,
+      shelfIDs,
+    ),
     listShelfBooksForLibrary(defaultLibrary.LibraryID, shelfIDs),
     countActiveBooksInLibrary(defaultLibrary.LibraryID),
   ]);

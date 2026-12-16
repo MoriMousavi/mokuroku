@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 import { GripVertical, MoreHorizontal, Plus } from "lucide-react";
 import {
   ShelfBooks,
@@ -228,8 +228,11 @@ export function SchemePanel({
     const next = reorderBooksByShelf(previous, payload);
     if (!next) return;
 
-    setBooksByShelf(next);
-    onBooksChange?.(next);
+    // Paint the optimistic shelf before the persist flag / parent sync.
+    startTransition(() => {
+      setBooksByShelf(next);
+      onBooksChange?.(next);
+    });
 
     const affected =
       payload.fromShelfID === payload.toShelfID

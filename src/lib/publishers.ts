@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, like, ne } from "drizzle-orm";
+import { and, asc, eq, isNotNull, like, ne } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { books, libraries, publishers, type Publisher } from "@/lib/db/schema";
 import {
@@ -103,6 +103,53 @@ export async function getSharedPublisher(
     .then((rows) => rows[0] ?? null);
 }
 
+type PublisherPhotoRow = {
+  Name: string;
+  NameEn: string | null;
+  NameKeys: string;
+  PhotoPath: string;
+};
+
+const PUBLISHER_PHOTO_TTL_MS = 60_000;
+let publisherPhotoCache:
+  | { expiresAt: number; rows: PublisherPhotoRow[] }
+  | null = null;
+
+async function listPublisherPhotoRows(): Promise<PublisherPhotoRow[]> {
+  const hit = publisherPhotoCache;
+  if (hit && hit.expiresAt > Date.now()) return hit.rows;
+
+  await ensureSharedDirectory();
+  const raw = await db
+    .select({
+      Name: publishers.Name,
+      NameEn: publishers.NameEn,
+      NameKeys: publishers.NameKeys,
+      PhotoPath: publishers.PhotoPath,
+    })
+    .from(publishers)
+    .where(
+      and(eq(publishers.IsActive, true), isNotNull(publishers.PhotoPath)),
+    );
+
+  const rows: PublisherPhotoRow[] = [];
+  for (const r of raw) {
+    if (!r.PhotoPath) continue;
+    rows.push({
+      Name: r.Name,
+      NameEn: r.NameEn ?? null,
+      NameKeys: r.NameKeys,
+      PhotoPath: r.PhotoPath,
+    });
+  }
+
+  publisherPhotoCache = {
+    expiresAt: Date.now() + PUBLISHER_PHOTO_TTL_MS,
+    rows,
+  };
+  return rows;
+}
+
 /** Map of normalized publisher name → logo path for the given free-text names. */
 export async function mapPublisherPhotosByNames(
   names: Iterable<string>,
@@ -115,19 +162,8 @@ export async function mapPublisherPhotosByNames(
   const out = new Map<string, string>();
   if (keys.size === 0) return out;
 
-  await ensureSharedDirectory();
-  const rows = await db
-    .select({
-      Name: publishers.Name,
-      NameEn: publishers.NameEn,
-      NameKeys: publishers.NameKeys,
-      PhotoPath: publishers.PhotoPath,
-    })
-    .from(publishers)
-    .where(eq(publishers.IsActive, true));
-
+  const rows = await listPublisherPhotoRows();
   for (const row of rows) {
-    if (!row.PhotoPath) continue;
     const rowKeys = decodeNameKeys(row.NameKeys);
     for (const candidate of [
       normalizeNameKey(row.Name),

@@ -2177,9 +2177,11 @@ export async function ensureLibraryCatalog(
   libraryID: string,
   actorUserID: string,
   schemeID?: string,
+  /** Skip a second shelves round-trip when the caller already has them. */
+  preloadedShelfIDs?: string[],
 ) {
-  let shelfIDs: string[] = [];
-  if (schemeID) {
+  let shelfIDs = preloadedShelfIDs ?? [];
+  if (schemeID && shelfIDs.length === 0) {
     const rows = await listSchemeShelves(schemeID);
     shelfIDs = rows.map((s) => s.ShelfID);
   }
