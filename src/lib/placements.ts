@@ -5,6 +5,7 @@ import {
   bookPlacements,
   books,
   libraries,
+  shelfSchemes,
   shelves,
 } from "@/lib/db/schema";
 import { getOwnedLibrary } from "@/lib/libraries";
@@ -370,127 +371,258 @@ export async function applyShelfBookOrders(params: {
   if (!lib) throw new Error("not_found");
 
   const now = new Date().toISOString();
+  const shelfIDs = params.shelves.map((s) => s.shelfID);
+  if (shelfIDs.length === 0) return;
 
-  for (const shelf of params.shelves) {
-    const ownedShelf = await getOwnedShelfForUser(
-      params.actorUserID,
-      shelf.shelfID,
+  // One ownership join for every target shelf (was N×getOwnedShelfForUser).
+  const ownedShelfRows = await db
+    .select({
+      ShelfID: shelves.ShelfID,
+      ShelfSchemeID: shelves.ShelfSchemeID,
+      LibraryID: shelfSchemes.LibraryID,
+    })
+    .from(shelves)
+    .innerJoin(
+      shelfSchemes,
+      eq(shelfSchemes.ShelfSchemeID, shelves.ShelfSchemeID),
+    )
+    .innerJoin(libraries, eq(libraries.LibraryID, shelfSchemes.LibraryID))
+    .where(
+      and(
+        inArray(shelves.ShelfID, shelfIDs),
+        eq(shelves.IsActive, true),
+        eq(shelfSchemes.IsActive, true),
+        eq(libraries.OwnerUserID, params.actorUserID),
+        eq(libraries.IsActive, true),
+      ),
     );
-    if (!ownedShelf || ownedShelf.scheme.LibraryID !== params.libraryID) {
+
+  const shelfMeta = new Map(
+    ownedShelfRows.map((r) => [
+      r.ShelfID,
+      { ShelfSchemeID: r.ShelfSchemeID, LibraryID: r.LibraryID },
+    ]),
+  );
+  for (const shelfID of shelfIDs) {
+    const meta = shelfMeta.get(shelfID);
+    if (!meta || meta.LibraryID !== params.libraryID) {
       throw new Error("invalid_shelf");
     }
+  }
 
-    const keep = new Set(shelf.order);
+  const allBookIDs = [
+    ...new Set(params.shelves.flatMap((s) => s.order)),
+  ];
 
-    const onShelf = await db
-      .select({
-        BookPlacementID: bookPlacements.BookPlacementID,
-        BookID: bookPlacements.BookID,
-      })
-      .from(bookPlacements)
-      .where(
-        and(
-          eq(bookPlacements.LibraryID, params.libraryID),
-          eq(bookPlacements.ShelfID, shelf.shelfID),
-        ),
-      );
+  const ownedBookRows =
+    allBookIDs.length === 0
+      ? []
+      : await db
+          .select({
+            BookID: books.BookID,
+            LibraryID: books.LibraryID,
+          })
+          .from(books)
+          .innerJoin(libraries, eq(libraries.LibraryID, books.LibraryID))
+          .where(
+            and(
+              inArray(books.BookID, allBookIDs),
+              eq(books.IsActive, true),
+              eq(libraries.OwnerUserID, params.actorUserID),
+              eq(libraries.IsActive, true),
+            ),
+          );
+  const ownedBooks = new Map(
+    ownedBookRows.map((r) => [r.BookID, r.LibraryID]),
+  );
+
+  const schemeIDs = [
+    ...new Set([...shelfMeta.values()].map((m) => m.ShelfSchemeID)),
+  ];
+  const schemeShelfRows = await db
+    .select({
+      ShelfID: shelves.ShelfID,
+      ShelfSchemeID: shelves.ShelfSchemeID,
+    })
+    .from(shelves)
+    .where(
+      and(
+        inArray(shelves.ShelfSchemeID, schemeIDs),
+        eq(shelves.IsActive, true),
+      ),
+    );
+  const schemeShelfSets = new Map<string, Set<string>>();
+  for (const row of schemeShelfRows) {
+    const set = schemeShelfSets.get(row.ShelfSchemeID) ?? new Set<string>();
+    set.add(row.ShelfID);
+    schemeShelfSets.set(row.ShelfSchemeID, set);
+  }
+
+  const onAffectedShelves = await db
+    .select({
+      BookPlacementID: bookPlacements.BookPlacementID,
+      BookID: bookPlacements.BookID,
+      ShelfID: bookPlacements.ShelfID,
+      SortOrder: bookPlacements.SortOrder,
+    })
+    .from(bookPlacements)
+    .where(
+      and(
+        eq(bookPlacements.LibraryID, params.libraryID),
+        inArray(bookPlacements.ShelfID, shelfIDs),
+      ),
+    );
+
+  const placementsByShelf = new Map<
+    string,
+    Array<{
+      BookPlacementID: string;
+      BookID: string;
+      SortOrder: number;
+    }>
+  >();
+  for (const row of onAffectedShelves) {
+    if (!row.ShelfID) continue;
+    const list = placementsByShelf.get(row.ShelfID) ?? [];
+    list.push({
+      BookPlacementID: row.BookPlacementID,
+      BookID: row.BookID,
+      SortOrder: row.SortOrder ?? 0,
+    });
+    placementsByShelf.set(row.ShelfID, list);
+  }
+
+  const bookPlacementsInLibrary =
+    allBookIDs.length === 0
+      ? []
+      : await db
+          .select({
+            BookPlacementID: bookPlacements.BookPlacementID,
+            BookID: bookPlacements.BookID,
+            ShelfID: bookPlacements.ShelfID,
+          })
+          .from(bookPlacements)
+          .where(
+            and(
+              eq(bookPlacements.LibraryID, params.libraryID),
+              inArray(bookPlacements.BookID, allBookIDs),
+            ),
+          );
+
+  const deleteIDs = new Set<string>();
+  const sortUpdates: Array<{ BookPlacementID: string; SortOrder: number }> =
+    [];
+  const inserts: Array<{
+    BookPlacementID: string;
+    BookID: string;
+    ShelfID: string;
+    SortOrder: number;
+  }> = [];
+  const homeShelfByBook = new Map<string, string>();
+
+  for (const shelf of params.shelves) {
+    const meta = shelfMeta.get(shelf.shelfID)!;
+    const schemeShelfIDs =
+      schemeShelfSets.get(meta.ShelfSchemeID) ?? new Set<string>();
+    const keep = new Set(
+      shelf.order.filter((bookID) => ownedBooks.has(bookID)),
+    );
+    const onShelf = placementsByShelf.get(shelf.shelfID) ?? [];
+    const onShelfByBook = new Map(onShelf.map((r) => [r.BookID, r]));
 
     for (const row of onShelf) {
-      if (keep.has(row.BookID)) continue;
-      await db
-        .delete(bookPlacements)
-        .where(eq(bookPlacements.BookPlacementID, row.BookPlacementID));
+      if (!keep.has(row.BookID)) deleteIDs.add(row.BookPlacementID);
     }
 
     for (let i = 0; i < shelf.order.length; i++) {
       const bookID = shelf.order[i]!;
-      const book = await getOwnedBookRow(params.actorUserID, bookID);
-      if (!book) continue;
+      const bookLibraryID = ownedBooks.get(bookID);
+      if (!bookLibraryID) continue;
 
-      const existingOnShelf = await db
-        .select()
-        .from(bookPlacements)
-        .where(
-          and(
-            eq(bookPlacements.BookID, bookID),
-            eq(bookPlacements.ShelfID, shelf.shelfID),
-          ),
-        )
-        .limit(1)
-        .then((rows) => rows[0]);
-
-      if (existingOnShelf) {
-        await db
-          .update(bookPlacements)
-          .set({
+      const existing = onShelfByBook.get(bookID);
+      if (existing && !deleteIDs.has(existing.BookPlacementID)) {
+        if (existing.SortOrder !== i) {
+          sortUpdates.push({
+            BookPlacementID: existing.BookPlacementID,
             SortOrder: i,
-            ModifiedBy: params.actorUserID,
-            ModifiedDateTime: now,
-          })
-          .where(
-            eq(
-              bookPlacements.BookPlacementID,
-              existingOnShelf.BookPlacementID,
-            ),
-          );
-      } else {
-        // Drop other placements in this same scheme so a book sits on one shelf per layout.
-        const schemeShelfIDs = await db
-          .select({ ShelfID: shelves.ShelfID })
-          .from(shelves)
-          .where(
-            and(
-              eq(shelves.ShelfSchemeID, ownedShelf.scheme.ShelfSchemeID),
-              eq(shelves.IsActive, true),
-            ),
-          )
-          .then((rows) => rows.map((r) => r.ShelfID));
-
-        if (schemeShelfIDs.length > 0) {
-          const siblings = await db
-            .select()
-            .from(bookPlacements)
-            .where(
-              and(
-                eq(bookPlacements.BookID, bookID),
-                eq(bookPlacements.LibraryID, params.libraryID),
-              ),
-            );
-          for (const sib of siblings) {
-            if (!sib.ShelfID || !schemeShelfIDs.includes(sib.ShelfID)) continue;
-            if (sib.ShelfID === shelf.shelfID) continue;
-            await db
-              .delete(bookPlacements)
-              .where(
-                eq(bookPlacements.BookPlacementID, sib.BookPlacementID),
-              );
-          }
+          });
         }
+      } else {
+        for (const sib of bookPlacementsInLibrary) {
+          if (sib.BookID !== bookID) continue;
+          if (!sib.ShelfID || !schemeShelfIDs.has(sib.ShelfID)) continue;
+          if (sib.ShelfID === shelf.shelfID) continue;
+          deleteIDs.add(sib.BookPlacementID);
+        }
+        // Also drop a same-shelf row marked for removal so we re-insert cleanly.
+        const staleSameShelf = onShelfByBook.get(bookID);
+        if (staleSameShelf) deleteIDs.add(staleSameShelf.BookPlacementID);
 
-        await db.insert(bookPlacements).values({
+        inserts.push({
           BookPlacementID: randomUUID(),
           BookID: bookID,
-          LibraryID: params.libraryID,
           ShelfID: shelf.shelfID,
           SortOrder: i,
-          CreatedBy: params.actorUserID,
-          CreatedDateTime: now,
-          ModifiedBy: params.actorUserID,
-          ModifiedDateTime: now,
         });
       }
 
-      if (book.LibraryID === params.libraryID) {
-        await db
-          .update(books)
+      if (bookLibraryID === params.libraryID) {
+        homeShelfByBook.set(bookID, shelf.shelfID);
+      }
+    }
+  }
+
+  const deleteList = [...deleteIDs];
+  if (deleteList.length > 0) {
+    await db
+      .delete(bookPlacements)
+      .where(inArray(bookPlacements.BookPlacementID, deleteList));
+  }
+
+  if (sortUpdates.length > 0) {
+    await Promise.all(
+      sortUpdates.map((u) =>
+        db
+          .update(bookPlacements)
           .set({
-            ShelfID: shelf.shelfID,
+            SortOrder: u.SortOrder,
             ModifiedBy: params.actorUserID,
             ModifiedDateTime: now,
           })
-          .where(eq(books.BookID, bookID));
-      }
-    }
+          .where(eq(bookPlacements.BookPlacementID, u.BookPlacementID)),
+      ),
+    );
+  }
+
+  if (inserts.length > 0) {
+    await db.insert(bookPlacements).values(
+      inserts.map((row) => ({
+        BookPlacementID: row.BookPlacementID,
+        BookID: row.BookID,
+        LibraryID: params.libraryID,
+        ShelfID: row.ShelfID,
+        SortOrder: row.SortOrder,
+        CreatedBy: params.actorUserID,
+        CreatedDateTime: now,
+        ModifiedBy: params.actorUserID,
+        ModifiedDateTime: now,
+      })),
+    );
+  }
+
+  if (homeShelfByBook.size > 0) {
+    await Promise.all(
+      [...homeShelfByBook.entries()].map(([bookID, shelfID]) =>
+        db
+          .update(books)
+          .set({
+            ShelfID: shelfID,
+            ModifiedBy: params.actorUserID,
+            ModifiedDateTime: now,
+          })
+          .where(eq(books.BookID, bookID)),
+      ),
+    );
   }
 }
 

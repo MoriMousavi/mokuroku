@@ -59,6 +59,9 @@ export function LibraryView({
     Record<string, SchemePanelShelf[]>
   >(() => ({ [initialSchemeID]: initialShelves }));
   const [books, setBooks] = useState(initialBooks);
+  const [booksCache, setBooksCache] = useState<
+    Record<string, ShelfBookVisual[]>
+  >(() => ({ [initialSchemeID]: initialBooks }));
   const [selectedBookID, setSelectedBookID] = useState<string | null>(null);
   const [bookQuery, setBookQuery] = useState("");
   const [bookTiers, setBookTiers] = useState<string[]>([]);
@@ -74,9 +77,7 @@ export function LibraryView({
     if (openBook) setSelectedBookID(openBook);
   }, [searchParams]);
 
-  const [orderedBooks, setOrderedBooks] = useState(initialBooks);
-
-  useEffect(() => {
+  const orderedBooks = useMemo(() => {
     const q = bookQuery.trim().toLocaleLowerCase("fa");
     const min = bookRatingAbove === "" ? null : Number(bookRatingAbove);
     let next = books.filter((book) => {
@@ -113,7 +114,7 @@ export function LibraryView({
         return (a.SortOrder ?? 0) - (b.SortOrder ?? 0);
       });
     }
-    setOrderedBooks(next);
+    return next;
   }, [books, bookQuery, bookTiers, bookRatingAbove, bookSort]);
 
   const booksByShelf = useMemo(() => {
@@ -126,18 +127,38 @@ export function LibraryView({
     return map;
   }, [orderedBooks]);
 
+  function applySchemePayload(
+    schemeID: string,
+    nextShelves: SchemePanelShelf[],
+    nextBooks?: ShelfBookVisual[],
+  ) {
+    setShelvesCache((prev) => ({ ...prev, [schemeID]: nextShelves }));
+    setShelves(nextShelves);
+    if (nextBooks) {
+      setBooksCache((prev) => ({ ...prev, [schemeID]: nextBooks }));
+      setBooks(nextBooks);
+    } else if (booksCache[schemeID]) {
+      setBooks(booksCache[schemeID]!);
+    }
+  }
+
   async function selectScheme(schemeID: string) {
     if (schemeID === activeSchemeID) return;
     setActiveSchemeID(schemeID);
-    if (shelvesCache[schemeID]) {
-      setShelves(shelvesCache[schemeID]!);
+    const cachedShelves = shelvesCache[schemeID];
+    const cachedBooks = booksCache[schemeID];
+    if (cachedShelves && cachedBooks) {
+      setShelves(cachedShelves);
+      setBooks(cachedBooks);
       return;
     }
     const res = await fetch(`/api/schemes/${schemeID}/shelves`);
-    const data = (await res.json()) as { shelves?: SchemePanelShelf[] };
+    const data = (await res.json()) as {
+      shelves?: SchemePanelShelf[];
+      books?: ShelfBookVisual[];
+    };
     if (res.ok && data.shelves) {
-      setShelvesCache((prev) => ({ ...prev, [schemeID]: data.shelves! }));
-      setShelves(data.shelves);
+      applySchemePayload(schemeID, data.shelves, data.books);
     }
   }
 
@@ -150,17 +171,15 @@ export function LibraryView({
     });
     setActiveSchemeID(scheme.ShelfSchemeID);
     const empty: SchemePanelShelf[] = [];
-    setShelves(empty);
-    setShelvesCache((prev) => ({ ...prev, [scheme.ShelfSchemeID]: empty }));
+    applySchemePayload(scheme.ShelfSchemeID, empty, []);
     void (async () => {
       const res = await fetch(`/api/schemes/${scheme.ShelfSchemeID}/shelves`);
-      const data = (await res.json()) as { shelves?: SchemePanelShelf[] };
+      const data = (await res.json()) as {
+        shelves?: SchemePanelShelf[];
+        books?: ShelfBookVisual[];
+      };
       if (res.ok && data.shelves) {
-        setShelvesCache((prev) => ({
-          ...prev,
-          [scheme.ShelfSchemeID]: data.shelves!,
-        }));
-        setShelves(data.shelves);
+        applySchemePayload(scheme.ShelfSchemeID, data.shelves, data.books ?? []);
       }
     })();
   }
@@ -191,25 +210,59 @@ export function LibraryView({
         return true;
       });
     });
+    setBooksCache((cache) => {
+      const prev = cache[activeSchemeID] ?? books;
+      const next = prev.map((b) =>
+        b.BookID === book.BookID
+          ? {
+              ...b,
+              Title: book.Title,
+              Author: book.Author,
+              CoverPath: book.CoverPath,
+              CoverColor: book.CoverColor,
+              UserRating: book.UserRating,
+              MasterpieceTier: book.MasterpieceTier,
+            }
+          : b,
+      );
+      const seen = new Set<string>();
+      return {
+        ...cache,
+        [activeSchemeID]: next.filter((b) => {
+          const key = `${b.BookID}:${b.ShelfID ?? ""}`;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        }),
+      };
+    });
     window.dispatchEvent(new Event(NAV_REFRESH_EVENT));
   }
 
   function onBooksChange(nextByShelf: Record<string, ShelfBookVisual[]>) {
+    const shelvedIds = new Set(
+      Object.values(nextByShelf)
+        .flat()
+        .map((b) => b.BookID),
+    );
+    const shelved = Object.entries(nextByShelf).flatMap(([shelfID, list]) =>
+      list.map((b, index) => ({
+        ...b,
+        ShelfID: shelfID,
+        SortOrder: index,
+      })),
+    );
     setBooks((prev) => {
-      const shelvedIds = new Set(
-        Object.values(nextByShelf)
-          .flat()
-          .map((b) => b.BookID),
-      );
       const unshelved = prev.filter((b) => !shelvedIds.has(b.BookID));
-      const shelved = Object.entries(nextByShelf).flatMap(([shelfID, list]) =>
-        list.map((b, index) => ({
-          ...b,
-          ShelfID: shelfID,
-          SortOrder: index,
-        })),
-      );
       return [...shelved, ...unshelved];
+    });
+    setBooksCache((cache) => {
+      const prev = cache[activeSchemeID] ?? books;
+      const unshelved = prev.filter((b) => !shelvedIds.has(b.BookID));
+      return {
+        ...cache,
+        [activeSchemeID]: [...shelved, ...unshelved],
+      };
     });
   }
 

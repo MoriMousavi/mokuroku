@@ -115,7 +115,8 @@ export function LoginForm({
     }
     if (remember) {
       window.localStorage.setItem(LAST_EMAIL_KEY, email);
-      await storeBrowserCredential(email, password);
+      // Don't block navigation on the Password Credential API.
+      void storeBrowserCredential(email, password);
     } else {
       window.localStorage.removeItem(LAST_EMAIL_KEY);
     }
