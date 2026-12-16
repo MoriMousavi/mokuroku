@@ -144,6 +144,9 @@ export const en = {
   shelfGridCols: "Columns",
   shelfGridRows: "Rows",
   shelfGridRowsAuto: "Auto",
+  spineCoverImageLabel: "Show cover image on spine",
+  spineCoverImageHint:
+    "When off, spines use only the book color with title and publisher on top.",
   shelfDragHint: "Drag to reorder",
   kindPublicationDate: "Publication date",
   kindSubjectGenre: "Subject",

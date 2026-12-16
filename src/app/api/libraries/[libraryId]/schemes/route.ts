@@ -38,6 +38,7 @@ export async function GET(_request: Request, context: RouteContext) {
       IsDefault: !!s.IsDefault,
       GridColumns: s.GridColumns ?? 1,
       GridRows: s.GridRows ?? 0,
+      UseCoverImageOnSpine: s.UseCoverImageOnSpine ?? true,
     })),
   });
 }
@@ -104,6 +105,7 @@ export async function POST(request: Request, context: RouteContext) {
         IsDefault: !!scheme.IsDefault,
         GridColumns: scheme.GridColumns ?? 1,
         GridRows: scheme.GridRows ?? 0,
+        UseCoverImageOnSpine: scheme.UseCoverImageOnSpine ?? true,
       },
       shelf: { ShelfID: shelf.ShelfID, Name: shelf.Name },
     });

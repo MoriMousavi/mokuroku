@@ -105,6 +105,7 @@ export default async function LibraryPage({ params }: PageProps) {
           IsDefault: !!s.IsDefault,
           GridColumns: s.GridColumns ?? 1,
           GridRows: s.GridRows ?? 0,
+          UseCoverImageOnSpine: s.UseCoverImageOnSpine ?? true,
         }))}
         activeSchemeID={defaultScheme.ShelfSchemeID}
         shelves={shelfRows.map((s) => ({

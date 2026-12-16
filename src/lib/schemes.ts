@@ -158,6 +158,7 @@ export async function createShelfScheme(params: {
     IsDefault: !!params.isDefault,
     GridColumns: 1,
     GridRows: 0,
+    UseCoverImageOnSpine: true,
     IsActive: true,
     CreatedBy: params.actorUserID,
     CreatedDateTime: now,
@@ -330,6 +331,7 @@ export async function updateSchemeGrid(params: {
   actorUserID: string;
   gridColumns?: number;
   gridRows?: number;
+  useCoverImageOnSpine?: boolean;
 }): Promise<ShelfScheme> {
   const scheme = await getScheme(params.shelfSchemeID);
   if (!scheme) throw new Error("not_found");
@@ -340,12 +342,15 @@ export async function updateSchemeGrid(params: {
     6,
   );
   const gridRows = clampInt(params.gridRows ?? scheme.GridRows ?? 0, 0, 8);
+  const useCoverImageOnSpine =
+    params.useCoverImageOnSpine ?? scheme.UseCoverImageOnSpine ?? true;
   const now = new Date().toISOString();
   await db
     .update(shelfSchemes)
     .set({
       GridColumns: gridColumns,
       GridRows: gridRows,
+      UseCoverImageOnSpine: useCoverImageOnSpine,
       ModifiedBy: params.actorUserID,
       ModifiedDateTime: now,
     })
@@ -369,7 +374,12 @@ export async function updateSchemeGrid(params: {
   }
 
   bumpLibraryReads(scheme.LibraryID);
-  return { ...scheme, GridColumns: gridColumns, GridRows: gridRows };
+  return {
+    ...scheme,
+    GridColumns: gridColumns,
+    GridRows: gridRows,
+    UseCoverImageOnSpine: useCoverImageOnSpine,
+  };
 }
 
 export async function reorderShelves(params: {

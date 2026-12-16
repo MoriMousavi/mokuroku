@@ -3230,6 +3230,14 @@ button.shelf-book.shelf-book--spine {
   gap: 0.4rem;
 }
 
+.settings-field--checkbox {
+  margin-top: 0.85rem;
+}
+
+.settings-field--checkbox .settings-card__meta {
+  margin: 0;
+}
+
 .settings-card__actions {
   margin-top: 1.1rem;
   display: flex;

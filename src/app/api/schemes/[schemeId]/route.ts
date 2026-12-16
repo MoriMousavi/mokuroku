@@ -16,13 +16,15 @@ const bodySchema = z
     makeDefault: z.boolean().optional(),
     gridColumns: z.number().int().min(1).max(6).optional(),
     gridRows: z.number().int().min(0).max(8).optional(),
+    useCoverImageOnSpine: z.boolean().optional(),
   })
   .refine(
     (v) =>
       v.name !== undefined ||
       v.makeDefault === true ||
       v.gridColumns !== undefined ||
-      v.gridRows !== undefined,
+      v.gridRows !== undefined ||
+      v.useCoverImageOnSpine !== undefined,
     { message: "empty" },
   );
 
@@ -68,13 +70,15 @@ export async function PATCH(request: Request, context: RouteContext) {
     }
     if (
       parsed.data.gridColumns !== undefined ||
-      parsed.data.gridRows !== undefined
+      parsed.data.gridRows !== undefined ||
+      parsed.data.useCoverImageOnSpine !== undefined
     ) {
       scheme = await updateSchemeGrid({
         shelfSchemeID: schemeId,
         actorUserID: session.user.id,
         gridColumns: parsed.data.gridColumns,
         gridRows: parsed.data.gridRows,
+        useCoverImageOnSpine: parsed.data.useCoverImageOnSpine,
       });
     }
 
@@ -87,6 +91,7 @@ export async function PATCH(request: Request, context: RouteContext) {
         IsDefault: !!scheme.IsDefault,
         GridColumns: scheme.GridColumns ?? 1,
         GridRows: scheme.GridRows ?? 0,
+        UseCoverImageOnSpine: scheme.UseCoverImageOnSpine ?? true,
       },
     });
   } catch (err) {

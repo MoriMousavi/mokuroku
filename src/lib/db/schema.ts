@@ -72,6 +72,8 @@ export const shelfSchemes = pgTable("ShelfSchemes", {
   IsDefault: boolean("IsDefault").notNull().default(false),
   GridColumns: integer("GridColumns").notNull().default(1),
   GridRows: integer("GridRows").notNull().default(0),
+  /** When true, dense spine view may paint the book cover as the spine background. */
+  UseCoverImageOnSpine: boolean("UseCoverImageOnSpine").notNull().default(true),
   IsActive: boolean("IsActive").notNull().default(true),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
