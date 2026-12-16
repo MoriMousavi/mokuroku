@@ -84,7 +84,7 @@ import { DEFAULT_LANGUAGE_CODE } from "@/lib/languages";
 import {
   pickPlacementForLibrary,
   type BookPlacementView,
-} from "@/lib/placements";
+} from "@/lib/placement-pick";
 import { normalizeRating } from "@/lib/rating";
 import { cn } from "@/lib/utils";
 
