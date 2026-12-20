@@ -8,6 +8,7 @@ import {
 } from "@/lib/schemes";
 import { AppShell } from "@/components/layout/app-shell";
 import { ThemePicker } from "@/components/layout/theme-picker";
+import { BookExcelTransfer } from "@/components/settings/book-excel-transfer";
 import { LibraryExport } from "@/components/settings/library-export";
 import { LibraryPrivacySettings } from "@/components/settings/library-privacy-settings";
 import { ShelfGridSettings } from "@/components/settings/shelf-grid-settings";
@@ -81,6 +82,8 @@ export default async function SettingsPage() {
         libraryName={defaultLibrary.Name}
         messages={messages}
       />
+
+      <BookExcelTransfer messages={messages} />
     </AppShell>
   );
 }
