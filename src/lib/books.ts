@@ -56,6 +56,7 @@ import {
   type BookGenreRef,
 } from "@/lib/genres";
 import { resolveBookTypeRef } from "@/lib/book-types";
+import { normalizeCoverColor } from "@/lib/catalogs/cover-colors";
 
 function resolveBookTitles(input: {
   title?: string;
@@ -1358,7 +1359,7 @@ export async function updateBookFields(
           : book.RelatedLinks ?? "[]",
       CoverColor:
         params.coverColor !== undefined
-          ? params.coverColor.trim()
+          ? normalizeCoverColor(params.coverColor)
           : book.CoverColor ?? "",
       MasterpieceTier:
         params.masterpieceTier !== undefined
@@ -2072,7 +2073,7 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     PlotSummary: (input.plotSummary ?? "").trim(),
     ReaderTakeaways: (input.readerTakeaways ?? "").trim(),
     CoverPath: input.coverPath ?? null,
-    CoverColor: (input.coverColor ?? "").trim(),
+    CoverColor: normalizeCoverColor(input.coverColor),
     EnrichmentSource: (input.enrichmentSource ?? "").trim(),
     ShelfID: input.shelfID ?? null,
     ReadingStatus: input.readingStatus ?? "unread",

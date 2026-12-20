@@ -96,6 +96,62 @@ export const COVER_COLORS: readonly CoverColorDef[] = [
     labelFa: "بنفش",
     labelEn: "Purple",
   },
+  {
+    id: "lightblue",
+    hex: "#7EB6D9",
+    luminance: 0.62,
+    labelFa: "آبی روشن",
+    labelEn: "Light blue",
+  },
+  {
+    id: "yellow",
+    hex: "#E6C84A",
+    luminance: 0.72,
+    labelFa: "زرد",
+    labelEn: "Yellow",
+  },
+  {
+    id: "pink",
+    hex: "#D46A8C",
+    luminance: 0.42,
+    labelFa: "صورتی",
+    labelEn: "Pink",
+  },
+  {
+    id: "brown",
+    hex: "#7A4A2E",
+    luminance: 0.2,
+    labelFa: "قهوه‌ای",
+    labelEn: "Brown",
+  },
+  {
+    id: "olive",
+    hex: "#6A6B34",
+    luminance: 0.3,
+    labelFa: "زیتونی",
+    labelEn: "Olive",
+  },
+  {
+    id: "gray",
+    hex: "#8B8680",
+    luminance: 0.46,
+    labelFa: "خاکستری",
+    labelEn: "Gray",
+  },
+  {
+    id: "mint",
+    hex: "#7FBF9E",
+    luminance: 0.62,
+    labelFa: "نعنایی",
+    labelEn: "Mint",
+  },
+  {
+    id: "coral",
+    hex: "#D4654A",
+    luminance: 0.38,
+    labelFa: "مرجانی",
+    labelEn: "Coral",
+  },
 ] as const;
 
 export const COVER_COLOR_IDS = COVER_COLORS.map((c) => c.id);
@@ -103,6 +159,21 @@ export const COVER_COLOR_IDS = COVER_COLORS.map((c) => c.id);
 export function getCoverColor(id: string | null | undefined): CoverColorDef | null {
   if (!id) return null;
   return COVER_COLORS.find((c) => c.id === id) ?? null;
+}
+
+/** Empty string means no color. Unknown ids are rejected. */
+export function normalizeCoverColor(id: string | null | undefined): string {
+  const value = (id ?? "").trim();
+  if (!value) return "";
+  if (!getCoverColor(value)) {
+    throw new Error("invalid_cover_color");
+  }
+  return value;
+}
+
+/** Keep a stored palette id; drop unknown legacy values in the form. */
+export function knownCoverColorId(id: string | null | undefined): string {
+  return getCoverColor(id)?.id ?? "";
 }
 
 /**

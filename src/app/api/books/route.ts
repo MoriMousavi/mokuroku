@@ -198,7 +198,8 @@ export async function POST(request: Request) {
       message === "category_not_found" ||
       message === "main_must_be_top" ||
       message === "sub_parent_mismatch" ||
-      message === "category_inactive"
+      message === "category_inactive" ||
+      message === "invalid_cover_color"
     ) {
       return NextResponse.json({ error: message }, { status: 400 });
     }

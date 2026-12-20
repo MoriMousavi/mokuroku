@@ -25,6 +25,8 @@ export function CoverColorPicker({
   className?: string;
 }) {
   const selected = getCoverColor(value);
+  const noneLabel =
+    clearLabel ?? (locale === "fa" ? "بدون رنگ" : "No color");
 
   return (
     <div className={cn("cover-color-picker", className)}>
@@ -36,11 +38,25 @@ export function CoverColorPicker({
         role="listbox"
         aria-label={label}
       >
+        <button
+          type="button"
+          role="option"
+          aria-selected={!selected}
+          aria-label={noneLabel}
+          title={noneLabel}
+          disabled={disabled}
+          className={cn(
+            "cover-color-picker__swatch",
+            "is-none",
+            !selected && "is-selected",
+          )}
+          onClick={() => onChange("")}
+        />
         {COVER_COLORS.map((c) => (
           <Swatch
             key={c.id}
             color={c}
-            selected={value === c.id}
+            selected={selected?.id === c.id}
             disabled={disabled}
             locale={locale}
             onSelect={() => onChange(c.id)}
@@ -53,18 +69,8 @@ export function CoverColorPicker({
             ? locale === "fa"
               ? selected.labelFa
               : selected.labelEn
-            : "—"}
+            : noneLabel}
         </span>
-        {clearLabel && value ? (
-          <button
-            type="button"
-            className="cover-color-picker__clear"
-            disabled={disabled}
-            onClick={() => onChange("")}
-          >
-            {clearLabel}
-          </button>
-        ) : null}
       </div>
     </div>
   );
