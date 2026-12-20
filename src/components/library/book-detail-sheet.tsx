@@ -77,6 +77,7 @@ import {
   coverInkClass,
   getCoverColor,
   hashCoverTone,
+  knownCoverColorId,
 } from "@/lib/catalogs/cover-colors";
 import { compareIsoDates, formatJalaliDisplay } from "@/lib/dates/jalali";
 import type { Messages } from "@/lib/i18n";
@@ -343,7 +344,7 @@ function toBibForm(book: BookDetailView): BibForm {
     bookTypeID: book.BookTypeID || "",
     workKind: book.WorkKind || "other",
     enrichmentSource: book.EnrichmentSource,
-    coverColor: book.CoverColor || "",
+    coverColor: knownCoverColorId(book.CoverColor),
     mainCategoryID: book.MainCategoryID || "",
     subCategoryID: book.SubCategoryID || "",
     keywords: book.KeywordEntries ?? [],
@@ -1656,6 +1657,9 @@ export function BookDetailSheet({
   }
 
   const coverUrl = book?.CoverPath ? `/api/covers/${book.CoverPath}` : null;
+  const shownCoverPalette = getCoverColor(
+    editing && bibForm ? bibForm.coverColor : book?.CoverColor,
+  );
   void schemes;
 
   const [mounted, setMounted] = useState(false);
@@ -1746,15 +1750,17 @@ export function BookDetailSheet({
               <div
                 className={cn(
                   "book-sheet__cover",
-                  !coverUrl && coverFallbackClass(book),
+                  !coverUrl &&
+                    (shownCoverPalette
+                      ? cn(
+                          `cover-swatch-${shownCoverPalette.id}`,
+                          coverInkClass(shownCoverPalette.luminance),
+                        )
+                      : coverFallbackClass(book)),
                 )}
                 style={
-                  !coverUrl && getCoverColor(book.CoverColor ?? bibForm.coverColor)
-                    ? {
-                        backgroundColor: getCoverColor(
-                          book.CoverColor ?? bibForm.coverColor,
-                        )!.hex,
-                      }
+                  !coverUrl && shownCoverPalette
+                    ? { backgroundColor: shownCoverPalette.hex }
                     : undefined
                 }
               >

@@ -340,7 +340,8 @@ export async function PATCH(request: Request, context: RouteContext) {
     if (
       message === "title_required" ||
       message === "author_required" ||
-      message === "invalid_reading_dates"
+      message === "invalid_reading_dates" ||
+      message === "invalid_cover_color"
     ) {
       return NextResponse.json({ error: message }, { status: 400 });
     }

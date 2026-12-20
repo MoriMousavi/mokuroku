@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getCoverColor } from "@/lib/catalogs/cover-colors";
 import { BOOK_READING_STATUSES } from "@/lib/db/schema";
 
 const stringList = z.array(z.string().max(120)).max(40).optional();
@@ -91,7 +92,14 @@ export const bookFieldsSchema = z.object({
     .optional(),
   workID: z.string().max(64).optional(),
   coverPath: z.string().max(200).nullable().optional(),
-  coverColor: z.string().max(40).optional(),
+  coverColor: z
+    .string()
+    .max(40)
+    .refine((value) => {
+      const id = value.trim();
+      return id === "" || getCoverColor(id) !== null;
+    }, { message: "invalid_cover_color" })
+    .optional(),
   enrichmentSource: z.string().max(120).optional(),
   relatedLinks: z.string().max(8000).optional(),
 });

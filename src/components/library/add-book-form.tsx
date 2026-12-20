@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { BookLanguageFields } from "@/components/library/book-language-fields";
 import { BookstoreSelect } from "@/components/library/bookstore-select";
 import { CoverColorPicker } from "@/components/ui/cover-color-picker";
+import { getCoverColor } from "@/lib/catalogs/cover-colors";
 import { ImageSlot } from "@/components/ui/image-slot";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { JalaliDatePicker } from "@/components/ui/jalali-date-picker";
@@ -516,6 +517,7 @@ export function AddBookForm({
     if (form.coverPath) return `/api/covers/${form.coverPath}`;
     return null;
   }, [form.coverPath]);
+  const coverPalette = getCoverColor(form.coverColor);
 
   const showStartDate =
     form.readingStatus === "reading" ||
@@ -1461,10 +1463,20 @@ export function AddBookForm({
                   />
                 </div>
 
-                <div className="add-book__cover-slot">
+                <div
+                  className="add-book__cover-slot"
+                  style={
+                    !coverPreview && coverPalette
+                      ? { ["--cover-fill" as string]: coverPalette.hex }
+                      : undefined
+                  }
+                >
                   <Label>{messages.bookCoverUpload}</Label>
                   <ImageSlot
-                    className="add-book__cover-drop"
+                    className={cn(
+                      "add-book__cover-drop",
+                      !coverPreview && coverPalette && "has-color",
+                    )}
                     src={coverPreview}
                     disabled={detecting || busy}
                     busy={detecting}
@@ -2596,7 +2608,23 @@ export function AddBookForm({
                 alt=""
               />
             ) : (
-              <div className="add-book__preview-cover is-empty" aria-hidden>
+              <div
+                className={cn(
+                  "add-book__preview-cover",
+                  "is-empty",
+                  coverPalette && "has-color",
+                )}
+                style={
+                  coverPalette
+                    ? {
+                        background: coverPalette.hex,
+                        color:
+                          coverPalette.luminance >= 0.45 ? "#1a1510" : "#f7f2e8",
+                      }
+                    : undefined
+                }
+                aria-hidden
+              >
                 <span>{messages.addBookCoverPlaceholder}</span>
               </div>
             )}

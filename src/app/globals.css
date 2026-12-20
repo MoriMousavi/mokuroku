@@ -3697,6 +3697,11 @@ button.shelf-book.shelf-book--spine {
   box-shadow: none;
 }
 
+.add-book__preview-cover.has-color {
+  border-color: transparent;
+  box-shadow: var(--shadow-soft);
+}
+
 .add-book__preview-meta {
   text-align: center;
 }
@@ -6068,6 +6073,11 @@ button.shelf-book.shelf-book--spine {
   width: 7.5rem;
 }
 
+.image-slot.has-color:not(.has-image) {
+  background: var(--cover-fill, rgba(40, 40, 36, 0.06));
+  border-style: solid;
+}
+
 .image-slot--avatar {
   width: 3.25rem;
   height: 3.25rem;
@@ -6177,6 +6187,19 @@ button.shelf-book.shelf-book--spine {
   border-color: rgba(40, 40, 36, 0.28);
 }
 
+.cover-color-picker__swatch.is-none {
+  background:
+    linear-gradient(
+      135deg,
+      transparent 46%,
+      rgba(140, 48, 42, 0.85) 46%,
+      rgba(140, 48, 42, 0.85) 54%,
+      transparent 54%
+    ),
+    #f4efe6;
+  border-style: dashed;
+}
+
 .cover-color-picker__swatch.is-selected {
   box-shadow: 0 0 0 2px var(--color-surface-solid), 0 0 0 3.5px var(--color-primary);
   transform: scale(1.08);
@@ -6258,11 +6281,11 @@ button.shelf-book.shelf-book--spine {
 
 .book-sheet__cover-colors {
   margin-top: 0.35rem;
-  max-width: 14rem;
+  max-width: 18rem;
 }
 
 .add-book__cover-colors {
-  max-width: 14rem;
+  max-width: 18rem;
 }
 
 
