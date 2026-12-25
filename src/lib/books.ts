@@ -125,6 +125,7 @@ export type BookDetail = {
   CoverPriceCurrency: string;
   BookFormat: string;
   BindingType: string;
+  IsSlipcase: boolean;
   TrimSize: string;
   PageCount: number | null;
   ChapterCount: number | null;
@@ -488,6 +489,8 @@ export type CatalogBook = {
   BookID: string;
   Title: string;
   Author: string;
+  Publisher: string;
+  Translator: string;
   ReadingStatus: string;
   QueuePriority: number | null;
   ShelfID: string | null;
@@ -503,6 +506,8 @@ export async function listLibraryBooks(
       BookID: books.BookID,
       Title: books.Title,
       Author: books.Author,
+      Publisher: books.Publisher,
+      Translator: books.Translator,
       ReadingStatus: books.ReadingStatus,
       QueuePriority: books.QueuePriority,
       ShelfID: books.ShelfID,
@@ -510,19 +515,365 @@ export async function listLibraryBooks(
       CoverColor: books.CoverColor,
     })
     .from(books)
-    .where(and(eq(books.LibraryID, libraryID), eq(books.IsActive, true)))
-    .orderBy(asc(books.Title));
+    .where(and(eq(books.LibraryID, libraryID), eq(books.IsActive, true)));
 
-  return rows.map((r) => ({
+  const schemes = await db
+    .select({
+      ShelfSchemeID: shelfSchemes.ShelfSchemeID,
+      IsDefault: shelfSchemes.IsDefault,
+    })
+    .from(shelfSchemes)
+    .where(
+      and(
+        eq(shelfSchemes.LibraryID, libraryID),
+        eq(shelfSchemes.IsActive, true),
+      ),
+    );
+  const defaultScheme =
+    schemes.find((s) => s.IsDefault) ?? schemes[0] ?? null;
+
+  const catalog = rows.map((r) => ({
     BookID: r.BookID,
     Title: r.Title,
     Author: r.Author,
+    Publisher: r.Publisher ?? "",
+    Translator: r.Translator ?? "",
     ReadingStatus: r.ReadingStatus ?? "unread",
     QueuePriority: r.QueuePriority,
     ShelfID: r.ShelfID,
     CoverPath: r.CoverPath ?? null,
     CoverColor: r.CoverColor ?? "",
   }));
+
+  if (!defaultScheme) {
+    return catalog.sort((a, b) => a.Title.localeCompare(b.Title, "fa"));
+  }
+
+  const shelfRows = await db
+    .select({
+      ShelfID: shelves.ShelfID,
+      SortOrder: shelves.SortOrder,
+    })
+    .from(shelves)
+    .where(
+      and(
+        eq(shelves.ShelfSchemeID, defaultScheme.ShelfSchemeID),
+        eq(shelves.IsActive, true),
+      ),
+    )
+    .orderBy(asc(shelves.SortOrder), asc(shelves.CreatedDateTime));
+  const shelfIndex = new Map(
+    shelfRows.map((shelf, index) => [shelf.ShelfID, index]),
+  );
+  const shelfIDs = shelfRows.map((shelf) => shelf.ShelfID);
+  const placements =
+    shelfIDs.length === 0
+      ? []
+      : await db
+          .select({
+            BookID: bookPlacements.BookID,
+            ShelfID: bookPlacements.ShelfID,
+            SortOrder: bookPlacements.SortOrder,
+          })
+          .from(bookPlacements)
+          .where(
+            and(
+              eq(bookPlacements.LibraryID, libraryID),
+              inArray(bookPlacements.ShelfID, shelfIDs),
+            ),
+          );
+
+  const placeByBook = new Map<
+    string,
+    { shelfIndex: number; sortOrder: number }
+  >();
+  for (const placement of placements) {
+    if (!placement.ShelfID) continue;
+    const index = shelfIndex.get(placement.ShelfID);
+    if (index === undefined) continue;
+    const prev = placeByBook.get(placement.BookID);
+    if (
+      !prev ||
+      index < prev.shelfIndex ||
+      (index === prev.shelfIndex && placement.SortOrder < prev.sortOrder)
+    ) {
+      placeByBook.set(placement.BookID, {
+        shelfIndex: index,
+        sortOrder: placement.SortOrder,
+      });
+    }
+  }
+
+  return catalog.sort((a, b) => {
+    const pa = placeByBook.get(a.BookID);
+    const pb = placeByBook.get(b.BookID);
+    if (pa && pb) {
+      if (pa.shelfIndex !== pb.shelfIndex) return pa.shelfIndex - pb.shelfIndex;
+      if (pa.sortOrder !== pb.sortOrder) return pa.sortOrder - pb.sortOrder;
+    } else if (pa) return -1;
+    else if (pb) return 1;
+    return a.Title.localeCompare(b.Title, "fa");
+  });
+}
+
+export function splitGiftNames(raw: string | null | undefined): string[] {
+  return String(raw ?? "")
+    .split(/\s*[،,؛;]\s*/)
+    .map((name) => name.trim())
+    .filter(Boolean);
+}
+
+export function joinGiftNames(names: string[]): string {
+  const seen = new Set<string>();
+  const clean: string[] = [];
+  for (const name of names) {
+    const trimmed = name.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLocaleLowerCase("fa");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    clean.push(trimmed);
+  }
+  return clean.join("، ").slice(0, 800);
+}
+
+export async function listGiftGiverNames(
+  ownerUserID: string,
+): Promise<string[]> {
+  const libraryRows = await db
+    .select({ LibraryID: libraries.LibraryID })
+    .from(libraries)
+    .where(eq(libraries.OwnerUserID, ownerUserID));
+  const libraryIDs = libraryRows.map((row) => row.LibraryID);
+  if (libraryIDs.length === 0) return [];
+  const rows = await db
+    .select({ GiftFrom: books.GiftFrom })
+    .from(books)
+    .where(and(inArray(books.LibraryID, libraryIDs), eq(books.IsActive, true)));
+  const names = new Map<string, string>();
+  for (const row of rows) {
+    for (const name of splitGiftNames(row.GiftFrom)) {
+      const key = name.toLocaleLowerCase("fa");
+      if (!names.has(key)) names.set(key, name);
+    }
+  }
+  return [...names.values()].sort((a, b) => a.localeCompare(b, "fa"));
+}
+
+export type WorkVolume = {
+  BookID: string;
+  VolumeNumber: string;
+  Title: string;
+};
+
+export async function listWorkVolumes(
+  actorUserID: string,
+  bookID: string,
+): Promise<WorkVolume[]> {
+  const book = await getOwnedBookForUser(actorUserID, bookID);
+  if (!book) throw new Error("not_found");
+  const workID = book.WorkID || book.BookID;
+  const rows = await db
+    .select({
+      BookID: books.BookID,
+      VolumeNumber: books.VolumeNumber,
+      Title: books.Title,
+    })
+    .from(books)
+    .where(
+      and(
+        eq(books.LibraryID, book.LibraryID),
+        eq(books.IsActive, true),
+        or(eq(books.WorkID, workID), eq(books.BookID, book.BookID)),
+      ),
+    );
+  return rows.sort((a, b) => {
+    const na = Number(String(a.VolumeNumber).replace(/[^\d]/g, "")) || 0;
+    const nb = Number(String(b.VolumeNumber).replace(/[^\d]/g, "")) || 0;
+    if (na !== nb) return na - nb;
+    return a.Title.localeCompare(b.Title, "fa");
+  });
+}
+
+export async function completeWorkVolumes(params: {
+  actorUserID: string;
+  bookID: string;
+  totalVolumes?: string;
+}): Promise<WorkVolume[]> {
+  const book = await getOwnedBookForUser(params.actorUserID, params.bookID);
+  if (!book) throw new Error("not_found");
+  const total = Number(
+    String(params.totalVolumes ?? book.TotalVolumes ?? "")
+      .replace(/[^\d]/g, "")
+      .trim(),
+  );
+  if (!Number.isFinite(total) || total < 2 || total > 40) {
+    throw new Error("invalid_volumes");
+  }
+  const workID = book.WorkID || book.BookID;
+  await db
+    .update(books)
+    .set({
+      WorkID: workID,
+      TotalVolumes: String(total),
+      ModifiedBy: params.actorUserID,
+      ModifiedDateTime: new Date().toISOString(),
+    })
+    .where(
+      and(
+        eq(books.LibraryID, book.LibraryID),
+        or(eq(books.WorkID, workID), eq(books.BookID, book.BookID)),
+      ),
+    );
+  if (!book.VolumeNumber?.trim()) {
+    await db
+      .update(books)
+      .set({
+        VolumeNumber: "1",
+        ModifiedBy: params.actorUserID,
+        ModifiedDateTime: new Date().toISOString(),
+      })
+      .where(eq(books.BookID, book.BookID));
+  }
+
+  const existing = await listWorkVolumes(params.actorUserID, book.BookID);
+  const have = new Set(
+    existing.map((row) =>
+      String(Number(String(row.VolumeNumber).replace(/[^\d]/g, "")) || 0),
+    ),
+  );
+  for (let n = 1; n <= total; n += 1) {
+    if (have.has(String(n))) continue;
+    await createBook({
+      libraryID: book.LibraryID,
+      actorUserID: params.actorUserID,
+      title: book.Title,
+      titleFa: book.TitleFa,
+      titleEn: book.TitleEn,
+      titleOriginal: book.TitleOriginal,
+      author: book.Author,
+      publisher: book.Publisher,
+      translator: book.Translator,
+      isbn: book.ISBN,
+      publishYear: book.PublishYear,
+      language: book.Language,
+      originalLanguage: book.OriginalLanguage,
+      sourceLanguage: book.SourceLanguage,
+      isTranslation: !!book.IsTranslation,
+      editionNote: book.EditionNote,
+      description: book.Description,
+      bookTypeID: book.BookTypeID,
+      workKind: book.WorkKind,
+      printRun: book.PrintRun,
+      editionNumber: book.EditionNumber,
+      volumeNumber: String(n),
+      totalVolumes: String(total),
+      isSetPrice: !!book.IsSetPrice,
+      coverPriceAmount: book.IsSetPrice ? null : book.CoverPriceAmount,
+      coverPriceCurrency: book.CoverPriceCurrency,
+      bookFormat: book.BookFormat,
+      bindingType: book.BindingType,
+      isSlipcase: !!book.IsSlipcase,
+      trimSize: book.TrimSize,
+      acquiredDate: book.AcquiredDate,
+      purchasePriceAmount: book.IsSetPrice ? null : book.PurchasePriceAmount,
+      bookstore: book.Bookstore,
+      isGift: !!book.IsGift,
+      giftFrom: book.GiftFrom,
+      storageLocation: book.StorageLocation,
+      physicalCondition: book.PhysicalCondition,
+      coverColor: book.CoverColor,
+      workID,
+      readingStatus: "unread",
+    });
+  }
+  return listWorkVolumes(params.actorUserID, book.BookID);
+}
+
+function volumeDigits(raw: string | null | undefined): number {
+  return Number(String(raw ?? "").replace(/[^\d]/g, "")) || 0;
+}
+
+/** Link an existing library book as another volume of this work. */
+export async function attachWorkVolume(params: {
+  actorUserID: string;
+  bookID: string;
+  attachBookID: string;
+  volumeNumber?: string;
+  currentVolumeNumber?: string;
+  totalVolumes?: string;
+}): Promise<WorkVolume[]> {
+  const book = await getOwnedBookForUser(params.actorUserID, params.bookID);
+  const other = await getOwnedBookForUser(
+    params.actorUserID,
+    params.attachBookID,
+  );
+  if (!book || !other) throw new Error("not_found");
+  if (other.BookID === book.BookID || other.LibraryID !== book.LibraryID) {
+    throw new Error("invalid_volumes");
+  }
+
+  const workID = book.WorkID || book.BookID;
+  const existing = await listWorkVolumes(params.actorUserID, book.BookID);
+  if (existing.some((row) => row.BookID === other.BookID)) {
+    return existing;
+  }
+
+  const currentVolume =
+    String(params.currentVolumeNumber ?? "").trim() ||
+    book.VolumeNumber?.trim() ||
+    "1";
+  const used = new Set(
+    existing.map((row) => volumeDigits(row.VolumeNumber)).filter((n) => n > 0),
+  );
+  const currentDigits = volumeDigits(currentVolume);
+  if (currentDigits > 0) used.add(currentDigits);
+
+  let volumeNumber = String(params.volumeNumber ?? "").trim();
+  if (!volumeNumber) {
+    let next = 1;
+    while (used.has(next)) next += 1;
+    volumeNumber = String(next);
+  }
+  const chosen = volumeDigits(volumeNumber);
+  if (chosen < 1 || chosen > 40 || used.has(chosen)) {
+    throw new Error("invalid_volumes");
+  }
+
+  const requestedTotal = String(
+    params.totalVolumes ?? book.TotalVolumes ?? other.TotalVolumes ?? "",
+  ).trim();
+  const requestedCount = volumeDigits(requestedTotal);
+  const nextCount = existing.length + 1;
+  const totalVolumes =
+    requestedCount > 0 && requestedCount < nextCount
+      ? String(nextCount)
+      : requestedTotal;
+  const now = new Date().toISOString();
+
+  await db
+    .update(books)
+    .set({
+      WorkID: workID,
+      VolumeNumber: currentVolume,
+      TotalVolumes: totalVolumes || book.TotalVolumes || "",
+      ModifiedBy: params.actorUserID,
+      ModifiedDateTime: now,
+    })
+    .where(eq(books.BookID, book.BookID));
+
+  await db
+    .update(books)
+    .set({
+      WorkID: workID,
+      VolumeNumber: volumeNumber,
+      TotalVolumes: totalVolumes || other.TotalVolumes || "",
+      ModifiedBy: params.actorUserID,
+      ModifiedDateTime: now,
+    })
+    .where(eq(books.BookID, other.BookID));
+
+  return listWorkVolumes(params.actorUserID, book.BookID);
 }
 
 /**
@@ -816,6 +1167,7 @@ export async function getBookDetailForUser(
     CoverPriceCurrency: coverPriceCurrency,
     BookFormat: book.BookFormat || "print",
     BindingType: book.BindingType || "paperback",
+    IsSlipcase: !!book.IsSlipcase,
     TrimSize: book.TrimSize ?? "",
     PageCount: book.PageCount ?? null,
     ChapterCount: book.ChapterCount ?? null,
@@ -953,6 +1305,7 @@ export type UpdateBookFieldsInput = {
   coverPriceCurrency?: string;
   bookFormat?: string;
   bindingType?: string;
+  isSlipcase?: boolean;
   trimSize?: string;
   pageCount?: number | null | string;
   chapterCount?: number | null | string;
@@ -1298,6 +1651,10 @@ export async function updateBookFields(
         params.bindingType !== undefined
           ? params.bindingType.trim() || "paperback"
           : book.BindingType || "paperback",
+      IsSlipcase:
+        params.isSlipcase !== undefined
+          ? !!params.isSlipcase
+          : !!book.IsSlipcase,
       TrimSize:
         params.trimSize !== undefined
           ? params.trimSize.trim()
@@ -1855,6 +2212,8 @@ export async function findSimilarBooks(params: {
 export type CreateBookInput = {
   libraryID: string;
   actorUserID: string;
+  /** Optional stable id, used when an Excel row names a book code that is not in the app yet. */
+  bookID?: string;
   title: string;
   titleFa?: string;
   titleEn?: string;
@@ -1889,6 +2248,7 @@ export type CreateBookInput = {
   coverPriceCurrency?: string;
   bookFormat?: string;
   bindingType?: string;
+  isSlipcase?: boolean;
   trimSize?: string;
   pageCount?: number | null | string;
   chapterCount?: number | null | string;
@@ -1980,7 +2340,25 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     purchaseQueuePriority = max + 1;
   }
 
-  const bookID = randomUUID();
+  const requestedID = (input.bookID ?? "").trim();
+  if (
+    requestedID &&
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      requestedID,
+    )
+  ) {
+    throw new Error("invalid_book_id");
+  }
+  const bookID = requestedID || randomUUID();
+  if (requestedID) {
+    const taken = await db
+      .select({ BookID: books.BookID })
+      .from(books)
+      .where(eq(books.BookID, requestedID))
+      .limit(1)
+      .then((rows) => rows[0]);
+    if (taken) throw new Error("book_id_taken");
+  }
   const workID = (input.workID ?? "").trim() || bookID;
   const isTranslation = !!input.isTranslation;
   const originalLanguage = normalizeLanguageCode(
@@ -2051,6 +2429,7 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     ),
     BookFormat: (input.bookFormat ?? "print").trim() || "print",
     BindingType: (input.bindingType ?? "paperback").trim() || "paperback",
+    IsSlipcase: !!input.isSlipcase,
     TrimSize: (input.trimSize ?? "").trim(),
     PageCount: parseMoneyAmount(input.pageCount),
     ChapterCount: parseMoneyAmount(input.chapterCount),

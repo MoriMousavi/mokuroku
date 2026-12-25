@@ -187,6 +187,13 @@ function isbnDigits(raw: string): string {
   return latinDigits(raw).replace(/\D/g, "");
 }
 
+const BOOK_CODE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function isBookCode(value: string): boolean {
+  return BOOK_CODE.test(value.trim());
+}
+
 function identityKey(book: {
   Title: string;
   Author: string;
@@ -288,6 +295,8 @@ function exportValue(
       return catalogLabel(BOOK_FORMATS, book.BookFormat);
     case "BindingType":
       return catalogLabel(BINDING_TYPES, book.BindingType);
+    case "IsSlipcase":
+      return book.IsSlipcase ? "بله" : "خیر";
     case "TrimSize":
       return book.TrimSize ? catalogLabel(TRIM_SIZES, book.TrimSize) : "";
     case "PageCount":
@@ -571,6 +580,7 @@ type FieldPatch = {
   coverPriceAmount?: number | null;
   bookFormat?: string;
   bindingType?: string;
+  isSlipcase?: boolean;
   trimSize?: string;
   pageCount?: number | null;
   chapterCount?: number | null;
@@ -634,7 +644,7 @@ function applyFilledFields(
   if (text("VolumeNumber")) patch.volumeNumber = text("VolumeNumber").slice(0, 40);
   if (text("TotalVolumes")) patch.totalVolumes = text("TotalVolumes").slice(0, 40);
   if (text("Bookstore")) patch.bookstore = text("Bookstore").slice(0, 300);
-  if (text("GiftFrom")) patch.giftFrom = text("GiftFrom").slice(0, 300);
+  if (text("GiftFrom")) patch.giftFrom = text("GiftFrom").slice(0, 800);
   if (text("StorageLocation")) {
     patch.storageLocation = text("StorageLocation").slice(0, 300);
   }
@@ -745,6 +755,11 @@ function applyFilledFields(
     const value = resolveCatalog(BINDING_TYPES, text("BindingType"));
     if (!value) errors.push("BindingType");
     else patch.bindingType = value;
+  }
+  if (text("IsSlipcase")) {
+    const parsed = parseBool(text("IsSlipcase"));
+    if (parsed == null) errors.push("IsSlipcase");
+    else patch.isSlipcase = parsed;
   }
   if (text("TrimSize")) {
     const value = resolveCatalog(TRIM_SIZES, text("TrimSize"));
@@ -954,10 +969,26 @@ export async function importOwnerBooksExcel(params: {
         : null) ?? defaultLibrary;
 
     const author = (row.Values.Author ?? "").trim() || "نامشخص";
+    const requestedID = (row.Values.BookID ?? "").trim();
+    const reusableID = isBookCode(requestedID) ? requestedID : "";
+    if (reusableID) {
+      const taken = await db
+        .select({ BookID: books.BookID })
+        .from(books)
+        .where(eq(books.BookID, reusableID))
+        .limit(1)
+        .then((found) => found[0]);
+      if (taken) {
+        result.SkippedCount += 1;
+        pushMessage(`ردیف ${row.RowNumber}: این کد کتاب قابل استفاده نیست.`);
+        continue;
+      }
+    }
     try {
       const created = await createBook({
         libraryID: library.LibraryID,
         actorUserID: params.ownerUserID,
+        bookID: reusableID || undefined,
         title,
         titleFa: title,
         author,
@@ -988,6 +1019,7 @@ export async function importOwnerBooksExcel(params: {
         coverPriceAmount: applied.Patch.coverPriceAmount,
         bookFormat: applied.Patch.bookFormat,
         bindingType: applied.Patch.bindingType,
+        isSlipcase: applied.Patch.isSlipcase,
         trimSize: applied.Patch.trimSize,
         pageCount: applied.Patch.pageCount,
         chapterCount: applied.Patch.chapterCount,

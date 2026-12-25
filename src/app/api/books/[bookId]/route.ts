@@ -93,11 +93,6 @@ export async function PATCH(request: Request, context: RouteContext) {
         bookID: bookId,
         libraryID: data.removePlacementLibraryID,
       });
-      const book = await getBookDetailForUser(session.user.id, bookId);
-      if (!book) {
-        return NextResponse.json({ error: "not_found" }, { status: 404 });
-      }
-      return NextResponse.json({ ok: true, book });
     }
 
     if (data.placement !== undefined) {
@@ -107,54 +102,14 @@ export async function PATCH(request: Request, context: RouteContext) {
         libraryID: data.placement.libraryID,
         shelfID: data.placement.shelfID,
       });
-      const book = await getBookDetailForUser(session.user.id, bookId);
-      if (!book) {
-        return NextResponse.json({ error: "not_found" }, { status: 404 });
-      }
-      return NextResponse.json({ ok: true, book });
-    }
-
-    if (
-      data.purchaseQueue === "bought" &&
-      (data.shelfID !== undefined ||
-        data.purchasePriceAmount !== undefined ||
-        data.coverPriceAmount !== undefined ||
-        data.bookstore !== undefined ||
-        data.acquiredDate !== undefined ||
-        data.isGift !== undefined)
-    ) {
-      await updateBookFields({
-        bookID: bookId,
-        actorUserID: session.user.id,
-        preferredShelfID: data.shelfID,
-        purchasePriceAmount: data.purchasePriceAmount,
-        purchasePriceCurrency: data.purchasePriceCurrency,
-        coverPriceAmount: data.coverPriceAmount,
-        coverPriceCurrency: data.coverPriceCurrency,
-        bookstore: data.bookstore,
-        acquiredDate: data.acquiredDate,
-        isGift: data.isGift,
-        giftFrom: data.giftFrom,
-      });
-      await updateBookPurchaseQueue({
-        bookID: bookId,
-        actorUserID: session.user.id,
-        queue: "bought",
-      });
-      const book = await getBookDetailForUser(session.user.id, bookId);
-      if (!book) {
-        return NextResponse.json({ error: "not_found" }, { status: 404 });
-      }
-      return NextResponse.json({ ok: true, book });
     }
 
     if (data.shelfID !== undefined) {
-      const book = await updateBookShelf({
+      await updateBookShelf({
         bookID: bookId,
         actorUserID: session.user.id,
         shelfID: data.shelfID,
       });
-      return NextResponse.json({ ok: true, book });
     }
 
     if (data.purchaseQueue !== undefined) {
@@ -163,11 +118,14 @@ export async function PATCH(request: Request, context: RouteContext) {
         actorUserID: session.user.id,
         queue: data.purchaseQueue,
       });
-      const book = await getBookDetailForUser(session.user.id, bookId);
-      if (!book) {
-        return NextResponse.json({ error: "not_found" }, { status: 404 });
-      }
-      return NextResponse.json({ ok: true, book });
+    }
+
+    if (data.queue !== undefined) {
+      await updateBookReading({
+        bookID: bookId,
+        actorUserID: session.user.id,
+        queue: data.queue,
+      });
     }
 
     const fieldKeys = [
@@ -205,6 +163,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       "coverPriceCurrency",
       "bookFormat",
       "bindingType",
+      "isSlipcase",
       "trimSize",
       "pageCount",
       "chapterCount",
@@ -222,6 +181,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       "storageLocation",
       "physicalCondition",
       "personalNote",
+      "relatedLinks",
       "readingStartedAt",
       "readingFinishedAt",
       "readingProgressPercent",
@@ -242,10 +202,12 @@ export async function PATCH(request: Request, context: RouteContext) {
 
     const hasFields = fieldKeys.some((k) => data[k] !== undefined);
 
-    if (hasFields && data.queue === undefined) {
+    if (hasFields) {
       const book = await updateBookFields({
         bookID: bookId,
         actorUserID: session.user.id,
+        preferredShelfID:
+          data.purchaseQueue === "bought" ? data.shelfID : undefined,
         title: data.title,
         titleFa: data.titleFa,
         titleEn: data.titleEn,
@@ -280,6 +242,7 @@ export async function PATCH(request: Request, context: RouteContext) {
         coverPriceCurrency: data.coverPriceCurrency,
         bookFormat: data.bookFormat,
         bindingType: data.bindingType,
+        isSlipcase: data.isSlipcase,
         trimSize: data.trimSize,
         pageCount: data.pageCount,
         chapterCount: data.chapterCount,
@@ -318,12 +281,6 @@ export async function PATCH(request: Request, context: RouteContext) {
       return NextResponse.json({ ok: true, book });
     }
 
-    await updateBookReading({
-      bookID: bookId,
-      actorUserID: session.user.id,
-      readingStatus: data.readingStatus,
-      queue: data.queue,
-    });
     const book = await getBookDetailForUser(session.user.id, bookId);
     if (!book) {
       return NextResponse.json({ error: "not_found" }, { status: 404 });
@@ -334,7 +291,11 @@ export async function PATCH(request: Request, context: RouteContext) {
     if (message === "not_found") {
       return NextResponse.json({ error: message }, { status: 404 });
     }
-    if (message === "invalid_shelf" || message === "invalid_library") {
+    if (
+      message === "invalid_shelf" ||
+      message === "invalid_library" ||
+      message === "invalid_volumes"
+    ) {
       return NextResponse.json({ error: message }, { status: 400 });
     }
     if (

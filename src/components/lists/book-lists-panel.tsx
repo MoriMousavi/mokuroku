@@ -12,6 +12,7 @@ import { EntityThumb } from "@/components/ui/entity-thumb";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BookCountBadge } from "@/components/library/book-count-badge";
+import { AuthorLinks, BookLink } from "@/components/library/book-links";
 import {
   BookCatalog,
   type CatalogItem,
@@ -342,10 +343,12 @@ export function BookListsPanel({
                                 size="sm"
                               />
                               <span className="list-items__text">
-                                <span>{item.Title}</span>
+                                <BookLink bookID={item.BookID}>
+                                  {item.Title}
+                                </BookLink>
                                 {item.Author ? (
                                   <span className="people-list__notes">
-                                    {item.Author}
+                                    <AuthorLinks names={item.Author} />
                                   </span>
                                 ) : null}
                               </span>

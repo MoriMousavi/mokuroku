@@ -106,6 +106,7 @@ export function ProfileForm({ initial }: { initial: Profile }) {
               value={fullName}
               maxLength={120}
               autoComplete="name"
+              disabled={profileBusy}
               onChange={(e) => setFullName(e.target.value)}
             />
           </div>
@@ -116,6 +117,7 @@ export function ProfileForm({ initial }: { initial: Profile }) {
               value={displayName}
               maxLength={60}
               placeholder={initial.Email}
+              disabled={profileBusy}
               onChange={(e) => setDisplayName(e.target.value)}
             />
           </div>
@@ -132,6 +134,7 @@ export function ProfileForm({ initial }: { initial: Profile }) {
               autoComplete="tel"
               value={mobile}
               maxLength={20}
+              disabled={profileBusy}
               onChange={(e) => setMobile(e.target.value)}
             />
           </div>
@@ -162,6 +165,7 @@ export function ProfileForm({ initial }: { initial: Profile }) {
               dir="ltr"
               autoComplete="current-password"
               value={current}
+              disabled={pwBusy}
               onChange={(e) => setCurrent(e.target.value)}
             />
           </div>
@@ -173,6 +177,7 @@ export function ProfileForm({ initial }: { initial: Profile }) {
               dir="ltr"
               autoComplete="new-password"
               value={next}
+              disabled={pwBusy}
               onChange={(e) => setNext(e.target.value)}
             />
           </div>
@@ -184,6 +189,7 @@ export function ProfileForm({ initial }: { initial: Profile }) {
               dir="ltr"
               autoComplete="new-password"
               value={confirm}
+              disabled={pwBusy}
               onChange={(e) => setConfirm(e.target.value)}
             />
           </div>

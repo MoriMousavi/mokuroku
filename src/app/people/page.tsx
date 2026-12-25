@@ -11,9 +11,9 @@ import { redirect } from "next/navigation";
 export default async function PeoplePage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; edit?: string }>;
 }) {
-  const { q } = await searchParams;
+  const { q, edit } = await searchParams;
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
   if (session.user.mustChangePassword) redirect("/set-password");
@@ -43,7 +43,12 @@ export default async function PeoplePage({
           <p className="library-hero__meta">{messages.personSubtitle}</p>
         ) : null}
       </section>
-      <PeoplePanel messages={messages} initialQuery={q ?? ""} isAdmin={isAdmin} />
+      <PeoplePanel
+        messages={messages}
+        initialQuery={q ?? ""}
+        initialEdit={edit === "1"}
+        isAdmin={isAdmin}
+      />
     </AppShell>
   );
 }
