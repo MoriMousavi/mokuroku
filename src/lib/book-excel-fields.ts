@@ -77,14 +77,22 @@ export function isBookExcelFieldKey(value: string): value is BookExcelFieldKey {
   return KEY_SET.has(value);
 }
 
-/** Accept PascalCase headers and the Persian labels shown in the picker. */
+const HEADER_ALIASES = new Map<string, BookExcelFieldKey>([
+  ["کد کتاب", "BookID"],
+  ["کدکتاب", "BookID"],
+  ["BookCode", "BookID"],
+  ["عنوان کتاب", "Title"],
+  ["عنوان انگلیسی", "TitleEn"],
+]);
+
+/** Accept PascalCase headers, Persian picker labels, and common book-code names. */
 export function resolveBookExcelHeader(
   raw: string,
 ): BookExcelFieldKey | null {
   const header = raw.replace(/^\uFEFF/, "").trim();
   if (!header) return null;
   if (isBookExcelFieldKey(header)) return header;
-  return LABEL_TO_KEY.get(header) ?? null;
+  return LABEL_TO_KEY.get(header) ?? HEADER_ALIASES.get(header) ?? null;
 }
 
 export function parseBookExcelFieldList(

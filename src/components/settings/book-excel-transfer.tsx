@@ -90,10 +90,19 @@ export function BookExcelTransfer({ messages }: { messages: Messages }) {
           }
         | null;
       if (!res.ok || !data?.ok) {
+        const code = data?.error;
         setError(
-          data?.error === "invalid_file" || data?.error === "missing_headers"
+          code === "invalid_file" ||
+            code === "missing_headers" ||
+            code === "empty_sheet"
             ? messages.excelInvalidFile
-            : messages.excelUploadError,
+            : code === "forbidden"
+              ? messages.excelUploadForbidden
+              : code === "file_too_large"
+                ? messages.excelUploadTooLarge
+                : code === "rate_limited"
+                  ? messages.excelUploadRateLimited
+                  : messages.excelUploadError,
         );
         return;
       }

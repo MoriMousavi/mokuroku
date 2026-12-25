@@ -7,6 +7,7 @@ import {
   importOwnerBooksExcel,
 } from "@/lib/book-excel";
 import { parseBookExcelFieldList } from "@/lib/book-excel-fields";
+import { isTrustedAppOrigin } from "@/lib/public-origin";
 import { takeToken } from "@/lib/rate-limit";
 
 function unauthorized() {
@@ -68,20 +69,8 @@ export async function POST(request: Request) {
     return unauthorized();
   }
 
-  const origin = request.headers.get("origin");
-  if (origin) {
-    try {
-      const originHost = new URL(origin).host;
-      const requestHost =
-        request.headers.get("x-forwarded-host") ??
-        request.headers.get("host") ??
-        "";
-      if (originHost && requestHost && originHost !== requestHost) {
-        return NextResponse.json({ error: "forbidden" }, { status: 403 });
-      }
-    } catch {
-      return NextResponse.json({ error: "forbidden" }, { status: 403 });
-    }
+  if (!isTrustedAppOrigin(request)) {
+    return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
 
   const limited = await takeToken(

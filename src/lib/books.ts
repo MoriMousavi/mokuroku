@@ -1855,6 +1855,8 @@ export async function findSimilarBooks(params: {
 export type CreateBookInput = {
   libraryID: string;
   actorUserID: string;
+  /** Optional stable id, used when an Excel row names a book code that is not in the app yet. */
+  bookID?: string;
   title: string;
   titleFa?: string;
   titleEn?: string;
@@ -1980,7 +1982,25 @@ export async function createBook(input: CreateBookInput): Promise<Book> {
     purchaseQueuePriority = max + 1;
   }
 
-  const bookID = randomUUID();
+  const requestedID = (input.bookID ?? "").trim();
+  if (
+    requestedID &&
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      requestedID,
+    )
+  ) {
+    throw new Error("invalid_book_id");
+  }
+  const bookID = requestedID || randomUUID();
+  if (requestedID) {
+    const taken = await db
+      .select({ BookID: books.BookID })
+      .from(books)
+      .where(eq(books.BookID, requestedID))
+      .limit(1)
+      .then((rows) => rows[0]);
+    if (taken) throw new Error("book_id_taken");
+  }
   const workID = (input.workID ?? "").trim() || bookID;
   const isTranslation = !!input.isTranslation;
   const originalLanguage = normalizeLanguageCode(

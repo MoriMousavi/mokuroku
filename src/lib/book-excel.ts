@@ -187,6 +187,13 @@ function isbnDigits(raw: string): string {
   return latinDigits(raw).replace(/\D/g, "");
 }
 
+const BOOK_CODE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function isBookCode(value: string): boolean {
+  return BOOK_CODE.test(value.trim());
+}
+
 function identityKey(book: {
   Title: string;
   Author: string;
@@ -954,10 +961,26 @@ export async function importOwnerBooksExcel(params: {
         : null) ?? defaultLibrary;
 
     const author = (row.Values.Author ?? "").trim() || "نامشخص";
+    const requestedID = (row.Values.BookID ?? "").trim();
+    const reusableID = isBookCode(requestedID) ? requestedID : "";
+    if (reusableID) {
+      const taken = await db
+        .select({ BookID: books.BookID })
+        .from(books)
+        .where(eq(books.BookID, reusableID))
+        .limit(1)
+        .then((found) => found[0]);
+      if (taken) {
+        result.SkippedCount += 1;
+        pushMessage(`ردیف ${row.RowNumber}: این کد کتاب قابل استفاده نیست.`);
+        continue;
+      }
+    }
     try {
       const created = await createBook({
         libraryID: library.LibraryID,
         actorUserID: params.ownerUserID,
+        bookID: reusableID || undefined,
         title,
         titleFa: title,
         author,
