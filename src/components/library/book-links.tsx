@@ -29,10 +29,13 @@ export function BookLink({
   bookID,
   children,
   className,
+  edit = true,
 }: {
   bookID: string;
   children: React.ReactNode;
   className?: string;
+  /** Open the record in edit mode. Name clicks default to edit. */
+  edit?: boolean;
 }) {
   return (
     <button
@@ -41,7 +44,7 @@ export function BookLink({
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        openBook(bookID);
+        openBook(bookID, { edit });
       }}
     >
       {children}
@@ -50,7 +53,41 @@ export function BookLink({
 }
 
 export function authorHref(name: string): string {
-  return `/people?q=${encodeURIComponent(name.trim())}`;
+  return `/people?q=${encodeURIComponent(name.trim())}&edit=1`;
+}
+
+export function publisherHref(name: string): string {
+  return `/publishers?q=${encodeURIComponent(name.trim())}&edit=1`;
+}
+
+export function PublisherLinks({
+  names,
+  className,
+}: {
+  names: string;
+  className?: string;
+}) {
+  const parts = names
+    .split(/\s*[،,؛;]\s*/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (parts.length === 0) return null;
+  return (
+    <span className={cn("author-links", className)}>
+      {parts.map((name, i) => (
+        <span key={`${name}-${i}`}>
+          {i > 0 ? "، " : null}
+          <Link
+            href={publisherHref(name)}
+            className="author-link"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {name}
+          </Link>
+        </span>
+      ))}
+    </span>
+  );
 }
 
 /** Each comma-separated name links to that person's page. */

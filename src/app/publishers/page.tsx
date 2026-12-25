@@ -8,7 +8,12 @@ import { AppShell } from "@/components/layout/app-shell";
 import { PublishersPanel } from "@/components/publishers/publishers-panel";
 import { redirect } from "next/navigation";
 
-export default async function PublishersPage() {
+export default async function PublishersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; edit?: string }>;
+}) {
+  const { q, edit } = await searchParams;
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
   if (session.user.mustChangePassword) redirect("/set-password");
@@ -37,7 +42,12 @@ export default async function PublishersPage() {
           <p className="library-hero__meta">{messages.publisherSubtitle}</p>
         ) : null}
       </section>
-      <PublishersPanel messages={messages} isAdmin={isAdmin} />
+      <PublishersPanel
+        messages={messages}
+        isAdmin={isAdmin}
+        initialQuery={q ?? ""}
+        initialEdit={edit === "1"}
+      />
     </AppShell>
   );
 }

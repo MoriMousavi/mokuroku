@@ -504,11 +504,15 @@ function PublisherCard({
 export function PublishersPanel({
   messages,
   isAdmin = false,
+  initialQuery = "",
+  initialEdit = false,
 }: {
   messages: Messages;
   isAdmin?: boolean;
+  initialQuery?: string;
+  initialEdit?: boolean;
 }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [sort, setSort] = useState<"random" | "name" | "rating">("random");
   const [publishers, setPublishers] = useState<PublisherRow[]>([]);
   const [name, setName] = useState("");
@@ -829,8 +833,17 @@ export function PublishersPanel({
               publisher={p}
               messages={messages}
               isAdmin={isAdmin}
-              autoOpen={focusPublisherID === p.PublisherID}
-              autoEdit={focusPublisherID === p.PublisherID}
+              autoOpen={
+                focusPublisherID === p.PublisherID ||
+                (!!query.trim() &&
+                  (shown.length === 1 || p.Name.trim() === query.trim()))
+              }
+              autoEdit={
+                focusPublisherID === p.PublisherID ||
+                (initialEdit &&
+                  !!query.trim() &&
+                  (shown.length === 1 || p.Name.trim() === query.trim()))
+              }
               onUpdated={() => {
                 if (focusPublisherID === p.PublisherID) {
                   setFocusPublisherID(null);

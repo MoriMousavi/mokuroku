@@ -244,6 +244,8 @@ export const books = pgTable("Books", {
   BookFormat: text("BookFormat").notNull().default("print"),
   /** Binding: paperback | hardcover. */
   BindingType: text("BindingType").notNull().default("paperback"),
+  /** True when the printed copy is a slipcase / boxed set (قابدار). */
+  IsSlipcase: boolean("IsSlipcase").notNull().default(false),
   TrimSize: text("TrimSize").notNull().default(""),
   PageCount: integer("PageCount"),
   /** Audiobook length in minutes. */

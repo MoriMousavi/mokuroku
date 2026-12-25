@@ -118,7 +118,7 @@ function ElementForm({
   );
   const person = isPersonKind(draft.elementType);
   return (
-    <div className="study-form">
+    <fieldset className="save-lock study-form" disabled={busy}>
       <div className="study-form__row">
         <div className="study-field">
           <Label>{messages.studyElementType}</Label>
@@ -263,7 +263,7 @@ function ElementForm({
         onSave={onSave}
         onCancel={onCancel}
       />
-    </div>
+    </fieldset>
   );
 }
 

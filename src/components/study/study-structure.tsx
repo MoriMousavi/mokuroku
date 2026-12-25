@@ -106,7 +106,7 @@ function NodeForm({
   const linkOptions = nodeOptions(tree, selfID ? new Set([selfID]) : new Set());
   const isWholeBook = draft.entryType === "book";
   return (
-    <div className="study-form study-node-form">
+    <fieldset className="save-lock study-form study-node-form" disabled={busy}>
       <div className="study-field">
         <Label>{messages.studyNodeTitle}</Label>
         <Input
@@ -198,7 +198,7 @@ function NodeForm({
         onCancel={onCancel}
         saveLabel={saveLabel}
       />
-    </div>
+    </fieldset>
   );
 }
 

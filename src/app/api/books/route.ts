@@ -93,6 +93,7 @@ export async function POST(request: Request) {
       coverPriceCurrency: d.coverPriceCurrency,
       bookFormat: d.bookFormat,
       bindingType: d.bindingType,
+      isSlipcase: d.isSlipcase,
       trimSize: d.trimSize,
       pageCount: d.pageCount,
       chapterCount: d.chapterCount,

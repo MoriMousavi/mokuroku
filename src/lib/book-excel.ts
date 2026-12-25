@@ -295,6 +295,8 @@ function exportValue(
       return catalogLabel(BOOK_FORMATS, book.BookFormat);
     case "BindingType":
       return catalogLabel(BINDING_TYPES, book.BindingType);
+    case "IsSlipcase":
+      return book.IsSlipcase ? "بله" : "خیر";
     case "TrimSize":
       return book.TrimSize ? catalogLabel(TRIM_SIZES, book.TrimSize) : "";
     case "PageCount":
@@ -578,6 +580,7 @@ type FieldPatch = {
   coverPriceAmount?: number | null;
   bookFormat?: string;
   bindingType?: string;
+  isSlipcase?: boolean;
   trimSize?: string;
   pageCount?: number | null;
   chapterCount?: number | null;
@@ -641,7 +644,7 @@ function applyFilledFields(
   if (text("VolumeNumber")) patch.volumeNumber = text("VolumeNumber").slice(0, 40);
   if (text("TotalVolumes")) patch.totalVolumes = text("TotalVolumes").slice(0, 40);
   if (text("Bookstore")) patch.bookstore = text("Bookstore").slice(0, 300);
-  if (text("GiftFrom")) patch.giftFrom = text("GiftFrom").slice(0, 300);
+  if (text("GiftFrom")) patch.giftFrom = text("GiftFrom").slice(0, 800);
   if (text("StorageLocation")) {
     patch.storageLocation = text("StorageLocation").slice(0, 300);
   }
@@ -752,6 +755,11 @@ function applyFilledFields(
     const value = resolveCatalog(BINDING_TYPES, text("BindingType"));
     if (!value) errors.push("BindingType");
     else patch.bindingType = value;
+  }
+  if (text("IsSlipcase")) {
+    const parsed = parseBool(text("IsSlipcase"));
+    if (parsed == null) errors.push("IsSlipcase");
+    else patch.isSlipcase = parsed;
   }
   if (text("TrimSize")) {
     const value = resolveCatalog(TRIM_SIZES, text("TrimSize"));
@@ -1011,6 +1019,7 @@ export async function importOwnerBooksExcel(params: {
         coverPriceAmount: applied.Patch.coverPriceAmount,
         bookFormat: applied.Patch.bookFormat,
         bindingType: applied.Patch.bindingType,
+        isSlipcase: applied.Patch.isSlipcase,
         trimSize: applied.Patch.trimSize,
         pageCount: applied.Patch.pageCount,
         chapterCount: applied.Patch.chapterCount,

@@ -9,10 +9,13 @@ import {
   type CreatableSelectOption,
 } from "@/components/ui/creatable-search-select";
 import {
+  LEGACY_PHYSICAL_CONDITIONS,
   PHYSICAL_CONDITIONS,
   PRIMARY_CATEGORIES,
   TRIM_SIZES,
+  catalogLabel,
 } from "@/lib/catalogs/book-catalogs";
+import { ChoiceSegment } from "@/components/ui/choice-segment";
 import { GenreMultiSelect } from "@/components/genres/genre-multi-select";
 import {
   formatMoneyAmount,
@@ -129,11 +132,13 @@ export function DurationField({
   idPrefix,
   hours,
   mins,
+  disabled = false,
   onChange,
 }: {
   idPrefix: string;
   hours: string;
   mins: string;
+  disabled?: boolean;
   onChange: (next: { hours: string; mins: string }) => void;
 }) {
   return (
@@ -146,6 +151,7 @@ export function DurationField({
           inputMode="numeric"
           maxLength={4}
           aria-label="ساعت"
+          disabled={disabled}
           onChange={(e) => onChange({ hours: e.target.value, mins })}
         />
         <span>ساعت</span>
@@ -155,6 +161,7 @@ export function DurationField({
           inputMode="numeric"
           maxLength={2}
           aria-label="دقیقه"
+          disabled={disabled}
           onChange={(e) => onChange({ hours, mins: e.target.value })}
         />
         <span>دقیقه</span>
@@ -201,30 +208,40 @@ export function ConditionField({
   id,
   label,
   value,
+  disabled = false,
   onChange,
 }: {
   id: string;
   label: string;
   value: string;
+  disabled?: boolean;
   onChange: (value: string) => void;
 }) {
   const known = PHYSICAL_CONDITIONS.some((o) => o.value === value);
+  const options = [
+    ...(!known && value
+      ? [
+          {
+            value,
+            label: catalogLabel(
+              [...PHYSICAL_CONDITIONS, ...LEGACY_PHYSICAL_CONDITIONS],
+              value,
+            ),
+          },
+        ]
+      : []),
+    ...PHYSICAL_CONDITIONS.map((o) => ({ value: o.value, label: o.labelFa })),
+  ];
   return (
     <div className="add-book__field">
-      <Label htmlFor={id}>{label}</Label>
-      <select
-        id={id}
-        className="scheme-select"
+      <Label id={`${id}-label`}>{label}</Label>
+      <ChoiceSegment
         value={value}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        {!known && value ? <option value={value}>{value}</option> : null}
-        {PHYSICAL_CONDITIONS.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.labelFa}
-          </option>
-        ))}
-      </select>
+        options={options}
+        disabled={disabled}
+        labelledBy={`${id}-label`}
+        onChange={onChange}
+      />
     </div>
   );
 }

@@ -1059,10 +1059,12 @@ function PersonCard({
 export function PeoplePanel({
   messages,
   initialQuery = "",
+  initialEdit = false,
   isAdmin = false,
 }: {
   messages: Messages;
   initialQuery?: string;
+  initialEdit?: boolean;
   isAdmin?: boolean;
 }) {
   const [roles, setRoles] = useState<PersonKind[]>([]);
@@ -1496,7 +1498,12 @@ export function PeoplePanel({
                 (!!query.trim() &&
                   (people.length === 1 || p.Name.trim() === query.trim()))
               }
-              autoEdit={focusPersonID === p.PersonID}
+              autoEdit={
+                focusPersonID === p.PersonID ||
+                (initialEdit &&
+                  !!query.trim() &&
+                  (people.length === 1 || p.Name.trim() === query.trim()))
+              }
               onUpdated={() => {
                 if (focusPersonID === p.PersonID) setFocusPersonID(null);
                 void load();

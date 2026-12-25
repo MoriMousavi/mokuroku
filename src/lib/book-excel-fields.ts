@@ -30,6 +30,7 @@ export const BOOK_EXCEL_FIELDS = [
   { Key: "CoverPriceAmount", LabelFa: "قیمت پشت جلد" },
   { Key: "BookFormat", LabelFa: "قالب" },
   { Key: "BindingType", LabelFa: "نوع صحافی" },
+  { Key: "IsSlipcase", LabelFa: "قابدار" },
   { Key: "TrimSize", LabelFa: "قطع" },
   { Key: "PageCount", LabelFa: "تعداد صفحه" },
   { Key: "ChapterCount", LabelFa: "تعداد فصل" },
