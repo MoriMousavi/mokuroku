@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { t } from "@/lib/i18n";
+import { pickMessages } from "@/lib/i18n/pick";
 import { ensureDefaultLibrary, listOwnerLibraries } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
 import { getAnnualReadingStats } from "@/lib/reading-stats";
@@ -93,7 +94,7 @@ export default async function ReadingYearShelfPage({
           </dl>
           <ReadingYearShelves
             shelves={readingStats.yearShelves}
-            messages={messages}
+            messages={pickMessages(messages, "src/components/reading/reading-year-shelves")}
             locale="fa"
             focusYear={focusYear}
             highlightYear={focusYear}

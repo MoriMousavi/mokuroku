@@ -879,6 +879,18 @@ export const storedImages = pgTable("StoredImages", {
   ModifiedDateTime: text("ModifiedDateTime").notNull(),
 });
 
+/** Derived WebP thumbnails. Null Data means the original image should be served. */
+export const storedImageThumbnails = pgTable("StoredImageThumbnails", {
+  FileName: text("FileName")
+    .primaryKey()
+    .references(() => storedImages.FileName, { onDelete: "cascade" }),
+  Data: bytea("Data"),
+  CreatedBy: text("CreatedBy").notNull(),
+  CreatedDateTime: text("CreatedDateTime").notNull(),
+  ModifiedBy: text("ModifiedBy").notNull(),
+  ModifiedDateTime: text("ModifiedDateTime").notNull(),
+});
+
 /**
  * Per-user rating and notes about a shared directory entity
  * (person / publisher / bookstore). Shared rows carry identity only.

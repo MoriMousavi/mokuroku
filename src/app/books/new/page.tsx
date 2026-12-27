@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { brand } from "@/lib/brand";
 import { t } from "@/lib/i18n";
+import { pickMessages } from "@/lib/i18n/pick";
 import { ensureLibraryCatalog } from "@/lib/books";
 import {
   ensureDefaultLibrary,
@@ -118,7 +119,7 @@ export default async function NewBookPage({ searchParams }: PageProps) {
           ShelfID: s.ShelfID,
           Name: s.Name,
         }))}
-        messages={messages}
+        messages={pickMessages(messages, "src/components/library/add-book-form")}
       />
     </AppShell>
   );

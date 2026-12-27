@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { t } from "@/lib/i18n";
-import { ensureDefaultLibrary, listOwnerLibraries } from "@/lib/libraries";
+import { pickMessages } from "@/lib/i18n/pick";
+import { ensureDefaultLibraryWithList } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
 import { AppShell } from "@/components/layout/app-shell";
 import { LendingPanel } from "@/components/lending/lending-panel";
@@ -17,8 +18,9 @@ export default async function BorrowedPage() {
   }
 
   const messages = t("fa");
-  const defaultLibrary = await ensureDefaultLibrary(session.user.id);
-  const libraries = await listOwnerLibraries(session.user.id);
+  const { defaultLibrary, libraries } = await ensureDefaultLibraryWithList(
+    session.user.id,
+  );
 
   return (
     <AppShell
@@ -36,7 +38,7 @@ export default async function BorrowedPage() {
         <p className="library-hero__meta">{messages.lendingInSubtitle}</p>
       </section>
       <ManualLoansPanel direction="in" books={[]} />
-      <LendingPanel direction="in" messages={messages} />
+      <LendingPanel direction="in" messages={pickMessages(messages, "src/components/lending/lending-panel")} />
     </AppShell>
   );
 }

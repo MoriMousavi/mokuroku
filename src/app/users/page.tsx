@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { t } from "@/lib/i18n";
-import { ensureDefaultLibrary, listOwnerLibraries } from "@/lib/libraries";
+import { pickMessages } from "@/lib/i18n/pick";
+import { ensureDefaultLibraryWithList } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
 import { AppShell } from "@/components/layout/app-shell";
 import { UsersTable } from "@/components/users/users-table";
@@ -12,8 +13,9 @@ export default async function UsersPage() {
   if (session.user.mustChangePassword) redirect("/set-password");
 
   const messages = t("fa");
-  const defaultLibrary = await ensureDefaultLibrary(session.user.id);
-  const libraries = await listOwnerLibraries(session.user.id);
+  const { defaultLibrary, libraries } = await ensureDefaultLibraryWithList(
+    session.user.id,
+  );
 
   return (
     <AppShell
@@ -30,7 +32,7 @@ export default async function UsersPage() {
         <h1 className="library-hero__title">{messages.usersTitle}</h1>
         <p className="library-hero__meta">{messages.usersSubtitle}</p>
       </section>
-      <UsersTable messages={messages} />
+      <UsersTable messages={pickMessages(messages, "src/components/users/users-table")} />
     </AppShell>
   );
 }

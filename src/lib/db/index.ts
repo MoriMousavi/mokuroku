@@ -1,6 +1,7 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomUUID } from "node:crypto";
 import path from "node:path";
-import { hash } from "bcryptjs";
+import { compare, getRounds, hash } from "bcryptjs";
+import { BOOK_TYPE_SEEDS, LEGACY_WORK_KIND_TO_CODE } from "../book-types-seed";
 import { is } from "drizzle-orm";
 import {
   drizzle as drizzleNodePg,
@@ -91,6 +92,10 @@ const INDEX_STATEMENTS = [
   `CREATE INDEX IF NOT EXISTS idx_books_sub_category ON "Books"("SubCategoryID")`,
   `CREATE INDEX IF NOT EXISTS idx_booksubjects_book ON "BookSubjects"("BookID")`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_booksubjects_primary ON "BookSubjects"("BookID") WHERE "IsPrimary" = true`,
+  `CREATE INDEX IF NOT EXISTS idx_libraries_owner_active_default ON "Libraries"("OwnerUserID", "IsActive", "IsDefault")`,
+  `CREATE INDEX IF NOT EXISTS idx_shelfschemes_library_active ON "ShelfSchemes"("LibraryID", "IsActive")`,
+  `CREATE INDEX IF NOT EXISTS idx_books_cover_path ON "Books"("CoverPath") WHERE "CoverPath" IS NOT NULL`,
+  `CREATE INDEX IF NOT EXISTS idx_books_missing_book_type ON "Books"("WorkKind") WHERE "BookTypeID" = '' OR "BookTypeID" IS NULL`,
 ];
 
 function sqlLiteral(value: unknown): string {
@@ -134,40 +139,134 @@ function buildSchemaStatements(): string[] {
   return statements;
 }
 
+type BootstrapUserRow = {
+  UserID: string;
+  CreatedBy: string;
+  PasswordHash: string;
+  IsActive: boolean;
+  MustChangePassword: boolean;
+  TempPasswordExpiresAt: string | null;
+  Role: string;
+};
+
+type InitState = {
+  Meta: Record<string, string> | null;
+  BootstrapUser: BootstrapUserRow | null;
+  NeedsSeed: boolean;
+};
+
+const BOOK_TYPE_SEED_VERSION = createHash("sha256")
+  .update(JSON.stringify([1, BOOK_TYPE_SEEDS, LEGACY_WORK_KIND_TO_CODE]))
+  .digest("hex");
+
+function bootstrapConfig() {
+  const email = process.env.BOOTSTRAP_USER_EMAIL?.trim().toLowerCase();
+  const password = process.env.BOOTSTRAP_USER_PASSWORD;
+  if (!email || !password || password.length < 8) return null;
+  return { email, password };
+}
+
+function bootstrapFingerprint(
+  email: string,
+  password: string,
+  userID: string,
+  passwordHash: string,
+): string | null {
+  const secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET;
+  if (!secret) return null;
+  return createHmac("sha256", secret)
+    .update(JSON.stringify(["mokuroku-bootstrap-v1", email, password, userID, passwordHash]))
+    .digest("hex");
+}
+
+async function saveMeta(boot: Bootstrap, key: string, value: string) {
+  await boot.query(
+    `INSERT INTO "AppMeta" ("Key", "Value") VALUES ($1, $2)
+     ON CONFLICT ("Key") DO UPDATE SET "Value" = EXCLUDED."Value"`,
+    [key, value],
+  );
+}
+
+/** Read all initialization state in one round trip. */
+async function readInitState(boot: Bootstrap): Promise<InitState> {
+  const config = bootstrapConfig();
+  const rows = await boot.query(
+    `SELECT
+       (SELECT json_object_agg("Key", "Value") FROM "AppMeta"
+         WHERE "Key" IN ('schema_hash', 'bootstrap_user_fingerprint', 'book_type_seed_version')) AS "Meta",
+       (SELECT row_to_json(u) FROM (
+          SELECT "UserID", "CreatedBy", "PasswordHash", "IsActive",
+                 "MustChangePassword", "TempPasswordExpiresAt", "Role"
+          FROM "Users" WHERE lower("Email") = $1::text LIMIT 1
+        ) u) AS "BootstrapUser",
+       (
+         EXISTS (
+           SELECT 1
+           FROM jsonb_to_recordset($2::jsonb) AS s(
+             "BookTypeID" text, "BookTypeTitle" text, "BookTypeDescription" text,
+             "BookTypeCode" text, "IsOther" boolean, "SortOrder" integer)
+           LEFT JOIN "BookTypes" t ON t."BookTypeID" = s."BookTypeID"
+           WHERE t."BookTypeID" IS NULL
+              OR (t."CreatedBy" = 'seed' AND (
+                t."BookTypeTitle" IS DISTINCT FROM s."BookTypeTitle"
+                OR t."BookTypeDescription" IS DISTINCT FROM s."BookTypeDescription"
+                OR t."BookTypeCode" IS DISTINCT FROM s."BookTypeCode"
+                OR t."IsOther" IS DISTINCT FROM s."IsOther"
+                OR t."SortOrder" IS DISTINCT FROM s."SortOrder"))
+         )
+         OR EXISTS (
+           SELECT 1 FROM "Books" b
+           WHERE (b."BookTypeID" = '' OR b."BookTypeID" IS NULL)
+             AND EXISTS (
+               SELECT 1 FROM "BookTypes" t
+               WHERE t."BookTypeCode" = b."WorkKind"
+                  OR t."BookTypeCode" = ($3::jsonb ->> b."WorkKind")
+             )
+         )
+       ) AS "NeedsSeed"`,
+    [
+      config?.email ?? null,
+      JSON.stringify(BOOK_TYPE_SEEDS),
+      JSON.stringify(LEGACY_WORK_KIND_TO_CODE),
+    ],
+  );
+  return rows[0] as unknown as InitState;
+}
+
 async function applySchema(boot: Bootstrap) {
   const statements = buildSchemaStatements();
   const version = createHash("sha256").update(statements.join(";")).digest("hex");
 
   await boot.withLock(async () => {
-    let current: string | undefined;
+    let state: InitState | undefined;
     try {
-      const rows = await boot.query(
-        `SELECT "Value" FROM "AppMeta" WHERE "Key" = 'schema_hash'`,
-      );
-      current = rows[0]?.Value as string | undefined;
+      state = await readInitState(boot);
     } catch {
-      current = undefined;
+      state = undefined;
     }
 
-    if (current !== version) {
+    if (state?.Meta?.schema_hash !== version) {
       await boot.exec(statements.join(";\n"));
-      await boot.query(
-        `INSERT INTO "AppMeta" ("Key", "Value") VALUES ('schema_hash', $1)
-         ON CONFLICT ("Key") DO UPDATE SET "Value" = EXCLUDED."Value"`,
-        [version],
-      );
+      await saveMeta(boot, "schema_hash", version);
+      state = await readInitState(boot);
     }
 
-    await ensureBootstrapUser(boot);
-    await ensureBookTypeSeeds(boot);
+    await ensureBootstrapUser(boot, state!);
+    if (
+      !state ||
+      state.NeedsSeed ||
+      state.Meta?.book_type_seed_version !== BOOK_TYPE_SEED_VERSION
+    ) {
+      await ensureBookTypeSeeds(boot);
+      if (state?.Meta?.book_type_seed_version !== BOOK_TYPE_SEED_VERSION) {
+        await saveMeta(boot, "book_type_seed_version", BOOK_TYPE_SEED_VERSION);
+      }
+    }
   });
 }
 
 /** Idempotent seed of the 9 Book Types + Other; backfills Books.BookTypeID from WorkKind. */
 async function ensureBookTypeSeeds(boot: Bootstrap) {
-  const { BOOK_TYPE_SEEDS, LEGACY_WORK_KIND_TO_CODE } = await import(
-    "../book-types-seed"
-  );
   const now = new Date().toISOString();
 
   for (const seed of BOOK_TYPE_SEEDS) {
@@ -240,7 +339,7 @@ async function ensureBookTypeSeeds(boot: Bootstrap) {
  * Creates the user when missing; if CreatedBy=bootstrap, re-syncs the password
  * hash from env so secret updates take effect without manual DB edits.
  */
-async function ensureBootstrapUser(boot: Bootstrap) {
+async function ensureBootstrapUser(boot: Bootstrap, state: InitState) {
   const email = process.env.BOOTSTRAP_USER_EMAIL?.trim().toLowerCase();
   const password = process.env.BOOTSTRAP_USER_PASSWORD;
   if (!email || !password) return;
@@ -251,16 +350,49 @@ async function ensureBootstrapUser(boot: Bootstrap) {
     return;
   }
 
-  const existing = await boot.query(
-    `SELECT "UserID", "CreatedBy" FROM "Users" WHERE lower("Email") = $1 LIMIT 1`,
-    [email],
-  );
   const now = new Date().toISOString();
-  const passwordHash = await hash(password, 12);
+  const row = state.BootstrapUser;
 
-  if (existing.length > 0) {
-    const row = existing[0] as { UserID: string; CreatedBy: string };
+  if (row) {
     if (row.CreatedBy !== "bootstrap") return;
+    const stored = state.Meta?.bootstrap_user_fingerprint;
+    const currentFingerprint = bootstrapFingerprint(
+      email,
+      password,
+      row.UserID,
+      row.PasswordHash,
+    );
+    let strongHash = false;
+    try {
+      strongHash = getRounds(row.PasswordHash) === 12;
+    } catch {
+      strongHash = false;
+    }
+    let passwordMatches =
+      strongHash && !!currentFingerprint && stored === currentFingerprint;
+    // First start after upgrading, or a rotated auth secret: verify the existing
+    // hash once and retain it when it already represents the configured password.
+    if (!passwordMatches && strongHash && currentFingerprint) {
+      passwordMatches = await compare(password, row.PasswordHash);
+    }
+
+    if (passwordMatches) {
+      if (
+        row.IsActive === true &&
+        row.MustChangePassword === false &&
+        row.TempPasswordExpiresAt === null &&
+        row.Role === "admin"
+      ) {
+        if (stored !== currentFingerprint && currentFingerprint) {
+          await saveMeta(boot, "bootstrap_user_fingerprint", currentFingerprint);
+        }
+        return;
+      }
+    }
+
+    const passwordHash = passwordMatches
+      ? row.PasswordHash
+      : await hash(password, 12);
     await boot.query(
       `UPDATE "Users" SET
          "PasswordHash" = $1,
@@ -273,8 +405,15 @@ async function ensureBootstrapUser(boot: Bootstrap) {
        WHERE "UserID" = $3`,
       [passwordHash, now, row.UserID],
     );
+    const fingerprint = bootstrapFingerprint(email, password, row.UserID, passwordHash);
+    if (fingerprint && fingerprint !== stored) {
+      await saveMeta(boot, "bootstrap_user_fingerprint", fingerprint);
+    }
     return;
   }
+
+  const passwordHash = await hash(password, 12);
+  const newUserID = randomUUID();
 
   const displayName =
     process.env.BOOTSTRAP_USER_NAME?.trim() || email.split("@")[0] || "user";
@@ -283,8 +422,12 @@ async function ensureBootstrapUser(boot: Bootstrap) {
       ("UserID", "Email", "PasswordHash", "DisplayName", "IsActive", "MustChangePassword",
        "Role", "CreatedBy", "CreatedDateTime", "ModifiedBy", "ModifiedDateTime")
      VALUES ($1, $2, $3, $4, true, false, 'admin', 'bootstrap', $5, 'bootstrap', $5)`,
-    [randomUUID(), email, passwordHash, displayName, now],
+    [newUserID, email, passwordHash, displayName, now],
   );
+  const fingerprint = bootstrapFingerprint(email, password, newUserID, passwordHash);
+  if (fingerprint) {
+    await saveMeta(boot, "bootstrap_user_fingerprint", fingerprint);
+  }
 }
 
 function createPostgresDatabase(connectionString: string): Database {

@@ -25,6 +25,14 @@ export async function isAdminUser(userID: string): Promise<boolean> {
  * this function may grant admin. It never promotes some other user.
  */
 export async function ensureAdminBootstrap(): Promise<void> {
+  const pending = await db
+    .select({ UserID: users.UserID })
+    .from(users)
+    .where(
+      sql`${users.CreatedBy} = 'bootstrap' and ${users.IsActive} = true and lower(${users.Role}) <> 'admin'`,
+    )
+    .limit(1);
+  if (pending.length === 0) return;
   await db
     .update(users)
     .set({

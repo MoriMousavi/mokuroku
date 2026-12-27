@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { t } from "@/lib/i18n";
-import { ensureDefaultLibrary, listOwnerLibraries } from "@/lib/libraries";
+import { pickMessages } from "@/lib/i18n/pick";
+import { ensureDefaultLibraryWithList } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
 import {
   ensureDefaultScheme,
@@ -25,8 +26,9 @@ export default async function SettingsPage() {
   }
 
   const messages = t("fa");
-  const defaultLibrary = await ensureDefaultLibrary(session.user.id);
-  const libraries = await listOwnerLibraries(session.user.id);
+  const { defaultLibrary, libraries } = await ensureDefaultLibraryWithList(
+    session.user.id,
+  );
   const schemes = await listLibrarySchemes(defaultLibrary.LibraryID);
   let defaultScheme =
     schemes.find((s) => s.IsDefault) ?? schemes[0] ?? null;
@@ -65,7 +67,7 @@ export default async function SettingsPage() {
         libraryID={defaultLibrary.LibraryID}
         libraryName={defaultLibrary.Name}
         initialAccess={defaultLibrary.AccessLevel as LibraryAccessLevel}
-        messages={messages}
+        messages={pickMessages(messages, "src/components/settings/library-privacy-settings")}
       />
 
       <ShelfGridSettings
@@ -74,16 +76,16 @@ export default async function SettingsPage() {
         gridColumns={defaultScheme.GridColumns ?? 1}
         gridRows={defaultScheme.GridRows ?? 0}
         useCoverImageOnSpine={defaultScheme.UseCoverImageOnSpine ?? true}
-        messages={messages}
+        messages={pickMessages(messages, "src/components/settings/shelf-grid-settings")}
       />
 
       <LibraryExport
         libraryID={defaultLibrary.LibraryID}
         libraryName={defaultLibrary.Name}
-        messages={messages}
+        messages={pickMessages(messages, "src/components/settings/library-export")}
       />
 
-      <BookExcelTransfer messages={messages} />
+      <BookExcelTransfer messages={pickMessages(messages, "src/components/settings/book-excel-transfer")} />
     </AppShell>
   );
 }

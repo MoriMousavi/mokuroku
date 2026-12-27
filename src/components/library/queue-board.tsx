@@ -10,6 +10,7 @@ import {
   openBook,
 } from "@/components/library/book-links";
 import { BookCountBadge } from "@/components/library/book-count-badge";
+import { CoverThumbnailImage } from "@/components/ui/cover-thumbnail";
 import { getCoverColor, hashCoverTone } from "@/lib/catalogs/cover-colors";
 import { cn } from "@/lib/utils";
 
@@ -46,8 +47,7 @@ function QueueThumb({ item }: { item: QueueItem }) {
       aria-hidden
     >
       {coverUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={coverUrl} alt="" />
+        <CoverThumbnailImage path={item.CoverPath!} alt="" />
       ) : (
         item.Title.slice(0, 1)
       )}

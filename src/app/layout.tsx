@@ -1,49 +1,21 @@
 import type { Metadata } from "next";
-import {
-  IBM_Plex_Sans_Arabic,
-  Libre_Baskerville,
-  Noto_Naskh_Arabic,
-} from "next/font/google";
-import { eq } from "drizzle-orm";
+import type { Session } from "next-auth";
+import { preload } from "react-dom";
 import { brand } from "@/lib/brand";
 import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { users } from "@/lib/db/schema";
+import { getRequestUser } from "@/lib/request-user";
 import { DEFAULT_THEME, isThemeKey } from "@/lib/themes";
 import { AuthSessionProvider } from "@/components/providers/session-provider";
+import "./fonts.css";
 import "./globals.css";
 
-/**
- * UI family: IBM Plex Sans Arabic — matched Persian + Latin proportions,
- * calm editorial sans suitable for a digital library product.
- */
-const plexArabic = IBM_Plex_Sans_Arabic({
-  variable: "--font-ui",
-  subsets: ["arabic", "latin"],
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-});
-
-/**
- * Literary family: Noto Naskh Arabic — for book titles, quotes, and
- * reading-oriented content where a Naskh voice elevates the catalog.
- */
-const naskh = Noto_Naskh_Arabic({
-  variable: "--font-naskh",
-  subsets: ["arabic", "latin"],
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-});
-
-/**
- * English brand serif — Times New Roman–like face for Mokuroku / Latin labels.
- */
-const brandEn = Libre_Baskerville({
-  variable: "--font-brand-en",
-  subsets: ["latin"],
-  weight: ["400", "700"],
-  display: "swap",
-});
+// IBM Plex Sans Arabic, Noto Naskh Arabic, and Libre Baskerville retain all
+// original weights and characters. See fonts.css for the complementary subsets.
+const primaryFonts = [
+  "/fonts/IBMPlexSansArabic-400-arabic-common-043e6bea19df.woff2",
+  "/fonts/IBMPlexSansArabic-600-arabic-common-b9c2d32bcc75.woff2",
+  "/fonts/IBMPlexSansArabic-700-arabic-common-843ad563387d.woff2"
+];
 
 export const metadata: Metadata = {
   title: `${brand.APP_NAME} · ${brand.APP_NAME_EN}`,
@@ -69,20 +41,22 @@ export const viewport = {
   themeColor: "#7d3b40",
 };
 
-async function userTheme(): Promise<string> {
+async function layoutUser() {
+  let session: Session | null | undefined;
   try {
-    const session = await auth();
+    session = await auth();
     const userID = session?.user?.id;
-    if (!userID) return DEFAULT_THEME;
-    const row = await db
-      .select({ ThemeKey: users.ThemeKey })
-      .from(users)
-      .where(eq(users.UserID, userID))
-      .limit(1)
-      .then((r) => r[0]);
-    return isThemeKey(row?.ThemeKey) ? row!.ThemeKey : DEFAULT_THEME;
+    if (!userID) return { theme: DEFAULT_THEME, session: session ?? null, profile: null };
+    const row = await getRequestUser(userID);
+    return {
+      theme: isThemeKey(row?.ThemeKey) ? row!.ThemeKey : DEFAULT_THEME,
+      session,
+      profile: row
+        ? { userID, displayName: row.DisplayName.trim() || row.Email }
+        : null,
+    };
   } catch {
-    return DEFAULT_THEME;
+    return { theme: DEFAULT_THEME, session, profile: null };
   }
 }
 
@@ -91,16 +65,21 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const theme = await userTheme();
+  const { theme, session, profile } = await layoutUser();
+  for (const font of primaryFonts) {
+    preload(font, { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
+  }
   return (
     <html
       lang="fa"
       dir="rtl"
       data-theme={theme}
-      className={`${plexArabic.variable} ${naskh.variable} ${brandEn.variable} ${plexArabic.className} h-full antialiased`}
+      className="app-fonts h-full antialiased"
     >
       <body className="min-h-full font-sans antialiased">
-        <AuthSessionProvider>{children}</AuthSessionProvider>
+        <AuthSessionProvider initialSession={session} initialProfile={profile}>
+          {children}
+        </AuthSessionProvider>
       </body>
     </html>
   );

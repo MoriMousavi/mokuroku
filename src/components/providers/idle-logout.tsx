@@ -1,6 +1,7 @@
 "use client";
 
-import { signOut, useSession } from "next-auth/react";
+import { useSession } from "next-auth/react";
+import { signOutAndClearCache } from "@/lib/client-cache";
 import { useEffect, useRef } from "react";
 import {
   ACTIVITY_PING_MS,
@@ -37,7 +38,8 @@ function writeLastActivity(at: number) {
 }
 
 export function IdleLogout() {
-  const { status, update } = useSession();
+  const { data: session, status, update } = useSession();
+  const remembered = session?.user?.remember === true;
   const loggingOut = useRef(false);
   const lastPing = useRef(0);
   const lastWrite = useRef(0);
@@ -55,7 +57,7 @@ export function IdleLogout() {
   }, [status]);
 
   useEffect(() => {
-    if (status !== "authenticated") return;
+    if (status !== "authenticated" || remembered) return;
 
     function expire() {
       if (loggingOut.current) return;
@@ -65,7 +67,7 @@ export function IdleLogout() {
       } catch {
         /* ignore */
       }
-      void signOut({ callbackUrl: "/login" });
+      void signOutAndClearCache();
     }
 
     function checkIdle() {
@@ -122,7 +124,7 @@ export function IdleLogout() {
       window.removeEventListener("focus", checkIdle);
       window.removeEventListener("pageshow", checkIdle);
     };
-  }, [status, update]);
+  }, [status, update, remembered]);
 
   return null;
 }

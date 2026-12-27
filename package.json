@@ -12,6 +12,9 @@
     "mobile:start": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/start-mobile.ps1",
     "mobile:tunnel": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/start-mobile-tunnel.ps1",
     "lint": "eslint .",
+    "i18n:generate": "node scripts/generate-i18n.cjs",
+    "i18n:check": "node scripts/generate-i18n.cjs --check",
+    "i18n:test": "node scripts/test-i18n.cjs",
     "db:seed": "tsx scripts/seed.ts",
     "db:smoke": "tsx scripts/smoke-db.ts",
     "db:import-sqlite": "tsx scripts/migrate-sqlite-to-pg.ts"

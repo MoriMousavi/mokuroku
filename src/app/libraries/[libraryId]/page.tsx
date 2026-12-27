@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { t } from "@/lib/i18n";
+import { pickMessages } from "@/lib/i18n/pick";
 import {
   countActiveBooksInLibrary,
   ensureLibraryCatalog,
@@ -15,7 +16,9 @@ import {
 import { syncAutoSchemes } from "@/lib/auto-schemes";
 import { AppShell } from "@/components/layout/app-shell";
 import { LibraryView } from "@/components/library/library-view";
+import { LibraryLoading } from "@/components/library/library-loading";
 import { notFound, redirect } from "next/navigation";
+import { after } from "next/server";
 import { Suspense } from "react";
 
 type PageProps = {
@@ -58,7 +61,7 @@ export default async function LibraryPage({ params }: PageProps) {
   }
 
   // Don't block first paint on auto author/publisher shelf sync (mobile hosted).
-  void syncAutoSchemes(library.LibraryID, session.user.id);
+  after(() => syncAutoSchemes(library.LibraryID, session.user.id));
   const allSchemes = schemes.length > 0 ? schemes : [defaultScheme];
 
   const shelfRows = await listSchemeShelves(defaultScheme.ShelfSchemeID);
@@ -92,7 +95,7 @@ export default async function LibraryPage({ params }: PageProps) {
       activeLibraryID={library.LibraryID}
       labels={appShellLabels(messages)}
     >
-      <Suspense fallback={null}>
+      <Suspense fallback={<LibraryLoading label={messages.bookDetailLoading} />}>
       <LibraryView
         libraryID={library.LibraryID}
         name={library.Name}
@@ -120,7 +123,7 @@ export default async function LibraryPage({ params }: PageProps) {
           LibraryID: lib.LibraryID,
           Name: lib.Name,
         }))}
-        messages={messages}
+        messages={pickMessages(messages, "src/components/library/library-view")}
       />
       </Suspense>
     </AppShell>

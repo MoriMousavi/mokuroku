@@ -7,10 +7,8 @@ import {
   OPEN_BOOK_EVENT,
   type OpenBookDetail,
 } from "@/components/library/book-links";
-import { getMessages } from "@/lib/i18n";
+import { messages } from "@/lib/i18n/generated/global-book-sheet";
 import { NAV_REFRESH_EVENT } from "@/lib/nav-events";
-
-const messages = getMessages("fa");
 
 const BookDetailSheet = dynamic(
   () =>

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { getPublicLibraryDetail } from "@/lib/explore";
 import { t } from "@/lib/i18n";
-import { ensureDefaultLibrary, listOwnerLibraries } from "@/lib/libraries";
+import { pickMessages } from "@/lib/i18n/pick";
+import { ensureDefaultLibraryWithList } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
 import { AppShell } from "@/components/layout/app-shell";
 import { PublicLibraryDetail } from "@/components/explore/public-library-detail";
@@ -20,8 +21,9 @@ export default async function PublicLibraryPage({ params }: PageProps) {
   if (!detail) notFound();
 
   const messages = t("fa");
-  const defaultLibrary = await ensureDefaultLibrary(session.user.id);
-  const libraries = await listOwnerLibraries(session.user.id);
+  const { defaultLibrary, libraries } = await ensureDefaultLibraryWithList(
+    session.user.id,
+  );
 
   return (
     <AppShell
@@ -48,7 +50,7 @@ export default async function PublicLibraryPage({ params }: PageProps) {
       <PublicLibraryDetail
         library={detail.library}
         books={detail.books}
-        messages={messages}
+        messages={pickMessages(messages, "src/components/explore/public-library-detail")}
       />
     </AppShell>
   );

@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { t } from "@/lib/i18n";
-import { ensureDefaultLibrary, listOwnerLibraries } from "@/lib/libraries";
+import { pickMessages } from "@/lib/i18n/pick";
+import { ensureDefaultLibraryWithList } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
 import { AppShell } from "@/components/layout/app-shell";
 import { LendingPanel } from "@/components/lending/lending-panel";
@@ -18,8 +19,9 @@ export default async function LentOutPage() {
   }
 
   const messages = t("fa");
-  const defaultLibrary = await ensureDefaultLibrary(session.user.id);
-  const libraries = await listOwnerLibraries(session.user.id);
+  const { defaultLibrary, libraries } = await ensureDefaultLibraryWithList(
+    session.user.id,
+  );
   const ownerBooks = await listOwnerBooksBrief(session.user.id);
 
   return (
@@ -38,7 +40,7 @@ export default async function LentOutPage() {
         <p className="library-hero__meta">{messages.lendingOutSubtitle}</p>
       </section>
       <ManualLoansPanel direction="out" books={ownerBooks} />
-      <LendingPanel direction="out" messages={messages} />
+      <LendingPanel direction="out" messages={pickMessages(messages, "src/components/lending/lending-panel")} />
     </AppShell>
   );
 }

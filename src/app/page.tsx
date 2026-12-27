@@ -1,24 +1,19 @@
 import { auth } from "@/lib/auth";
 import { t } from "@/lib/i18n";
+import { pickMessages } from "@/lib/i18n/pick";
 import {
   countActiveBooksInLibrary,
   ensureLibraryCatalog,
 } from "@/lib/books";
 import { listShelfBooksForLibrary } from "@/lib/placements";
-import {
-  ensureDefaultLibrary,
-  listOwnerLibraries,
-} from "@/lib/libraries";
+import { loadDefaultLibrarySurface } from "@/lib/home-library";
 import { appShellLabels } from "@/lib/nav";
-import {
-  ensureDefaultScheme,
-  listLibrarySchemes,
-  listSchemeShelves,
-} from "@/lib/schemes";
 import { syncAutoSchemes } from "@/lib/auto-schemes";
 import { AppShell } from "@/components/layout/app-shell";
 import { LibraryView } from "@/components/library/library-view";
+import { LibraryLoading } from "@/components/library/library-loading";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { Suspense } from "react";
 
 export default async function HomePage() {
@@ -31,27 +26,13 @@ export default async function HomePage() {
   }
 
   const messages = t("fa");
-  const defaultLibrary = await ensureDefaultLibrary(session.user.id);
-
-  const [libraries, schemes] = await Promise.all([
-    listOwnerLibraries(session.user.id),
-    listLibrarySchemes(defaultLibrary.LibraryID),
-  ]);
-
-  let defaultScheme =
-    schemes.find((s) => s.IsDefault) ?? schemes[0] ?? null;
-  if (!defaultScheme) {
-    defaultScheme = await ensureDefaultScheme(
-      defaultLibrary.LibraryID,
-      session.user.id,
-    );
-  }
+  const { defaultLibrary, libraries, schemes, defaultScheme, shelfRows } =
+    await loadDefaultLibrarySurface(session.user.id);
 
   // Don't block first paint on auto author/publisher shelf sync (mobile hosted).
-  void syncAutoSchemes(defaultLibrary.LibraryID, session.user.id);
+  after(() => syncAutoSchemes(defaultLibrary.LibraryID, session.user.id));
   const allSchemes = schemes.length > 0 ? schemes : [defaultScheme];
 
-  const shelfRows = await listSchemeShelves(defaultScheme.ShelfSchemeID);
   const shelfIDs = shelfRows.map((s) => s.ShelfID);
   // Catalog probe + shelf books + count in parallel (no second shelves fetch).
   const [, books, libraryBookCount] = await Promise.all([
@@ -83,7 +64,7 @@ export default async function HomePage() {
       activeLibraryID={defaultLibrary.LibraryID}
       labels={appShellLabels(messages)}
     >
-      <Suspense fallback={null}>
+      <Suspense fallback={<LibraryLoading label={messages.bookDetailLoading} />}>
       <LibraryView
         libraryID={defaultLibrary.LibraryID}
         name={defaultLibrary.Name}
@@ -111,7 +92,7 @@ export default async function HomePage() {
           LibraryID: lib.LibraryID,
           Name: lib.Name,
         }))}
-        messages={messages}
+        messages={pickMessages(messages, "src/components/library/library-view")}
       />
       </Suspense>
     </AppShell>

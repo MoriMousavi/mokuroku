@@ -1,7 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { t } from "@/lib/i18n";
-import { ensureDefaultLibrary, listOwnerLibraries } from "@/lib/libraries";
+import { pickMessages } from "@/lib/i18n/pick";
+import { ensureDefaultLibraryWithList } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
 import { getBookDetailForUser } from "@/lib/books";
 import { getBookStudy } from "@/lib/book-study";
@@ -28,8 +29,9 @@ export default async function StudyDossierPage({
   }
 
   const messages = t("fa");
-  const defaultLibrary = await ensureDefaultLibrary(session.user.id);
-  const libraries = await listOwnerLibraries(session.user.id);
+  const { defaultLibrary, libraries } = await ensureDefaultLibraryWithList(
+    session.user.id,
+  );
 
   return (
     <AppShell
@@ -42,7 +44,7 @@ export default async function StudyDossierPage({
       activeLibraryID={defaultLibrary.LibraryID}
       labels={appShellLabels(messages)}
     >
-      <StudyDossier book={book} study={study} messages={messages} />
+      <StudyDossier book={book} study={study} messages={pickMessages(messages, "src/components/study/study-dossier")} />
     </AppShell>
   );
 }

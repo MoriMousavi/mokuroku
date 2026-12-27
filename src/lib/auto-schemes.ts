@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { syncWhenChanged } from "@/lib/db/sync-state";
 import { invalidateCache } from "@/lib/db/query-cache";
 import {
   bookPlacements,
@@ -61,11 +62,44 @@ export function syncAutoSchemes(
 ): Promise<void> {
   const running = inflight.get(libraryID);
   if (running) return running;
-  const task = (async () => {
-    for (const def of AUTO_SCHEMES) {
-      await syncOne(libraryID, actorUserID, def);
-    }
-  })()
+  const fingerprint = sql`
+    SELECT md5(jsonb_build_array(
+      'auto-schemes-v1',
+      (SELECT coalesce(jsonb_agg(jsonb_build_array(
+          b."BookID", b."LibraryID", b."Author", b."Publisher", b."ShelfID", b."IsActive"
+        ) ORDER BY b."BookID"), '[]'::jsonb)
+       FROM "Books" b
+       WHERE b."LibraryID" = ${libraryID}
+          OR b."BookID" IN (
+            SELECT p."BookID" FROM "BookPlacements" p WHERE p."LibraryID" = ${libraryID}
+          )),
+      (SELECT coalesce(jsonb_agg(jsonb_build_array(
+          p."BookPlacementID", p."BookID", p."ShelfID"
+        ) ORDER BY p."BookPlacementID"), '[]'::jsonb)
+       FROM "BookPlacements" p WHERE p."LibraryID" = ${libraryID}),
+      (SELECT coalesce(jsonb_agg(jsonb_build_array(
+          sc."ShelfSchemeID", sc."SchemeKind", sc."IsActive", sc."CreatedDateTime"
+        ) ORDER BY sc."ShelfSchemeID"), '[]'::jsonb)
+       FROM "ShelfSchemes" sc WHERE sc."LibraryID" = ${libraryID}),
+      (SELECT coalesce(jsonb_agg(jsonb_build_array(
+          sh."ShelfID", sh."ShelfSchemeID", sh."Name", sh."IsActive",
+          sh."SortOrder", sh."CreatedDateTime"
+        ) ORDER BY sh."ShelfID"), '[]'::jsonb)
+       FROM "Shelves" sh
+       INNER JOIN "ShelfSchemes" sc ON sc."ShelfSchemeID" = sh."ShelfSchemeID"
+       WHERE sc."LibraryID" = ${libraryID})
+    )::text)
+  `;
+  const task = syncWhenChanged(
+    `auto_schemes_sync:${libraryID}`,
+    fingerprint,
+    async () => {
+      const source = await loadAutoSchemeBooks(libraryID);
+      for (const def of AUTO_SCHEMES) {
+        await syncOne(libraryID, actorUserID, def, source);
+      }
+    },
+  )
     .catch((err) => {
       console.error("syncAutoSchemes failed", err);
     })
@@ -74,10 +108,63 @@ export function syncAutoSchemes(
   return task;
 }
 
+type AutoBookMap = Map<
+  string,
+  { BookID: string; Author: string; Publisher: string }
+>;
+
+async function loadAutoSchemeBooks(libraryID: string): Promise<AutoBookMap> {
+  // Only books that already sit on a real shelf (or have books.ShelfID) join
+  // auto author/publisher layouts. Queue-only / unshelved copies stay out.
+  const placed = await db
+    .select({
+      BookID: books.BookID,
+      Author: books.Author,
+      Publisher: books.Publisher,
+      PlacementShelfID: bookPlacements.ShelfID,
+      BookShelfID: books.ShelfID,
+    })
+    .from(bookPlacements)
+    .innerJoin(books, eq(books.BookID, bookPlacements.BookID))
+    .where(and(eq(bookPlacements.LibraryID, libraryID), eq(books.IsActive, true)));
+  const legacy = await db
+    .select({
+      BookID: books.BookID,
+      Author: books.Author,
+      Publisher: books.Publisher,
+      ShelfID: books.ShelfID,
+    })
+    .from(books)
+    .where(and(eq(books.LibraryID, libraryID), eq(books.IsActive, true)));
+  const bookMap = new Map<
+    string,
+    { BookID: string; Author: string; Publisher: string }
+  >();
+  for (const b of placed) {
+    if (!b.PlacementShelfID && !b.BookShelfID) continue;
+    bookMap.set(b.BookID, {
+      BookID: b.BookID,
+      Author: b.Author,
+      Publisher: b.Publisher,
+    });
+  }
+  for (const b of legacy) {
+    if (!b.ShelfID) continue;
+    if (bookMap.has(b.BookID)) continue;
+    bookMap.set(b.BookID, {
+      BookID: b.BookID,
+      Author: b.Author,
+      Publisher: b.Publisher,
+    });
+  }
+  return bookMap;
+}
+
 async function syncOne(
   libraryID: string,
   actorUserID: string,
   def: (typeof AUTO_SCHEMES)[number],
+  source: AutoBookMap,
 ) {
   const now = new Date().toISOString();
   let scheme: ShelfScheme | undefined = await db
@@ -129,6 +216,7 @@ async function syncOne(
   }
 
   let shelvesChanged = false;
+  const newShelves: Array<typeof shelves.$inferInsert> = [];
   async function addShelf(name: string, sortOrder: number): Promise<string> {
     const row = {
       ShelfID: randomUUID(),
@@ -142,63 +230,15 @@ async function syncOne(
       ModifiedBy: actorUserID,
       ModifiedDateTime: now,
     };
-    await db.insert(shelves).values(row);
+    newShelves.push(row);
     shelvesChanged = true;
     return row.ShelfID;
   }
 
   if (!generalID) generalID = await addShelf(GENERAL_SHELF_NAME, -1);
 
-  // Only books that already sit on a real shelf (or have books.ShelfID) join
-  // auto author/publisher layouts. Queue-only / unshelved copies stay out.
-  const placed = await db
-    .select({
-      BookID: books.BookID,
-      Author: books.Author,
-      Publisher: books.Publisher,
-      PlacementShelfID: bookPlacements.ShelfID,
-      BookShelfID: books.ShelfID,
-    })
-    .from(bookPlacements)
-    .innerJoin(books, eq(books.BookID, bookPlacements.BookID))
-    .where(and(eq(bookPlacements.LibraryID, libraryID), eq(books.IsActive, true)));
-  const legacy = await db
-    .select({
-      BookID: books.BookID,
-      Author: books.Author,
-      Publisher: books.Publisher,
-      ShelfID: books.ShelfID,
-    })
-    .from(books)
-    .where(and(eq(books.LibraryID, libraryID), eq(books.IsActive, true)));
-  const bookMap = new Map<
-    string,
-    { BookID: string; Author: string; Publisher: string }
-  >();
-  for (const b of placed) {
-    if (!b.PlacementShelfID && !b.BookShelfID) continue;
-    bookMap.set(b.BookID, {
-      BookID: b.BookID,
-      Author: b.Author,
-      Publisher: b.Publisher,
-    });
-  }
-  for (const b of legacy) {
-    if (!b.ShelfID) continue;
-    if (bookMap.has(b.BookID)) continue;
-    bookMap.set(b.BookID, {
-      BookID: b.BookID,
-      Author: b.Author,
-      Publisher: b.Publisher,
-    });
-  }
-
-  const schemeShelfIDs = (
-    await db
-      .select({ ShelfID: shelves.ShelfID })
-      .from(shelves)
-      .where(and(eq(shelves.ShelfSchemeID, schemeID), eq(shelves.IsActive, true)))
-  ).map((r) => r.ShelfID);
+  const bookMap = source;
+  const schemeShelfIDs = shelfRows.map((s) => s.ShelfID);
 
   const existing = schemeShelfIDs.length
     ? await db
@@ -218,6 +258,8 @@ async function syncOne(
   }
 
   let placementsChanged = false;
+  const newPlacements: Array<typeof bookPlacements.$inferInsert> = [];
+  const movedPlacements: Array<{ id: string; shelfID: string; order: number }> = [];
   for (const book of bookMap.values()) {
     const name = def.key(book);
     const current = placementByBook.get(book.BookID);
@@ -238,17 +280,13 @@ async function syncOne(
     const order = shelfCounts.get(targetID) ?? 0;
     shelfCounts.set(targetID, order + 1);
     if (current) {
-      await db
-        .update(bookPlacements)
-        .set({
-          ShelfID: targetID,
-          SortOrder: order,
-          ModifiedBy: actorUserID,
-          ModifiedDateTime: now,
-        })
-        .where(eq(bookPlacements.BookPlacementID, current.BookPlacementID));
+      movedPlacements.push({
+        id: current.BookPlacementID,
+        shelfID: targetID,
+        order,
+      });
     } else {
-      await db.insert(bookPlacements).values({
+      newPlacements.push({
         BookPlacementID: randomUUID(),
         BookID: book.BookID,
         LibraryID: libraryID,
@@ -263,6 +301,26 @@ async function syncOne(
     placementsChanged = true;
   }
 
+  for (let i = 0; i < newShelves.length; i += 200) {
+    await db.insert(shelves).values(newShelves.slice(i, i + 200));
+  }
+  for (let i = 0; i < newPlacements.length; i += 200) {
+    await db.insert(bookPlacements).values(newPlacements.slice(i, i + 200));
+  }
+  for (let i = 0; i < movedPlacements.length; i += 200) {
+    const chunk = movedPlacements.slice(i, i + 200);
+    await db.execute(sql`
+      UPDATE "BookPlacements" AS p
+      SET "ShelfID" = v."shelfID",
+          "SortOrder" = v."order",
+          "ModifiedBy" = ${actorUserID},
+          "ModifiedDateTime" = ${now}
+      FROM jsonb_to_recordset(${JSON.stringify(chunk)}::jsonb)
+        AS v(id text, "shelfID" text, "order" integer)
+      WHERE p."BookPlacementID" = v.id
+    `);
+  }
+
   if (shelvesChanged) {
     const all = await db
       .select()
@@ -272,11 +330,18 @@ async function syncOne(
       .filter((s) => s.ShelfID !== generalID)
       .sort((a, b) => a.Name.localeCompare(b.Name, "fa"));
     const order = [generalID, ...rest.map((s) => s.ShelfID)];
-    for (let i = 0; i < order.length; i++) {
-      await db
-        .update(shelves)
-        .set({ SortOrder: i, ModifiedBy: actorUserID, ModifiedDateTime: now })
-        .where(eq(shelves.ShelfID, order[i]!));
+    const updates = order.map((id, i) => ({ id, order: i }));
+    for (let i = 0; i < updates.length; i += 200) {
+      const chunk = updates.slice(i, i + 200);
+      await db.execute(sql`
+        UPDATE "Shelves" AS sh
+        SET "SortOrder" = v."order",
+            "ModifiedBy" = ${actorUserID},
+            "ModifiedDateTime" = ${now}
+        FROM jsonb_to_recordset(${JSON.stringify(chunk)}::jsonb)
+          AS v(id text, "order" integer)
+        WHERE sh."ShelfID" = v.id
+      `);
     }
     invalidateCache(`shelves:${schemeID}`);
   }

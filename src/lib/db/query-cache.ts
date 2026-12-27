@@ -27,3 +27,7 @@ export function invalidateCache(prefix?: string) {
     if (key.startsWith(prefix)) store.delete(key);
   }
 }
+
+export function setCachedQuery<T>(key: string, ttlMs: number, value: T) {
+  store.set(key, { value, expiresAt: Date.now() + ttlMs });
+}
