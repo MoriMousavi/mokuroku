@@ -1,5 +1,6 @@
 "use client";
 
+import { CoverThumbnailImage } from "@/components/ui/cover-thumbnail";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -508,8 +509,7 @@ function PersonCard({
             )}
           >
             {photoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={photoUrl} alt="" onError={() => setPhotoBroken(true)} />
+              <CoverThumbnailImage path={photoPath!} alt="" onError={() => setPhotoBroken(true)} />
             ) : (
               displayName.slice(0, 1)
             )}

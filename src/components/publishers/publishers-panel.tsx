@@ -1,5 +1,6 @@
 "use client";
 
+import { CoverThumbnailImage } from "@/components/ui/cover-thumbnail";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Camera, ChevronDown, ChevronUp, Plus, Search } from "lucide-react";
@@ -250,8 +251,7 @@ function PublisherCard({
             )}
           >
             {photoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={photoUrl} alt="" onError={() => setPhotoBroken(true)} />
+              <CoverThumbnailImage path={photoPath!} alt="" onError={() => setPhotoBroken(true)} />
             ) : (
               publisher.Name.slice(0, 1)
             )}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties } from "react";
+import { CoverThumbnailImage } from "@/components/ui/cover-thumbnail";
 import { getCoverColor, hashCoverTone } from "@/lib/catalogs/cover-colors";
 import { cn } from "@/lib/utils";
 
@@ -50,11 +51,9 @@ export function EntityThumb({
       aria-hidden
     >
       {url ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={url}
+        <CoverThumbnailImage
+          path={path!}
           alt=""
-          loading="lazy"
           draggable={false}
           onError={() => setBroken(true)}
         />

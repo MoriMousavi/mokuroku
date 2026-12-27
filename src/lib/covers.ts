@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { after } from "next/server";
+import { createUploadedCoverThumbnail } from "@/lib/cover-thumbnails";
 import { and, eq, or, sql } from "drizzle-orm";
 import { isAdminUser } from "@/lib/admin";
 import { db } from "@/lib/db";
@@ -60,6 +62,17 @@ export async function saveCoverBuffer(params: {
     ModifiedBy: params.ownerUserID,
     ModifiedDateTime: now,
   });
+  const generate = () =>
+    createUploadedCoverThumbnail(fileName, {
+      data: params.buffer,
+      mimeType: params.mimeType,
+    });
+  try {
+    after(generate);
+  } catch {
+    // Outside a Next.js request, generate before returning.
+    await generate();
+  }
   return { CoverPath: fileName, fileName };
 }
 
