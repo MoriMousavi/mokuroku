@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { listOwnerLibraries } from "@/lib/libraries";
+import { listGiftGiverNames } from "@/lib/books";
 import {
   createKeyword,
   listKeywords,
@@ -52,6 +53,10 @@ export async function GET(request: Request) {
       ...new Set([...owned.map((l) => l.Name.trim()), ...used].filter(Boolean)),
     ];
     return NextResponse.json({ ok: true, locations, defaultName });
+  }
+  if (field === "giftFrom") {
+    const names = await listGiftGiverNames(session.user.id);
+    return NextResponse.json({ ok: true, names });
   }
   if (field === "topics" || field === "genres") {
     const keywords = await listTagValues(session.user.id, field);

@@ -1616,6 +1616,11 @@ button {
   transition: background 180ms ease, color 180ms ease, transform 180ms ease;
 }
 
+.scheme-segment__item:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+
 .scheme-segment__item.is-active {
   background: var(--color-surface-elevated);
   color: var(--color-primary);
@@ -3366,8 +3371,22 @@ button.shelf-book.shelf-book--spine {
 }
 
 .settings-saved {
-  font-size: 0.82rem;
+  margin: 0.55rem 0 0;
+  font-size: 0.95rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.6;
   color: var(--color-success);
+}
+
+.save-lock {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.save-lock:disabled {
+  opacity: 1;
 }
 
 .add-book {
@@ -4815,13 +4834,114 @@ button.shelf-book.shelf-book--spine {
   color: var(--color-primary);
 }
 
+.book-catalog__filters {
+  margin: 0 0 0.9rem;
+}
+
+.choice-segment {
+  flex: 0 1 auto;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  align-self: stretch;
+}
+
+.book-catalog__filters .choice-segment {
+  flex: 1 1 12rem;
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+.book-spine__actions {
+  flex-wrap: wrap;
+}
+
+.book-spine__actions .choice-segment {
+  flex: 1 1 100%;
+  width: 100%;
+  flex-wrap: wrap;
+  border-radius: 0.9rem;
+}
+
+.book-spine__actions .scheme-segment__item {
+  flex: 1 1 auto;
+  justify-content: center;
+  padding: 0.32rem 0.4rem;
+  font-size: 0.72rem;
+}
+
+.book-spine__title .book-link,
+.book-spine__author .author-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.book-spine__title .book-link:hover,
+.book-spine__author .author-link:hover {
+  text-decoration: underline;
+}
+
+.book-volumes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.55rem 0 0;
+}
+
+.book-volumes__item {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-elevated);
+  color: var(--color-foreground);
+  border-radius: 999px;
+  padding: 0.25rem 0.7rem;
+  font: inherit;
+  cursor: pointer;
+}
+
+.book-volumes__item.is-current {
+  border-color: var(--color-accent);
+  font-weight: var(--font-weight-semibold);
+}
+
+.book-volumes-pick {
+  display: grid;
+  gap: 0.45rem;
+  margin-top: 0.7rem;
+}
+
+.book-volumes-pick__results {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.book-volumes-pick__results li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.book-volumes-pick__results span {
+  min-width: 0;
+}
+
 .book-grid {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr));
   gap: 1rem 0.85rem;
+}
+
+.book-catalog .book-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
 }
 
 .book-spine {
@@ -4916,9 +5036,22 @@ button.shelf-book.shelf-book--spine {
 .book-spine__actions {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: stretch;
   gap: 0.35rem;
   margin-top: 0.35rem;
+}
+
+.book-spine__actions .choice-segment {
+  width: 100%;
+  overflow: visible;
+  flex-wrap: nowrap;
+}
+
+.book-spine__actions .scheme-segment__item {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: visible;
+  white-space: nowrap;
 }
 
 .reading-void {
@@ -6687,6 +6820,7 @@ html[data-theme="library"] {
   --color-sand: #8a6240;
   --color-sand-deep: #c9a888;
   --color-danger-soft: rgba(180, 70, 70, 0.22);
+  --color-success: #d8f5df;
   --color-success-soft: rgba(70, 140, 90, 0.22);
   --color-warning-soft: rgba(180, 140, 60, 0.22);
   --media-pad: #6a462a;
@@ -6727,6 +6861,7 @@ html[data-theme="wood"] {
   --color-sand: #7a5234;
   --color-sand-deep: #c9a888;
   --color-danger-soft: rgba(180, 70, 70, 0.22);
+  --color-success: #d8f5df;
   --color-success-soft: rgba(70, 140, 90, 0.22);
   --color-warning-soft: rgba(180, 140, 60, 0.22);
   --media-pad: #3a2618;
@@ -6767,6 +6902,7 @@ html[data-theme="navy"] {
   --color-sand: #3a4f74;
   --color-sand-deep: #9aafd0;
   --color-danger-soft: rgba(180, 80, 90, 0.24);
+  --color-success: #c8f5dc;
   --color-success-soft: rgba(70, 140, 110, 0.22);
   --color-warning-soft: rgba(180, 150, 70, 0.22);
   --media-pad: #182848;
@@ -6962,6 +7098,7 @@ html[data-theme="green"] {
   --color-sand: #4a6e52;
   --color-sand-deep: #a8c4a8;
   --color-danger-soft: rgba(180, 80, 80, 0.22);
+  --color-success: #d4f5dc;
   --color-success-soft: rgba(70, 150, 100, 0.24);
   --color-warning-soft: rgba(180, 150, 70, 0.22);
   --media-pad: #243628;
@@ -9806,4 +9943,88 @@ body:has(.person-accordion.is-open) .directory-empty {
 }
 .genre-admin__books {
   margin-top: 0.35rem;
+}
+
+/* Catalog cards: keep title, status choices, and queue action inside the card. */
+.book-catalog .book-spine {
+  min-width: 0;
+  overflow: visible;
+}
+
+.book-catalog .book-cover {
+  width: min(100%, 9.25rem);
+  margin-inline: auto;
+}
+
+.book-catalog .book-spine__title {
+  font-size: 1.08rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-primary);
+  line-height: 1.45;
+}
+
+.book-catalog .book-spine__title .book-link {
+  color: inherit;
+}
+
+.book-catalog .book-spine__author,
+.book-catalog .book-spine__meta {
+  color: var(--color-muted-foreground);
+  font-size: 0.84rem;
+}
+
+.book-catalog .book-spine__status {
+  position: static;
+  align-self: flex-start;
+  margin-top: 0.2rem;
+}
+
+.book-catalog .book-spine__actions {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+  gap: 0.4rem;
+  margin-top: 0.45rem;
+}
+
+.book-catalog .book-spine__actions .choice-segment {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: visible;
+  border-radius: 0.9rem;
+}
+
+.book-catalog .book-spine__actions .scheme-segment__item {
+  flex: 1 1 auto;
+  min-width: max-content;
+  max-width: 100%;
+  overflow: visible;
+  white-space: nowrap;
+  text-align: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  padding: 0.4rem 0.55rem;
+}
+
+.book-catalog .book-spine__actions .shelf-board__action {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  justify-content: center;
+  text-align: center;
+  padding: 0.42rem 0.55rem;
+  border-radius: 0.7rem;
+  border: 1px solid var(--color-border-strong);
+  background: color-mix(in oklab, var(--color-surface-elevated) 88%, transparent);
+  color: var(--color-primary);
+  font-size: 0.84rem;
+  font-weight: var(--font-weight-semibold);
+  white-space: normal;
 }

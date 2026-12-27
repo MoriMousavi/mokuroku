@@ -283,8 +283,7 @@ export function BookStudyPanel({
         await patchBook({
           readingStatus: status,
           readingStartedAt: nextStarted,
-          readingFinishedAt:
-            status === "read" || status === "abandoned" ? nextFinished : "",
+          readingFinishedAt: nextFinished,
           readingProgressPercent: status === "read" ? 100 : progress,
         });
       }
@@ -292,7 +291,8 @@ export function BookStudyPanel({
     });
   }
 
-  const showFinish = status === "read" || status === "abandoned";
+  const showFinish =
+    status === "read" || status === "abandoned" || Boolean(finishedAt);
   const showProgress =
     status === "reading" ||
     status === "reread" ||
@@ -321,7 +321,7 @@ export function BookStudyPanel({
       {error ? <p className="book-sheet__inline-error">{error}</p> : null}
 
       <StudySection title={messages.studyReadingInfo} defaultOpen>
-        <div className="study-form">
+        <fieldset className="save-lock" disabled={busy}>
           <div className="study-status" role="radiogroup" aria-label={messages.bookReadingStatus}>
             {STATUS_ORDER.map((s) => (
               <button
@@ -329,6 +329,7 @@ export function BookStudyPanel({
                 type="button"
                 role="radio"
                 aria-checked={status === s}
+                disabled={busy}
                 className={cn("study-status__chip", status === s && "is-active")}
                 onClick={() => changeStatus(s)}
               >
@@ -343,9 +344,18 @@ export function BookStudyPanel({
                   <Label>{messages.bookReadingStartedAt}</Label>
                   <JalaliDatePicker
                     value={startedAt}
+                    disabled={busy}
                     onChange={(next) => {
+                      const end =
+                        next && compareIsoDates(todayIso(), next) >= 0
+                          ? todayIso()
+                          : finishedAt;
                       setStartedAt(next);
-                      void saveReadingInfo({ startedAt: next });
+                      if (end !== finishedAt) setFinishedAt(end);
+                      void saveReadingInfo({
+                        startedAt: next,
+                        finishedAt: end,
+                      });
                     }}
                     placeholder={messages.bookDatePlaceholder}
                     clearLabel={messages.bookDateClear}
@@ -357,6 +367,7 @@ export function BookStudyPanel({
                   <Label>{messages.bookReadingFinishedAt}</Label>
                   <JalaliDatePicker
                     value={finishedAt}
+                    disabled={busy}
                     onChange={(next) => {
                       setFinishedAt(next);
                       void saveReadingInfo({ finishedAt: next });
@@ -388,6 +399,7 @@ export function BookStudyPanel({
                 max={100}
                 step={5}
                 value={progress}
+                disabled={busy}
                 className="study-range"
                 onChange={(e) => setProgress(Number(e.target.value))}
               />
@@ -399,7 +411,7 @@ export function BookStudyPanel({
             onSave={() => void saveReadingInfo()}
           />
           {readingMsg ? <p className="study-saved">{readingMsg}</p> : null}
-        </div>
+        </fieldset>
       </StudySection>
 
       <StudySection title={messages.studyCapture}>

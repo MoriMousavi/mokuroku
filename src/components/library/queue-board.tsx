@@ -4,7 +4,11 @@ import { useCallback, useEffect, useState, type DragEvent } from "react";
 import { useRouter } from "next/navigation";
 import { GripVertical, LayoutGrid, List, ListOrdered } from "lucide-react";
 import type { Messages } from "@/lib/i18n";
-import { openBook } from "@/components/library/book-links";
+import {
+  AuthorLinks,
+  BookLink,
+  openBook,
+} from "@/components/library/book-links";
 import { BookCountBadge } from "@/components/library/book-count-badge";
 import { getCoverColor, hashCoverTone } from "@/lib/catalogs/cover-colors";
 import { cn } from "@/lib/utils";
@@ -286,15 +290,14 @@ export function QueueBoard({
                 </button>
               </div>
               <QueueThumb item={item} />
-              <button
-                type="button"
-                className="queue-board__link"
-                draggable={false}
-                onClick={() => openBook(item.BookID)}
-              >
-                <span className="queue-board__book">{item.Title}</span>
-                <span className="queue-board__author">{item.Author}</span>
-              </button>
+              <div className="queue-board__link">
+                <span className="queue-board__book">
+                  <BookLink bookID={item.BookID}>{item.Title}</BookLink>
+                </span>
+                <span className="queue-board__author">
+                  {item.Author ? <AuthorLinks names={item.Author} /> : null}
+                </span>
+              </div>
               {renderStatus(item)}
               {renderActions(item)}
             </li>
@@ -331,15 +334,14 @@ export function QueueBoard({
               </button>
               <QueueThumb item={item} />
               <div className="queue-board__body">
-                <button
-                  type="button"
-                  className="queue-board__link"
-                  draggable={false}
-                  onClick={() => openBook(item.BookID)}
-                >
-                  <p className="queue-board__book">{item.Title}</p>
-                  <p className="queue-board__author">{item.Author}</p>
-                </button>
+                <div className="queue-board__link">
+                  <p className="queue-board__book">
+                    <BookLink bookID={item.BookID}>{item.Title}</BookLink>
+                  </p>
+                  <p className="queue-board__author">
+                    {item.Author ? <AuthorLinks names={item.Author} /> : null}
+                  </p>
+                </div>
               </div>
               {renderStatus(item)}
               {renderActions(item)}

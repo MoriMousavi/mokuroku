@@ -89,6 +89,7 @@ export function AnalysisEditor({
             rows={rows}
             value={form[key]}
             maxLength={8000}
+            disabled={busy}
             onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
           />
         </div>
@@ -97,6 +98,7 @@ export function AnalysisEditor({
         <Label>{messages.studyRating}</Label>
         <BookRating
           value={rating}
+          disabled={busy}
           clearLabel={messages.bookUserRatingClear}
           onChange={setRating}
         />

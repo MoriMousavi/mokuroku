@@ -59,6 +59,61 @@ export function isAllowedHost(host: string): boolean {
   return false;
 }
 
+function hostHeader(headers: Headers, name: string): string {
+  return firstHost(headers.get(name));
+}
+
+/**
+ * Browser uploads send Origin for the public app host. Behind the publish
+ * proxy the request Host is often the deployment host, so a raw Origin/Host
+ * string compare rejects the owner's own upload.
+ */
+export function isTrustedAppOrigin(request: Request): boolean {
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+
+  let originUrl: URL;
+  try {
+    originUrl = new URL(origin);
+  } catch {
+    return false;
+  }
+  if (!isAllowedHost(originUrl.host)) return false;
+
+  const headers = request.headers;
+  const publicOrigin = resolvePublicOrigin(headers);
+  try {
+    if (originUrl.origin === new URL(publicOrigin).origin) return true;
+  } catch {
+    /* ignore malformed public origin */
+  }
+
+  const requestHosts = [
+    hostHeader(headers, "host"),
+    hostHeader(headers, "x-forwarded-host"),
+    hostHeader(headers, "x-original-host"),
+  ].filter(Boolean);
+  if (requestHosts.includes(originUrl.host)) return true;
+
+  const originName = hostnameOf(originUrl.host);
+  const publishedName = hostnameOf(new URL(PUBLISHED_ORIGIN).host);
+  if (
+    originName === publishedName &&
+    requestHosts.some((host) => isAllowedHost(host))
+  ) {
+    return true;
+  }
+
+  if (
+    isLocalNetwork(originUrl.host) &&
+    requestHosts.some((host) => isLocalNetwork(host))
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
 export function hasUntrustedHost(headers: Headers): boolean {
   const hosts = [
     firstHost(headers.get("host")),

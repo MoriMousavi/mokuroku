@@ -25,6 +25,8 @@ import {
   useStorageOptions,
   GenreSelect,
 } from "@/components/library/book-form-fields";
+import { ChoiceSegment } from "@/components/ui/choice-segment";
+import { GiftFromField } from "@/components/library/gift-from-field";
 import type { KeywordRef } from "@/lib/keywords";
 import { SubjectCategoryFields } from "@/components/library/subject-category-fields";
 import { Plus, Trash2 } from "lucide-react";
@@ -139,6 +141,7 @@ type FormState = {
   purchasePriceText: string;
   bookFormat: string;
   bindingType: string;
+  isSlipcase: boolean;
   trimSize: string;
   pageCount: string;
   chapterCount: string;
@@ -303,6 +306,7 @@ export function AddBookForm({
       purchasePriceText: "",
       bookFormat: "print",
       bindingType: "paperback",
+      isSlipcase: false,
       trimSize: "roghei",
       pageCount: "",
       chapterCount: "",
@@ -572,7 +576,9 @@ export function AddBookForm({
     }
   }
   const showEndDate =
-    form.readingStatus === "read" || form.readingStatus === "abandoned";
+    form.readingStatus === "read" ||
+    form.readingStatus === "abandoned" ||
+    Boolean(form.readingFinishedAt);
 
   const skipAutoLookup = useRef("");
 
@@ -770,9 +776,14 @@ export function AddBookForm({
     next: Partial<{ startedAt: string; finishedAt: string }>,
   ) {
     patch({
-      pastReadings: form.pastReadings.map((r, i) =>
-        i === index ? { ...r, ...next } : r,
-      ),
+      pastReadings: form.pastReadings.map((r, i) => {
+        if (i !== index) return r;
+        const merged = { ...r, ...next };
+        if (next.startedAt && !merged.finishedAt) {
+          merged.finishedAt = todayIso();
+        }
+        return merged;
+      }),
     });
   }
 
@@ -853,6 +864,7 @@ export function AddBookForm({
             : tomanToRial(form.purchasePriceText),
           bookFormat: form.bookFormat,
           bindingType: isDigitalFormat(form.bookFormat) ? "" : form.bindingType,
+          isSlipcase: isDigitalFormat(form.bookFormat) ? false : form.isSlipcase,
           trimSize: isDigitalFormat(form.bookFormat) ? "" : form.trimSize,
           pageCount: isAudio ? null : parseMoneyAmount(form.pageCount),
           chapterCount: parseMoneyAmount(form.chapterCount),
@@ -1437,6 +1449,7 @@ export function AddBookForm({
               </div>
             ) : null}
 
+            <fieldset className="save-lock" disabled={busy}>
             <CollapsibleSection
               id="sec-main"
               title={messages.sectionMain}
@@ -1789,40 +1802,47 @@ export function AddBookForm({
             >
               <div className="add-book__grid">
                 <div className="add-book__field">
-                  <Label htmlFor="book-format">{messages.bookFormat}</Label>
-                  <select
-                    id="book-format"
-                    className="scheme-select"
+                  <Label id="book-format-label">{messages.bookFormat}</Label>
+                  <ChoiceSegment
                     value={form.bookFormat}
-                    onChange={(e) => patch({ bookFormat: e.target.value })}
-                  >
-                    {BOOK_FORMATS.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.labelFa}
-                      </option>
-                    ))}
-                  </select>
+                    labelledBy="book-format-label"
+                    disabled={busy}
+                    options={BOOK_FORMATS.map((o) => ({
+                      value: o.value,
+                      label: o.labelFa,
+                    }))}
+                    onChange={(bookFormat) => patch({ bookFormat })}
+                  />
                 </div>
                 {!isDigitalFormat(form.bookFormat) ? (
                   <>
                     <div className="add-book__field">
-                      <Label htmlFor="book-binding">
+                      <Label id="book-binding-label">
                         {messages.bookBinding}
                       </Label>
-                      <select
-                        id="book-binding"
-                        className="scheme-select"
+                      <ChoiceSegment
                         value={form.bindingType}
-                        onChange={(e) =>
-                          patch({ bindingType: e.target.value })
-                        }
-                      >
-                        {BINDING_TYPES.map((o) => (
-                          <option key={o.value} value={o.value}>
-                            {o.labelFa}
-                          </option>
-                        ))}
-                      </select>
+                        labelledBy="book-binding-label"
+                        disabled={busy}
+                        options={BINDING_TYPES.map((o) => ({
+                          value: o.value,
+                          label: o.labelFa,
+                        }))}
+                        onChange={(bindingType) => patch({ bindingType })}
+                      />
+                    </div>
+                    <div className="add-book__field add-book__field--check">
+                      <label className="add-book__check">
+                        <input
+                          type="checkbox"
+                          checked={form.isSlipcase}
+                          disabled={busy}
+                          onChange={(e) =>
+                            patch({ isSlipcase: e.target.checked })
+                          }
+                        />
+                        <span>{messages.bookSlipcase}</span>
+                      </label>
                     </div>
                     <TrimSizeField
                       id="book-trim"
@@ -2043,19 +2063,13 @@ export function AddBookForm({
                   />
                 </div>
                 {form.isGift ? (
-                  <div className="add-book__field">
-                    <Label htmlFor="book-gift-from">
-                      {messages.bookGiftFrom}
-                    </Label>
-                    <Input
-                      id="book-gift-from"
-                      value={form.giftFrom}
-                      maxLength={300}
-                      disabled={busy}
-                      placeholder={messages.bookGiftFromPlaceholder}
-                      onChange={(e) => patch({ giftFrom: e.target.value })}
-                    />
-                  </div>
+                  <GiftFromField
+                    id="book-gift-from"
+                    value={form.giftFrom}
+                    disabled={busy}
+                    messages={messages}
+                    onChange={(giftFrom) => patch({ giftFrom })}
+                  />
                 ) : null}
                 <div className="add-book__field">
                   <Label htmlFor="book-storage">
@@ -2074,23 +2088,21 @@ export function AddBookForm({
                   />
                 </div>
                 <div className="add-book__field">
-                  <Label htmlFor="book-condition">
+                  <Label id="book-condition-label">
                     {messages.bookPhysicalCondition}
                   </Label>
-                  <select
-                    id="book-condition"
-                    className="scheme-select"
+                  <ChoiceSegment
                     value={form.physicalCondition}
-                    onChange={(e) =>
-                      patch({ physicalCondition: e.target.value })
+                    labelledBy="book-condition-label"
+                    disabled={busy}
+                    options={PHYSICAL_CONDITIONS.map((o) => ({
+                      value: o.value,
+                      label: o.labelFa,
+                    }))}
+                    onChange={(physicalCondition) =>
+                      patch({ physicalCondition })
                     }
-                  >
-                    {PHYSICAL_CONDITIONS.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.labelFa}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </div>
                 <div className="add-book__field add-book__field--wide">
                   <Label htmlFor="book-personal-note">
@@ -2246,7 +2258,13 @@ export function AddBookForm({
                     <JalaliDatePicker
                       value={form.readingStartedAt}
                       onChange={(readingStartedAt) =>
-                        patch({ readingStartedAt })
+                        patch({
+                          readingStartedAt,
+                          ...(readingStartedAt &&
+                          compareIsoDates(todayIso(), readingStartedAt) >= 0
+                            ? { readingFinishedAt: todayIso() }
+                            : {}),
+                        })
                       }
                       disabled={busy}
                       placeholder={messages.bookDatePlaceholder}
@@ -2592,6 +2610,7 @@ export function AddBookForm({
                 ) : null}
               </div>
             </CollapsibleSection>
+            </fieldset>
           </section>
         </div>
 

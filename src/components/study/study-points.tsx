@@ -173,7 +173,7 @@ function PointForm({
   const set = (patch: Partial<PointDraft>) => setDraft({ ...draft, ...patch });
   const isQuote = pointFamily(draft.type) === "quotes";
   return (
-    <div className="study-form">
+    <fieldset className="save-lock study-form" disabled={busy}>
       <PointTypeChips value={draft.type} onChange={(type) => set({ type })} />
       <Input
         value={draft.title}
@@ -238,7 +238,7 @@ function PointForm({
         onCancel={onCancel}
         saveLabel={saveLabel}
       />
-    </div>
+    </fieldset>
   );
 }
 

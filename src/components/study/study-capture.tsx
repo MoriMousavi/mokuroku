@@ -112,7 +112,7 @@ export function QuickCapture({
   ];
 
   return (
-    <div className="study-form study-capture">
+    <fieldset className="save-lock study-form study-capture" disabled={busy}>
       <div className="study-field">
         <Label>{messages.studyCaptureScope}</Label>
         <div className="scheme-segment" role="radiogroup">
@@ -125,6 +125,7 @@ export function QuickCapture({
                 role="radio"
                 aria-checked={scope === s}
                 className={cn("scheme-segment__item", scope === s && "is-active")}
+                disabled={busy}
                 onClick={() => {
                   setScope(s);
                   setSaved(false);
@@ -255,6 +256,6 @@ export function QuickCapture({
         onSave={() => void save()}
       />
       {saved ? <p className="study-saved">{messages.studyCaptureSaved}</p> : null}
-    </div>
+    </fieldset>
   );
 }

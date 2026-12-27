@@ -35,7 +35,15 @@ import {
   catalogLabel,
   isDigitalFormat,
 } from "@/lib/catalogs/book-catalogs";
-import { AuthorLinks, authorHref } from "@/components/library/book-links";
+import {
+  AuthorLinks,
+  PublisherLinks,
+  authorHref,
+  publisherHref,
+} from "@/components/library/book-links";
+import { ChoiceSegment } from "@/components/ui/choice-segment";
+import { GiftFromField } from "@/components/library/gift-from-field";
+import { WorkVolumesPanel } from "@/components/library/work-volumes-panel";
 import {
   type RelatedLink,
   parseRelatedLinks,
@@ -146,6 +154,7 @@ export type BookDetailView = {
   CoverPriceCurrency?: string;
   BookFormat?: string;
   BindingType?: string;
+  IsSlipcase?: boolean;
   TrimSize?: string;
   PageCount?: number | null;
   ChapterCount?: number | null;
@@ -241,8 +250,10 @@ type BibForm = {
   isMultiVolume: boolean;
   volumeNumber: string;
   totalVolumes: string;
+  isSetPrice: boolean;
   bookFormat: string;
   bindingType: string;
+  isSlipcase: boolean;
   trimSize: string;
   pageCount: string;
   chapterCount: string;
@@ -354,8 +365,10 @@ function toBibForm(book: BookDetailView): BibForm {
     isMultiVolume: Boolean(book.VolumeNumber || book.TotalVolumes),
     volumeNumber: book.VolumeNumber || "",
     totalVolumes: book.TotalVolumes || "",
+    isSetPrice: !!book.IsSetPrice,
     bookFormat: book.BookFormat || "print",
     bindingType: book.BindingType || "paperback",
+    isSlipcase: !!book.IsSlipcase,
     trimSize: book.TrimSize || "",
     pageCount: book.PageCount ? String(book.PageCount) : "",
     chapterCount: book.ChapterCount ? String(book.ChapterCount) : "",
@@ -414,7 +427,11 @@ function BookViewSummary({
   };
 
   const main = make();
-  main.push(messages.bookPublisher, book.Publisher);
+  main.push(
+    messages.bookPublisher,
+    book.Publisher,
+    book.Publisher ? <PublisherLinks names={book.Publisher} /> : "",
+  );
   main.push(
     messages.bookTranslator,
     book.Translator,
@@ -478,6 +495,7 @@ function BookViewSummary({
       messages.bookBinding,
       book.BindingType ? catalogLabel(BINDING_TYPES, book.BindingType) : "",
     );
+    extra.push(messages.bookSlipcase, book.IsSlipcase ? "✓" : "");
     extra.push(
       messages.bookTrimSize,
       book.TrimSize ? catalogLabel(TRIM_SIZES, book.TrimSize) : "",
@@ -583,6 +601,9 @@ function BookExtraEditFields({
   section,
   setPriceLocked = false,
   isSetPrice = false,
+  bookID,
+  libraryID,
+  onVolumesCompleted,
 }: {
   form: BibForm;
   disabled: boolean;
@@ -591,6 +612,9 @@ function BookExtraEditFields({
   section: ExtraSection;
   setPriceLocked?: boolean;
   isSetPrice?: boolean;
+  bookID?: string;
+  libraryID?: string;
+  onVolumesCompleted?: () => void;
 }) {
   const { storageOptions } = useStorageOptions();
   const digital = isDigitalFormat(form.bookFormat);
@@ -646,6 +670,7 @@ function BookExtraEditFields({
             value={form.printRun}
             maxLength={40}
             inputMode="numeric"
+            disabled={disabled}
             onChange={(e) => onChange({ printRun: e.target.value })}
           />
         </div>
@@ -656,6 +681,7 @@ function BookExtraEditFields({
             value={form.editionNumber}
             maxLength={40}
             inputMode="numeric"
+            disabled={disabled}
             onChange={(e) => onChange({ editionNumber: e.target.value })}
           />
         </div>
@@ -663,6 +689,7 @@ function BookExtraEditFields({
           <Label>{messages.bookEdition}</Label>
           <Input
             value={form.editionNote}
+            disabled={disabled}
             onChange={(e) => onChange({ editionNote: e.target.value })}
           />
         </div>
@@ -679,9 +706,35 @@ function BookExtraEditFields({
               isMultiVolume: enabled,
               volumeNumber: volume,
               totalVolumes: total,
+              isSetPrice: enabled ? form.isSetPrice : false,
             })
           }
         />
+        {form.isMultiVolume ? (
+          <div className="add-book__field add-book__field--check">
+            <label className="add-book__check">
+              <input
+                type="checkbox"
+                checked={form.isSetPrice}
+                disabled={disabled || setPriceLocked}
+                onChange={(e) => onChange({ isSetPrice: e.target.checked })}
+              />
+              <span>{messages.bookSetPrice}</span>
+            </label>
+            <p className="book-lang__hint">{messages.bookSetPriceHint}</p>
+          </div>
+        ) : null}
+        {form.isMultiVolume && bookID && libraryID ? (
+          <WorkVolumesPanel
+            bookID={bookID}
+            libraryID={libraryID}
+            volumeNumber={form.volumeNumber}
+            totalVolumes={form.totalVolumes}
+            disabled={disabled}
+            messages={messages}
+            onCompleted={onVolumesCompleted}
+          />
+        ) : null}
       </div>
     );
   }
@@ -690,36 +743,43 @@ function BookExtraEditFields({
     return (
       <div className="add-book__grid">
         <div className="add-book__field">
-          <Label htmlFor="sheet-format">{messages.bookFormat}</Label>
-          <select
-            id="sheet-format"
-            className="scheme-select"
+          <Label id="sheet-format-label">{messages.bookFormat}</Label>
+          <ChoiceSegment
             value={form.bookFormat}
-            onChange={(e) => onChange({ bookFormat: e.target.value })}
-          >
-            {BOOK_FORMATS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.labelFa}
-              </option>
-            ))}
-          </select>
+            labelledBy="sheet-format-label"
+            disabled={disabled}
+            options={BOOK_FORMATS.map((o) => ({
+              value: o.value,
+              label: o.labelFa,
+            }))}
+            onChange={(bookFormat) => onChange({ bookFormat })}
+          />
         </div>
         {!digital ? (
           <>
             <div className="add-book__field">
-              <Label htmlFor="sheet-binding">{messages.bookBinding}</Label>
-              <select
-                id="sheet-binding"
-                className="scheme-select"
+              <Label id="sheet-binding-label">{messages.bookBinding}</Label>
+              <ChoiceSegment
                 value={form.bindingType}
-                onChange={(e) => onChange({ bindingType: e.target.value })}
-              >
-                {BINDING_TYPES.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.labelFa}
-                  </option>
-                ))}
-              </select>
+                labelledBy="sheet-binding-label"
+                disabled={disabled}
+                options={BINDING_TYPES.map((o) => ({
+                  value: o.value,
+                  label: o.labelFa,
+                }))}
+                onChange={(bindingType) => onChange({ bindingType })}
+              />
+            </div>
+            <div className="add-book__field add-book__field--check">
+              <label className="add-book__check">
+                <input
+                  type="checkbox"
+                  checked={form.isSlipcase}
+                  disabled={disabled}
+                  onChange={(e) => onChange({ isSlipcase: e.target.checked })}
+                />
+                <span>{messages.bookSlipcase}</span>
+              </label>
             </div>
             <TrimSizeField
               id="sheet-trim"
@@ -735,6 +795,7 @@ function BookExtraEditFields({
             idPrefix="sheet-duration"
             hours={form.durationHours}
             mins={form.durationMins}
+            disabled={disabled}
             onChange={({ hours, mins }) =>
               onChange({ durationHours: hours, durationMins: mins })
             }
@@ -747,6 +808,7 @@ function BookExtraEditFields({
               value={form.pageCount}
               inputMode="numeric"
               dir="ltr"
+              disabled={disabled}
               onChange={(e) => onChange({ pageCount: e.target.value })}
             />
           </div>
@@ -757,6 +819,7 @@ function BookExtraEditFields({
             id="sheet-chapters"
             value={form.chapterCount}
             inputMode="numeric"
+            disabled={disabled}
             dir="ltr"
             onChange={(e) => onChange({ chapterCount: e.target.value })}
           />
@@ -827,16 +890,13 @@ function BookExtraEditFields({
           onChange={(purchasePriceText) => onChange({ purchasePriceText })}
         />
       ) : (
-        <div className="add-book__field">
-          <Label htmlFor="sheet-gift-from">{messages.bookGiftFrom}</Label>
-          <Input
-            id="sheet-gift-from"
-            value={form.giftFrom}
-            maxLength={300}
-            placeholder={messages.bookGiftFromPlaceholder}
-            onChange={(e) => onChange({ giftFrom: e.target.value })}
-          />
-        </div>
+        <GiftFromField
+          id="sheet-gift-from"
+          value={form.giftFrom}
+          disabled={disabled}
+          messages={messages}
+          onChange={(giftFrom) => onChange({ giftFrom })}
+        />
       )}
       <AcquiredDateField
         label={messages.bookAcquiredDate}
@@ -880,6 +940,7 @@ function BookExtraEditFields({
         id="sheet-condition"
         label={messages.bookPhysicalCondition}
         value={form.physicalCondition}
+        disabled={disabled}
         onChange={(physicalCondition) => onChange({ physicalCondition })}
       />
       <div className="add-book__field add-book__field--wide">
@@ -890,6 +951,7 @@ function BookExtraEditFields({
           rows={3}
           value={form.personalNote}
           maxLength={8000}
+          disabled={disabled}
           onChange={(e) => onChange({ personalNote: e.target.value })}
         />
       </div>
@@ -1374,6 +1436,7 @@ export function BookDetailSheet({
       JSON.stringify(readingForm) !== JSON.stringify(toReadingForm(book)));
   const dirtyRef = useRef(false);
   dirtyRef.current = isDirty;
+  const savingBibRef = useRef(false);
 
   const [confirmClose, setConfirmClose] = useState(false);
   const requestClose = useCallback(() => {
@@ -1401,10 +1464,12 @@ export function BookDetailSheet({
     setBibForm((f) => (f ? { ...f, ...next } : f));
   }
 
-  function applyBook(next: BookDetailView) {
+  function applyBook(next: BookDetailView, syncForm = !editing) {
     setBook(next);
-    setBibForm(toBibForm(next));
-    setReadingForm(toReadingForm(next));
+    if (syncForm && !savingBibRef.current) {
+      setBibForm(toBibForm(next));
+      setReadingForm(toReadingForm(next));
+    }
     onBookChanged?.(next);
   }
 
@@ -1427,84 +1492,85 @@ export function BookDetailSheet({
   }
 
   async function saveBib() {
-    if (!book || !bibForm) return;
-    if (!bibForm.title.trim()) {
+    if (!book || !bibForm || savingBibRef.current) return;
+    const form = bibForm;
+    const current = book;
+    if (!form.title.trim()) {
       setBibError(messages.bookTitleRequired);
       return;
     }
-    if (!bibForm.author.trim()) {
+    if (!form.author.trim()) {
       setBibError(messages.bookAuthorRequired);
       return;
     }
+    savingBibRef.current = true;
     setSavingBib(true);
     setBibError(null);
     try {
-      const res = await fetch(`/api/books/${encodeURIComponent(book.BookID)}`, {
+      const res = await fetch(`/api/books/${encodeURIComponent(current.BookID)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          title: bibForm.title,
-          titleFa: bibForm.title,
-          titleEn: bibForm.titleEn,
-          titleOriginal: bibForm.titleOriginal,
-          author: bibForm.author,
-          translator: bibForm.translator,
-          publisher: bibForm.publisher,
-          language: bibForm.isTranslation
-            ? bibForm.contentLanguage
-            : bibForm.originalLanguage,
-          originalLanguage: bibForm.originalLanguage,
-          sourceLanguage: bibForm.isTranslation
-            ? bibForm.sourceLanguage
-            : "",
-          isTranslation: bibForm.isTranslation,
-          publishYear: bibForm.publishYear,
-          isbn: bibForm.isbn,
-          editionNote: bibForm.editionNote,
-          description: bibForm.description,
-          bookTypeID: bibForm.bookTypeID || undefined,
-          workKind: bibForm.workKind,
-          coverColor: bibForm.coverColor,
-          mainCategoryID: bibForm.mainCategoryID || null,
-          subCategoryID: bibForm.subCategoryID || null,
-          keywordIDs: bibForm.keywords.map((k) => k.KeywordID),
-          genreIDs: bibForm.genreIDs,
-          printRun: bibForm.printRun,
-          editionNumber: bibForm.editionNumber,
-          volumeNumber: bibForm.isMultiVolume ? bibForm.volumeNumber : "",
-          totalVolumes: bibForm.isMultiVolume ? bibForm.totalVolumes : "",
-          bookFormat: bibForm.bookFormat,
-          bindingType: isDigitalFormat(bibForm.bookFormat)
-            ? ""
-            : bibForm.bindingType,
-          trimSize: isDigitalFormat(bibForm.bookFormat) ? "" : bibForm.trimSize,
+          title: form.title,
+          titleFa: form.title,
+          titleEn: form.titleEn,
+          titleOriginal: form.titleOriginal,
+          author: form.author,
+          translator: form.translator,
+          publisher: form.publisher,
+          language: form.isTranslation
+            ? form.contentLanguage
+            : form.originalLanguage,
+          originalLanguage: form.originalLanguage,
+          sourceLanguage: form.isTranslation ? form.sourceLanguage : "",
+          isTranslation: form.isTranslation,
+          publishYear: form.publishYear,
+          isbn: form.isbn,
+          editionNote: form.editionNote,
+          description: form.description,
+          bookTypeID: form.bookTypeID || undefined,
+          workKind: form.workKind,
+          coverColor: form.coverColor,
+          mainCategoryID: form.mainCategoryID || null,
+          subCategoryID: form.subCategoryID || null,
+          keywordIDs: form.keywords.map((k) => k.KeywordID),
+          genreIDs: form.genreIDs,
+          printRun: form.printRun,
+          editionNumber: form.editionNumber,
+          volumeNumber: form.isMultiVolume ? form.volumeNumber : "",
+          totalVolumes: form.isMultiVolume ? form.totalVolumes : "",
+          isSetPrice: form.isMultiVolume ? form.isSetPrice : false,
+          bookFormat: form.bookFormat,
+          bindingType: isDigitalFormat(form.bookFormat) ? "" : form.bindingType,
+          isSlipcase: isDigitalFormat(form.bookFormat) ? false : form.isSlipcase,
+          trimSize: isDigitalFormat(form.bookFormat) ? "" : form.trimSize,
           pageCount:
-            bibForm.bookFormat === "audiobook"
+            form.bookFormat === "audiobook"
               ? null
-              : parseMoneyAmount(bibForm.pageCount),
-          chapterCount: parseMoneyAmount(bibForm.chapterCount),
+              : parseMoneyAmount(form.pageCount),
+          chapterCount: parseMoneyAmount(form.chapterCount),
           durationMinutes:
-            bibForm.bookFormat === "audiobook"
-              ? durationFromParts(bibForm.durationHours, bibForm.durationMins)
+            form.bookFormat === "audiobook"
+              ? durationFromParts(form.durationHours, form.durationMins)
               : null,
-          coverPriceAmount: tomanToRial(bibForm.coverPriceText),
-          purchasePriceAmount: bibForm.isGift
+          coverPriceAmount: tomanToRial(form.coverPriceText),
+          purchasePriceAmount: form.isGift
             ? null
-            : tomanToRial(bibForm.purchasePriceText),
-          isGift: bibForm.isGift,
-          giftFrom: bibForm.isGift ? bibForm.giftFrom : "",
-          bookstore: bibForm.isGift ? "" : bibForm.bookstore,
-          acquiredDate: bibForm.acquiredDate,
-          storageLocation: bibForm.storageLocation,
-          physicalCondition: bibForm.physicalCondition,
-          personalNote: bibForm.personalNote,
-          relatedLinks: serializeRelatedLinks(bibForm.relatedLinks),
-          ...(normalizeRating(bibForm.userRating) !==
-          normalizeRating(book.UserRating)
-            ? { userRating: normalizeRating(bibForm.userRating) }
+            : tomanToRial(form.purchasePriceText),
+          isGift: form.isGift,
+          giftFrom: form.isGift ? form.giftFrom : "",
+          bookstore: form.isGift ? "" : form.bookstore,
+          acquiredDate: form.acquiredDate,
+          storageLocation: form.storageLocation,
+          physicalCondition: form.physicalCondition,
+          personalNote: form.personalNote,
+          relatedLinks: serializeRelatedLinks(form.relatedLinks),
+          ...(normalizeRating(form.userRating) !==
+          normalizeRating(current.UserRating)
+            ? { userRating: normalizeRating(form.userRating) }
             : {}),
-          ...((bibForm.masterpieceTier || "") !== (book.MasterpieceTier || "")
-            ? { masterpieceTier: bibForm.masterpieceTier || "" }
+          ...((form.masterpieceTier || "") !== (current.MasterpieceTier || "")
+            ? { masterpieceTier: form.masterpieceTier || "" }
             : {}),
         }),
       });
@@ -1520,11 +1586,13 @@ export function BookDetailSheet({
         );
         return;
       }
-      applyBook(data.book);
+      savingBibRef.current = false;
+      applyBook(data.book, true);
       setPanelMode(null);
     } catch {
       setBibError(messages.bookEditError);
     } finally {
+      savingBibRef.current = false;
       setSavingBib(false);
     }
   }
@@ -1780,7 +1848,7 @@ export function BookDetailSheet({
                     <input
                       type="file"
                       accept="image/*"
-                      disabled={uploadingCover}
+                      disabled={uploadingCover || savingBib}
                       onChange={(e) => {
                         const file = e.target.files?.[0];
                         if (file) void uploadCover(file);
@@ -1921,31 +1989,36 @@ export function BookDetailSheet({
                     })}
                     {book.PublisherInfo ? (
                       <li>
-                        <span
-                          className={cn(
-                            "book-sheet__credit-avatar",
-                            !book.PublisherInfo.PhotoPath && "is-initial",
-                          )}
-                          aria-hidden
+                        <a
+                          href={publisherHref(book.PublisherInfo.Name)}
+                          className="book-sheet__credit-link"
                         >
-                          {book.PublisherInfo.PhotoPath ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={`/api/covers/${book.PublisherInfo.PhotoPath}`}
-                              alt=""
-                            />
-                          ) : (
-                            book.PublisherInfo.Name.slice(0, 1)
-                          )}
-                        </span>
-                        <span className="book-sheet__credit-body">
-                          <span className="book-sheet__credit-name">
-                            {book.PublisherInfo.Name}
+                          <span
+                            className={cn(
+                              "book-sheet__credit-avatar",
+                              !book.PublisherInfo.PhotoPath && "is-initial",
+                            )}
+                            aria-hidden
+                          >
+                            {book.PublisherInfo.PhotoPath ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={`/api/covers/${book.PublisherInfo.PhotoPath}`}
+                                alt=""
+                              />
+                            ) : (
+                              book.PublisherInfo.Name.slice(0, 1)
+                            )}
                           </span>
-                          <span className="book-sheet__credit-role">
-                            {messages.bookPublisher}
+                          <span className="book-sheet__credit-body">
+                            <span className="book-sheet__credit-name">
+                              {book.PublisherInfo.Name}
+                            </span>
+                            <span className="book-sheet__credit-role">
+                              {messages.bookPublisher}
+                            </span>
                           </span>
-                        </span>
+                        </a>
                       </li>
                     ) : null}
                     {book.BookstoreInfo ? (
@@ -2159,7 +2232,7 @@ export function BookDetailSheet({
                     ) : null}
                   </>
                 ) : bibForm ? (
-                  <>
+                  <fieldset className="save-lock" disabled={savingBib}>
                     <CollapsibleSection
                       title={messages.sectionMain}
                       open={sheetOpen.main}
@@ -2204,6 +2277,7 @@ export function BookDetailSheet({
                           <Label>{messages.bookTitleFa}</Label>
                           <Input
                             value={bibForm.title}
+                            disabled={savingBib}
                             onChange={(e) =>
                               setBibForm((f) =>
                                 f ? { ...f, title: e.target.value } : f,
@@ -2216,6 +2290,7 @@ export function BookDetailSheet({
                           <Input
                             value={bibForm.titleEn}
                             dir="ltr"
+                            disabled={savingBib}
                             onChange={(e) =>
                               setBibForm((f) =>
                                 f ? { ...f, titleEn: e.target.value } : f,
@@ -2228,6 +2303,7 @@ export function BookDetailSheet({
                         <Label>{messages.bookTitleOriginal}</Label>
                         <Input
                           value={bibForm.titleOriginal}
+                          disabled={savingBib}
                           onChange={(e) =>
                             setBibForm((f) =>
                               f
@@ -2273,6 +2349,7 @@ export function BookDetailSheet({
                           className="book-sheet__textarea"
                           rows={4}
                           value={bibForm.description}
+                          disabled={savingBib}
                           onChange={(e) =>
                             setBibForm((f) =>
                               f ? { ...f, description: e.target.value } : f,
@@ -2375,6 +2452,7 @@ export function BookDetailSheet({
                           <Label>{messages.bookYear}</Label>
                           <Input
                             value={bibForm.publishYear}
+                            disabled={savingBib}
                             onChange={(e) =>
                               setBibForm((f) =>
                                 f ? { ...f, publishYear: e.target.value } : f,
@@ -2386,6 +2464,7 @@ export function BookDetailSheet({
                           <Label>{messages.bookIsbn}</Label>
                           <Input
                             value={bibForm.isbn}
+                            disabled={savingBib}
                             onChange={(e) =>
                               setBibForm((f) =>
                                 f ? { ...f, isbn: e.target.value } : f,
@@ -2400,6 +2479,21 @@ export function BookDetailSheet({
                         disabled={savingBib}
                         messages={messages}
                         onChange={setBib}
+                        setPriceLocked={!!book.SetPriceLocked}
+                        bookID={book.BookID}
+                        libraryID={book.LibraryID}
+                        onVolumesCompleted={() => {
+                          void fetch(
+                            `/api/books/${encodeURIComponent(book.BookID)}`,
+                          )
+                            .then((res) => res.json())
+                            .then((data: { book?: BookDetailView }) => {
+                              if (!data.book) return;
+                              setBook(data.book);
+                              setBibForm(toBibForm(data.book));
+                            })
+                            .catch(() => undefined);
+                        }}
                       />
                     </CollapsibleSection>
 
@@ -2441,7 +2535,7 @@ export function BookDetailSheet({
                       <label className="book-sheet__queue-toggle">
                         <input
                           type="checkbox"
-                          disabled={queueBusy}
+                          disabled={queueBusy || savingBib}
                           checked={book.QueuePriority !== null}
                           onChange={(e) =>
                             void toggleQueue("queue", e.target.checked)
@@ -2452,7 +2546,7 @@ export function BookDetailSheet({
                       <label className="book-sheet__queue-toggle">
                         <input
                           type="checkbox"
-                          disabled={queueBusy}
+                          disabled={queueBusy || savingBib}
                           checked={book.PurchaseQueuePriority !== null}
                           onChange={(e) =>
                             void toggleQueue("purchaseQueue", e.target.checked)
@@ -2516,7 +2610,7 @@ export function BookDetailSheet({
                     {bibError ? (
                       <p className="book-sheet__inline-error">{bibError}</p>
                     ) : null}
-                  </>
+                  </fieldset>
                 ) : null}
               </CollapsibleSection>
             </div>
