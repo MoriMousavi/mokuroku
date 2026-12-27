@@ -1,4 +1,4 @@
-import { createRequire } from "node:module";
+import * as nodeModule from "node:module";
 import path from "node:path";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
@@ -42,7 +42,13 @@ let sharpFactory: SharpFactory | null = null;
 function loadSharp(): SharpFactory | null {
   if (sharpFactory) return sharpFactory;
   try {
-    const runtimeRequire = createRequire(
+    // Resolve at runtime so bundlers do not try to bundle the optional native module.
+    const nodeProcess = process as NodeJS.Process & {
+      getBuiltinModule?: (id: string) => unknown;
+    };
+    const moduleApi = (nodeProcess.getBuiltinModule?.("node:module") ??
+      nodeModule) as Pick<typeof nodeModule, "createRequire">;
+    const runtimeRequire = moduleApi.createRequire(
       path.join(/*turbopackIgnore: true*/ process.cwd(), "package.json"),
     );
     let loaded: unknown;
@@ -50,7 +56,9 @@ function loadSharp(): SharpFactory | null {
       loaded = runtimeRequire("sharp");
     } catch {
       // pnpm installs sharp beside Next.js rather than at the project root.
-      const nextRequire = createRequire(runtimeRequire.resolve("next/package.json"));
+      const nextRequire = moduleApi.createRequire(
+        runtimeRequire.resolve("next/package.json"),
+      );
       loaded = nextRequire("sharp");
     }
     const candidate =
@@ -178,17 +186,20 @@ async function createAndStore(
   fileName: string,
   uploaded?: CoverFile,
 ): Promise<CoverFile | null> {
-  const original = uploaded ?? (await readOriginal(fileName));
-  if (!original) return null;
-
   return withGenerationSlot(async () => {
+    const original = uploaded ?? (await readOriginal(fileName));
+    if (!original) return null;
     let thumbnail: Buffer | null = null;
     if (!preserveOriginal(original)) {
       const sharp = loadSharp();
       if (!sharp) return original;
       try {
         thumbnail = await generateThumbnail(sharp, original);
-      } catch {
+      } catch (error) {
+        // A timeout may be transient; retry on a later request.
+        if (error instanceof Error && /timeout/i.test(error.message)) {
+          return original;
+        }
         // Remember unreadable images too, so repeated requests serve the original
         // without repeatedly attempting the same conversion.
         thumbnail = null;
