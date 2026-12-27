@@ -1,7 +1,7 @@
 import { auth } from "@/lib/auth";
 import { ensureAdminBootstrap, isAdminUser } from "@/lib/admin";
 import { t } from "@/lib/i18n";
-import { ensureDefaultLibrary, listOwnerLibraries } from "@/lib/libraries";
+import { ensureDefaultLibraryWithList } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
 import { AppShell } from "@/components/layout/app-shell";
 import { BookTypesPanel } from "@/components/admin/book-types-panel";
@@ -16,8 +16,9 @@ export default async function AdminBookTypesPage() {
   if (!(await isAdminUser(session.user.id))) redirect("/");
 
   const messages = t("fa");
-  const defaultLibrary = await ensureDefaultLibrary(session.user.id);
-  const libraries = await listOwnerLibraries(session.user.id);
+  const { defaultLibrary, libraries } = await ensureDefaultLibraryWithList(
+    session.user.id,
+  );
 
   return (
     <AppShell

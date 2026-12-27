@@ -24,10 +24,12 @@ export function AuthSessionProvider({
   initialProfile?: InitialProfile;
 }) {
   const [profile, setProfile] = useState<InitialProfile>(initialProfile);
-
-  useEffect(() => {
+  const [previousInitialProfile, setPreviousInitialProfile] =
+    useState<InitialProfile>(initialProfile);
+  if (previousInitialProfile !== initialProfile) {
+    setPreviousInitialProfile(initialProfile);
     setProfile(initialProfile);
-  }, [initialProfile]);
+  }
 
   useEffect(() => {
     const onUpdated = (e: Event) => {

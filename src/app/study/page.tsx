@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { t } from "@/lib/i18n";
-import { ensureDefaultLibrary, listOwnerLibraries } from "@/lib/libraries";
+import { ensureDefaultLibraryWithList } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
 import { AppShell } from "@/components/layout/app-shell";
 import { StudyExplorer } from "@/components/study/study-explorer";
@@ -17,8 +17,9 @@ export default async function StudyPage({
   if (session.user.mustChangePassword) redirect("/set-password");
 
   const messages = t("fa");
-  const defaultLibrary = await ensureDefaultLibrary(session.user.id);
-  const libraries = await listOwnerLibraries(session.user.id);
+  const { defaultLibrary, libraries } = await ensureDefaultLibraryWithList(
+    session.user.id,
+  );
 
   return (
     <AppShell

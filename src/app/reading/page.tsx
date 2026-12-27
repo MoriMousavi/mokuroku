@@ -5,7 +5,7 @@ import {
   listPurchaseQueue,
   listReadingQueue,
 } from "@/lib/books";
-import { ensureDefaultLibrary, listOwnerLibraries } from "@/lib/libraries";
+import { ensureDefaultLibraryWithList } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
 import { ensureDefaultScheme, listLibrarySchemes } from "@/lib/schemes";
 import { AppShell } from "@/components/layout/app-shell";
@@ -29,8 +29,9 @@ export default async function ReadingPage({
   const kind = params.queue === "purchase" ? "purchase" : "reading";
 
   const messages = t("fa");
-  const defaultLibrary = await ensureDefaultLibrary(session.user.id);
-  const libraries = await listOwnerLibraries(session.user.id);
+  const { defaultLibrary, libraries } = await ensureDefaultLibraryWithList(
+    session.user.id,
+  );
 
   const schemes = await listLibrarySchemes(defaultLibrary.LibraryID);
   let defaultScheme =

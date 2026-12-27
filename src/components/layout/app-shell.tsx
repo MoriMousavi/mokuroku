@@ -185,10 +185,6 @@ export function AppShell({
   const hasInitialName = initialName !== null;
 
   useEffect(() => {
-    if (initialName) setProfileName(initialName);
-  }, [initialName]);
-
-  useEffect(() => {
     let cancelled = false;
     if (!hasInitialName) {
       void fetch("/api/me/profile")
@@ -212,6 +208,7 @@ export function AppShell({
   }, [hasInitialName]);
 
   const shownName =
+    initialName ||
     profileName ||
     session?.user?.name?.trim() ||
     session?.user?.email?.trim() ||

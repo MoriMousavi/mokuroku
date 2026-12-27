@@ -1,6 +1,6 @@
 import { auth } from "@/lib/auth";
 import { t } from "@/lib/i18n";
-import { ensureDefaultLibrary, listOwnerLibraries } from "@/lib/libraries";
+import { ensureDefaultLibraryWithList } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
 import {
   ensureDefaultScheme,
@@ -25,8 +25,9 @@ export default async function SettingsPage() {
   }
 
   const messages = t("fa");
-  const defaultLibrary = await ensureDefaultLibrary(session.user.id);
-  const libraries = await listOwnerLibraries(session.user.id);
+  const { defaultLibrary, libraries } = await ensureDefaultLibraryWithList(
+    session.user.id,
+  );
   const schemes = await listLibrarySchemes(defaultLibrary.LibraryID);
   let defaultScheme =
     schemes.find((s) => s.IsDefault) ?? schemes[0] ?? null;

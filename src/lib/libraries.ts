@@ -83,6 +83,21 @@ export async function ensureDefaultLibrary(ownerUserID: string): Promise<Library
   return created.library;
 }
 
+/** Read the owner's libraries once; fall back to the original repair logic if needed. */
+export async function ensureDefaultLibraryWithList(
+  ownerUserID: string,
+): Promise<{ defaultLibrary: Library; libraries: Library[] }> {
+  const owned = await listOwnerLibraries(ownerUserID);
+  const defaults = owned.filter((lib) => lib.IsDefault);
+  if (defaults.length === 1) {
+    const defaultLibrary = defaults[0]!;
+    await ensureDefaultScheme(defaultLibrary.LibraryID, ownerUserID);
+    return { defaultLibrary, libraries: owned };
+  }
+  const defaultLibrary = await ensureDefaultLibrary(ownerUserID);
+  return { defaultLibrary, libraries: await listOwnerLibraries(ownerUserID) };
+}
+
 export async function listOwnerLibraries(ownerUserID: string): Promise<Library[]> {
   return db
     .select()
