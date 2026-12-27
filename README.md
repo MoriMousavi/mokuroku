@@ -29,7 +29,7 @@ Server components pass client components only the translations they need through
 
 Next.js regenerates these files when starting development or building, and the development server updates them when source files change. Run `pnpm i18n:generate` to regenerate manually, `pnpm i18n:check` to check for stale files, and `pnpm i18n:test` to run the analysis tests.
 
-## Demo
+### Demo
 
 | Field | Value |
 |-------|-------|
