@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { ensureAdminBootstrap, isAdminUser } from "@/lib/admin";
 import { t } from "@/lib/i18n";
+import { pickMessages } from "@/lib/i18n/pick";
 import { ensureDefaultLibraryWithList } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
 import { AppShell } from "@/components/layout/app-shell";
@@ -35,7 +36,7 @@ export default async function AdminCategoriesPage() {
         <h1 className="library-hero__title">{messages.categoryAdminTitle}</h1>
         <p className="library-hero__meta">{messages.categoryAdminSubtitle}</p>
       </section>
-      <SubjectCategoriesPanel messages={messages} />
+      <SubjectCategoriesPanel messages={pickMessages(messages, "src/components/admin/subject-categories-panel")} />
     </AppShell>
   );
 }

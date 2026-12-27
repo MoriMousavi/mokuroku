@@ -2,6 +2,7 @@ import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { getPublicLibraryDetail } from "@/lib/explore";
 import { t } from "@/lib/i18n";
+import { pickMessages } from "@/lib/i18n/pick";
 import { ensureDefaultLibraryWithList } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
 import { AppShell } from "@/components/layout/app-shell";
@@ -49,7 +50,7 @@ export default async function PublicLibraryPage({ params }: PageProps) {
       <PublicLibraryDetail
         library={detail.library}
         books={detail.books}
-        messages={messages}
+        messages={pickMessages(messages, "src/components/explore/public-library-detail")}
       />
     </AppShell>
   );

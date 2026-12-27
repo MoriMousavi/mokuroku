@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { t } from "@/lib/i18n";
+import { pickMessages } from "@/lib/i18n/pick";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { SetPasswordForm } from "@/components/auth/set-password-form";
 import { redirect } from "next/navigation";
@@ -21,7 +22,7 @@ export default async function SetPasswordPage() {
       subtitle={messages.setPasswordSubtitle}
       hint={messages.brandMotionHint}
     >
-      <SetPasswordForm messages={messages} />
+      <SetPasswordForm messages={pickMessages(messages, "src/components/auth/set-password-form")} />
     </AuthShell>
   );
 }

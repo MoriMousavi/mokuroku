@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { t } from "@/lib/i18n";
+import { pickMessages } from "@/lib/i18n/pick";
 import { ensureDefaultLibraryWithList } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
 import { AppShell } from "@/components/layout/app-shell";
@@ -39,7 +40,7 @@ export default async function LentOutPage() {
         <p className="library-hero__meta">{messages.lendingOutSubtitle}</p>
       </section>
       <ManualLoansPanel direction="out" books={ownerBooks} />
-      <LendingPanel direction="out" messages={messages} />
+      <LendingPanel direction="out" messages={pickMessages(messages, "src/components/lending/lending-panel")} />
     </AppShell>
   );
 }

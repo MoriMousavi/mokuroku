@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { syncDirectoryFromCatalog } from "@/lib/credits";
 import { t } from "@/lib/i18n";
+import { pickMessages } from "@/lib/i18n/pick";
 import { ensureDefaultLibraryWithList } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
 import { AppShell } from "@/components/layout/app-shell";
@@ -45,7 +46,7 @@ export default async function PeoplePage({
         ) : null}
       </section>
       <PeoplePanel
-        messages={messages}
+        messages={pickMessages(messages, "src/components/people/people-panel")}
         initialQuery={q ?? ""}
         initialEdit={edit === "1"}
         isAdmin={isAdmin}

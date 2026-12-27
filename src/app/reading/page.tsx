@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { t } from "@/lib/i18n";
+import { pickMessages } from "@/lib/i18n/pick";
 import {
   ensureLibraryCatalog,
   listPurchaseQueue,
@@ -80,7 +81,7 @@ export default async function ReadingPage({
           libraryID={defaultLibrary.LibraryID}
           kind={kind}
           initialItems={items}
-          messages={messages}
+          messages={pickMessages(messages, "src/components/library/queue-board")}
         />
       </div>
     </AppShell>

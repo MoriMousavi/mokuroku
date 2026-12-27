@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { t } from "@/lib/i18n";
+import { pickMessages } from "@/lib/i18n/pick";
 import { ensureDefaultLibrary, listOwnerLibraries } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
 import { getAnnualReadingStats } from "@/lib/reading-stats";
@@ -50,7 +51,7 @@ export default async function ReadingStatsPage({
         <h1 className="library-hero__title">{messages.navReadingStats}</h1>
       </section>
       <div className="library-stage">
-        <AnnualReadingStatsPanel stats={readingStats} messages={messages} />
+        <AnnualReadingStatsPanel stats={readingStats} messages={pickMessages(messages, "src/components/reading/annual-reading-stats")} />
       </div>
     </AppShell>
   );

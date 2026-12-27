@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { t } from "@/lib/i18n";
+import { pickMessages } from "@/lib/i18n/pick";
 import { ensureDefaultLibraryWithList } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
 import { AppShell } from "@/components/layout/app-shell";
@@ -31,7 +32,7 @@ export default async function ExplorePage() {
         <h1 className="library-hero__title">{messages.exploreTitle}</h1>
         <p className="library-hero__meta">{messages.exploreSubtitle}</p>
       </section>
-      <ExplorePanel messages={messages} />
+      <ExplorePanel messages={pickMessages(messages, "src/components/explore/explore-panel")} />
     </AppShell>
   );
 }

@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { ensureAdminBootstrap, isAdminUser } from "@/lib/admin";
 import { t } from "@/lib/i18n";
+import { pickMessages } from "@/lib/i18n/pick";
 import { ensureDefaultLibraryWithList } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
 import { AppShell } from "@/components/layout/app-shell";
@@ -34,7 +35,7 @@ export default async function AdminBookTypesPage() {
       <section className="library-hero">
         <h1 className="library-hero__title">{messages.bookTypesAdminTitle}</h1>
       </section>
-      <BookTypesPanel messages={messages} />
+      <BookTypesPanel messages={pickMessages(messages, "src/components/admin/book-types-panel")} />
     </AppShell>
   );
 }
