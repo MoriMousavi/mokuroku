@@ -882,69 +882,52 @@ export async function attachWorkVolume(params: {
  * inactive shelves/schemes are excluded so the drawer badge matches the
  * spines the user sees on the library home — not study/purchase queues.
  */
+/** SQL expression preserving the default-scheme and legacy-placement count rules. */
+export function activeBookCountSql(libraryID: string) {
+  return sql`(
+    WITH placed AS (
+      SELECT count(distinct b."BookID") AS n
+      FROM "Books" b
+      INNER JOIN "BookPlacements" p ON p."BookID" = b."BookID"
+      INNER JOIN "Shelves" sh ON sh."ShelfID" = p."ShelfID"
+      INNER JOIN "ShelfSchemes" sc ON sc."ShelfSchemeID" = sh."ShelfSchemeID"
+      WHERE b."LibraryID" = ${libraryID}
+        AND b."IsActive" = true
+        AND p."LibraryID" = ${libraryID}
+        AND p."ShelfID" IS NOT NULL
+        AND sh."IsActive" = true
+        AND sc."IsActive" = true
+        AND sc."LibraryID" = ${libraryID}
+        AND (
+          NOT EXISTS (
+            SELECT 1 FROM "ShelfSchemes" d
+            WHERE d."LibraryID" = ${libraryID}
+              AND d."IsActive" = true AND d."IsDefault" = true
+          )
+          OR sc."ShelfSchemeID" = (
+            SELECT d."ShelfSchemeID" FROM "ShelfSchemes" d
+            WHERE d."LibraryID" = ${libraryID}
+              AND d."IsActive" = true AND d."IsDefault" = true
+            LIMIT 1
+          )
+        )
+    )
+    SELECT CASE WHEN placed.n > 0 THEN placed.n ELSE (
+      SELECT count(*) FROM "Books" legacy
+      WHERE legacy."LibraryID" = ${libraryID}
+        AND legacy."IsActive" = true
+        AND legacy."ShelfID" IS NOT NULL
+    ) END FROM placed
+  )`
+}
+
 export async function countActiveBooksInLibrary(
   libraryID: string,
 ): Promise<number> {
-  const defaultScheme = await db
-    .select({ ShelfSchemeID: shelfSchemes.ShelfSchemeID })
-    .from(shelfSchemes)
-    .where(
-      and(
-        eq(shelfSchemes.LibraryID, libraryID),
-        eq(shelfSchemes.IsActive, true),
-        eq(shelfSchemes.IsDefault, true),
-      ),
-    )
-    .then((rows) => rows[0]);
-
-  const schemeFilter = defaultScheme
-    ? eq(shelves.ShelfSchemeID, defaultScheme.ShelfSchemeID)
-    : undefined;
-
-  const placed = await db
-    .select({
-      count: sql<number>`count(distinct ${books.BookID})`,
-    })
-    .from(books)
-    .innerJoin(bookPlacements, eq(bookPlacements.BookID, books.BookID))
-    .innerJoin(shelves, eq(shelves.ShelfID, bookPlacements.ShelfID))
-    .innerJoin(
-      shelfSchemes,
-      eq(shelfSchemes.ShelfSchemeID, shelves.ShelfSchemeID),
-    )
-    .where(
-      and(
-        eq(books.LibraryID, libraryID),
-        eq(books.IsActive, true),
-        eq(bookPlacements.LibraryID, libraryID),
-        isNotNull(bookPlacements.ShelfID),
-        eq(shelves.IsActive, true),
-        eq(shelfSchemes.IsActive, true),
-        eq(shelfSchemes.LibraryID, libraryID),
-        schemeFilter,
-        // Purchase-queue books are unshelved; reading-queue books that remain
-        // shelved still count as library copies. Do not add queue totals here.
-      ),
-    )
-    .then((rows) => rows[0]);
-  const viaPlacement = Number(placed?.count ?? 0);
-  if (viaPlacement > 0) return viaPlacement;
-
-  // Legacy rows without BookPlacements still count when Books.ShelfID is set.
-  const legacy = await db
-    .select({
-      count: sql<number>`count(*)`,
-    })
-    .from(books)
-    .where(
-      and(
-        eq(books.LibraryID, libraryID),
-        eq(books.IsActive, true),
-        isNotNull(books.ShelfID),
-      ),
-    )
-    .then((rows) => rows[0]);
-  return Number(legacy?.count ?? 0);
+  const result = await db.execute(
+    sql`SELECT ${activeBookCountSql(libraryID)} AS count`,
+  );
+  return Number(result.rows[0]?.count ?? 0);
 }
 
 export async function countReadingQueue(libraryID: string): Promise<number> {

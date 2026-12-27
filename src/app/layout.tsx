@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
+import type { Session } from "next-auth";
 import {
   IBM_Plex_Sans_Arabic,
   Libre_Baskerville,
   Noto_Naskh_Arabic,
 } from "next/font/google";
-import { eq } from "drizzle-orm";
 import { brand } from "@/lib/brand";
 import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { users } from "@/lib/db/schema";
+import { getRequestUser } from "@/lib/request-user";
 import { DEFAULT_THEME, isThemeKey } from "@/lib/themes";
 import { AuthSessionProvider } from "@/components/providers/session-provider";
 import "./globals.css";
@@ -19,7 +18,8 @@ import "./globals.css";
  */
 const plexArabic = IBM_Plex_Sans_Arabic({
   variable: "--font-ui",
-  subsets: ["arabic", "latin"],
+  // Latin files remain available and load when Latin text is rendered.
+  subsets: ["arabic"],
   weight: ["400", "500", "600", "700"],
   display: "swap",
 });
@@ -33,6 +33,7 @@ const naskh = Noto_Naskh_Arabic({
   subsets: ["arabic", "latin"],
   weight: ["400", "500", "600", "700"],
   display: "swap",
+  preload: false,
 });
 
 /**
@@ -43,6 +44,7 @@ const brandEn = Libre_Baskerville({
   subsets: ["latin"],
   weight: ["400", "700"],
   display: "swap",
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -69,20 +71,22 @@ export const viewport = {
   themeColor: "#7d3b40",
 };
 
-async function userTheme(): Promise<string> {
+async function layoutUser() {
+  let session: Session | null | undefined;
   try {
-    const session = await auth();
+    session = await auth();
     const userID = session?.user?.id;
-    if (!userID) return DEFAULT_THEME;
-    const row = await db
-      .select({ ThemeKey: users.ThemeKey })
-      .from(users)
-      .where(eq(users.UserID, userID))
-      .limit(1)
-      .then((r) => r[0]);
-    return isThemeKey(row?.ThemeKey) ? row!.ThemeKey : DEFAULT_THEME;
+    if (!userID) return { theme: DEFAULT_THEME, session: session ?? null, profile: null };
+    const row = await getRequestUser(userID);
+    return {
+      theme: isThemeKey(row?.ThemeKey) ? row!.ThemeKey : DEFAULT_THEME,
+      session,
+      profile: row
+        ? { userID, displayName: row.DisplayName.trim() || row.Email }
+        : null,
+    };
   } catch {
-    return DEFAULT_THEME;
+    return { theme: DEFAULT_THEME, session, profile: null };
   }
 }
 
@@ -91,7 +95,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const theme = await userTheme();
+  const { theme, session, profile } = await layoutUser();
   return (
     <html
       lang="fa"
@@ -100,7 +104,9 @@ export default async function RootLayout({
       className={`${plexArabic.variable} ${naskh.variable} ${brandEn.variable} ${plexArabic.className} h-full antialiased`}
     >
       <body className="min-h-full font-sans antialiased">
-        <AuthSessionProvider>{children}</AuthSessionProvider>
+        <AuthSessionProvider initialSession={session} initialProfile={profile}>
+          {children}
+        </AuthSessionProvider>
       </body>
     </html>
   );

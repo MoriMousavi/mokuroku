@@ -6,9 +6,8 @@ import {
   listPurchaseQueue,
   listReadingQueue,
 } from "@/lib/books";
-import { ensureDefaultLibrary, listOwnerLibraries } from "@/lib/libraries";
+import { loadDefaultLibrarySurface } from "@/lib/home-library";
 import { appShellLabels } from "@/lib/nav";
-import { ensureDefaultScheme, listLibrarySchemes } from "@/lib/schemes";
 import { AppShell } from "@/components/layout/app-shell";
 import { BookListsPanel } from "@/components/lists/book-lists-panel";
 import { redirect } from "next/navigation";
@@ -19,23 +18,14 @@ export default async function ListsPage() {
   if (session.user.mustChangePassword) redirect("/set-password");
 
   const messages = t("fa");
-  const defaultLibrary = await ensureDefaultLibrary(session.user.id);
-  const libraries = await listOwnerLibraries(session.user.id);
-
-  const schemes = await listLibrarySchemes(defaultLibrary.LibraryID);
-  let defaultScheme =
-    schemes.find((s) => s.IsDefault) ?? schemes[0] ?? null;
-  if (!defaultScheme) {
-    defaultScheme = await ensureDefaultScheme(
-      defaultLibrary.LibraryID,
-      session.user.id,
-    );
-  }
+  const { defaultLibrary, libraries, defaultScheme, shelfRows } =
+    await loadDefaultLibrarySurface(session.user.id);
 
   await ensureLibraryCatalog(
     defaultLibrary.LibraryID,
     session.user.id,
     defaultScheme.ShelfSchemeID,
+    shelfRows.map((s) => s.ShelfID),
   );
 
   const [readingQueue, purchaseQueue, catalog] = await Promise.all([

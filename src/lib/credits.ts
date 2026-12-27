@@ -1,10 +1,18 @@
-import { and, eq } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { syncWhenChanged } from "@/lib/db/sync-state";
+import { ensureSharedDirectory } from "@/lib/shared-directory";
+import { decodeNameKeys, normalizeNameKey } from "@/lib/name-key";
+import { rolesFromPerson } from "@/lib/catalogs/person-roles";
 import { db } from "@/lib/db";
 import {
   bookPeople,
   books,
   libraries,
+  people,
+  publishers,
   type BookPersonRole,
+  type Person,
   type PersonKind,
 } from "@/lib/db/schema";
 import { isAdminUser } from "@/lib/admin";
@@ -187,15 +195,85 @@ async function replaceRolePeople(params: {
 }
 
 /** Backfill directory rows from existing book free-text (idempotent links). */
-const DIRECTORY_SYNC_TTL_MS = 10 * 60_000;
-const lastDirectorySync = new Map<string, number>();
+const directoryFingerprint = (ownerUserID: string) => sql`
+  SELECT md5(jsonb_build_array(
+    'directory-v1',
+    (SELECT jsonb_build_array(u."Role", u."IsActive") FROM "Users" u
+      WHERE u."UserID" = ${ownerUserID}),
+    (SELECT coalesce(jsonb_agg(jsonb_build_array(
+        b."BookID", b."Author", b."Translator", b."Publisher"
+      ) ORDER BY b."BookID"), '[]'::jsonb)
+     FROM "Books" b
+     INNER JOIN "Libraries" l ON l."LibraryID" = b."LibraryID"
+     WHERE b."IsActive" = true AND l."IsActive" = true
+       AND l."OwnerUserID" = ${ownerUserID}),
+    (SELECT coalesce(jsonb_agg(jsonb_build_array(
+        p."PersonID", p."NameKeys", p."Roles", p."PersonKind", p."OwnerUserID"
+      ) ORDER BY p."PersonID"), '[]'::jsonb)
+     FROM "People" p WHERE p."IsActive" = true),
+    (SELECT coalesce(jsonb_agg(jsonb_build_array(
+        p."PublisherID", p."NameKeys"
+      ) ORDER BY p."PublisherID"), '[]'::jsonb)
+     FROM "Publishers" p WHERE p."IsActive" = true),
+    (SELECT coalesce(jsonb_agg(jsonb_build_array(
+        bp."BookPersonID", bp."BookID", bp."PersonID", bp."Role", bp."SortOrder"
+      ) ORDER BY bp."BookPersonID"), '[]'::jsonb)
+     FROM "BookPeople" bp
+     INNER JOIN "Books" b ON b."BookID" = bp."BookID"
+     INNER JOIN "Libraries" l ON l."LibraryID" = b."LibraryID"
+     WHERE b."IsActive" = true AND l."IsActive" = true
+       AND l."OwnerUserID" = ${ownerUserID})
+  )::text)
+`;
 
-export async function syncDirectoryFromCatalog(
-  ownerUserID: string,
-): Promise<void> {
-  const last = lastDirectorySync.get(ownerUserID) ?? 0;
-  if (Date.now() - last < DIRECTORY_SYNC_TTL_MS) return;
-  lastDirectorySync.set(ownerUserID, Date.now());
+const directoryInflight = new Map<string, Promise<void>>();
+
+export function syncDirectoryFromCatalog(ownerUserID: string): Promise<void> {
+  const running = directoryInflight.get(ownerUserID);
+  if (running) return running;
+  const task = (async () => {
+    await ensureSharedDirectory();
+    await syncWhenChanged(
+      `directory_sync:${ownerUserID}`,
+      directoryFingerprint(ownerUserID),
+      () => runDirectorySync(ownerUserID),
+    );
+  })().finally(() => directoryInflight.delete(ownerUserID));
+  directoryInflight.set(ownerUserID, task);
+  return task;
+}
+
+function indexNames<T extends { NameKeys: string }>(rows: T[]): Map<string, T> {
+  const index = new Map<string, T>();
+  for (const row of rows) {
+    for (const key of decodeNameKeys(row.NameKeys)) {
+      if (!index.has(key)) index.set(key, row);
+    }
+  }
+  return index;
+}
+
+async function loadPeopleIndex() {
+  return indexNames(
+    await db
+      .select()
+      .from(people)
+      .where(eq(people.IsActive, true))
+      .orderBy(asc(people.CreatedDateTime), asc(people.PersonID)),
+  );
+}
+
+async function loadPublisherIndex() {
+  return indexNames(
+    await db
+      .select({ NameKeys: publishers.NameKeys })
+      .from(publishers)
+      .where(eq(publishers.IsActive, true))
+      .orderBy(asc(publishers.CreatedDateTime), asc(publishers.PublisherID)),
+  );
+}
+
+async function runDirectorySync(ownerUserID: string): Promise<void> {
   const rows = await db
     .select({
       BookID: books.BookID,
@@ -214,55 +292,141 @@ export async function syncDirectoryFromCatalog(
     );
 
   const admin = await isAdminUser(ownerUserID);
+  if (rows.length === 0) return;
+
+  await ensureSharedDirectory();
+  let peopleIndex = await loadPeopleIndex();
+  let publisherIndex = admin
+    ? await loadPublisherIndex()
+    : new Map<string, { NameKeys: string }>();
+
+  const links = new Map<
+    string,
+    Array<{ BookPersonID: string; SortOrder: number }>
+  >();
+  const linkKey = (bookID: string, personID: string, role: string) =>
+    JSON.stringify([bookID, personID, role]);
+  for (let i = 0; i < rows.length; i += 500) {
+    const ids = rows.slice(i, i + 500).map((r) => r.BookID);
+    const existing = await db
+      .select()
+      .from(bookPeople)
+      .where(inArray(bookPeople.BookID, ids));
+    for (const link of existing) {
+      const key = linkKey(link.BookID, link.PersonID, link.Role);
+      const list = links.get(key) ?? [];
+      list.push({ BookPersonID: link.BookPersonID, SortOrder: link.SortOrder });
+      links.set(key, list);
+    }
+  }
+
+  const inserts: Array<typeof bookPeople.$inferInsert> = [];
+  const updates: Array<{ id: string; order: number }> = [];
+  const now = new Date().toISOString();
 
   for (const row of rows) {
-    const authors = splitCreditNames(row.Author ?? "");
-    const translators = splitCreditNames(row.Translator ?? "");
+    const groups: Array<{ role: "author" | "translator"; names: string[] }> = [
+      { role: "author", names: splitCreditNames(row.Author ?? "") },
+      { role: "translator", names: splitCreditNames(row.Translator ?? "") },
+    ];
+    for (const group of groups) {
+      for (let i = 0; i < group.names.length; i++) {
+        const name = group.names[i]!;
+        const key = normalizeNameKey(name);
+        let person: Person | null | undefined = key
+          ? peopleIndex.get(key)
+          : null;
+
+        const needsOriginal =
+          !person ||
+          (group.role === "translator" &&
+            !rolesFromPerson(person).includes("translator"));
+
+        if (needsOriginal) {
+          if (admin) {
+            person = await ensurePersonByName({
+              ownerUserID,
+              name,
+              personKind: group.role,
+            });
+            peopleIndex = await loadPeopleIndex();
+          } else if (!person) {
+            // A non-admin never creates a missing directory person here.
+            continue;
+          } else {
+            person = await ensurePersonByName({
+              ownerUserID,
+              name,
+              personKind: "translator",
+            });
+            peopleIndex = await loadPeopleIndex();
+          }
+        }
+        if (!person) continue;
+
+        const k = linkKey(row.BookID, person.PersonID, group.role);
+        const existing = links.get(k);
+        if (existing && existing.length > 1) {
+          await linkPersonToBook({
+            actorUserID: ownerUserID,
+            bookID: row.BookID,
+            personID: person.PersonID,
+            role: group.role,
+            sortOrder: i,
+          });
+        } else if (existing && existing.length === 1) {
+          const link = existing[0]!;
+          if (link.SortOrder !== i) {
+            link.SortOrder = i;
+            updates.push({ id: link.BookPersonID, order: i });
+          }
+        } else {
+          const id = randomUUID();
+          inserts.push({
+            BookPersonID: id,
+            BookID: row.BookID,
+            PersonID: person.PersonID,
+            Role: group.role,
+            SortOrder: i,
+            CreatedBy: ownerUserID,
+            CreatedDateTime: now,
+          });
+          links.set(k, [{ BookPersonID: id, SortOrder: i }]);
+        }
+      }
+    }
+
     const publisher = (row.Publisher ?? "").trim();
-
-    for (let i = 0; i < authors.length; i++) {
-      const name = authors[i]!;
-      const person = admin
-        ? await ensurePersonByName({
-            ownerUserID,
-            name,
-            personKind: "author",
-          })
-        : await findPersonByNormalizedName(name);
-      if (!person) continue;
-      await linkPersonToBook({
-        actorUserID: ownerUserID,
-        bookID: row.BookID,
-        personID: person.PersonID,
-        role: "author",
-        sortOrder: i,
-      });
-    }
-
-    for (let i = 0; i < translators.length; i++) {
-      const name = translators[i]!;
-      const person = admin
-        ? await ensurePersonByName({
-            ownerUserID,
-            name,
-            personKind: "translator",
-          })
-        : await findPersonByNormalizedName(name);
-      if (!person) continue;
-      await linkPersonToBook({
-        actorUserID: ownerUserID,
-        bookID: row.BookID,
-        personID: person.PersonID,
-        role: "translator",
-        sortOrder: i,
-      });
-    }
-
     if (publisher && admin) {
-      await ensurePublisherByName({
-        ownerUserID,
-        name: publisher,
-      });
+      const key = normalizeNameKey(publisher);
+      if (!key || !publisherIndex.has(key)) {
+        await ensurePublisherByName({ ownerUserID, name: publisher });
+        publisherIndex = await loadPublisherIndex();
+      }
     }
+  }
+
+  // Duplicate aliases within one role are uncommon; apply the final order to
+  // pending inserts as well as to existing links.
+  const finalOrders = new Map(updates.map((u) => [u.id, u.order]));
+  const insertedIDs = new Set(inserts.map((r) => r.BookPersonID));
+  for (const insert of inserts) {
+    const order = finalOrders.get(insert.BookPersonID);
+    if (order !== undefined) insert.SortOrder = order;
+  }
+  for (let i = 0; i < inserts.length; i += 200) {
+    await db.insert(bookPeople).values(inserts.slice(i, i + 200));
+  }
+  const existingUpdates = [...finalOrders]
+    .filter(([id]) => !insertedIDs.has(id))
+    .map(([id, order]) => ({ id, order }));
+  for (let i = 0; i < existingUpdates.length; i += 200) {
+    await db.execute(sql`
+      UPDATE "BookPeople" AS bp
+      SET "SortOrder" = v."order"
+      FROM jsonb_to_recordset(${JSON.stringify(existingUpdates.slice(i, i + 200))}::jsonb)
+        AS v(id text, "order" integer)
+      WHERE bp."BookPersonID" = v.id
+    `);
   }
 }

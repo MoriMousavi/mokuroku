@@ -53,7 +53,7 @@ function Disc({ children }: { children: ReactNode }) {
 function BadgeImage({ name }: { name: string }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={`/badges/${name}.png`} alt="" />
+    <img src={`/badges/${name}.webp`} alt="" />
   );
 }
 

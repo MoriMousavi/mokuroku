@@ -1,6 +1,6 @@
 "use client";
 
-import { signOut } from "next-auth/react";
+import { signOutAndClearCache } from "@/lib/client-cache";
 import { Button } from "@/components/ui/button";
 
 export function LogoutButton({ label }: { label: string }) {
@@ -8,7 +8,7 @@ export function LogoutButton({ label }: { label: string }) {
     <Button
       type="button"
       variant="outline"
-      onClick={() => signOut({ callbackUrl: "/login" })}
+      onClick={() => void signOutAndClearCache()}
     >
       {label}
     </Button>

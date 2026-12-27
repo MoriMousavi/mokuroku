@@ -1,5 +1,6 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { syncWhenChanged } from "@/lib/db/sync-state";
 import {
   bookPeople,
   bookstores,
@@ -474,16 +475,39 @@ let ready: Promise<void> | null = null;
  * One-time (per process, idempotent) preparation of the shared directory:
  * match keys, per-user rating/notes migration, and global duplicate merge.
  */
+const sharedDirectoryFingerprint = sql`
+  SELECT md5(jsonb_build_array(
+    'shared-directory-v1',
+    (SELECT coalesce(jsonb_agg(jsonb_build_array(
+       p."PersonID", p."OwnerUserID", p."Name", p."NameKeys", p."NameFa",
+       p."NameEn", p."NameOriginal", p."IsActive", p."UserRating", p."Notes"
+     ) ORDER BY p."PersonID"), '[]'::jsonb) FROM "People" p),
+    (SELECT coalesce(jsonb_agg(jsonb_build_array(
+       p."PublisherID", p."OwnerUserID", p."Name", p."NameKeys", p."NameEn",
+       p."IsActive", p."UserRating", p."Notes"
+     ) ORDER BY p."PublisherID"), '[]'::jsonb) FROM "Publishers" p),
+    (SELECT coalesce(jsonb_agg(jsonb_build_array(
+       b."BookstoreID", b."OwnerUserID", b."Name", b."NameKeys",
+       b."IsActive", b."UserRating", b."Notes"
+     ) ORDER BY b."BookstoreID"), '[]'::jsonb) FROM "Bookstores" b),
+    (SELECT "Value" FROM "AppMeta" WHERE "Key" = 'bookstore_is_in_person_v1')
+  )::text)
+`;
+
 export function ensureSharedDirectory(): Promise<void> {
-  ready ??= (async () => {
-    await backfillKeys();
-    await moveLegacyUserData();
-    await mergeDuplicatePeople();
-    await mergeDuplicatePublishers();
-    await mergeDuplicateBookstores();
-    const { backfillBookstoreChannelFlags } = await import("@/lib/bookstores");
-    await backfillBookstoreChannelFlags();
-  })().catch((err) => {
+  ready ??= syncWhenChanged(
+    "shared_directory_sync",
+    sharedDirectoryFingerprint,
+    async () => {
+      await backfillKeys();
+      await moveLegacyUserData();
+      await mergeDuplicatePeople();
+      await mergeDuplicatePublishers();
+      await mergeDuplicateBookstores();
+      const { backfillBookstoreChannelFlags } = await import("@/lib/bookstores");
+      await backfillBookstoreChannelFlags();
+    },
+  ).catch((err) => {
     ready = null;
     throw err;
   });

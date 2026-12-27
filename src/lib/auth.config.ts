@@ -83,10 +83,14 @@ export const authConfig = {
       }
       // Idle backstop: the client pings via update() on real interaction.
       // Background session reads never refresh lastActive.
-      if (typeof token.lastActive === "number") {
-        if (now - token.lastActive > SERVER_IDLE_LIMIT_MS) return null;
-      } else {
+      // Remembered sessions remain valid until the existing JWT/cookie expiry.
+      if (typeof token.lastActive !== "number") {
         token.lastActive = now;
+      } else if (
+        token.remember !== true &&
+        now - token.lastActive > SERVER_IDLE_LIMIT_MS
+      ) {
+        return null;
       }
       if (trigger === "update" && session && typeof session === "object") {
         const patch = session as {
@@ -107,6 +111,7 @@ export const authConfig = {
         session.user.name = token.name ?? "";
         session.user.email = token.email ?? "";
         session.user.mustChangePassword = !!token.mustChangePassword;
+        session.user.remember = token.remember === true;
         session.user.role = token.role || "user";
       }
       return session;

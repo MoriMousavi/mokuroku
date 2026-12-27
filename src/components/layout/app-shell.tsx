@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import {
   BarChart3,
@@ -33,9 +33,10 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { signOut } from "next-auth/react";
+import { signOutAndClearCache } from "@/lib/client-cache";
 import dynamic from "next/dynamic";
 import { ThemePicker } from "@/components/layout/theme-picker";
+import { useInitialProfile } from "@/components/providers/session-provider";
 import { BrandLogo } from "@/components/brand/logo";
 import { BookCountBadge } from "@/components/library/book-count-badge";
 import { brand } from "@/lib/brand";
@@ -50,6 +51,8 @@ const GlobalBookSheet = dynamic(
     })),
   { ssr: false },
 );
+
+const NAV_OPEN_EVENT = "mokuroku:nav-open";
 
 export type NavLibrary = {
   LibraryID: string;
@@ -103,9 +106,15 @@ function NavLink({
   onNavigate: () => void;
 }) {
   const Icon = item.icon;
+  const router = useRouter();
+  const prefetch = () => router.prefetch(item.href);
   return (
     <Link
       href={item.href}
+      prefetch={false}
+      onPointerEnter={prefetch}
+      onFocus={prefetch}
+      onTouchStart={prefetch}
       className={cn("app-drawer__link", item.active && "is-active")}
       aria-current={item.active ? "page" : undefined}
       onClick={onNavigate}
@@ -166,18 +175,31 @@ export function AppShell({
   const { data: session } = useSession();
   const searchParams = useSearchParams();
   const drawerRef = useRef<HTMLElement | null>(null);
-  const [profileName, setProfileName] = useState<string | null>(null);
+  const initialProfile = useInitialProfile();
+  const initialName =
+    initialProfile &&
+    (!session?.user?.id || session.user.id === initialProfile.userID)
+      ? initialProfile.displayName
+      : null;
+  const [profileName, setProfileName] = useState<string | null>(initialName);
+  const hasInitialName = initialName !== null;
+
+  useEffect(() => {
+    if (initialName) setProfileName(initialName);
+  }, [initialName]);
 
   useEffect(() => {
     let cancelled = false;
-    void fetch("/api/me/profile")
-      .then(async (res) => {
-        const data = (await res.json()) as { profile?: { DisplayName?: string } };
-        if (!cancelled && res.ok && data.profile?.DisplayName) {
-          setProfileName(data.profile.DisplayName);
-        }
-      })
-      .catch(() => {});
+    if (!hasInitialName) {
+      void fetch("/api/me/profile")
+        .then(async (res) => {
+          const data = (await res.json()) as { profile?: { DisplayName?: string } };
+          if (!cancelled && res.ok && data.profile?.DisplayName) {
+            setProfileName(data.profile.DisplayName);
+          }
+        })
+        .catch(() => {});
+    }
     const onUpdated = (e: Event) => {
       const name = (e as CustomEvent<string>).detail;
       if (typeof name === "string" && name) setProfileName(name);
@@ -187,7 +209,7 @@ export function AppShell({
       cancelled = true;
       window.removeEventListener("mokuroku:profile-updated", onUpdated);
     };
-  }, []);
+  }, [hasInitialName]);
 
   const shownName =
     profileName ||
@@ -223,10 +245,20 @@ export function AppShell({
     }
     let cancelled = false;
     let lastFetchedAt = 0;
+    let idleID: number | undefined;
+    let timerID: number | undefined;
+
+    const cancelDeferred = () => {
+      if (idleID !== undefined) window.cancelIdleCallback(idleID);
+      if (timerID !== undefined) window.clearTimeout(timerID);
+      idleID = undefined;
+      timerID = undefined;
+    };
 
     const load = (force = false) => {
       const now = Date.now();
       if (!force && lastFetchedAt && now - lastFetchedAt < 30_000) return;
+      cancelDeferred();
       lastFetchedAt = now;
       void fetch(`/api/nav/summary?libraryId=${encodeURIComponent(activeLibraryID)}`)
         .then(async (res) => {
@@ -238,17 +270,46 @@ export function AppShell({
         });
     };
 
-    load(true);
+    const startDeferred = () => {
+      if (cancelled || lastFetchedAt) return;
+      load(true);
+    };
+    const schedule = () => {
+      if (cancelled || lastFetchedAt) return;
+      if (typeof window.requestIdleCallback === "function") {
+        idleID = window.requestIdleCallback(startDeferred, { timeout: 1500 });
+      } else {
+        timerID = window.setTimeout(startDeferred, 300);
+      }
+    };
+    const onLoad = () => {
+      timerID = undefined;
+      schedule();
+    };
+    if (document.readyState === "complete") {
+      schedule();
+    } else {
+      window.addEventListener("load", onLoad, { once: true });
+      // Don't leave counts missing if another resource delays the load event.
+      timerID = window.setTimeout(startDeferred, 2500);
+    }
 
+    const onMenuIntent = () => {
+      if (!lastFetchedAt) load(true);
+    };
     const onRefresh = () => load(true);
     const onVisible = () => {
       if (document.visibilityState === "visible") load(false);
     };
     window.addEventListener(NAV_REFRESH_EVENT, onRefresh);
+    window.addEventListener(NAV_OPEN_EVENT, onMenuIntent);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
+      cancelDeferred();
+      window.removeEventListener("load", onLoad);
       window.removeEventListener(NAV_REFRESH_EVENT, onRefresh);
+      window.removeEventListener(NAV_OPEN_EVENT, onMenuIntent);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [activeLibraryID]);
@@ -534,7 +595,7 @@ export function AppShell({
       <button
         type="button"
         className="app-drawer__logout"
-        onClick={() => signOut({ callbackUrl: "/login" })}
+        onClick={() => void signOutAndClearCache()}
       >
         <LogOut size={16} strokeWidth={1.85} aria-hidden />
         <span>{labels.logout}</span>
@@ -583,7 +644,12 @@ export function AppShell({
             aria-label={labels.openMenu}
             aria-expanded={drawerOpen}
             aria-controls="app-drawer"
-            onClick={() => setDrawerOpen(true)}
+            onPointerEnter={() => window.dispatchEvent(new Event(NAV_OPEN_EVENT))}
+            onFocus={() => window.dispatchEvent(new Event(NAV_OPEN_EVENT))}
+            onClick={() => {
+              window.dispatchEvent(new Event(NAV_OPEN_EVENT));
+              setDrawerOpen(true);
+            }}
           >
             <Menu size={22} strokeWidth={2.25} aria-hidden />
           </button>
@@ -610,7 +676,7 @@ export function AppShell({
 
           <span className="app-topbar__spacer" aria-hidden />
           {shownName ? (
-            <Link href="/settings/profile" className="app-topbar__user" dir="auto">
+            <Link href="/settings/profile" prefetch={false} className="app-topbar__user" dir="auto">
               {shownName}
             </Link>
           ) : null}

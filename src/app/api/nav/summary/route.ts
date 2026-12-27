@@ -1,14 +1,8 @@
 import { NextResponse } from "next/server";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { auth } from "@/lib/auth";
-import {
-  countActiveBooksInLibrary,
-  countPurchaseQueue,
-  countReadingQueue,
-} from "@/lib/books";
+import { activeBookCountSql } from "@/lib/books";
 import { db } from "@/lib/db";
-import { lendingRequests } from "@/lib/db/schema";
-import { getOwnedLibrary } from "@/lib/libraries";
 
 /** Lightweight sidebar counters — read-only, no schema changes. */
 export async function GET(request: Request) {
@@ -23,49 +17,42 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "library_required" }, { status: 400 });
   }
 
-  const library = await getOwnedLibrary(session.user.id, libraryId);
-  if (!library) {
-    return NextResponse.json({ error: "not_found" }, { status: 404 });
-  }
-
-  const openStatuses = ["requested", "approved"] as const;
-
+  const userID = session.user.id;
   try {
-    const [queueCount, purchaseCount, booksCount, lentRow, borrowedRow] =
-      await Promise.all([
-        countReadingQueue(libraryId),
-        countPurchaseQueue(libraryId),
-        countActiveBooksInLibrary(libraryId),
-        db
-          .select({ count: sql<number>`count(*)` })
-          .from(lendingRequests)
-          .where(
-            and(
-              eq(lendingRequests.OwnerUserID, session.user.id),
-              inArray(lendingRequests.Status, [...openStatuses]),
-            ),
-          )
-          .then((rows) => rows[0]),
-        db
-          .select({ count: sql<number>`count(*)` })
-          .from(lendingRequests)
-          .where(
-            and(
-              eq(lendingRequests.BorrowerUserID, session.user.id),
-              inArray(lendingRequests.Status, [...openStatuses]),
-            ),
-          )
-          .then((rows) => rows[0]),
-      ]);
+    const result = await db.execute(sql`
+      SELECT
+        ${activeBookCountSql(libraryId)} AS books,
+        (SELECT count(*) FROM "Books"
+          WHERE "LibraryID" = ${libraryId} AND "IsActive" = true
+            AND "QueuePriority" IS NOT NULL) AS "readingQueue",
+        (SELECT count(*) FROM "Books"
+          WHERE "LibraryID" = ${libraryId} AND "IsActive" = true
+            AND "PurchaseQueuePriority" IS NOT NULL) AS "purchaseQueue",
+        (SELECT count(*) FROM "LendingRequests"
+          WHERE "OwnerUserID" = ${userID}
+            AND "Status" IN ('requested', 'approved')) AS lent,
+        (SELECT count(*) FROM "LendingRequests"
+          WHERE "BorrowerUserID" = ${userID}
+            AND "Status" IN ('requested', 'approved')) AS borrowed
+      FROM "Libraries"
+      WHERE "LibraryID" = ${libraryId}
+        AND "OwnerUserID" = ${userID}
+        AND "IsActive" = true
+      LIMIT 1
+    `);
+    const row = result.rows[0] as Record<string, unknown> | undefined;
+    if (!row) {
+      return NextResponse.json({ error: "not_found" }, { status: 404 });
+    }
 
     return NextResponse.json({
       ok: true,
       counts: {
-        books: booksCount,
-        readingQueue: queueCount,
-        purchaseQueue: purchaseCount,
-        lent: Number(lentRow?.count ?? 0),
-        borrowed: Number(borrowedRow?.count ?? 0),
+        books: Number(row.books ?? 0),
+        readingQueue: Number(row.readingQueue ?? 0),
+        purchaseQueue: Number(row.purchaseQueue ?? 0),
+        lent: Number(row.lent ?? 0),
+        borrowed: Number(row.borrowed ?? 0),
       },
     });
   } catch (err) {

@@ -4,6 +4,8 @@ import { encode } from "next-auth/jwt";
 import { compare } from "bcryptjs";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
+import { cache } from "react";
+import { getRequestUser } from "./request-user";
 import { authConfig } from "./auth.config";
 import { db } from "./db";
 import { users } from "./db/schema";
@@ -26,12 +28,7 @@ const activeUserSeen = new Map<string, number>();
 async function isActiveUser(userID: string): Promise<boolean> {
   const seen = activeUserSeen.get(userID);
   if (seen && seen > Date.now()) return true;
-  const row = await db
-    .select({ IsActive: users.IsActive })
-    .from(users)
-    .where(sql`${users.UserID} = ${userID}`)
-    .limit(1)
-    .then((rows) => rows[0]);
+  const row = await getRequestUser(userID);
   if (!row?.IsActive) {
     activeUserSeen.delete(userID);
     return false;
@@ -40,7 +37,7 @@ async function isActiveUser(userID: string): Promise<boolean> {
   return true;
 }
 
-export const { handlers, auth, signIn, signOut } = NextAuth({
+const nextAuth = NextAuth({
   ...authConfig,
   callbacks: {
     ...authConfig.callbacks,
@@ -118,3 +115,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
 });
+
+export const { handlers, signIn, signOut } = nextAuth;
+
+const cachedAuth = cache(() => nextAuth.auth());
+
+// Deduplicate zero-argument session reads within a single server render.
+// Middleware and route-handler wrappers retain their original behavior.
+export const auth = ((...args: unknown[]) =>
+  args.length === 0
+    ? cachedAuth()
+    : (nextAuth.auth as unknown as (...a: unknown[]) => unknown)(...args)) as typeof nextAuth.auth;
