@@ -82,7 +82,19 @@ function literalName(node) {
   ) {
     return node.text;
   }
-  if (ts.isComputedPropertyName(node)) return literalName(node.expression);
+  if (ts.isComputedPropertyName(node)) return literalExpression(node.expression);
+  return null;
+}
+
+function literalExpression(node) {
+  if (
+    node &&
+    (ts.isStringLiteral(node) ||
+      ts.isNumericLiteral(node) ||
+      ts.isNoSubstitutionTemplateLiteral(node))
+  ) {
+    return node.text;
+  }
   return null;
 }
 
@@ -215,7 +227,7 @@ function analyze(root = DEFAULT_ROOT) {
     }
   }
 
-  for (const [file, info] of modules) {
+  for (const info of modules.values()) {
     const sf = info.sf;
     const visit = (n) => {
       if (ts.isImportDeclaration(n)) {
@@ -267,7 +279,6 @@ function analyze(root = DEFAULT_ROOT) {
       ts.forEachChild(n, visit);
     };
     visit(sf);
-    void file;
   }
 
   function resolveSymbol(symbol) {
@@ -626,7 +637,7 @@ function analyze(root = DEFAULT_ROOT) {
       return containerProps.has(n.name.text) || nodeHasDictionaryType(n);
     }
     if (ts.isElementAccessExpression(n)) {
-      const name = literalName(n.argumentExpression);
+      const name = literalExpression(n.argumentExpression);
       return (name !== null && containerProps.has(name)) || nodeHasDictionaryType(n);
     }
     if (ts.isCallExpression(n)) {
@@ -645,8 +656,12 @@ function analyze(root = DEFAULT_ROOT) {
 
   function possibleKeys(index) {
     if (!index) return null;
-    const literal = literalName(index);
-    if (literal !== null) return keySet.has(literal) ? [literal] : [];
+    if (
+      ts.isStringLiteralLike(index) ||
+      ts.isNumericLiteral(index)
+    ) {
+      return keySet.has(index.text) ? [index.text] : [];
+    }
     let type;
     try {
       type = checker.getTypeAtLocation(index);
@@ -861,9 +876,9 @@ function analyze(root = DEFAULT_ROOT) {
           else if (ts.isPropertyAccessExpression(left)) markContainer(left.name.text);
           else if (
             ts.isElementAccessExpression(left) &&
-            literalName(left.argumentExpression) !== null
+            literalExpression(left.argumentExpression) !== null
           ) {
-            markContainer(literalName(left.argumentExpression));
+            markContainer(literalExpression(left.argumentExpression));
           } else if (record) {
             addReason(info, `${location(p)}: unsupported dictionary assignment`);
           }
@@ -1094,7 +1109,7 @@ function analyze(root = DEFAULT_ROOT) {
       return false;
     }
     if (ts.isElementAccessExpression(n)) {
-      const name = literalName(n.argumentExpression);
+      const name = literalExpression(n.argumentExpression);
       return name !== null && containerProps.has(name);
     }
     return isDictionary(n);
@@ -1171,7 +1186,7 @@ function analyze(root = DEFAULT_ROOT) {
       if (ts.isPropertyAccessExpression(n) && keySet.has(n.name.text)) {
         info.keys.add(n.name.text);
       } else if (ts.isElementAccessExpression(n)) {
-        const key = literalName(n.argumentExpression);
+        const key = literalExpression(n.argumentExpression);
         if (key !== null && keySet.has(key)) info.keys.add(key);
       } else if (ts.isBindingElement(n) && ts.isObjectBindingPattern(n.parent)) {
         const key = literalName(n.propertyName || n.name);
