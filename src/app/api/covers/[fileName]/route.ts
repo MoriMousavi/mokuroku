@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { readCoverThumbnail } from "@/lib/cover-thumbnails";
 import { readCoverFile, userCanAccessStoredImage } from "@/lib/covers";
 
 type RouteContext = { params: Promise<{ fileName: string }> };
 
-export async function GET(_request: Request, context: RouteContext) {
+export async function GET(request: Request, context: RouteContext) {
   const session = await auth();
   if (!session?.user?.id || session.user.mustChangePassword) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -16,7 +17,10 @@ export async function GET(_request: Request, context: RouteContext) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
 
-  const file = await readCoverFile(fileName);
+  const thumbnail = new URL(request.url).searchParams.get("Size") === "Thumbnail";
+  const file = thumbnail
+    ? await readCoverThumbnail(fileName)
+    : await readCoverFile(fileName);
   if (!file) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }

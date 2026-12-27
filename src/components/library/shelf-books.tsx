@@ -2,6 +2,7 @@
 
 import { useRef, useState, type CSSProperties, type DragEvent } from "react";
 import { Eye } from "lucide-react";
+import { CoverThumbnailImage, LazyShelfCover } from "@/components/ui/cover-thumbnail";
 import { FitText } from "@/components/ui/fit-text";
 import {
   coverInkClass,
@@ -284,8 +285,7 @@ export function ShelfBooks({
                 >
                   <span className="shelf-list__cover">
                     {coverUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={coverUrl} alt="" draggable={false} />
+                      <CoverThumbnailImage path={book.CoverPath!} alt="" draggable={false} />
                     ) : (
                       <span aria-hidden>{book.Title.slice(0, 1)}</span>
                     )}
@@ -402,7 +402,8 @@ export function ShelfBooks({
                 } as CSSProperties
               }
             >
-              <div
+              <LazyShelfCover
+                coverPath={photoOnSpine ? book.CoverPath! : null}
                 role="button"
                 tabIndex={0}
                 className={cn(
@@ -424,11 +425,9 @@ export function ShelfBooks({
                 }}
                 style={
                   {
-                    ...(photoOnSpine
-                      ? { ["--shelf-cover"]: `url("${coverUrl}")` }
-                      : palette
-                        ? { backgroundColor: palette.hex }
-                        : {}),
+                    ...(!photoOnSpine && palette
+                      ? { backgroundColor: palette.hex }
+                      : {}),
                     ...coverInkStyle(inkLuminance),
                     ...(dense
                       ? {
@@ -442,19 +441,17 @@ export function ShelfBooks({
                 }
               >
                 {photoOnSpine && !dense ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <CoverThumbnailImage
                     className="shelf-book__photo"
-                    src={coverUrl!}
+                    path={book.CoverPath!}
                     alt=""
                     draggable={false}
                   />
                 ) : null}
                 {book.PublisherPhotoPath ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <CoverThumbnailImage
                     className="shelf-book__publisher-logo"
-                    src={`/api/covers/${book.PublisherPhotoPath}`}
+                    path={book.PublisherPhotoPath}
                     alt=""
                     draggable={false}
                   />
@@ -479,7 +476,7 @@ export function ShelfBooks({
                     {vol}
                   </span>
                 ) : null}
-              </div>
+              </LazyShelfCover>
             </li>
           );
         })}

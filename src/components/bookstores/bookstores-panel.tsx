@@ -1,5 +1,6 @@
 "use client";
 
+import { CoverThumbnailImage } from "@/components/ui/cover-thumbnail";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronDown, Globe, MapPin, Plus, Store } from "lucide-react";
 import { BookCountBadge } from "@/components/library/book-count-badge";
@@ -240,9 +241,8 @@ function StoreItem({
       >
         <span className="stores__icon" aria-hidden>
           {photoPath && !photoBroken ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={`/api/covers/${photoPath}`}
+            <CoverThumbnailImage
+              path={photoPath}
               alt=""
               onError={() => setPhotoBroken(true)}
             />

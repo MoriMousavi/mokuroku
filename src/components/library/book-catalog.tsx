@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BookCountBadge } from "@/components/library/book-count-badge";
+import { CoverThumbnailImage } from "@/components/ui/cover-thumbnail";
 import {
   AuthorLinks,
   BookLink,
@@ -214,8 +215,7 @@ export function BookCatalog({
                   aria-hidden
                 >
                   {coverUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={coverUrl} alt="" />
+                    <CoverThumbnailImage path={book.CoverPath!} alt="" />
                   ) : (
                     <span className="book-cover__mark" />
                   )}
