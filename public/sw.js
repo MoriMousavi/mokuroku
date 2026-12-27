@@ -11,12 +11,16 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      const names = await caches.keys();
-      await Promise.all(
-        names
-          .filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME)
-          .map((name) => caches.delete(name)),
-      );
+      try {
+        const names = await caches.keys();
+        await Promise.all(
+          names
+            .filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME)
+            .map((name) => caches.delete(name)),
+        );
+      } catch {
+        // Continue activating even if Cache Storage is unavailable.
+      }
       await self.clients.claim();
     })(),
   );
@@ -60,8 +64,16 @@ self.addEventListener("fetch", (event) => {
   const started = generation;
   event.respondWith(
     (async () => {
-      const cache = await caches.open(CACHE_NAME);
-      const cached = await cache.match(request);
+      let cache = null;
+      let cached;
+      try {
+        cache = await caches.open(CACHE_NAME);
+        cached = await cache.match(request);
+      } catch {
+        // Cache Storage is optional; load the asset from the network if it fails.
+        cache = null;
+        cached = undefined;
+      }
       const immutable = url.pathname.startsWith("/_next/static/");
 
       if (cached && immutable) return cached;
@@ -79,6 +91,7 @@ self.addEventListener("fetch", (event) => {
         const control = response.headers.get("Cache-Control") || "";
         const type = response.headers.get("Content-Type") || "";
         if (
+          cache &&
           response.ok &&
           response.status === 200 &&
           response.type === "basic" &&
