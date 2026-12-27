@@ -36,6 +36,7 @@ function isPublicStatic(url) {
   ) {
     return true;
   }
+  if (/^\/fonts\/[^/]+\.woff2$/.test(path)) return true;
   return path === "/favicon.ico" || path === "/apple-icon.png";
 }
 

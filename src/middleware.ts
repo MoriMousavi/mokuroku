@@ -29,6 +29,6 @@ export const config = {
   // shipped files (e.g. legacy data/covers) reachable without a session.
   // Book covers and entity photos are served only via /api/covers (auth + ACL).
   matcher: [
-    "/((?!_next/static|_next/image|sw\\.js$|favicon.ico|manifest\\.webmanifest$|icons/|badges/|brand/|.*\\.svg$).*)",
+    "/((?!_next/static|_next/image|sw\\.js$|favicon.ico|manifest\\.webmanifest$|icons/|badges/|brand/|fonts/[^/]+\\.woff2$|.*\\.svg$).*)",
   ],
 };
