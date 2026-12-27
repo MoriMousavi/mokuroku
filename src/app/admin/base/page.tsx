@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { ensureAdminBootstrap, isAdminUser } from "@/lib/admin";
 import { t } from "@/lib/i18n";
+import { pickMessages } from "@/lib/i18n/pick";
 import { ensureDefaultLibrary, listOwnerLibraries } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
 import { AppShell } from "@/components/layout/app-shell";
@@ -37,7 +38,7 @@ export default async function AdminBaseInfoPage() {
       <p className="settings-card__hint admin-base__hint">
         {messages.genreAdminHint}
       </p>
-      <GenreAdminPanel messages={messages} />
+      <GenreAdminPanel messages={pickMessages(messages, "src/components/genres/genre-admin-panel")} />
     </AppShell>
   );
 }

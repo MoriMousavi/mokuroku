@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { t } from "@/lib/i18n";
+import { pickMessages } from "@/lib/i18n/pick";
 import {
   countActiveBooksInLibrary,
   ensureLibraryCatalog,
@@ -111,7 +112,7 @@ export default async function HomePage() {
           LibraryID: lib.LibraryID,
           Name: lib.Name,
         }))}
-        messages={messages}
+        messages={pickMessages(messages, "src/components/library/library-view")}
       />
       </Suspense>
     </AppShell>

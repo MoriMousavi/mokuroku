@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { t } from "@/lib/i18n";
+import { pickMessages } from "@/lib/i18n/pick";
 import { ensureDefaultLibrary, listOwnerLibraries } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
 import { AppShell } from "@/components/layout/app-shell";
@@ -36,7 +37,7 @@ export default async function BorrowedPage() {
         <p className="library-hero__meta">{messages.lendingInSubtitle}</p>
       </section>
       <ManualLoansPanel direction="in" books={[]} />
-      <LendingPanel direction="in" messages={messages} />
+      <LendingPanel direction="in" messages={pickMessages(messages, "src/components/lending/lending-panel")} />
     </AppShell>
   );
 }

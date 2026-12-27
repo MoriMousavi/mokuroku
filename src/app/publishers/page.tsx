@@ -2,6 +2,7 @@ import { auth } from "@/lib/auth";
 import { ensureAdminBootstrap, isAdminUser } from "@/lib/admin";
 import { syncDirectoryFromCatalog } from "@/lib/credits";
 import { t } from "@/lib/i18n";
+import { pickMessages } from "@/lib/i18n/pick";
 import { ensureDefaultLibrary, listOwnerLibraries } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
 import { AppShell } from "@/components/layout/app-shell";
@@ -43,7 +44,7 @@ export default async function PublishersPage({
         ) : null}
       </section>
       <PublishersPanel
-        messages={messages}
+        messages={pickMessages(messages, "src/components/publishers/publishers-panel")}
         isAdmin={isAdmin}
         initialQuery={q ?? ""}
         initialEdit={edit === "1"}

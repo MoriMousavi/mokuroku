@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { t } from "@/lib/i18n";
+import { pickMessages } from "@/lib/i18n/pick";
 import {
   ensureLibraryCatalog,
   listLibraryBooks,
@@ -63,7 +64,7 @@ export default async function ListsPage() {
         readingQueue={readingQueue}
         purchaseQueue={purchaseQueue}
         catalog={catalog}
-        messages={messages}
+        messages={pickMessages(messages, "src/components/lists/book-lists-panel")}
       />
     </AppShell>
   );

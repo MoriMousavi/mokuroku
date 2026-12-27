@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { t } from "@/lib/i18n";
+import { pickMessages } from "@/lib/i18n/pick";
 import { ensureDefaultLibrary, listOwnerLibraries } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
 import { AppShell } from "@/components/layout/app-shell";
@@ -32,7 +33,7 @@ export default async function KeywordsPage() {
           <p className="library-hero__meta">{messages.keywordSubtitle}</p>
         ) : null}
       </section>
-      <KeywordsPanel messages={messages} />
+      <KeywordsPanel messages={pickMessages(messages, "src/components/keywords/keywords-panel")} />
     </AppShell>
   );
 }

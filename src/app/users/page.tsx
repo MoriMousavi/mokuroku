@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { t } from "@/lib/i18n";
+import { pickMessages } from "@/lib/i18n/pick";
 import { ensureDefaultLibrary, listOwnerLibraries } from "@/lib/libraries";
 import { appShellLabels } from "@/lib/nav";
 import { AppShell } from "@/components/layout/app-shell";
@@ -30,7 +31,7 @@ export default async function UsersPage() {
         <h1 className="library-hero__title">{messages.usersTitle}</h1>
         <p className="library-hero__meta">{messages.usersSubtitle}</p>
       </section>
-      <UsersTable messages={messages} />
+      <UsersTable messages={pickMessages(messages, "src/components/users/users-table")} />
     </AppShell>
   );
 }
