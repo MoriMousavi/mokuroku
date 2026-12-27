@@ -339,7 +339,8 @@ async function runDirectorySync(ownerUserID: string): Promise<void> {
 
         const needsOriginal =
           !person ||
-          (group.role === "translator" &&
+          (admin &&
+            group.role === "translator" &&
             !rolesFromPerson(person).includes("translator"));
 
         if (needsOriginal) {
@@ -350,16 +351,9 @@ async function runDirectorySync(ownerUserID: string): Promise<void> {
               personKind: group.role,
             });
             peopleIndex = await loadPeopleIndex();
-          } else if (!person) {
-            // A non-admin never creates a missing directory person here.
-            continue;
           } else {
-            person = await ensurePersonByName({
-              ownerUserID,
-              name,
-              personKind: "translator",
-            });
-            peopleIndex = await loadPeopleIndex();
+            // A non-admin only links existing directory people here.
+            continue;
           }
         }
         if (!person) continue;
