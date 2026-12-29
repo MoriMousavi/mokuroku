@@ -6024,7 +6024,15 @@ button.shelf-book.shelf-book--spine {
 
 /* v0.2.4 brand menu button + badge spacing */
 .app-topbar__menu { width: auto; padding-inline: 0.2rem; }
-.app-topbar__menu-logo { width: 2.1rem; height: 2.1rem; border-radius: 0.6rem; display: block; }
+.app-topbar__menu-logo {
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 0.6rem;
+  display: block;
+  /* Keep the header mark visible; the auth logo fade starts at opacity 0. */
+  animation: none;
+  opacity: 1;
+}
 .library-menu__scheme-name { display: inline-block; }
 
 /* v0.2.4 login hero + remember/forgot */
