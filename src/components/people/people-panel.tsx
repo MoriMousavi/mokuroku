@@ -22,6 +22,7 @@ import {
 import { BookRating } from "@/components/ui/book-rating";
 import { HonorPicker, RatingWithHonor } from "@/components/ui/honor-picker";
 import { BookCountBadge } from "@/components/library/book-count-badge";
+import { ListLoading } from "@/components/ui/list-loading";
 import { RatingBadge } from "@/components/ui/rating-badge";
 import {
   AwardMarks,
@@ -1096,6 +1097,7 @@ export function PeoplePanel({
   const [countryUsage, setCountryUsage] = useState<Record<string, number>>({});
   const [cityUsage, setCityUsage] = useState<Record<string, number>>({});
   const [pageSize, setPageSize] = useState(20);
+  const [listLoading, setListLoading] = useState(true);
   const pages =
     pageSize === 0 ? 1 : Math.max(1, Math.ceil(total / pageSize));
 
@@ -1123,14 +1125,18 @@ export function PeoplePanel({
     if (sort === "random") params.set("seed", String(seed));
     params.set("page", String(page));
     params.set("pageSize", String(pageSize));
-    const res = await fetch(`/api/people?${params.toString()}`);
-    const data = (await res.json()) as {
-      people?: PersonRow[];
-      total?: number;
-    };
-    if (res.ok) {
-      setPeople(data.people ?? []);
-      setTotal(Number(data.total ?? data.people?.length ?? 0));
+    try {
+      const res = await fetch(`/api/people?${params.toString()}`);
+      const data = (await res.json()) as {
+        people?: PersonRow[];
+        total?: number;
+      };
+      if (res.ok) {
+        setPeople(data.people ?? []);
+        setTotal(Number(data.total ?? data.people?.length ?? 0));
+      }
+    } finally {
+      setListLoading(false);
     }
   }, [roles, scorePicks, awardFilter, query, sort, seed, page, pageSize]);
 
@@ -1481,7 +1487,9 @@ export function PeoplePanel({
 
       {notice ? <p className="directory-panel__hint">{notice}</p> : null}
 
-      {people.length === 0 ? (
+      {listLoading ? (
+        <ListLoading label={messages.bookDetailLoading} />
+      ) : people.length === 0 ? (
         <p className="directory-empty">{messages.personEmpty}</p>
       ) : (
         <div className="directory-grid person-accordion-list">
@@ -1513,7 +1521,7 @@ export function PeoplePanel({
         </div>
       )}
 
-      {total > 0 && pageSize !== 0 ? (
+      {!listLoading && total > 0 && pageSize !== 0 ? (
         <div className="person-pagination">
           <button
             type="button"
