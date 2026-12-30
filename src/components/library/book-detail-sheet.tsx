@@ -1942,48 +1942,47 @@ export function BookDetailSheet({
                     : null}
                 </div>
                 {!editing ? (
-                  <dl className="book-sheet__compact-facts">
-                    {book.Author ? (
-                      <div className="book-sheet__compact-fact">
-                        <dt>{messages.bookAuthor}</dt>
-                        <dd>
+                  <div className="book-sheet__compact-facts">
+                    <div className="book-sheet__compact-names">
+                      {book.Author ? (
+                        <p className="book-sheet__compact-name">
                           <AuthorLinks names={book.Author} />
-                        </dd>
-                      </div>
-                    ) : null}
-                    {book.Translator ? (
-                      <div className="book-sheet__compact-fact">
-                        <dt>{messages.bookTranslator}</dt>
-                        <dd>
+                          <span className="book-sheet__compact-tag">
+                            {messages.bookAuthor}
+                          </span>
+                        </p>
+                      ) : null}
+                      {book.Translator ? (
+                        <p className="book-sheet__compact-name">
                           <AuthorLinks names={book.Translator} />
-                        </dd>
-                      </div>
-                    ) : null}
-                    {book.Publisher ? (
-                      <div className="book-sheet__compact-fact">
-                        <dt>{messages.bookPublisher}</dt>
-                        <dd>
+                          <span className="book-sheet__compact-tag">
+                            {messages.bookTranslator}
+                          </span>
+                        </p>
+                      ) : null}
+                      {book.Publisher ? (
+                        <p className="book-sheet__compact-name">
                           <PublisherLinks names={book.Publisher} />
-                        </dd>
-                      </div>
-                    ) : null}
-                    <div className="book-sheet__compact-fact">
-                      <dt>{messages.bookShelf}</dt>
-                      <dd>{currentShelfSummary || messages.bookShelfNone}</dd>
+                          <span className="book-sheet__compact-tag">
+                            {messages.bookPublisher}
+                          </span>
+                        </p>
+                      ) : null}
                     </div>
-                    {book.ReadingStartedAt ? (
-                      <div className="book-sheet__compact-fact">
-                        <dt>{messages.bookReadingStartedAt}</dt>
-                        <dd>{faDate(book.ReadingStartedAt)}</dd>
-                      </div>
+                    <p className="book-sheet__compact-shelf">
+                      {messages.bookShelf}:{" "}
+                      {currentShelfSummary || messages.bookShelfNone}
+                    </p>
+                    {book.ReadingStartedAt || book.ReadingFinishedAt ? (
+                      <p className="book-sheet__compact-dates">
+                        {book.ReadingStartedAt && book.ReadingFinishedAt
+                          ? `${faDate(book.ReadingStartedAt)} تا ${faDate(book.ReadingFinishedAt)}`
+                          : faDate(
+                              book.ReadingStartedAt || book.ReadingFinishedAt,
+                            )}
+                      </p>
                     ) : null}
-                    {book.ReadingFinishedAt ? (
-                      <div className="book-sheet__compact-fact">
-                        <dt>{messages.bookReadingFinishedAt}</dt>
-                        <dd>{faDate(book.ReadingFinishedAt)}</dd>
-                      </div>
-                    ) : null}
-                  </dl>
+                  </div>
                 ) : (
                   <>
                     {book.Author &&
