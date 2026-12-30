@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import type { BookDetailView } from "@/components/library/book-detail-sheet";
 import { LibraryHeader } from "@/components/library/library-header";
+import { ListLoading } from "@/components/ui/list-loading";
 import {
   SchemePanel,
   type SchemePanelScheme,
@@ -71,6 +72,8 @@ export function LibraryView({
   const [bookSort, setBookSort] = useState<
     "random" | "shelf" | "title" | "author" | "rating"
   >("shelf");
+  const [shelvesLoading, setShelvesLoading] = useState(false);
+  const schemeRequest = useRef(0);
 
   useEffect(() => {
     const openBook = searchParams.get("openBook");
@@ -148,17 +151,26 @@ export function LibraryView({
     const cachedShelves = shelvesCache[schemeID];
     const cachedBooks = booksCache[schemeID];
     if (cachedShelves && cachedBooks) {
+      schemeRequest.current += 1;
+      setShelvesLoading(false);
       setShelves(cachedShelves);
       setBooks(cachedBooks);
       return;
     }
-    const res = await fetch(`/api/schemes/${schemeID}/shelves`);
-    const data = (await res.json()) as {
-      shelves?: SchemePanelShelf[];
-      books?: ShelfBookVisual[];
-    };
-    if (res.ok && data.shelves) {
-      applySchemePayload(schemeID, data.shelves, data.books);
+    const requestID = ++schemeRequest.current;
+    setShelvesLoading(true);
+    try {
+      const res = await fetch(`/api/schemes/${schemeID}/shelves`);
+      const data = (await res.json()) as {
+        shelves?: SchemePanelShelf[];
+        books?: ShelfBookVisual[];
+      };
+      if (requestID !== schemeRequest.current) return;
+      if (res.ok && data.shelves) {
+        applySchemePayload(schemeID, data.shelves, data.books);
+      }
+    } finally {
+      if (requestID === schemeRequest.current) setShelvesLoading(false);
     }
   }
 
@@ -172,14 +184,25 @@ export function LibraryView({
     setActiveSchemeID(scheme.ShelfSchemeID);
     const empty: SchemePanelShelf[] = [];
     applySchemePayload(scheme.ShelfSchemeID, empty, []);
+    const requestID = ++schemeRequest.current;
+    setShelvesLoading(true);
     void (async () => {
-      const res = await fetch(`/api/schemes/${scheme.ShelfSchemeID}/shelves`);
-      const data = (await res.json()) as {
-        shelves?: SchemePanelShelf[];
-        books?: ShelfBookVisual[];
-      };
-      if (res.ok && data.shelves) {
-        applySchemePayload(scheme.ShelfSchemeID, data.shelves, data.books ?? []);
+      try {
+        const res = await fetch(`/api/schemes/${scheme.ShelfSchemeID}/shelves`);
+        const data = (await res.json()) as {
+          shelves?: SchemePanelShelf[];
+          books?: ShelfBookVisual[];
+        };
+        if (requestID !== schemeRequest.current) return;
+        if (res.ok && data.shelves) {
+          applySchemePayload(
+            scheme.ShelfSchemeID,
+            data.shelves,
+            data.books ?? [],
+          );
+        }
+      } finally {
+        if (requestID === schemeRequest.current) setShelvesLoading(false);
       }
     })();
   }
@@ -346,24 +369,28 @@ export function LibraryView({
         </label>
       </div>
 
-      <SchemePanel
-        key={activeSchemeID}
-        libraryID={libraryID}
-        schemes={schemes}
-        activeSchemeID={activeSchemeID}
-        initialShelves={shelves}
-        booksByShelf={booksByShelf}
-        schemeNames={schemes.map((s) => s.Name)}
-        messages={messages}
-        onSelectBook={setSelectedBookID}
-        onBooksChange={onBooksChange}
-        bookReorderEnabled={
-          bookSort === "shelf" &&
-          !bookQuery.trim() &&
-          bookTiers.length === 0 &&
-          bookRatingAbove === ""
-        }
-      />
+      {shelvesLoading ? (
+        <ListLoading compact label={messages.bookDetailLoading} />
+      ) : (
+        <SchemePanel
+          key={activeSchemeID}
+          libraryID={libraryID}
+          schemes={schemes}
+          activeSchemeID={activeSchemeID}
+          initialShelves={shelves}
+          booksByShelf={booksByShelf}
+          schemeNames={schemes.map((s) => s.Name)}
+          messages={messages}
+          onSelectBook={setSelectedBookID}
+          onBooksChange={onBooksChange}
+          bookReorderEnabled={
+            bookSort === "shelf" &&
+            !bookQuery.trim() &&
+            bookTiers.length === 0 &&
+            bookRatingAbove === ""
+          }
+        />
+      )}
 
       {selectedBookID ? (
         <BookDetailSheet

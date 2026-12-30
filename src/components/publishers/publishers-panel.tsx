@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { ImageSlot } from "@/components/ui/image-slot";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ListLoading } from "@/components/ui/list-loading";
 import { RatingBadge } from "@/components/ui/rating-badge";
 import type { Messages } from "@/lib/i18n";
 import { normalizeRating } from "@/lib/rating";
@@ -534,6 +535,7 @@ export function PublishersPanel({
   const [focusPublisherID, setFocusPublisherID] = useState<string | null>(
     null,
   );
+  const [listLoading, setListLoading] = useState(true);
 
   useEffect(() => {
     return () => {
@@ -555,9 +557,13 @@ export function PublishersPanel({
   const load = useCallback(async () => {
     const params = new URLSearchParams();
     if (query.trim()) params.set("q", query.trim());
-    const res = await fetch(`/api/publishers?${params.toString()}`);
-    const data = (await res.json()) as { publishers?: PublisherRow[] };
-    if (res.ok) setPublishers(data.publishers ?? []);
+    try {
+      const res = await fetch(`/api/publishers?${params.toString()}`);
+      const data = (await res.json()) as { publishers?: PublisherRow[] };
+      if (res.ok) setPublishers(data.publishers ?? []);
+    } finally {
+      setListLoading(false);
+    }
   }, [query]);
 
   useEffect(() => {
@@ -823,7 +829,9 @@ export function PublishersPanel({
 
       {notice ? <p className="directory-panel__hint">{notice}</p> : null}
 
-      {publishers.length === 0 ? (
+      {listLoading ? (
+        <ListLoading label={messages.bookDetailLoading} />
+      ) : publishers.length === 0 ? (
         <p className="directory-empty">{messages.publisherEmpty}</p>
       ) : (
         <div className="directory-grid person-accordion-list">

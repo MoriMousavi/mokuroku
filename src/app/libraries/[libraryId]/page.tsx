@@ -7,14 +7,12 @@ import {
 } from "@/lib/books";
 import { listShelfBooksForLibrary } from "@/lib/placements";
 import { getOwnedLibrary, listOwnerLibraries } from "@/lib/libraries";
-import { appShellLabels } from "@/lib/nav";
 import {
   ensureDefaultScheme,
   listLibrarySchemes,
   listSchemeShelves,
 } from "@/lib/schemes";
 import { syncAutoSchemes } from "@/lib/auto-schemes";
-import { AppShell } from "@/components/layout/app-shell";
 import { LibraryView } from "@/components/library/library-view";
 import { LibraryLoading } from "@/components/library/library-loading";
 import { notFound, redirect } from "next/navigation";
@@ -85,17 +83,7 @@ export default async function LibraryPage({ params }: PageProps) {
   }
 
   return (
-    <AppShell
-      libraries={libraries.map((lib) => ({
-        LibraryID: lib.LibraryID,
-        Name: lib.Name,
-        IsDefault: !!lib.IsDefault,
-        AccessLevel: lib.AccessLevel,
-      }))}
-      activeLibraryID={library.LibraryID}
-      labels={appShellLabels(messages)}
-    >
-      <Suspense fallback={<LibraryLoading label={messages.bookDetailLoading} />}>
+    <Suspense fallback={<LibraryLoading label={messages.bookDetailLoading} />}>
       <LibraryView
         libraryID={library.LibraryID}
         name={library.Name}
@@ -125,7 +113,6 @@ export default async function LibraryPage({ params }: PageProps) {
         }))}
         messages={pickMessages(messages, "src/components/library/library-view")}
       />
-      </Suspense>
-    </AppShell>
+    </Suspense>
   );
 }

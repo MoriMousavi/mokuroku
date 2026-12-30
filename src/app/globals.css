@@ -6024,7 +6024,15 @@ button.shelf-book.shelf-book--spine {
 
 /* v0.2.4 brand menu button + badge spacing */
 .app-topbar__menu { width: auto; padding-inline: 0.2rem; }
-.app-topbar__menu-logo { width: 2.1rem; height: 2.1rem; border-radius: 0.6rem; display: block; }
+.app-topbar__menu-logo {
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 0.6rem;
+  display: block;
+  /* Keep the header mark visible; the auth logo fade starts at opacity 0. */
+  animation: none;
+  opacity: 1;
+}
 .library-menu__scheme-name { display: inline-block; }
 
 /* v0.2.4 login hero + remember/forgot */
@@ -9270,4 +9278,84 @@ body:has(.person-accordion.is-open) .directory-empty {
   font-size: 0.84rem;
   font-weight: var(--font-weight-semibold);
   white-space: normal;
+}
+
+.list-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 11rem;
+  padding: 2.25rem 1rem;
+}
+
+.list-loading--page {
+  min-height: min(72dvh, 32rem);
+}
+
+.list-loading--compact {
+  min-height: 8.5rem;
+  padding: 1.5rem 1rem;
+}
+
+.list-loading__mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 4.6rem;
+  height: 4.6rem;
+}
+
+.list-loading--compact .list-loading__mark {
+  width: 3.6rem;
+  height: 3.6rem;
+}
+
+.list-loading__ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  border: 2px solid color-mix(in oklab, var(--color-accent) 16%, transparent);
+  border-block-start-color: var(--color-accent);
+  border-inline-end-color: color-mix(in oklab, var(--color-sand-deep) 55%, transparent);
+  animation: list-loading-spin 0.95s linear infinite;
+}
+
+.list-loading__logo {
+  display: block;
+  width: 2.7rem;
+  height: 2.7rem;
+  border-radius: 0.85rem;
+  box-shadow: 0 8px 22px color-mix(in oklab, var(--color-foreground) 12%, transparent);
+  animation: list-loading-breathe 1.7s ease-in-out infinite;
+}
+
+.list-loading--compact .list-loading__logo {
+  width: 2.15rem;
+  height: 2.15rem;
+  border-radius: 0.7rem;
+}
+
+@keyframes list-loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes list-loading-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(0.94);
+    opacity: 0.82;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .list-loading__ring,
+  .list-loading__logo {
+    animation: none;
+  }
 }

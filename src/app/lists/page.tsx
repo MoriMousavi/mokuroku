@@ -8,8 +8,6 @@ import {
   listReadingQueue,
 } from "@/lib/books";
 import { loadDefaultLibrarySurface } from "@/lib/home-library";
-import { appShellLabels } from "@/lib/nav";
-import { AppShell } from "@/components/layout/app-shell";
 import { BookListsPanel } from "@/components/lists/book-lists-panel";
 import { redirect } from "next/navigation";
 
@@ -19,7 +17,7 @@ export default async function ListsPage() {
   if (session.user.mustChangePassword) redirect("/set-password");
 
   const messages = t("fa");
-  const { defaultLibrary, libraries, defaultScheme, shelfRows } =
+  const { defaultLibrary, defaultScheme, shelfRows } =
     await loadDefaultLibrarySurface(session.user.id);
 
   await ensureLibraryCatalog(
@@ -36,16 +34,7 @@ export default async function ListsPage() {
   ]);
 
   return (
-    <AppShell
-      libraries={libraries.map((lib) => ({
-        LibraryID: lib.LibraryID,
-        Name: lib.Name,
-        IsDefault: !!lib.IsDefault,
-        AccessLevel: lib.AccessLevel,
-      }))}
-      activeLibraryID={defaultLibrary.LibraryID}
-      labels={appShellLabels(messages)}
-    >
+    <>
       <section className="library-hero">
         <h1 className="library-hero__title">{messages.listTitle}</h1>
       </section>
@@ -56,6 +45,6 @@ export default async function ListsPage() {
         catalog={catalog}
         messages={pickMessages(messages, "src/components/lists/book-lists-panel")}
       />
-    </AppShell>
+    </>
   );
 }

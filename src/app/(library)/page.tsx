@@ -7,9 +7,7 @@ import {
 } from "@/lib/books";
 import { listShelfBooksForLibrary } from "@/lib/placements";
 import { loadDefaultLibrarySurface } from "@/lib/home-library";
-import { appShellLabels } from "@/lib/nav";
 import { syncAutoSchemes } from "@/lib/auto-schemes";
-import { AppShell } from "@/components/layout/app-shell";
 import { LibraryView } from "@/components/library/library-view";
 import { LibraryLoading } from "@/components/library/library-loading";
 import { redirect } from "next/navigation";
@@ -54,17 +52,7 @@ export default async function HomePage() {
   }
 
   return (
-    <AppShell
-      libraries={libraries.map((lib) => ({
-        LibraryID: lib.LibraryID,
-        Name: lib.Name,
-        IsDefault: !!lib.IsDefault,
-        AccessLevel: lib.AccessLevel,
-      }))}
-      activeLibraryID={defaultLibrary.LibraryID}
-      labels={appShellLabels(messages)}
-    >
-      <Suspense fallback={<LibraryLoading label={messages.bookDetailLoading} />}>
+    <Suspense fallback={<LibraryLoading label={messages.bookDetailLoading} />}>
       <LibraryView
         libraryID={defaultLibrary.LibraryID}
         name={defaultLibrary.Name}
@@ -94,7 +82,6 @@ export default async function HomePage() {
         }))}
         messages={pickMessages(messages, "src/components/library/library-view")}
       />
-      </Suspense>
-    </AppShell>
+    </Suspense>
   );
 }
