@@ -16,8 +16,12 @@ export const authConfig = {
   },
   session: {
     strategy: "jwt",
-    maxAge: 60 * 60 * 24 * 90,
-    updateAge: 60 * 60 * 24,
+    // Cookie lifetime is rewritten to a browser-session cookie. JWT expiry
+    // still rolls forward while the user is active, and idle checks end it.
+    maxAge: Math.ceil(SERVER_IDLE_LIMIT_MS / 1000),
+    // Session reads should not rewrite the cookie every minute; activity pings
+    // refresh lastActive, and a sign-out must not race a background refresh.
+    updateAge: Math.ceil(SERVER_IDLE_LIMIT_MS / 1000),
   },
   providers: [],
   callbacks: {
@@ -83,13 +87,10 @@ export const authConfig = {
       }
       // Idle backstop: the client pings via update() on real interaction.
       // Background session reads never refresh lastActive.
-      // Remembered sessions remain valid until the existing JWT/cookie expiry.
+      // Remember-me no longer keeps a session past the idle limit.
       if (typeof token.lastActive !== "number") {
         token.lastActive = now;
-      } else if (
-        token.remember !== true &&
-        now - token.lastActive > SERVER_IDLE_LIMIT_MS
-      ) {
+      } else if (now - token.lastActive > SERVER_IDLE_LIMIT_MS) {
         return null;
       }
       if (trigger === "update" && session && typeof session === "object") {

@@ -38,9 +38,10 @@ import {
 import {
   AuthorLinks,
   PublisherLinks,
-  authorHref,
-  publisherHref,
+  openPerson,
+  openPublisher,
 } from "@/components/library/book-links";
+import { useSheetZIndex } from "@/lib/use-sheet-z-index";
 import { ChoiceSegment } from "@/components/ui/choice-segment";
 import { GiftFromField } from "@/components/library/gift-from-field";
 import { WorkVolumesPanel } from "@/components/library/work-volumes-panel";
@@ -1307,6 +1308,7 @@ export function BookDetailSheet({
   initialFocus?: "reading" | "acquisition" | "main";
 }) {
   const titleId = useId();
+  const sheetZIndex = useSheetZIndex(true);
   const [book, setBook] = useState<BookDetailView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -1735,7 +1737,11 @@ export function BookDetailSheet({
   if (!mounted) return null;
 
   return createPortal(
-    <div className="book-sheet" role="presentation">
+    <div
+      className="book-sheet"
+      role="presentation"
+      style={sheetZIndex ? { zIndex: sheetZIndex } : undefined}
+    >
       <button
         type="button"
         className="book-sheet__backdrop"
@@ -1941,9 +1947,15 @@ export function BookDetailSheet({
                             : messages.bookAuthor;
                       return (
                         <li key={`${person.PersonID}:${person.Role}`}>
-                          <a
-                            href={authorHref(person.Name)}
+                          <button
+                            type="button"
                             className="book-sheet__credit-link"
+                            onClick={() =>
+                              openPerson({
+                                personID: person.PersonID,
+                                name: person.Name,
+                              })
+                            }
                           >
                             <span
                               className={cn(
@@ -1983,15 +1995,21 @@ export function BookDetailSheet({
                                 ) : null}
                               </span>
                             </span>
-                          </a>
+                          </button>
                         </li>
                       );
                     })}
                     {book.PublisherInfo ? (
                       <li>
-                        <a
-                          href={publisherHref(book.PublisherInfo.Name)}
+                        <button
+                          type="button"
                           className="book-sheet__credit-link"
+                          onClick={() =>
+                            openPublisher({
+                              publisherID: book.PublisherInfo?.PublisherID,
+                              name: book.PublisherInfo?.Name,
+                            })
+                          }
                         >
                           <span
                             className={cn(
@@ -2018,7 +2036,7 @@ export function BookDetailSheet({
                               {messages.bookPublisher}
                             </span>
                           </span>
-                        </a>
+                        </button>
                       </li>
                     ) : null}
                     {book.BookstoreInfo ? (

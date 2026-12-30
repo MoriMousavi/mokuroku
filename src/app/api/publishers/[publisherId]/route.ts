@@ -5,6 +5,7 @@ import { isAdminUser, ensureAdminBootstrap } from "@/lib/admin";
 import { submitCatalogChange } from "@/lib/catalog-approvals";
 import { catalogWorkSchema } from "@/lib/catalogs/catalog-works";
 import {
+  getPublisherForUser,
   softDeletePublisher,
   updatePublisher,
 } from "@/lib/publishers";
@@ -28,6 +29,26 @@ const patchSchema = z
       v.works !== undefined,
     { message: "empty" },
   );
+
+export async function GET(_request: Request, context: RouteContext) {
+  const session = await auth();
+  if (!session?.user?.id || session.user.mustChangePassword) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+
+  const { publisherId } = await context.params;
+  try {
+    const publisher = await getPublisherForUser(session.user.id, publisherId);
+    if (!publisher) {
+      return NextResponse.json({ error: "not_found" }, { status: 404 });
+    }
+    const isAdmin = await isAdminUser(session.user.id);
+    return NextResponse.json({ ok: true, publisher, isAdmin });
+  } catch (err) {
+    console.error(err);
+    return NextResponse.json({ error: "load_failed" }, { status: 500 });
+  }
+}
 
 export async function PATCH(request: Request, context: RouteContext) {
   const session = await auth();

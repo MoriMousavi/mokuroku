@@ -52,6 +52,14 @@ const GlobalBookSheet = dynamic(
   { ssr: false },
 );
 
+const GlobalEntitySheets = dynamic(
+  () =>
+    import("@/components/library/global-entity-sheets").then((m) => ({
+      default: m.GlobalEntitySheets,
+    })),
+  { ssr: false },
+);
+
 const NAV_OPEN_EVENT = "mokuroku:nav-open";
 
 export type NavLibrary = {
@@ -723,6 +731,7 @@ export function AppShell({
           </nav>
           {footer}
           <GlobalBookSheet />
+          <GlobalEntitySheets />
         </aside>
 
         <main className="app-main">{children}</main>

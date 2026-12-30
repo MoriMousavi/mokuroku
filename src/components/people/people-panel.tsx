@@ -3,13 +3,11 @@
 import { CoverThumbnailImage } from "@/components/ui/cover-thumbnail";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import {
-  CatalogWorkEditor,
-  CatalogWorkList,
-} from "@/components/catalog/catalog-work-fields";
+import { CatalogWorkEditor } from "@/components/catalog/catalog-work-fields";
 import { parseCatalogWorks } from "@/lib/catalogs/catalog-works";
-import { BookLink } from "@/components/library/book-links";
-import { Camera, ChevronDown, ChevronUp, Plus, Search } from "lucide-react";
+import { PersonBookGroups, type PersonBookItem } from "@/components/library/person-book-groups";
+import { Camera, ChevronDown, ChevronUp, Plus, Search, X } from "lucide-react";
+import { useSheetZIndex } from "@/lib/use-sheet-z-index";
 import {
   deathDateFromForm,
   deathYearsFromDeathDate,
@@ -53,7 +51,7 @@ import { rolesFromPerson } from "@/lib/catalogs/person-roles";
 import type { Messages } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-type PersonRow = {
+export type PersonRow = {
   PersonID: string;
   Name: string;
   NameFa?: string;
@@ -90,11 +88,8 @@ type PersonRow = {
   CanEdit?: boolean;
 };
 
-type PersonBook = {
+type PersonBook = PersonBookItem & {
   BookID: string;
-  Title: string;
-  Publisher?: string;
-  Translator?: string;
 };
 
 function personKindLabel(kind: string, messages: Messages) {
@@ -301,7 +296,7 @@ function CollapsibleNotes({
   );
 }
 
-function PersonCard({
+export function PersonCard({
   person,
   messages,
   onUpdated,
@@ -310,6 +305,7 @@ function PersonCard({
   isAdmin = false,
   countryUsage,
   cityUsage,
+  onClosed,
 }: {
   person: PersonRow;
   messages: Messages;
@@ -319,10 +315,18 @@ function PersonCard({
   isAdmin?: boolean;
   countryUsage?: Record<string, number>;
   cityUsage?: Record<string, number>;
+  onClosed?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [books, setBooks] = useState<PersonBook[] | null>(null);
+  const [libraryBooks, setLibraryBooks] = useState<PersonBook[] | null>(null);
+  const [readingQueueBooks, setReadingQueueBooks] = useState<PersonBook[] | null>(
+    null,
+  );
+  const [purchaseQueueBooks, setPurchaseQueueBooks] = useState<
+    PersonBook[] | null
+  >(null);
+  const [allWorks, setAllWorks] = useState<PersonBookItem[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -353,16 +357,38 @@ function PersonCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoOpen, autoEdit]);
 
+  useEffect(() => {
+    if (!open) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") void expand(false);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
   async function expand(next: boolean) {
     setOpen(next);
-    if (next && books === null) {
+    if (!next) onClosed?.();
+    if (next && libraryBooks === null) {
       setLoading(true);
       try {
         const res = await fetch(
           `/api/people/${encodeURIComponent(person.PersonID)}/books`,
         );
-        const data = (await res.json()) as { books?: PersonBook[] };
-        if (res.ok) setBooks(data.books ?? []);
+        const data = (await res.json()) as {
+          books?: PersonBook[];
+          libraryBooks?: PersonBook[];
+          readingQueueBooks?: PersonBook[];
+          purchaseQueueBooks?: PersonBook[];
+          allWorks?: PersonBookItem[];
+        };
+        if (res.ok) {
+          setLibraryBooks(data.libraryBooks ?? data.books ?? []);
+          setReadingQueueBooks(data.readingQueueBooks ?? []);
+          setPurchaseQueueBooks(data.purchaseQueueBooks ?? []);
+          setAllWorks(data.allWorks ?? data.libraryBooks ?? data.books ?? []);
+        }
       } finally {
         setLoading(false);
       }
@@ -487,6 +513,8 @@ function PersonCard({
       .filter(Boolean)
       .join("، ");
 
+  const sheetZIndex = useSheetZIndex(open);
+
   const card = (
     <article
       className={cn(
@@ -494,9 +522,28 @@ function PersonCard({
         open && "is-open",
         editing && "is-editing",
       )}
+      style={open && sheetZIndex ? { zIndex: sheetZIndex } : undefined}
     >
+      {open ? (
+        <button
+          type="button"
+          className="book-sheet__backdrop"
+          aria-label={messages.personClose}
+          onClick={() => void expand(false)}
+        />
+      ) : null}
       {person.DeathDate?.trim() || deathBeforeChrist ? (
         <span className="person-mourning" aria-label={messages.personDeceasedTag} />
+      ) : null}
+      {open ? (
+        <button
+          type="button"
+          className="book-sheet__close person-accordion__close"
+          aria-label={messages.personClose}
+          onClick={() => void expand(false)}
+        >
+          <X size={22} strokeWidth={2.4} />
+        </button>
       ) : null}
       <div className="person-accordion__summary">
         <label
@@ -548,7 +595,6 @@ function PersonCard({
             <BookCountBadge
               count={person.BookCount ?? 0}
               label={messages.personLibraryBooks}
-              onClick={() => void expand(true)}
             />
             {flag ? (
               <span
@@ -969,45 +1015,14 @@ function PersonCard({
             )}
           </section>
 
-          <section className="person-detail">
-            <h4 className="person-detail__title">
-              {messages.personLibraryBooks}
-            </h4>
-            <div className="directory-card__books person-accordion__books">
-              {loading ? (
-                <p className="directory-card__status">
-                  {messages.personBooksLoading}
-                </p>
-              ) : books && books.length === 0 ? null : (
-                <ul className="catalog-works__list">
-                  {books?.map((b) => (
-                    <li key={b.BookID}>
-                      <BookLink
-                        bookID={b.BookID}
-                        className="directory-card__book-link"
-                      >
-                        {b.Title}
-                      </BookLink>
-                      {[b.Publisher, b.Translator]
-                        .map((part) => (part ?? "").trim())
-                        .filter(Boolean)
-                        .map((part) => ` — ${part}`)}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </section>
-
-          <section className="person-detail">
-            <h4 className="person-detail__title">
-              {messages.personProfileBooks}
-            </h4>
-            <CatalogWorkList
-              works={parseCatalogWorks(person.Works)}
-              empty=""
-            />
-          </section>
+          <PersonBookGroups
+            messages={messages}
+            loading={loading}
+            libraryBooks={libraryBooks}
+            readingQueueBooks={readingQueueBooks}
+            purchaseQueueBooks={purchaseQueueBooks}
+            allWorks={allWorks}
+          />
 
           <div className="directory-card__meta person-accordion__actions">
             <button

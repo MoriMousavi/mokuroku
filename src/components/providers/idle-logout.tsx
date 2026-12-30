@@ -19,6 +19,9 @@ const ACTIVITY_EVENTS = [
   "scroll",
 ] as const;
 
+/** Survives React Strict Mode remounts so a stale idle stamp is not treated as a new visit. */
+let idleLogoutStarted = false;
+
 function readLastActivity(): number | null {
   try {
     const raw = window.localStorage.getItem(LAST_ACTIVITY_KEY);
@@ -29,8 +32,13 @@ function readLastActivity(): number | null {
   }
 }
 
+function isIdle(last: number | null, now = Date.now()): boolean {
+  return last !== null && now - last >= IDLE_TIMEOUT_MS;
+}
+
 function writeLastActivity(at: number) {
   try {
+    if (isIdle(readLastActivity(), at)) return;
     window.localStorage.setItem(LAST_ACTIVITY_KEY, String(at));
   } catch {
     /* storage unavailable */
@@ -38,9 +46,7 @@ function writeLastActivity(at: number) {
 }
 
 export function IdleLogout() {
-  const { data: session, status, update } = useSession();
-  const remembered = session?.user?.remember === true;
-  const loggingOut = useRef(false);
+  const { status, update } = useSession();
   const lastPing = useRef(0);
   const lastWrite = useRef(0);
   const wasAuthenticated = useRef(false);
@@ -52,34 +58,27 @@ export function IdleLogout() {
     }
     if (status === "unauthenticated" && wasAuthenticated.current) {
       wasAuthenticated.current = false;
-      if (!loggingOut.current) window.location.assign("/login");
+      if (!idleLogoutStarted) window.location.assign("/login");
     }
   }, [status]);
 
   useEffect(() => {
-    if (status !== "authenticated" || remembered) return;
+    if (status !== "authenticated") return;
 
     function expire() {
-      if (loggingOut.current) return;
-      loggingOut.current = true;
-      try {
-        window.localStorage.removeItem(LAST_ACTIVITY_KEY);
-      } catch {
-        /* ignore */
-      }
+      if (idleLogoutStarted) return;
+      idleLogoutStarted = true;
       void signOutAndClearCache();
     }
 
     function checkIdle() {
-      const last = readLastActivity();
-      if (last !== null && Date.now() - last >= IDLE_TIMEOUT_MS) expire();
+      if (isIdle(readLastActivity())) expire();
     }
 
     function markActivity() {
-      if (loggingOut.current) return;
+      if (idleLogoutStarted) return;
       const now = Date.now();
-      const last = readLastActivity();
-      if (last !== null && now - last >= IDLE_TIMEOUT_MS) {
+      if (isIdle(readLastActivity(), now)) {
         expire();
         return;
       }
@@ -93,8 +92,7 @@ export function IdleLogout() {
       }
     }
 
-    const last = readLastActivity();
-    if (last !== null && Date.now() - last >= IDLE_TIMEOUT_MS) {
+    if (isIdle(readLastActivity())) {
       expire();
       return;
     }
@@ -124,7 +122,7 @@ export function IdleLogout() {
       window.removeEventListener("focus", checkIdle);
       window.removeEventListener("pageshow", checkIdle);
     };
-  }, [status, update, remembered]);
+  }, [status, update]);
 
   return null;
 }

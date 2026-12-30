@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { listBooksForPerson } from "@/lib/people";
+import { listPersonBookGroups } from "@/lib/people";
 
 type RouteContext = { params: Promise<{ personId: string }> };
 
@@ -13,8 +13,15 @@ export async function GET(_request: Request, context: RouteContext) {
   const { personId } = await context.params;
 
   try {
-    const books = await listBooksForPerson(session.user.id, personId);
-    return NextResponse.json({ ok: true, books });
+    const groups = await listPersonBookGroups(session.user.id, personId);
+    return NextResponse.json({
+      ok: true,
+      books: groups.libraryBooks,
+      libraryBooks: groups.libraryBooks,
+      readingQueueBooks: groups.readingQueueBooks,
+      purchaseQueueBooks: groups.purchaseQueueBooks,
+      allWorks: groups.allWorks,
+    });
   } catch (err) {
     const message = err instanceof Error ? err.message : "load_failed";
     if (message === "not_found") {

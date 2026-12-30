@@ -1,9 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 export const OPEN_BOOK_EVENT = "mokuroku:open-book";
+export const OPEN_PERSON_EVENT = "mokuroku:open-person";
+export const OPEN_PUBLISHER_EVENT = "mokuroku:open-publisher";
 
 export type OpenBookDetail = {
   bookID: string;
@@ -11,6 +12,16 @@ export type OpenBookDetail = {
   edit?: boolean;
   /** Which accordion section to leave open in edit mode. */
   focus?: "reading" | "acquisition" | "main";
+};
+
+export type OpenPersonDetail = {
+  personID?: string;
+  name?: string;
+};
+
+export type OpenPublisherDetail = {
+  publisherID?: string;
+  name?: string;
 };
 
 export function openBook(
@@ -21,6 +32,18 @@ export function openBook(
     new CustomEvent<OpenBookDetail>(OPEN_BOOK_EVENT, {
       detail: { bookID, ...opts },
     }),
+  );
+}
+
+export function openPerson(detail: OpenPersonDetail) {
+  window.dispatchEvent(
+    new CustomEvent<OpenPersonDetail>(OPEN_PERSON_EVENT, { detail }),
+  );
+}
+
+export function openPublisher(detail: OpenPublisherDetail) {
+  window.dispatchEvent(
+    new CustomEvent<OpenPublisherDetail>(OPEN_PUBLISHER_EVENT, { detail }),
   );
 }
 
@@ -60,6 +83,42 @@ export function publisherHref(name: string): string {
   return `/publishers?q=${encodeURIComponent(name.trim())}&edit=1`;
 }
 
+function NameLinks({
+  names,
+  className,
+  onName,
+}: {
+  names: string;
+  className?: string;
+  onName: (name: string) => void;
+}) {
+  const parts = names
+    .split(/\s*[،,؛;]\s*/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (parts.length === 0) return null;
+  return (
+    <span className={cn("author-links", className)}>
+      {parts.map((name, i) => (
+        <span key={`${name}-${i}`}>
+          {i > 0 ? "، " : null}
+          <button
+            type="button"
+            className="author-link"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onName(name);
+            }}
+          >
+            {name}
+          </button>
+        </span>
+      ))}
+    </span>
+  );
+}
+
 export function PublisherLinks({
   names,
   className,
@@ -67,30 +126,16 @@ export function PublisherLinks({
   names: string;
   className?: string;
 }) {
-  const parts = names
-    .split(/\s*[،,؛;]\s*/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-  if (parts.length === 0) return null;
   return (
-    <span className={cn("author-links", className)}>
-      {parts.map((name, i) => (
-        <span key={`${name}-${i}`}>
-          {i > 0 ? "، " : null}
-          <Link
-            href={publisherHref(name)}
-            className="author-link"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {name}
-          </Link>
-        </span>
-      ))}
-    </span>
+    <NameLinks
+      names={names}
+      className={className}
+      onName={(name) => openPublisher({ name })}
+    />
   );
 }
 
-/** Each comma-separated name links to that person's page. */
+/** Each comma-separated name opens that person's details. */
 export function AuthorLinks({
   names,
   className,
@@ -98,25 +143,11 @@ export function AuthorLinks({
   names: string;
   className?: string;
 }) {
-  const parts = names
-    .split(/\s*[،,؛;]\s*/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-  if (parts.length === 0) return null;
   return (
-    <span className={cn("author-links", className)}>
-      {parts.map((name, i) => (
-        <span key={`${name}-${i}`}>
-          {i > 0 ? "، " : null}
-          <Link
-            href={authorHref(name)}
-            className="author-link"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {name}
-          </Link>
-        </span>
-      ))}
-    </span>
+    <NameLinks
+      names={names}
+      className={className}
+      onName={(name) => openPerson({ name })}
+    />
   );
 }
