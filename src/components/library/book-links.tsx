@@ -52,12 +52,12 @@ export function BookLink({
   bookID,
   children,
   className,
-  edit = true,
+  edit = false,
 }: {
   bookID: string;
   children: React.ReactNode;
   className?: string;
-  /** Open the record in edit mode. Name clicks default to edit. */
+  /** Open the record in edit mode. Title clicks open the read view. */
   edit?: boolean;
 }) {
   return (

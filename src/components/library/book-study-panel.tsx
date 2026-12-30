@@ -320,7 +320,7 @@ export function BookStudyPanel({
       </div>
       {error ? <p className="book-sheet__inline-error">{error}</p> : null}
 
-      <StudySection title={messages.studyReadingInfo} defaultOpen>
+      <StudySection title={messages.studyReadingInfo}>
         <fieldset className="save-lock" disabled={busy}>
           <div className="study-status" role="radiogroup" aria-label={messages.bookReadingStatus}>
             {STATUS_ORDER.map((s) => (

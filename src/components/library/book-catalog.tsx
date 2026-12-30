@@ -249,27 +249,6 @@ export function BookCatalog({
                     </span>
                   </div>
                   <div className="book-spine__actions">
-                    <ChoiceSegment
-                      value={
-                        book.ReadingStatus === "reading" ||
-                        book.ReadingStatus === "read"
-                          ? book.ReadingStatus
-                          : "unread"
-                      }
-                      disabled={busy}
-                      ariaLabel={messages.bookReadingStatus}
-                      options={[
-                        { value: "unread", label: messages.readingStatusUnread },
-                        {
-                          value: "reading",
-                          label: messages.readingStatusReading,
-                        },
-                        { value: "read", label: messages.readingStatusRead },
-                      ]}
-                      onChange={(readingStatus) =>
-                        void patch(book.BookID, { readingStatus })
-                      }
-                    />
                     <button
                       type="button"
                       className="shelf-board__action"

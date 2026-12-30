@@ -294,6 +294,7 @@ export const en = {
   sectionPhysical: "Physical details",
   sectionAcquisition: "Acquisition & care",
   sectionReading: "Reading history",
+  bookQueueSection: "Add to queues",
   bookRegisteredDetails: "Registered details",
   bookPrimaryCategory: "Main category",
   bookGenres: "Genres",
