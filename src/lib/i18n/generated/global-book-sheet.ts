@@ -66,7 +66,7 @@ export const messages = {
   "sectionPublish": "انتشار و ناشر",
   "sectionPhysical": "مشخصات فیزیکی",
   "sectionAcquisition": "تهیه و نگهداری",
-  "sectionReading": "سوابق مطالعه",
+  "bookQueueSection": "ثبت در صف",
   "bookRegisteredDetails": "جزئیات اطلاعات ثبت‌شده",
   "bookPrimaryCategory": "دسته‌بندی اصلی",
   "bookGenres": "ژانر",

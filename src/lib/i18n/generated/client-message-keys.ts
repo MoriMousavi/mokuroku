@@ -109,7 +109,7 @@ export const clientMessageKeys: Record<string, readonly (keyof Messages)[]> = {
     "bookCharacterGender", "bookCharacterAge", "bookCharacterAgeHint", "bookCharacterNote", "bookCharacterNoteHint", "shelfAddBook",
     "bookReadingStatus", "bookSaving", "bookSaveError", "bookTitleRequired", "bookAuthorRequired", "bookDatesInvalid",
     "sectionMain", "sectionLanguage", "sectionCategory", "sectionKeywords", "sectionPublish", "sectionPhysical",
-    "sectionAcquisition", "sectionReading", "bookRegisteredDetails", "bookPrimaryCategory", "bookGenres", "bookTopics",
+    "sectionAcquisition", "bookQueueSection", "bookRegisteredDetails", "bookPrimaryCategory", "bookGenres", "bookTopics",
     "bookKeywords", "bookKeywordsHint", "categoryInactive", "categoryMainPlaceholder", "categorySubPlaceholder", "categorySubNeedsMain",
     "categorySearchPlaceholder", "categoryEmpty", "bookPrintRun", "bookEditionNumber", "bookVolumeNumber", "bookTotalVolumes",
     "bookCoverPrice", "bookSetPrice", "bookSetPriceHint", "bookSetPriceReadonly", "bookPurchasePrice", "bookFormat",

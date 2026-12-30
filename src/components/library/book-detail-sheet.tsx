@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, ChevronUp, Pencil, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Pencil, Trash2, X } from "lucide-react";
 import { BookRating } from "@/components/ui/book-rating";
 import {
   HonorMark,
@@ -1330,6 +1330,7 @@ export function BookDetailSheet({
       acquisition: false,
       reading: false,
       placement: false,
+      rating: false,
     };
     if (focus === "reading") {
       return { ...closed, study: true, registered: true, reading: true };
@@ -1340,13 +1341,7 @@ export function BookDetailSheet({
     if (focus === "main") {
       return { ...closed, registered: true, main: true };
     }
-    return {
-      ...closed,
-      study: false,
-      registered: false,
-      main: true,
-      reading: true,
-    };
+    return closed;
   });
   function toggleSheetSection(key: keyof typeof sheetOpen) {
     setSheetOpen((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -1757,11 +1752,30 @@ export function BookDetailSheet({
         <header className="book-sheet__head">
           <p className="book-sheet__kicker">{messages.bookDetailTitle}</p>
           <div className="book-sheet__head-actions">
+            <button
+              type="button"
+              className="book-sheet__close"
+              aria-label={messages.bookDetailClose}
+              onClick={requestClose}
+            >
+              <X size={22} strokeWidth={2.4} />
+            </button>
             {book && bibForm && readingForm ? (
-              <Button
+              <button
                 type="button"
-                size="sm"
-                variant={editing ? "default" : "outline"}
+                className="book-sheet__close book-sheet__icon-btn is-danger"
+                aria-label={messages.bookDelete}
+                disabled={savingBib || deletingBook}
+                onClick={() => void deleteBook()}
+              >
+                <Trash2 size={20} strokeWidth={2.2} />
+              </button>
+            ) : null}
+            {book && bibForm && readingForm ? (
+              <button
+                type="button"
+                className="book-sheet__close book-sheet__icon-btn"
+                aria-label={editing ? messages.bookEditBack : messages.bookEdit}
                 disabled={savingBib || deletingBook}
                 onClick={() => {
                   if (editing) {
@@ -1779,18 +1793,9 @@ export function BookDetailSheet({
                   }));
                 }}
               >
-                <Pencil size={14} aria-hidden />{" "}
-                {editing ? messages.bookEditBack : messages.bookEdit}
-              </Button>
+                <Pencil size={20} strokeWidth={2.2} />
+              </button>
             ) : null}
-            <button
-              type="button"
-              className="book-sheet__close"
-              aria-label={messages.bookDetailClose}
-              onClick={requestClose}
-            >
-              <X size={22} strokeWidth={2.4} />
-            </button>
           </div>
         </header>
         {confirmClose ? (
@@ -1884,228 +1889,259 @@ export function BookDetailSheet({
                   <h2 id={titleId} className="book-sheet__title">
                     {book.Title}
                   </h2>
-                  {(() => {
-                    const total = Number(
-                      String(book.TotalVolumes ?? "").replace(/[^\d]/g, ""),
-                    );
-                    const vol = String(book.VolumeNumber ?? "").trim();
-                    if (!(Number.isFinite(total) && total > 1) && (!vol || vol === "1")) {
-                      return null;
-                    }
-                    return (
-                      <span
-                        className="shelf-volume-badge"
-                        title={`جلد ${vol || "1"}`}
-                      >
-                        {vol || "1"}
-                      </span>
-                    );
-                  })()}
-                  <HonorMark
-                    tier={book.MasterpieceTier}
-                    kind="book"
-                    label={honorMarkLabel(
-                      "book",
-                      book.MasterpieceTier || "",
-                      messages,
-                    )}
-                  />
-                  <RatingBadge
-                    value={book.UserRating}
-                    label={messages.bookUserRating}
-                  />
-                  {(() => {
-                    const st = realStatus(book, messages);
-                    return (
-                      <span className={cn("book-sheet__pill", `is-${st.tone}`)}>
-                        {st.text}
-                      </span>
-                    );
-                  })()}
-                </div>
-                {book.Author &&
-                !(book.People ?? []).some(
-                  (p) => p.Role === "author" || p.Role === "poet",
-                ) ? (
-                  <p className="book-sheet__author">
-                    <AuthorLinks names={book.Author} />
-                  </p>
-                ) : null}
-                {(book.People && book.People.length > 0) ||
-                book.PublisherInfo ||
-                book.BookstoreInfo ? (
-                  <ul className="book-sheet__credits">
-                    {(book.People ?? []).map((person) => {
-                      const photo = person.PhotoPath
-                        ? `/api/covers/${person.PhotoPath}`
-                        : null;
-                      const role =
-                        person.Role === "translator"
-                          ? messages.bookTranslator
-                          : person.Role === "poet"
-                            ? messages.personKindPoet
-                            : messages.bookAuthor;
-                      return (
-                        <li key={`${person.PersonID}:${person.Role}`}>
-                          <button
-                            type="button"
-                            className="book-sheet__credit-link"
-                            onClick={() =>
-                              openPerson({
-                                personID: person.PersonID,
-                                name: person.Name,
-                              })
-                            }
+                  {editing
+                    ? (() => {
+                        const total = Number(
+                          String(book.TotalVolumes ?? "").replace(/[^\d]/g, ""),
+                        );
+                        const vol = String(book.VolumeNumber ?? "").trim();
+                        if (
+                          !(Number.isFinite(total) && total > 1) &&
+                          (!vol || vol === "1")
+                        ) {
+                          return null;
+                        }
+                        return (
+                          <span
+                            className="shelf-volume-badge"
+                            title={`جلد ${vol || "1"}`}
                           >
+                            {vol || "1"}
+                          </span>
+                        );
+                      })()
+                    : null}
+                  {book.MasterpieceTier ? (
+                    <HonorMark
+                      tier={book.MasterpieceTier}
+                      kind="book"
+                      label={honorMarkLabel(
+                        "book",
+                        book.MasterpieceTier || "",
+                        messages,
+                      )}
+                    />
+                  ) : null}
+                  {normalizeRating(book.UserRating) !== null ? (
+                    <RatingBadge
+                      value={book.UserRating}
+                      label={messages.bookUserRating}
+                    />
+                  ) : null}
+                  {editing
+                    ? (() => {
+                        const st = realStatus(book, messages);
+                        return (
+                          <span
+                            className={cn("book-sheet__pill", `is-${st.tone}`)}
+                          >
+                            {st.text}
+                          </span>
+                        );
+                      })()
+                    : null}
+                </div>
+                {!editing ? (
+                  <dl className="book-sheet__compact-facts">
+                    {book.Author ? (
+                      <div className="book-sheet__compact-fact">
+                        <dt>{messages.bookAuthor}</dt>
+                        <dd>
+                          <AuthorLinks names={book.Author} />
+                        </dd>
+                      </div>
+                    ) : null}
+                    {book.Translator ? (
+                      <div className="book-sheet__compact-fact">
+                        <dt>{messages.bookTranslator}</dt>
+                        <dd>
+                          <AuthorLinks names={book.Translator} />
+                        </dd>
+                      </div>
+                    ) : null}
+                    {book.Publisher ? (
+                      <div className="book-sheet__compact-fact">
+                        <dt>{messages.bookPublisher}</dt>
+                        <dd>
+                          <PublisherLinks names={book.Publisher} />
+                        </dd>
+                      </div>
+                    ) : null}
+                    <div className="book-sheet__compact-fact">
+                      <dt>{messages.bookShelf}</dt>
+                      <dd>{currentShelfSummary || messages.bookShelfNone}</dd>
+                    </div>
+                    {book.ReadingStartedAt ? (
+                      <div className="book-sheet__compact-fact">
+                        <dt>{messages.bookReadingStartedAt}</dt>
+                        <dd>{faDate(book.ReadingStartedAt)}</dd>
+                      </div>
+                    ) : null}
+                    {book.ReadingFinishedAt ? (
+                      <div className="book-sheet__compact-fact">
+                        <dt>{messages.bookReadingFinishedAt}</dt>
+                        <dd>{faDate(book.ReadingFinishedAt)}</dd>
+                      </div>
+                    ) : null}
+                  </dl>
+                ) : (
+                  <>
+                    {book.Author &&
+                    !(book.People ?? []).some(
+                      (p) => p.Role === "author" || p.Role === "poet",
+                    ) ? (
+                      <p className="book-sheet__author">
+                        <AuthorLinks names={book.Author} />
+                      </p>
+                    ) : null}
+                    {(book.People && book.People.length > 0) ||
+                    book.PublisherInfo ||
+                    book.BookstoreInfo ? (
+                      <ul className="book-sheet__credits">
+                        {(book.People ?? []).map((person) => {
+                          const photo = person.PhotoPath
+                            ? `/api/covers/${person.PhotoPath}`
+                            : null;
+                          const role =
+                            person.Role === "translator"
+                              ? messages.bookTranslator
+                              : person.Role === "poet"
+                                ? messages.personKindPoet
+                                : messages.bookAuthor;
+                          return (
+                            <li key={`${person.PersonID}:${person.Role}`}>
+                              <button
+                                type="button"
+                                className="book-sheet__credit-link"
+                                onClick={() =>
+                                  openPerson({
+                                    personID: person.PersonID,
+                                    name: person.Name,
+                                  })
+                                }
+                              >
+                                <span
+                                  className={cn(
+                                    "book-sheet__credit-avatar",
+                                    !photo && "is-initial",
+                                  )}
+                                  aria-hidden
+                                >
+                                  {photo ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img src={photo} alt="" />
+                                  ) : (
+                                    person.Name.slice(0, 1)
+                                  )}
+                                </span>
+                                <span className="book-sheet__credit-body">
+                                  <span className="book-sheet__credit-name">
+                                    {person.Name}
+                                    <HonorMark
+                                      tier={person.MythicTier}
+                                      kind="person"
+                                      label={honorMarkLabel(
+                                        "person",
+                                        person.MythicTier || "",
+                                        messages,
+                                      )}
+                                    />
+                                  </span>
+                                  <span className="book-sheet__credit-role">
+                                    {role}
+                                    {person.Role === "translator" ? (
+                                      <RatingBadge
+                                        className="book-sheet__credit-rating"
+                                        value={person.UserRating}
+                                        label={messages.entityRating}
+                                      />
+                                    ) : null}
+                                  </span>
+                                </span>
+                              </button>
+                            </li>
+                          );
+                        })}
+                        {book.PublisherInfo ? (
+                          <li>
+                            <button
+                              type="button"
+                              className="book-sheet__credit-link"
+                              onClick={() =>
+                                openPublisher({
+                                  publisherID: book.PublisherInfo?.PublisherID,
+                                  name: book.PublisherInfo?.Name,
+                                })
+                              }
+                            >
+                              <span
+                                className={cn(
+                                  "book-sheet__credit-avatar",
+                                  !book.PublisherInfo.PhotoPath && "is-initial",
+                                )}
+                                aria-hidden
+                              >
+                                {book.PublisherInfo.PhotoPath ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={`/api/covers/${book.PublisherInfo.PhotoPath}`}
+                                    alt=""
+                                  />
+                                ) : (
+                                  book.PublisherInfo.Name.slice(0, 1)
+                                )}
+                              </span>
+                              <span className="book-sheet__credit-body">
+                                <span className="book-sheet__credit-name">
+                                  {book.PublisherInfo.Name}
+                                </span>
+                                <span className="book-sheet__credit-role">
+                                  {messages.bookPublisher}
+                                </span>
+                              </span>
+                            </button>
+                          </li>
+                        ) : null}
+                        {book.BookstoreInfo ? (
+                          <li>
                             <span
                               className={cn(
                                 "book-sheet__credit-avatar",
-                                !photo && "is-initial",
+                                !book.BookstoreInfo.PhotoPath && "is-initial",
                               )}
                               aria-hidden
                             >
-                              {photo ? (
+                              {book.BookstoreInfo.PhotoPath ? (
                                 // eslint-disable-next-line @next/next/no-img-element
-                                <img src={photo} alt="" />
+                                <img
+                                  src={`/api/covers/${book.BookstoreInfo.PhotoPath}`}
+                                  alt=""
+                                />
                               ) : (
-                                person.Name.slice(0, 1)
+                                book.BookstoreInfo.Name.slice(0, 1)
                               )}
                             </span>
                             <span className="book-sheet__credit-body">
                               <span className="book-sheet__credit-name">
-                                {person.Name}
-                                <HonorMark
-                                  tier={person.MythicTier}
-                                  kind="person"
-                                  label={honorMarkLabel(
-                                    "person",
-                                    person.MythicTier || "",
-                                    messages,
-                                  )}
-                                />
+                                {book.BookstoreInfo.Name}
                               </span>
                               <span className="book-sheet__credit-role">
-                                {role}
-                                {person.Role === "translator" ? (
-                                  <RatingBadge
-                                    className="book-sheet__credit-rating"
-                                    value={person.UserRating}
-                                    label={messages.entityRating}
-                                  />
-                                ) : null}
+                                {messages.bookBookstore}
                               </span>
                             </span>
-                          </button>
-                        </li>
-                      );
-                    })}
-                    {book.PublisherInfo ? (
-                      <li>
-                        <button
-                          type="button"
-                          className="book-sheet__credit-link"
-                          onClick={() =>
-                            openPublisher({
-                              publisherID: book.PublisherInfo?.PublisherID,
-                              name: book.PublisherInfo?.Name,
-                            })
-                          }
-                        >
-                          <span
-                            className={cn(
-                              "book-sheet__credit-avatar",
-                              !book.PublisherInfo.PhotoPath && "is-initial",
-                            )}
-                            aria-hidden
-                          >
-                            {book.PublisherInfo.PhotoPath ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={`/api/covers/${book.PublisherInfo.PhotoPath}`}
-                                alt=""
-                              />
-                            ) : (
-                              book.PublisherInfo.Name.slice(0, 1)
-                            )}
-                          </span>
-                          <span className="book-sheet__credit-body">
-                            <span className="book-sheet__credit-name">
-                              {book.PublisherInfo.Name}
-                            </span>
-                            <span className="book-sheet__credit-role">
-                              {messages.bookPublisher}
-                            </span>
-                          </span>
-                        </button>
-                      </li>
+                          </li>
+                        ) : null}
+                      </ul>
                     ) : null}
-                    {book.BookstoreInfo ? (
-                      <li>
-                        <span
-                          className={cn(
-                            "book-sheet__credit-avatar",
-                            !book.BookstoreInfo.PhotoPath && "is-initial",
-                          )}
-                          aria-hidden
-                        >
-                          {book.BookstoreInfo.PhotoPath ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={`/api/covers/${book.BookstoreInfo.PhotoPath}`}
-                              alt=""
-                            />
-                          ) : (
-                            book.BookstoreInfo.Name.slice(0, 1)
-                          )}
-                        </span>
-                        <span className="book-sheet__credit-body">
-                          <span className="book-sheet__credit-name">
-                            {book.BookstoreInfo.Name}
-                          </span>
-                          <span className="book-sheet__credit-role">
-                            {messages.bookBookstore}
-                          </span>
-                        </span>
-                      </li>
+                    {currentShelfSummary &&
+                    currentShelfSummary !== messages.bookShelfNone ? (
+                      <p className="book-sheet__shelf-summary">
+                        {messages.bookShelf}: {currentShelfSummary}
+                      </p>
                     ) : null}
-                  </ul>
-                ) : null}
-                {currentShelfSummary &&
-                currentShelfSummary !== messages.bookShelfNone ? (
-                  <p className="book-sheet__shelf-summary">
-                    {messages.bookShelf}: {currentShelfSummary}
-                  </p>
-                ) : null}
+                  </>
+                )}
               </div>
-            </div>
-
-            <div className="book-sheet__rating">
-              <Label>{messages.bookUserRating}</Label>
-              <p className="book-lang__hint">{messages.bookUserRatingHint}</p>
-              <RatingWithHonor
-                honor={
-                  <HonorPicker
-                    title={messages.bookHonorTitle}
-                    value={book.MasterpieceTier || ""}
-                    scoreLabel={messages.bookHonorScore}
-                    goldLabel={messages.bookHonorGold}
-                    silverLabel={messages.bookHonorSilver}
-                    bronzeLabel={messages.bookHonorBronze}
-                    disabled={ratingBusy || editing}
-                    onChange={(next) => void setMasterpiece(next)}
-                  />
-                }
-              >
-                <BookRating
-                  value={normalizeRating(book.UserRating)}
-                  disabled={ratingBusy || editing}
-                  clearLabel={messages.bookUserRatingClear}
-                  onChange={(next) => void rateBook(next)}
-                />
-              </RatingWithHonor>
-              {ratingError ? (
-                <p className="book-sheet__inline-error">{ratingError}</p>
-              ) : null}
             </div>
 
             <div className="add-book book-sheet__tabs">
@@ -2176,7 +2212,7 @@ export function BookDetailSheet({
                       </dl>
                     </CollapsibleSection>
                     <CollapsibleSection
-                      title={messages.sectionReading}
+                      title={messages.bookQueueSection}
                       open={sheetOpen.reading}
                       onToggle={() => toggleSheetSection("reading")}
                     >
@@ -2248,6 +2284,41 @@ export function BookDetailSheet({
                         </div>
                       </CollapsibleSection>
                     ) : null}
+                    <CollapsibleSection
+                      title={messages.bookUserRating}
+                      open={sheetOpen.rating}
+                      onToggle={() => toggleSheetSection("rating")}
+                    >
+                      <div className="book-sheet__rating">
+                        <p className="book-lang__hint">
+                          {messages.bookUserRatingHint}
+                        </p>
+                        <RatingWithHonor
+                          honor={
+                            <HonorPicker
+                              title={messages.bookHonorTitle}
+                              value={book.MasterpieceTier || ""}
+                              scoreLabel={messages.bookHonorScore}
+                              goldLabel={messages.bookHonorGold}
+                              silverLabel={messages.bookHonorSilver}
+                              bronzeLabel={messages.bookHonorBronze}
+                              disabled={ratingBusy}
+                              onChange={(next) => void setMasterpiece(next)}
+                            />
+                          }
+                        >
+                          <BookRating
+                            value={normalizeRating(book.UserRating)}
+                            disabled={ratingBusy}
+                            clearLabel={messages.bookUserRatingClear}
+                            onChange={(next) => void rateBook(next)}
+                          />
+                        </RatingWithHonor>
+                        {ratingError ? (
+                          <p className="book-sheet__inline-error">{ratingError}</p>
+                        ) : null}
+                      </div>
+                    </CollapsibleSection>
                   </>
                 ) : bibForm ? (
                   <fieldset className="save-lock" disabled={savingBib}>
@@ -2260,37 +2331,6 @@ export function BookDetailSheet({
                       )}
                     >
                       <div className="book-sheet__edit-grid">
-                        <div className="book-sheet__edit-row book-sheet__edit-row--wide">
-                          <Label>{messages.bookUserRating}</Label>
-                          <p className="book-lang__hint">
-                            {messages.bookUserRatingHint}
-                          </p>
-                          <RatingWithHonor
-                            honor={
-                              <HonorPicker
-                                title={messages.bookHonorTitle}
-                                value={bibForm.masterpieceTier}
-                                scoreLabel={messages.bookHonorScore}
-                                goldLabel={messages.bookHonorGold}
-                                silverLabel={messages.bookHonorSilver}
-                                bronzeLabel={messages.bookHonorBronze}
-                                disabled={savingBib}
-                                onChange={(masterpieceTier) =>
-                                  setBib({ masterpieceTier })
-                                }
-                              />
-                            }
-                          >
-                            <BookRating
-                              value={bibForm.userRating}
-                              disabled={savingBib}
-                              clearLabel={messages.bookUserRatingClear}
-                              onChange={(next) =>
-                                setBib({ userRating: next })
-                              }
-                            />
-                          </RatingWithHonor>
-                        </div>
                         <div className="book-sheet__edit-row">
                           <Label>{messages.bookTitleFa}</Label>
                           <Input
@@ -2546,7 +2586,7 @@ export function BookDetailSheet({
                     </CollapsibleSection>
 
                     <CollapsibleSection
-                      title={messages.sectionReading}
+                      title={messages.bookQueueSection}
                       open={sheetOpen.reading}
                       onToggle={() => toggleSheetSection("reading")}
                     >
@@ -2620,6 +2660,41 @@ export function BookDetailSheet({
                       </CollapsibleSection>
                     ) : null}
 
+                    <CollapsibleSection
+                      title={messages.bookUserRating}
+                      open={sheetOpen.rating}
+                      onToggle={() => toggleSheetSection("rating")}
+                    >
+                      <div className="book-sheet__rating">
+                        <p className="book-lang__hint">
+                          {messages.bookUserRatingHint}
+                        </p>
+                        <RatingWithHonor
+                          honor={
+                            <HonorPicker
+                              title={messages.bookHonorTitle}
+                              value={bibForm.masterpieceTier}
+                              scoreLabel={messages.bookHonorScore}
+                              goldLabel={messages.bookHonorGold}
+                              silverLabel={messages.bookHonorSilver}
+                              bronzeLabel={messages.bookHonorBronze}
+                              disabled={savingBib}
+                              onChange={(masterpieceTier) =>
+                                setBib({ masterpieceTier })
+                              }
+                            />
+                          }
+                        >
+                          <BookRating
+                            value={bibForm.userRating}
+                            disabled={savingBib}
+                            clearLabel={messages.bookUserRatingClear}
+                            onChange={(next) => setBib({ userRating: next })}
+                          />
+                        </RatingWithHonor>
+                      </div>
+                    </CollapsibleSection>
+
                     {book.EnrichmentSource.trim() ? (
                       <p className="book-sheet__source">
                         {messages.bookLookupSource}: {book.EnrichmentSource}
@@ -2633,8 +2708,8 @@ export function BookDetailSheet({
               </CollapsibleSection>
             </div>
 
-            <div className="book-sheet__footer">
-              {editing ? (
+            {editing ? (
+              <div className="book-sheet__save-row">
                 <Button
                   type="button"
                   disabled={savingBib}
@@ -2642,24 +2717,8 @@ export function BookDetailSheet({
                 >
                   {savingBib ? messages.bookSaving : "ذخیره"}
                 </Button>
-              ) : null}
-              <Button
-                type="button"
-                variant="outline"
-                disabled={savingBib || deletingBook}
-                onClick={() => void deleteBook()}
-              >
-                {deletingBook ? "…" : messages.bookDelete}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={savingBib || deletingBook}
-                onClick={requestClose}
-              >
-                بستن
-              </Button>
-            </div>
+              </div>
+            ) : null}
           </div>
         )}
       </div>
