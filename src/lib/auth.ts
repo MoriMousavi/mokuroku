@@ -7,6 +7,7 @@ import { z } from "zod";
 import { cache } from "react";
 import { getRequestUser } from "./request-user";
 import { authConfig } from "./auth.config";
+import { SERVER_IDLE_LIMIT_MS } from "./idle";
 import { db } from "./db";
 import { users } from "./db/schema";
 import { clientIpFromHeaders } from "./client-ip";
@@ -17,7 +18,6 @@ const credentialsSchema = z.object({
   password: z.string().min(8).max(128),
 });
 
-const SHORT_SESSION_SECONDS = 60 * 60 * 12;
 const USER_CHECK_TTL_MS = 60_000;
 const activeUserSeen = new Map<string, number>();
 
@@ -50,11 +50,10 @@ const nextAuth = NextAuth({
   },
   jwt: {
     async encode(params) {
-      const ttl =
-        params.token?.remember === false
-          ? SHORT_SESSION_SECONDS
-          : params.maxAge;
-      return encode({ ...params, maxAge: ttl });
+      return encode({
+        ...params,
+        maxAge: Math.ceil(SERVER_IDLE_LIMIT_MS / 1000),
+      });
     },
   },
   providers: [

@@ -12,6 +12,7 @@ import {
 import {
   assertDeathOrder,
   personYearFacts,
+  getPersonForUser,
   softDeletePerson,
   updatePerson,
 } from "@/lib/people";
@@ -154,6 +155,26 @@ const patchSchema = z
       });
     }
   });
+
+export async function GET(_request: Request, context: RouteContext) {
+  const session = await auth();
+  if (!session?.user?.id || session.user.mustChangePassword) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+
+  const { personId } = await context.params;
+  try {
+    const person = await getPersonForUser(session.user.id, personId);
+    if (!person) {
+      return NextResponse.json({ error: "not_found" }, { status: 404 });
+    }
+    const isAdmin = await isAdminUser(session.user.id);
+    return NextResponse.json({ ok: true, person, isAdmin });
+  } catch (err) {
+    console.error(err);
+    return NextResponse.json({ error: "load_failed" }, { status: 500 });
+  }
+}
 
 export async function PATCH(request: Request, context: RouteContext) {
   const session = await auth();

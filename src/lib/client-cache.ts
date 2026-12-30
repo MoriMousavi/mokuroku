@@ -33,9 +33,26 @@ export async function clearUserCache(): Promise<void> {
   }
 }
 
+async function sessionStillActive(): Promise<boolean> {
+  try {
+    const res = await fetch("/api/auth/session", { cache: "no-store" });
+    if (!res.ok) return false;
+    const data = (await res.json()) as { user?: unknown } | null;
+    return Boolean(data?.user);
+  } catch {
+    return false;
+  }
+}
+
 export async function signOutAndClearCache(): Promise<void> {
-  await clearUserCache();
-  const result = await signOut({ callbackUrl: "/login", redirect: false });
-  await clearUserCache();
-  window.location.assign(result?.url || "/login");
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      await signOut({ callbackUrl: "/login", redirect: false });
+    } catch {
+      /* Retry below if a session read restored the cookie. */
+    }
+    if (!(await sessionStillActive())) break;
+  }
+  window.location.assign("/login");
+  void clearUserCache();
 }

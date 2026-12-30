@@ -2598,7 +2598,7 @@ button.shelf-book.shelf-book--spine {
 .book-sheet {
   position: fixed;
   inset: 0;
-  z-index: 80;
+  z-index: 220;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -4914,6 +4914,12 @@ button.shelf-book.shelf-book--spine {
   min-width: 0;
   color: inherit;
   text-decoration: none;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
 }
 
 .book-sheet__credit-link:hover .book-sheet__credit-name {
@@ -7462,7 +7468,14 @@ html[data-theme="library"] .shelf-board.is-dragging {
   color: var(--color-accent);
 }
 .author-link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
   color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
   text-decoration: underline dotted;
   text-underline-offset: 0.2em;
 }
@@ -8153,6 +8166,26 @@ button.study-chip { border: 0; font: inherit; font-size: 0.72rem; cursor: pointe
   border-radius: 0;
   box-shadow: none;
   background: var(--color-background);
+}
+
+.person-accordion.is-open > .book-sheet__backdrop {
+  z-index: 0;
+}
+
+.person-accordion.is-open .person-accordion__summary,
+.person-accordion.is-open .person-accordion__panel,
+.person-accordion.is-open .person-accordion__close,
+.person-accordion.is-open .person-mourning {
+  position: relative;
+  z-index: 1;
+}
+
+.person-accordion__close {
+  position: sticky;
+  top: 0.75rem;
+  z-index: 3;
+  margin-inline-start: auto;
+  margin-inline-end: 0.75rem;
 }
 
 body:has(.person-accordion.is-open) {
@@ -9007,6 +9040,14 @@ body:has(.person-accordion.is-open) .directory-empty {
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 0.55rem;
+}
+.shelf-list__open {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
   align-items: center;
   gap: 0.55rem;
   border: 0;
@@ -9015,6 +9056,7 @@ body:has(.person-accordion.is-open) .directory-empty {
   color: inherit;
   text-align: start;
   cursor: pointer;
+  padding: 0;
 }
 .shelf-list__cover {
   flex: 0 0 auto;
@@ -9060,6 +9102,10 @@ body:has(.person-accordion.is-open) .directory-empty {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.shelf-list__author {
+  flex: 1 1 100%;
+  padding-inline-start: calc(2.4rem + 0.55rem);
+}
 .shelf-list__actions {
   flex: 0 0 auto;
   align-self: center;
@@ -9085,7 +9131,14 @@ body:has(.person-accordion.is-open) .directory-empty {
   }
   .shelf-list__main {
     align-items: flex-start;
+    gap: 0.2rem 0.7rem;
+  }
+  .shelf-list__open {
+    align-items: flex-start;
     gap: 0.7rem;
+  }
+  .shelf-list__author {
+    padding-inline-start: calc(2.85rem + 0.7rem);
   }
   .shelf-list__cover {
     width: 2.85rem;

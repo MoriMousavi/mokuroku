@@ -401,6 +401,27 @@ export async function ensurePublisherByName(params: {
   return publisher;
 }
 
+export async function getPublisherForUser(
+  viewerUserID: string,
+  publisherID: string,
+): Promise<PublisherDirectoryItem | null> {
+  await ensureSharedDirectory();
+  const row = await getSharedPublisher(publisherID);
+  if (!row) return null;
+  const booksForPublisher = await listBooksForPublisher(
+    viewerUserID,
+    publisherID,
+  );
+  const data = userDataOrEmpty(
+    await getUserEntityData(viewerUserID, "publisher", [publisherID]),
+    publisherID,
+  );
+  return {
+    ...toPublisherView(row, viewerUserID, data),
+    BookCount: booksForPublisher.length,
+  };
+}
+
 /** Shared publisher by normalized name, with the viewer's own rating/notes. */
 export async function findPublisherByName(
   viewerUserID: string,

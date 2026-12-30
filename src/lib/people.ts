@@ -24,6 +24,7 @@ import { compareHonorThenRating, normalizeHonorTier, type HonorTier } from "@/li
 import { shuffle } from "@/lib/shuffle";
 import {
   normalizeCatalogWorks,
+  parseCatalogWorks,
   serializeCatalogWorks,
 } from "@/lib/catalogs/catalog-works";
 import {
@@ -1142,6 +1143,23 @@ export type PersonBookLink = {
   Title: string;
   Publisher: string;
   Translator: string;
+  Author: string;
+  InReadingQueue: boolean;
+  InPurchaseQueue: boolean;
+};
+
+export type PersonWorkLink = {
+  BookID?: string;
+  Title: string;
+  Publisher: string;
+  Translator: string;
+};
+
+export type PersonBookGroups = {
+  libraryBooks: PersonBookLink[];
+  readingQueueBooks: PersonBookLink[];
+  purchaseQueueBooks: PersonBookLink[];
+  allWorks: PersonWorkLink[];
 };
 
 /** Active person created by this user (the only one allowed to edit it). */
@@ -1199,6 +1217,8 @@ export async function listBooksForPerson(
       Publisher: books.Publisher,
       Translator: books.Translator,
       ISBN: books.ISBN,
+      QueuePriority: books.QueuePriority,
+      PurchaseQueuePriority: books.PurchaseQueuePriority,
     })
     .from(bookPeople)
     .innerJoin(books, eq(books.BookID, bookPeople.BookID))
@@ -1214,6 +1234,8 @@ export async function listBooksForPerson(
       Publisher: books.Publisher,
       Translator: books.Translator,
       ISBN: books.ISBN,
+      QueuePriority: books.QueuePriority,
+      PurchaseQueuePriority: books.PurchaseQueuePriority,
     })
     .from(books)
     .innerJoin(libraries, eq(libraries.LibraryID, books.LibraryID))
@@ -1229,7 +1251,7 @@ export async function listBooksForPerson(
     );
   });
 
-  const seen = new Set<string>();
+  const seen = new Map<string, PersonBookLink>();
   const out: PersonBookLink[] = [];
   for (const row of [...linked, ...matched]) {
     const key = workIdentityKey({
@@ -1237,16 +1259,81 @@ export async function listBooksForPerson(
       author: row.Author,
       isbn: row.ISBN,
     });
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push({
+    const existing = seen.get(key);
+    if (existing) {
+      existing.InReadingQueue =
+        existing.InReadingQueue || row.QueuePriority !== null;
+      existing.InPurchaseQueue =
+        existing.InPurchaseQueue || row.PurchaseQueuePriority !== null;
+      continue;
+    }
+    const item: PersonBookLink = {
       BookID: row.BookID,
       Title: row.Title,
       Publisher: row.Publisher ?? "",
       Translator: row.Translator ?? "",
-    });
+      Author: row.Author ?? "",
+      InReadingQueue: row.QueuePriority !== null,
+      InPurchaseQueue: row.PurchaseQueuePriority !== null,
+    };
+    seen.set(key, item);
+    out.push(item);
   }
   return out;
+}
+
+function workTitleKey(title: string): string {
+  return title.trim().toLocaleLowerCase("fa");
+}
+
+/** Library, queue, and profile works for one person, including non-library titles. */
+export async function listPersonBookGroups(
+  viewerUserID: string,
+  personID: string,
+): Promise<PersonBookGroups> {
+  const person = await getSharedPerson(personID);
+  if (!person) throw new Error("not_found");
+  const libraryBooks = await listBooksForPerson(viewerUserID, personID);
+  const readingQueueBooks = libraryBooks.filter((book) => book.InReadingQueue);
+  const purchaseQueueBooks = libraryBooks.filter((book) => book.InPurchaseQueue);
+  const seenTitles = new Set(libraryBooks.map((book) => workTitleKey(book.Title)));
+  const allWorks: PersonWorkLink[] = libraryBooks.map((book) => ({
+    BookID: book.BookID,
+    Title: book.Title,
+    Publisher: book.Publisher,
+    Translator: book.Translator,
+  }));
+  for (const work of parseCatalogWorks(person.Works)) {
+    const key = workTitleKey(work.Title);
+    if (!key || seenTitles.has(key)) continue;
+    seenTitles.add(key);
+    allWorks.push({
+      Title: work.Title,
+      Publisher: work.Publisher,
+      Translator: work.Translator,
+    });
+  }
+  return {
+    libraryBooks,
+    readingQueueBooks,
+    purchaseQueueBooks,
+    allWorks,
+  };
+}
+
+export async function getPersonForUser(
+  viewerUserID: string,
+  personID: string,
+): Promise<PersonDirectoryItem | null> {
+  await ensureSharedDirectory();
+  const row = await getSharedPerson(personID);
+  if (!row) return null;
+  const libraryBooks = await listBooksForPerson(viewerUserID, personID);
+  const userData = await getUserEntityData(viewerUserID, "person", [personID]);
+  return {
+    ...toPersonView(row, viewerUserID, userDataOrEmpty(userData, personID)),
+    BookCount: libraryBooks.length,
+  };
 }
 
 export type BookPersonView = {

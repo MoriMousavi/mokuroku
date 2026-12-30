@@ -217,6 +217,21 @@ export function rewriteDeploymentHostsInText(
   );
 }
 
+/** Session cookies must die with the browser visit; idle is enforced separately. */
+export function asBrowserSessionCookie(cookie: string): string {
+  const name = cookie.split("=", 1)[0] ?? "";
+  if (!name.includes("session-token")) return cookie;
+  if (
+    /(?:^|;)\s*Max-Age=0(?:;|$)/i.test(cookie) ||
+    /(?:^|;)\s*Expires=Thu, 01 Jan 1970/i.test(cookie)
+  ) {
+    return cookie;
+  }
+  return cookie
+    .replace(/;\s*Expires=[^;]*/gi, "")
+    .replace(/;\s*Max-Age=[^;]*/gi, "");
+}
+
 /** Middleware-safe: rewrite Location + auth cookies only (sync). */
 export function sanitizeAuthResponse(result: Response, publicOrigin: string): Response {
   const headers = new Headers(result.headers);
@@ -227,7 +242,10 @@ export function sanitizeAuthResponse(result: Response, publicOrigin: string): Re
   if (cookies.length > 0) {
     headers.delete("set-cookie");
     for (const cookie of cookies) {
-      headers.append("set-cookie", rewriteCallbackCookie(cookie, publicOrigin));
+      headers.append(
+        "set-cookie",
+        asBrowserSessionCookie(rewriteCallbackCookie(cookie, publicOrigin)),
+      );
     }
   }
   return new Response(result.body, {
@@ -253,7 +271,10 @@ export async function sanitizeAuthHandlerResponse(
   if (cookies.length > 0) {
     headers.delete("set-cookie");
     for (const cookie of cookies) {
-      headers.append("set-cookie", rewriteCallbackCookie(cookie, publicOrigin));
+      headers.append(
+        "set-cookie",
+        asBrowserSessionCookie(rewriteCallbackCookie(cookie, publicOrigin)),
+      );
     }
   }
 

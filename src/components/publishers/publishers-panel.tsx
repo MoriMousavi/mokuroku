@@ -1,9 +1,11 @@
 "use client";
 
 import { CoverThumbnailImage } from "@/components/ui/cover-thumbnail";
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Camera, ChevronDown, ChevronUp, Plus, Search } from "lucide-react";
+import { createPortal } from "react-dom";
+import { Camera, ChevronDown, ChevronUp, Plus, Search, X } from "lucide-react";
+import { AuthorLinks, BookLink } from "@/components/library/book-links";
+import { useSheetZIndex } from "@/lib/use-sheet-z-index";
 import {
   CatalogWorkEditor,
   CatalogWorkList,
@@ -25,7 +27,7 @@ import { normalizeRating } from "@/lib/rating";
 import { shuffle } from "@/lib/shuffle";
 import { cn } from "@/lib/utils";
 
-type PublisherRow = {
+export type PublisherRow = {
   PublisherID: string;
   Name: string;
   NameEn?: string;
@@ -44,13 +46,14 @@ type PublisherBook = {
   Translator?: string;
 };
 
-function PublisherCard({
+export function PublisherCard({
   publisher,
   messages,
   onUpdated,
   autoOpen = false,
   autoEdit = false,
   isAdmin = false,
+  onClosed,
 }: {
   publisher: PublisherRow;
   messages: Messages;
@@ -58,6 +61,7 @@ function PublisherCard({
   autoOpen?: boolean;
   autoEdit?: boolean;
   isAdmin?: boolean;
+  onClosed?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -92,6 +96,7 @@ function PublisherCard({
 
   async function expand(next: boolean) {
     setOpen(next);
+    if (!next) onClosed?.();
     if (next && books === null) {
       setLoading(true);
       try {
@@ -231,14 +236,35 @@ function PublisherCard({
   const photoUrl =
     photoPath && !photoBroken ? `/api/covers/${photoPath}` : null;
 
-  return (
+  const sheetZIndex = useSheetZIndex(open);
+
+  const card = (
     <article
       className={cn(
         "person-accordion",
         open && "is-open",
         editing && "is-editing",
       )}
+      style={open && sheetZIndex ? { zIndex: sheetZIndex } : undefined}
     >
+      {open ? (
+        <button
+          type="button"
+          className="book-sheet__backdrop"
+          aria-label={messages.personClose}
+          onClick={() => void expand(false)}
+        />
+      ) : null}
+      {open ? (
+        <button
+          type="button"
+          className="book-sheet__close person-accordion__close"
+          aria-label={messages.personClose}
+          onClick={() => void expand(false)}
+        >
+          <X size={22} strokeWidth={2.4} />
+        </button>
+      ) : null}
       <div className="person-accordion__summary">
         <label
           className="directory-card__avatar-wrap person-accordion__avatar"
@@ -290,9 +316,6 @@ function PublisherCard({
             <BookCountBadge
               count={publisher.BookCount ?? 0}
               label={messages.publisherBooksLabel}
-              onClick={() => {
-                if (!open) void toggle();
-              }}
             />
             <RatingBadge
               value={publisher.UserRating}
@@ -440,16 +463,18 @@ function PublisherCard({
               <ul className="catalog-works__list">
                 {books.map((b) => (
                   <li key={b.BookID}>
-                    <Link
-                      href={`/?openBook=${encodeURIComponent(b.BookID)}`}
+                    <BookLink
+                      bookID={b.BookID}
                       className="directory-card__book-link"
                     >
                       {b.Title}
-                    </Link>
-                    {[b.Publisher, b.Translator]
-                      .map((part) => (part ?? "").trim())
-                      .filter(Boolean)
-                      .map((part) => ` — ${part}`)}
+                    </BookLink>
+                    {b.Translator?.trim() ? (
+                      <>
+                        {" — "}
+                        <AuthorLinks names={b.Translator} />
+                      </>
+                    ) : null}
                   </li>
                 ))}
               </ul>
@@ -491,7 +516,7 @@ function PublisherCard({
               type="button"
               size="sm"
               variant="ghost"
-              onClick={() => setOpen(false)}
+              onClick={() => void expand(false)}
             >
               {messages.personCollapseDetails}
             </Button>
@@ -500,6 +525,11 @@ function PublisherCard({
       ) : null}
     </article>
   );
+
+  if (open && typeof document !== "undefined") {
+    return createPortal(card, document.body);
+  }
+  return card;
 }
 
 export function PublishersPanel({

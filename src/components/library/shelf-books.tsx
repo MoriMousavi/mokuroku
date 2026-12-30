@@ -3,6 +3,7 @@
 import { useRef, useState, type CSSProperties, type DragEvent } from "react";
 import { Eye } from "lucide-react";
 import { CoverThumbnailImage, LazyShelfCover } from "@/components/ui/cover-thumbnail";
+import { AuthorLinks } from "@/components/library/book-links";
 import { FitText } from "@/components/ui/fit-text";
 import {
   coverInkClass,
@@ -275,42 +276,44 @@ export function ShelfBooks({
                 }}
                 onDrop={(e) => dropAtExplicitIndex(e, index)}
               >
-                <button
-                  type="button"
-                  className="shelf-list__main"
-                  onClick={() => {
-                    if (didDragRef.current) return;
-                    onSelectBook?.(book.BookID);
-                  }}
-                >
-                  <span className="shelf-list__cover">
-                    {coverUrl ? (
-                      <CoverThumbnailImage path={book.CoverPath!} alt="" draggable={false} />
-                    ) : (
-                      <span aria-hidden>{book.Title.slice(0, 1)}</span>
-                    )}
-                  </span>
-                  <span className="shelf-list__meta">
-                    <span className="shelf-list__title-row">
-                      <span className="shelf-list__title" dir="auto">
-                        {book.Title}
-                      </span>
-                      {vol ? (
-                        <span className="shelf-volume-badge" title={`جلد ${vol}`}>
-                          {vol}
+                <div className="shelf-list__main">
+                  <button
+                    type="button"
+                    className="shelf-list__open"
+                    onClick={() => {
+                      if (didDragRef.current) return;
+                      onSelectBook?.(book.BookID);
+                    }}
+                  >
+                    <span className="shelf-list__cover">
+                      {coverUrl ? (
+                        <CoverThumbnailImage path={book.CoverPath!} alt="" draggable={false} />
+                      ) : (
+                        <span aria-hidden>{book.Title.slice(0, 1)}</span>
+                      )}
+                    </span>
+                    <span className="shelf-list__meta">
+                      <span className="shelf-list__title-row">
+                        <span className="shelf-list__title" dir="auto">
+                          {book.Title}
                         </span>
-                      ) : null}
-                    </span>
-                    {book.Author ? (
-                      <span className="shelf-list__author" dir="auto">
-                        {book.Author}
+                        {vol ? (
+                          <span className="shelf-volume-badge" title={`جلد ${vol}`}>
+                            {vol}
+                          </span>
+                        ) : null}
                       </span>
-                    ) : null}
-                    <span className="shelf-list__progress">
-                      {readingLabel(book)}
+                      <span className="shelf-list__progress">
+                        {readingLabel(book)}
+                      </span>
                     </span>
-                  </span>
-                </button>
+                  </button>
+                  {book.Author ? (
+                    <span className="shelf-list__author" dir="auto">
+                      <AuthorLinks names={book.Author} />
+                    </span>
+                  ) : null}
+                </div>
                 <div className="shelf-list__actions">
                   <button
                     type="button"
