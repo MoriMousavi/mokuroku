@@ -2659,6 +2659,7 @@ button.shelf-book.shelf-book--spine {
   top: 0;
   z-index: 3;
   flex: 0 0 auto;
+  flex-wrap: wrap;
   margin: 0;
   padding: 0.75rem 1.1rem;
   background: var(--color-surface-solid);
@@ -2707,11 +2708,13 @@ button.shelf-book.shelf-book--spine {
   justify-content: flex-start;
   flex-wrap: wrap;
   gap: 0.25rem;
+  flex: 1 1 100%;
   max-width: 100%;
 }
 
 .book-sheet__action,
 .book-sheet__head-actions .book-sheet__icon-btn {
+  width: auto;
   min-height: 2.4rem;
   padding: 0 0.55rem;
   font-size: 0.78rem;
@@ -2732,6 +2735,7 @@ button.shelf-book.shelf-book--spine {
 
 .book-sheet__kicker {
   margin: 0;
+  width: 100%;
   font-size: 0.78rem;
   font-weight: var(--font-weight-medium);
   color: var(--color-muted-foreground);
@@ -6909,6 +6913,14 @@ html[data-theme="library"] .shelf-board.is-dragging {
 .page-close:hover,
 .book-sheet__close:hover {
   background: var(--color-border);
+}
+.book-sheet__head-actions .book-sheet__action,
+.book-sheet__head-actions .book-sheet__icon-btn {
+  width: auto;
+  height: auto;
+  min-height: 2.4rem;
+  padding: 0 0.55rem;
+  gap: 0.3rem;
 }
 
 .nav-theme {

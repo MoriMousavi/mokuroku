@@ -40,6 +40,7 @@ export const fa = {
   deletedBooksHint: "حذف دوباره، کتاب را از دید شما پنهان می‌کند.",
   bookSheetSave: "ذخیره",
   bookSheetEdit: "ادیت",
+  bookSheetDelete: "حذف",
   homeWelcome: "خوش آمدید",
   libraryEmptyTitle: "هنوز کتابی نیست",
   libraryEmptyBody: "از منو یا «افزودن کتاب» یک عنوان تازه ثبت کنید.",

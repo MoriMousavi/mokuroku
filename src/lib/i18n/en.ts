@@ -40,6 +40,7 @@ export const en = {
   deletedBooksHint: "Deleting again hides the book from you.",
   bookSheetSave: "Save",
   bookSheetEdit: "Edit",
+  bookSheetDelete: "Delete",
   homeWelcome: "Welcome",
   libraryEmptyTitle: "No books yet",
   libraryEmptyBody: "Use the menu or Add book to register a new title.",

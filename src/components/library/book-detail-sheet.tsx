@@ -1753,14 +1753,6 @@ export function BookDetailSheet({
               <X size={18} strokeWidth={2.4} />
               <span>{messages.bookDetailClose}</span>
             </button>
-            <button
-              type="button"
-              className="book-sheet__close book-sheet__icon-btn"
-              aria-label={messages.bookDetailClose}
-              onClick={requestClose}
-            >
-              <X size={22} strokeWidth={2.4} />
-            </button>
             {book && bibForm && readingForm ? (
               <button
                 type="button"
@@ -1803,12 +1795,12 @@ export function BookDetailSheet({
               <button
                 type="button"
                 className="book-sheet__close book-sheet__icon-btn is-danger"
-                aria-label={messages.bookDelete}
+                aria-label={messages.bookSheetDelete}
                 disabled={savingBib || deletingBook}
                 onClick={() => setConfirmDelete(true)}
               >
                 <Trash2 size={20} strokeWidth={2.2} />
-                <span>{messages.bookDelete}</span>
+                <span>{messages.bookSheetDelete}</span>
               </button>
             ) : null}
           </div>

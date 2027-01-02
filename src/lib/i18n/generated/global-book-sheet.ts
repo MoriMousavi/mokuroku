@@ -11,6 +11,7 @@ export const messages = {
   "bookDeleteError": "حذف کتاب ممکن نشد.",
   "bookSheetSave": "ذخیره",
   "bookSheetEdit": "ادیت",
+  "bookSheetDelete": "حذف",
   "defaultBadge": "پیش‌فرض",
   "searchPlaceholder": "جستجوی کتاب…",
   "readingStatusUnread": "شروع نشده",
