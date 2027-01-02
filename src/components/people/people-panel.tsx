@@ -20,6 +20,7 @@ import {
 import { BookRating } from "@/components/ui/book-rating";
 import { HonorPicker, RatingWithHonor } from "@/components/ui/honor-picker";
 import { BookCountBadge } from "@/components/library/book-count-badge";
+import { CountryFlag } from "@/components/marks/country-flag";
 import { ListLoading } from "@/components/ui/list-loading";
 import { RatingBadge } from "@/components/ui/rating-badge";
 import {
@@ -34,7 +35,7 @@ import { MAJOR_AWARDS } from "@/lib/catalogs/awards";
 import { normalizeRating } from "@/lib/rating";
 import { PERSON_KINDS, type PersonKind } from "@/lib/db/schema";
 import {
-  countryFlagEmoji,
+  countryFlagSrc,
   ageAtDeath,
   composePlace,
   parseAwardList,
@@ -109,6 +110,26 @@ function personKindLabel(kind: string, messages: Messages) {
   if (kind === "editor") return messages.personKindEditor;
   if (kind === "other") return messages.personKindOther;
   return messages.personKindAuthor;
+}
+
+function personBirthYearLabel(person: PersonRow, solar: boolean): string {
+  if (solar) {
+    if (person.BirthYearJalali != null) return String(person.BirthYearJalali);
+    if (person.BirthYearGregorian == null) return "";
+    const jalali = gregorianYearToJalaliYear(person.BirthYearGregorian);
+    return jalali != null ? String(jalali) : "";
+  }
+  return person.BirthYearGregorian != null
+    ? String(person.BirthYearGregorian)
+    : "";
+}
+
+function personDeathYearLabel(deathDate: string, solar: boolean): string {
+  const year = Number((/^(\d{1,4})/.exec(deathDate) ?? [])[1]);
+  if (!Number.isInteger(year)) return solar ? "" : deathDate;
+  if (!solar) return String(year);
+  const jalali = gregorianYearToJalaliYear(year);
+  return jalali != null ? String(jalali) : "";
 }
 
 function formFromPerson(person: PersonRow): PersonFormValues {
@@ -248,17 +269,29 @@ function DetailRow({
   value,
   empty,
   dir,
+  countryCode,
 }: {
   label: string;
   value?: string | null;
   empty: string;
   dir?: "ltr" | "rtl";
+  countryCode?: string | null;
 }) {
   const text = (value ?? "").trim();
+  const flag = countryFlagSrc(countryCode);
   return (
     <div className="person-detail__row">
       <dt>{label}</dt>
-      <dd dir={dir}>{text || empty}</dd>
+      <dd dir={dir}>
+        {text ? (
+          <span className="person-detail__country">
+            {flag ? <CountryFlag code={countryCode} /> : null}
+            {text}
+          </span>
+        ) : (
+          empty
+        )}
+      </dd>
     </div>
   );
 }
@@ -487,7 +520,7 @@ export function PersonCard({
   const roles = rolesFromPerson(person);
   const displayName = person.NameFa || person.Name;
   const nationality = person.Nationality || DEFAULT_NATIONALITY;
-  const flag = countryFlagEmoji(nationality);
+  const flag = countryFlagSrc(nationality);
   const titles = parseTitleList(person.Titles);
   const awards = parseAwardList(person.Awards);
   const birthBeforeChrist = person.BirthIsBeforeChrist === true;
@@ -602,7 +635,7 @@ export function PersonCard({
                 title={countryLabel(nationality)}
                 aria-label={countryLabel(nationality)}
               >
-                {flag}
+                <CountryFlag code={nationality} />
                 <span className="person-accordion__flag-label">
                   {countryLabel(nationality)}
                 </span>
@@ -810,44 +843,16 @@ export function PersonCard({
                   dir="ltr"
                 />
               ) : (
-                <>
-                  <DetailRow
-                    label={messages.personBirthYearGregorian}
-                    value={
-                      person.BirthYearGregorian != null
-                        ? String(person.BirthYearGregorian)
-                        : ""
-                    }
-                    empty={messages.personDetailEmpty}
-                    dir="ltr"
-                  />
-                  <DetailRow
-                    label={messages.personBirthYearJalali}
-                    value={
-                      person.BirthYearJalali != null
-                        ? String(person.BirthYearJalali)
-                        : ""
-                    }
-                    empty={messages.personDetailEmpty}
-                    dir="ltr"
-                  />
-                  <DetailRow
-                    label={messages.personBirthYearHijri}
-                    value={
-                      person.BirthYearHijri != null
-                        ? String(person.BirthYearHijri)
-                        : person.BirthYearGregorian != null
-                          ? String(
-                              gregorianYearToHijriYear(
-                                person.BirthYearGregorian,
-                              ) ?? "",
-                            )
-                          : ""
-                    }
-                    empty={messages.personDetailEmpty}
-                    dir="ltr"
-                  />
-                </>
+                <DetailRow
+                  label={
+                    nationality === "IR"
+                      ? messages.personBirthYearJalali
+                      : messages.personBirthYearGregorian
+                  }
+                  value={personBirthYearLabel(person, nationality === "IR")}
+                  empty={messages.personDetailEmpty}
+                  dir="ltr"
+                />
               )}
               {person.DeathDate ? (
                 <>
@@ -855,52 +860,18 @@ export function PersonCard({
                     label={
                       deathBeforeChrist
                         ? messages.personBeforeChristYear
-                        : messages.personDeathYearGregorian
+                        : nationality === "IR"
+                          ? messages.personDeathYearJalali
+                          : messages.personDeathYearGregorian
                     }
                     value={
                       deathBeforeChrist
                         ? person.DeathDate
-                        : deathLabel || person.DeathDate
+                        : personDeathYearLabel(person.DeathDate, nationality === "IR")
                     }
                     empty={messages.personDetailEmpty}
+                    dir="ltr"
                   />
-                  {deathBeforeChrist ? null : (
-                    <>
-                      <DetailRow
-                        label={messages.personDeathYearJalali}
-                        value={(() => {
-                          const gy = Number(
-                            (/^(\d{1,4})/.exec(person.DeathDate) ?? [])[1],
-                          );
-                          const jy = Number.isInteger(gy)
-                            ? gregorianYearToJalaliYear(gy)
-                            : null;
-                          return jy != null ? String(jy) : "";
-                        })()}
-                        empty={messages.personDetailEmpty}
-                        dir="ltr"
-                      />
-                      <DetailRow
-                        label={messages.personDeathYearHijri}
-                        value={
-                          person.DeathYearHijri != null
-                            ? String(person.DeathYearHijri)
-                            : (() => {
-                                const gy = Number(
-                                  (/^(\d{1,4})/.exec(person.DeathDate) ??
-                                    [])[1],
-                                );
-                                const hy = Number.isInteger(gy)
-                                  ? gregorianYearToHijriYear(gy)
-                                  : null;
-                                return hy != null ? String(hy) : "";
-                              })()
-                        }
-                        empty={messages.personDetailEmpty}
-                        dir="ltr"
-                      />
-                    </>
-                  )}
                   <DetailRow
                     label={messages.personDeathPlace}
                     value={person.DeathPlace}
@@ -932,6 +903,7 @@ export function PersonCard({
                 label={messages.personNationality}
                 value={countryLabel(nationality)}
                 empty={messages.personDetailEmpty}
+                countryCode={nationality}
               />
               <DetailRow
                 label={messages.personResidenceCountry}
@@ -941,6 +913,7 @@ export function PersonCard({
                     : ""
                 }
                 empty={messages.personDetailEmpty}
+                countryCode={person.ResidenceCountry}
               />
               <DetailRow
                 label={messages.personResidenceCity}
@@ -1088,9 +1061,9 @@ export function PeoplePanel({
   const [awardFilter, setAwardFilter] = useState<string[]>([]);
   const [query, setQuery] = useState(initialQuery);
   const [draftQuery, setDraftQuery] = useState(initialQuery);
-  const [sort, setSort] = useState<"random" | "rating" | "name" | "country">(
-    "random",
-  );
+  const [sort, setSort] = useState<
+    "random" | "rating" | "name" | "country" | "books"
+  >("random");
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1_000_000_000));
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -1365,7 +1338,12 @@ export function PeoplePanel({
               aria-label={messages.personSortLabel}
               onChange={(e) => {
                 setSort(
-                  e.target.value as "random" | "rating" | "name" | "country",
+                  e.target.value as
+                    | "random"
+                    | "rating"
+                    | "name"
+                    | "country"
+                    | "books",
                 );
                 setPage(1);
               }}
@@ -1374,6 +1352,7 @@ export function PeoplePanel({
               <option value="rating">{messages.personSortRating}</option>
               <option value="name">{messages.personSortName}</option>
               <option value="country">{messages.personSortCountry}</option>
+              <option value="books">{messages.personSortBooks}</option>
             </select>
           </label>
           <label className="person-sort">

@@ -153,7 +153,7 @@ export async function listPeopleForUser(
     ratingAbove?: number;
     scores?: string[];
     query?: string;
-    sort?: "random" | "rating" | "name" | "country";
+    sort?: "random" | "rating" | "name" | "country" | "books";
     seed?: number;
     page?: number;
     pageSize?: number;
@@ -359,6 +359,10 @@ export async function listPeopleForUser(
       if (sort === "country") {
         const c = (a.Nationality || "").localeCompare(b.Nationality || "", "en");
         return c !== 0 ? c : a.Name.localeCompare(b.Name, "fa");
+      }
+      if (sort === "books") {
+        const byCount = (b.BookCount ?? 0) - (a.BookCount ?? 0);
+        return byCount !== 0 ? byCount : a.Name.localeCompare(b.Name, "fa");
       }
       const byHonor = compareHonorThenRating(
         { tier: a.MythicTier, rating: a.UserRating },

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, ChevronUp, Pencil, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Pencil, Save, Trash2, X } from "lucide-react";
 import { BookRating } from "@/components/ui/book-rating";
 import {
   HonorMark,
@@ -749,6 +749,7 @@ function BookExtraEditFields({
             value={form.bookFormat}
             labelledBy="sheet-format-label"
             disabled={disabled}
+            appearance="choices"
             options={BOOK_FORMATS.map((o) => ({
               value: o.value,
               label: o.labelFa,
@@ -764,6 +765,7 @@ function BookExtraEditFields({
                 value={form.bindingType}
                 labelledBy="sheet-binding-label"
                 disabled={disabled}
+                appearance="choices"
                 options={BINDING_TYPES.map((o) => ({
                   value: o.value,
                   label: o.labelFa,
@@ -832,36 +834,22 @@ function BookExtraEditFields({
   return (
     <div className="add-book__grid">
       <div className="add-book__field add-book__field--wide">
-        <div className="scheme-segment add-book__acq-mode" role="radiogroup">
-          {(
-            [
-              [false, messages.bookAcquisitionPurchase],
-              [true, messages.bookAcquisitionGift],
-            ] as const
-          ).map(([gift, label]) => (
-            <button
-              key={String(gift)}
-              type="button"
-              role="radio"
-              aria-checked={form.isGift === gift}
-              className={
-                form.isGift === gift
-                  ? "scheme-segment__item is-active"
-                  : "scheme-segment__item"
-              }
-              disabled={disabled}
-              onClick={() =>
-                onChange(
-                  gift
-                    ? { isGift: true, purchasePriceText: "", bookstore: "" }
-                    : { isGift: false, giftFrom: "" },
-                )
-              }
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <ChoiceSegment
+          value={form.isGift ? "gift" : "purchase"}
+          disabled={disabled}
+          appearance="choices"
+          options={[
+            { value: "purchase", label: messages.bookAcquisitionPurchase },
+            { value: "gift", label: messages.bookAcquisitionGift },
+          ]}
+          onChange={(next) =>
+            onChange(
+              next === "gift"
+                ? { isGift: true, purchasePriceText: "", bookstore: "" }
+                : { isGift: false, giftFrom: "" },
+            )
+          }
+        />
       </div>
       {setPriceLocked ? (
         <div className="add-book__field">
@@ -1290,6 +1278,7 @@ export function BookDetailSheet({
   messages,
   onClose,
   onBookChanged,
+  onDeleted,
   initialEdit = false,
   initialFocus,
 }: {
@@ -1302,6 +1291,7 @@ export function BookDetailSheet({
   messages: Messages;
   onClose: () => void;
   onBookChanged?: (book: BookDetailView) => void;
+  onDeleted?: (bookID: string) => void;
   /** Open already in edit mode (e.g. queue “start reading”). */
   initialEdit?: boolean;
   /** Which section stays open when starting in edit mode. */
@@ -1436,6 +1426,7 @@ export function BookDetailSheet({
   const savingBibRef = useRef(false);
 
   const [confirmClose, setConfirmClose] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const requestClose = useCallback(() => {
     if (dirtyRef.current) {
       setConfirmClose(true);
@@ -1471,7 +1462,7 @@ export function BookDetailSheet({
   }
 
   async function deleteBook() {
-    if (!bookID || !window.confirm(messages.bookDeleteConfirm)) return;
+    if (!bookID) return;
     setDeletingBook(true);
     setError(null);
     try {
@@ -1480,6 +1471,8 @@ export function BookDetailSheet({
         setError(messages.bookDeleteError);
         return;
       }
+      setConfirmDelete(false);
+      onDeleted?.(bookID);
       onClose();
     } catch {
       setError(messages.bookDeleteError);
@@ -1750,32 +1743,33 @@ export function BookDetailSheet({
         aria-labelledby={titleId}
       >
         <header className="book-sheet__head">
-          <p className="book-sheet__kicker">{messages.bookDetailTitle}</p>
           <div className="book-sheet__head-actions">
             <button
               type="button"
-              className="book-sheet__close"
+              className="book-sheet__close book-sheet__action"
               aria-label={messages.bookDetailClose}
               onClick={requestClose}
             >
-              <X size={22} strokeWidth={2.4} />
+              <X size={18} strokeWidth={2.4} />
+              <span>{messages.bookDetailClose}</span>
             </button>
             {book && bibForm && readingForm ? (
               <button
                 type="button"
-                className="book-sheet__close book-sheet__icon-btn is-danger"
-                aria-label={messages.bookDelete}
-                disabled={savingBib || deletingBook}
-                onClick={() => void deleteBook()}
+                className="book-sheet__close book-sheet__action"
+                aria-label={messages.bookSheetSave}
+                disabled={!editing || savingBib || deletingBook}
+                onClick={() => void saveBib()}
               >
-                <Trash2 size={20} strokeWidth={2.2} />
+                <Save size={18} strokeWidth={2.2} />
+                <span>{savingBib ? messages.bookSaving : messages.bookSheetSave}</span>
               </button>
             ) : null}
             {book && bibForm && readingForm ? (
               <button
                 type="button"
                 className="book-sheet__close book-sheet__icon-btn"
-                aria-label={editing ? messages.bookEditBack : messages.bookEdit}
+                aria-label={editing ? messages.bookEditBack : messages.bookSheetEdit}
                 disabled={savingBib || deletingBook}
                 onClick={() => {
                   if (editing) {
@@ -1794,10 +1788,54 @@ export function BookDetailSheet({
                 }}
               >
                 <Pencil size={20} strokeWidth={2.2} />
+                <span>{messages.bookSheetEdit}</span>
+              </button>
+            ) : null}
+            {book && bibForm && readingForm ? (
+              <button
+                type="button"
+                className="book-sheet__close book-sheet__icon-btn is-danger"
+                aria-label={messages.bookSheetDelete}
+                disabled={savingBib || deletingBook}
+                onClick={() => setConfirmDelete(true)}
+              >
+                <Trash2 size={20} strokeWidth={2.2} />
+                <span>{messages.bookSheetDelete}</span>
               </button>
             ) : null}
           </div>
+          <p className="book-sheet__kicker">{messages.bookDetailTitle}</p>
         </header>
+        {confirmDelete ? (
+          <div
+            className="book-sheet__confirm book-sheet__delete-dialog"
+            role="alertdialog"
+            aria-labelledby={`${titleId}-delete`}
+          >
+            <p id={`${titleId}-delete`}>{messages.bookDeleteAsk}</p>
+            <p>{messages.bookDeleteRemovesInfo}</p>
+            <p>{messages.bookDeleteMovesToList}</p>
+            <div className="book-sheet__confirm-actions">
+              <Button
+                type="button"
+                size="sm"
+                disabled={deletingBook}
+                onClick={() => void deleteBook()}
+              >
+                {messages.bookDelete}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={deletingBook}
+                onClick={() => setConfirmDelete(false)}
+              >
+                {messages.bookDeleteCancel}
+              </Button>
+            </div>
+          </div>
+        ) : null}
         {confirmClose ? (
           <div className="book-sheet__confirm" role="alertdialog">
             <p>{messages.bookDiscardConfirm}</p>
@@ -2215,28 +2253,30 @@ export function BookDetailSheet({
                       open={sheetOpen.reading}
                       onToggle={() => toggleSheetSection("reading")}
                     >
-                      <label className="book-sheet__queue-toggle">
-                        <input
-                          type="checkbox"
-                          disabled={queueBusy}
-                          checked={book.QueuePriority !== null}
-                          onChange={(e) =>
-                            void toggleQueue("queue", e.target.checked)
-                          }
-                        />
-                        {messages.bookDetailInQueue}
-                      </label>
-                      <label className="book-sheet__queue-toggle">
-                        <input
-                          type="checkbox"
-                          disabled={queueBusy}
-                          checked={book.PurchaseQueuePriority !== null}
-                          onChange={(e) =>
-                            void toggleQueue("purchaseQueue", e.target.checked)
-                          }
-                        />
-                        {messages.bookDetailInPurchaseQueue}
-                      </label>
+                      <div className="book-sheet__queues">
+                        <label className="book-sheet__queue-toggle">
+                          <input
+                            type="checkbox"
+                            disabled={queueBusy}
+                            checked={book.QueuePriority !== null}
+                            onChange={(e) =>
+                              void toggleQueue("queue", e.target.checked)
+                            }
+                          />
+                          {messages.bookDetailInQueue}
+                        </label>
+                        <label className="book-sheet__queue-toggle">
+                          <input
+                            type="checkbox"
+                            disabled={queueBusy}
+                            checked={book.PurchaseQueuePriority !== null}
+                            onChange={(e) =>
+                              void toggleQueue("purchaseQueue", e.target.checked)
+                            }
+                          />
+                          {messages.bookDetailInPurchaseQueue}
+                        </label>
+                      </div>
                     </CollapsibleSection>
                     {ownerLibraries.length > 0 ? (
                       <CollapsibleSection
@@ -2589,28 +2629,30 @@ export function BookDetailSheet({
                       open={sheetOpen.reading}
                       onToggle={() => toggleSheetSection("reading")}
                     >
-                      <label className="book-sheet__queue-toggle">
-                        <input
-                          type="checkbox"
-                          disabled={queueBusy || savingBib}
-                          checked={book.QueuePriority !== null}
-                          onChange={(e) =>
-                            void toggleQueue("queue", e.target.checked)
-                          }
-                        />
-                        {messages.bookDetailInQueue}
-                      </label>
-                      <label className="book-sheet__queue-toggle">
-                        <input
-                          type="checkbox"
-                          disabled={queueBusy || savingBib}
-                          checked={book.PurchaseQueuePriority !== null}
-                          onChange={(e) =>
-                            void toggleQueue("purchaseQueue", e.target.checked)
-                          }
-                        />
-                        {messages.bookDetailInPurchaseQueue}
-                      </label>
+                      <div className="book-sheet__queues">
+                        <label className="book-sheet__queue-toggle">
+                          <input
+                            type="checkbox"
+                            disabled={queueBusy || savingBib}
+                            checked={book.QueuePriority !== null}
+                            onChange={(e) =>
+                              void toggleQueue("queue", e.target.checked)
+                            }
+                          />
+                          {messages.bookDetailInQueue}
+                        </label>
+                        <label className="book-sheet__queue-toggle">
+                          <input
+                            type="checkbox"
+                            disabled={queueBusy || savingBib}
+                            checked={book.PurchaseQueuePriority !== null}
+                            onChange={(e) =>
+                              void toggleQueue("purchaseQueue", e.target.checked)
+                            }
+                          />
+                          {messages.bookDetailInPurchaseQueue}
+                        </label>
+                      </div>
                     </CollapsibleSection>
 
                     {ownerLibraries.length > 0 ? (
@@ -2707,17 +2749,6 @@ export function BookDetailSheet({
               </CollapsibleSection>
             </div>
 
-            {editing ? (
-              <div className="book-sheet__save-row">
-                <Button
-                  type="button"
-                  disabled={savingBib}
-                  onClick={() => void saveBib()}
-                >
-                  {savingBib ? messages.bookSaving : "ذخیره"}
-                </Button>
-              </div>
-            ) : null}
           </div>
         )}
       </div>

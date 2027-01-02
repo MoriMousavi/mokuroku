@@ -522,6 +522,7 @@ export function SchemePanel({
                   disabled={mutating || shelf.ShelfID.startsWith("temp-")}
                   viewMode={viewMode}
                   useCoverImageOnSpine={useCoverImageOnSpine}
+                  messages={messages}
                 />
               </div>
               <div className="shelf-board__actions">

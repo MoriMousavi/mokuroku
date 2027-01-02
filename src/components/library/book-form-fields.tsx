@@ -240,6 +240,7 @@ export function ConditionField({
         options={options}
         disabled={disabled}
         labelledBy={`${id}-label`}
+        appearance="choices"
         onChange={onChange}
       />
     </div>
@@ -280,27 +281,16 @@ export function AcquiredDateField({
   return (
     <div className="add-book__field">
       <Label>{label}</Label>
-      <div className="scheme-segment add-book__acq-mode" role="radiogroup">
-        {options.map(([m, text]) => (
-          <button
-            key={m}
-            type="button"
-            role="radio"
-            aria-checked={mode === m}
-            className={
-              mode === m
-                ? "scheme-segment__item is-active"
-                : "scheme-segment__item"
-            }
-            disabled={disabled}
-            onClick={() =>
-              onChange({ mode: m, date: m === "today" ? todayIso() : value })
-            }
-          >
-            {text}
-          </button>
-        ))}
-      </div>
+      <ChoiceSegment
+        value={mode}
+        appearance="choices"
+        disabled={disabled}
+        options={options.map(([m, text]) => ({ value: m, label: text }))}
+        onChange={(next) => {
+          const m = next as Exclude<AcquiredMode, "">;
+          onChange({ mode: m, date: m === "today" ? todayIso() : value });
+        }}
+      />
       {mode ? (
         <JalaliDatePicker
           value={value}

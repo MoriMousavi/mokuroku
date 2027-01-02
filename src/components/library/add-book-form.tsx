@@ -1807,6 +1807,7 @@ export function AddBookForm({
                     value={form.bookFormat}
                     labelledBy="book-format-label"
                     disabled={busy}
+                    appearance="choices"
                     options={BOOK_FORMATS.map((o) => ({
                       value: o.value,
                       label: o.labelFa,
@@ -1824,6 +1825,7 @@ export function AddBookForm({
                         value={form.bindingType}
                         labelledBy="book-binding-label"
                         disabled={busy}
+                        appearance="choices"
                         options={BINDING_TYPES.map((o) => ({
                           value: o.value,
                           label: o.labelFa,
@@ -1899,51 +1901,33 @@ export function AddBookForm({
                   <Label id="book-acq-mode-label">
                     {messages.bookAcquisitionMode}
                   </Label>
-                  <div
-                    className="scheme-segment add-book__acq-mode"
-                    role="radiogroup"
-                    aria-labelledby="book-acq-mode-label"
-                  >
-                    <button
-                      type="button"
-                      role="radio"
-                      aria-checked={!form.isGift}
-                      className={
-                        !form.isGift
-                          ? "scheme-segment__item is-active"
-                          : "scheme-segment__item"
-                      }
-                      disabled={busy}
-                      onClick={() =>
-                        patch({
-                          isGift: false,
-                          giftFrom: "",
-                        })
-                      }
-                    >
-                      {messages.bookAcquisitionPurchase}
-                    </button>
-                    <button
-                      type="button"
-                      role="radio"
-                      aria-checked={form.isGift}
-                      className={
-                        form.isGift
-                          ? "scheme-segment__item is-active"
-                          : "scheme-segment__item"
-                      }
-                      disabled={busy}
-                      onClick={() =>
+                  <ChoiceSegment
+                    value={form.isGift ? "gift" : "purchase"}
+                    labelledBy="book-acq-mode-label"
+                    disabled={busy}
+                    appearance="choices"
+                    options={[
+                      {
+                        value: "purchase",
+                        label: messages.bookAcquisitionPurchase,
+                      },
+                      { value: "gift", label: messages.bookAcquisitionGift },
+                    ]}
+                    onChange={(next) => {
+                      if (next === "gift") {
                         patch({
                           isGift: true,
                           purchasePriceText: "",
                           bookstore: "",
-                        })
+                        });
+                      } else {
+                        patch({
+                          isGift: false,
+                          giftFrom: "",
+                        });
                       }
-                    >
-                      {messages.bookAcquisitionGift}
-                    </button>
-                  </div>
+                    }}
+                  />
                 </div>
                 <div className="add-book__field">
                   <Label htmlFor="book-cover-price">
@@ -2004,34 +1988,25 @@ export function AddBookForm({
                   <Label id="book-acq-date-label">
                     {messages.bookAcquiredDate}
                   </Label>
-                  <div
-                    className="scheme-segment add-book__acq-mode"
-                    role="radiogroup"
-                    aria-labelledby="book-acq-date-label"
-                  >
-                    {(
-                      [
-                        ["past", form.isGift ? "قدیمی" : "خرید قدیمی"],
-                        ["today", form.isGift ? "امروز" : "خرید روز جاری"],
-                      ] as const
-                    ).map(([mode, label]) => (
-                      <button
-                        key={mode}
-                        type="button"
-                        role="radio"
-                        aria-checked={form.acquiredMode === mode}
-                        className={
-                          form.acquiredMode === mode
-                            ? "scheme-segment__item is-active"
-                            : "scheme-segment__item"
-                        }
-                        disabled={busy}
-                        onClick={() => setAcquiredMode(mode)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
+                  <ChoiceSegment
+                    value={form.acquiredMode}
+                    labelledBy="book-acq-date-label"
+                    disabled={busy}
+                    appearance="choices"
+                    options={[
+                      {
+                        value: "past",
+                        label: form.isGift ? "قدیمی" : "خرید قدیمی",
+                      },
+                      {
+                        value: "today",
+                        label: form.isGift ? "امروز" : "خرید روز جاری",
+                      },
+                    ]}
+                    onChange={(mode) =>
+                      setAcquiredMode(mode as "past" | "today")
+                    }
+                  />
                   {form.acquiredMode === "past" ? (
                     <JalaliDatePicker
                       value={form.acquiredDate}
@@ -2095,6 +2070,7 @@ export function AddBookForm({
                     value={form.physicalCondition}
                     labelledBy="book-condition-label"
                     disabled={busy}
+                    appearance="choices"
                     options={PHYSICAL_CONDITIONS.map((o) => ({
                       value: o.value,
                       label: o.labelFa,

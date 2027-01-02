@@ -16,6 +16,7 @@ const nextConfig: NextConfig = {
         "/brand/:path*",
         "/icons/:path*",
         "/badges/:path*",
+        "/flags/:path*",
         "/favicon.ico",
         "/apple-icon.png",
       ].map((source) => ({ source, headers: publicCache })),

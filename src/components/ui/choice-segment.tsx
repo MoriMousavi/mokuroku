@@ -9,6 +9,7 @@ export function ChoiceSegment({
   disabled = false,
   labelledBy,
   ariaLabel,
+  appearance = "segment",
 }: {
   value: string;
   options: ReadonlyArray<{ value: string; label: string }>;
@@ -16,10 +17,16 @@ export function ChoiceSegment({
   disabled?: boolean;
   labelledBy?: string;
   ariaLabel?: string;
+  /** `choices` draws each option as its own control. Default keeps the shared bar. */
+  appearance?: "segment" | "choices";
 }) {
+  const choices = appearance === "choices";
   return (
     <div
-      className="scheme-segment choice-segment"
+      className={cn(
+        "scheme-segment choice-segment",
+        choices && "choice-group",
+      )}
       role="radiogroup"
       aria-labelledby={labelledBy}
       aria-label={ariaLabel}

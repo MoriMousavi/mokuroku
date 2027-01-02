@@ -28,6 +28,7 @@ export const publisherMessages = {
   "personSortRandom": "تصادفی",
   "personSortRating": "امتیاز",
   "personSortName": "الفبا",
+  "personSortBooks": "تعداد کتاب",
   "personQueuedNotice": "تغییر برای تأیید مدیر ثبت شد.",
   "personClose": "بستن",
   "sharedReadOnlyNote": "این مورد را کاربر دیگری در فهرست مشترک ثبت کرده است؛ فقط سازنده می‌تواند مشخصات آن را ویرایش کند. امتیاز و یادداشت شما فقط برای خودتان ذخیره می‌شود.",

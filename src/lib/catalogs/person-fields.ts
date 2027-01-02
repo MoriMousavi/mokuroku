@@ -108,14 +108,11 @@ export function ageAtDeath(
   return age;
 }
 
-/** Regional-indicator flag emoji from ISO 3166-1 alpha-2 (and ENG/SCT). */
-export function countryFlagEmoji(code: string | null | undefined): string {
+/** Local flag image for a country code. Empty when the code has no flag file. */
+export function countryFlagSrc(code: string | null | undefined): string {
   const c = (code ?? "").trim().toUpperCase();
-  if (c === "ENG" || c === "SCT") {
-    return countryFlagEmoji("GB");
-  }
+  if (c === "ENG") return "/flags/gb-eng.svg";
+  if (c === "SCT") return "/flags/gb-sct.svg";
   if (!/^[A-Z]{2}$/.test(c)) return "";
-  return String.fromCodePoint(
-    ...[...c].map((ch) => 0x1f1e6 - 65 + ch.charCodeAt(0)),
-  );
+  return `/flags/${c.toLowerCase()}.svg`;
 }

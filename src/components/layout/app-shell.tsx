@@ -9,6 +9,7 @@ import {
   BookMarked,
   BookOpen,
   BookPlus,
+  Trash2,
   ChevronDown,
   Building2,
   ClipboardList,
@@ -362,6 +363,12 @@ export function AppShell({
       label: "کتاب‌ها",
       icon: BookOpen,
       active: pathname === "/lists" && view === "books",
+    },
+    {
+      href: "/books/deleted",
+      label: "کتاب‌های حذف‌شده",
+      icon: Trash2,
+      active: pathname === "/books/deleted",
     },
     {
       href: "/reading?queue=reading",

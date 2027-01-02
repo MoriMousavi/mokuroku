@@ -544,7 +544,9 @@ export function PublishersPanel({
   initialEdit?: boolean;
 }) {
   const [query, setQuery] = useState(initialQuery);
-  const [sort, setSort] = useState<"random" | "name" | "rating">("random");
+  const [sort, setSort] = useState<"random" | "name" | "rating" | "books">(
+    "random",
+  );
   const [publishers, setPublishers] = useState<PublisherRow[]>([]);
   const [name, setName] = useState("");
   const [nameEn, setNameEn] = useState("");
@@ -610,6 +612,12 @@ export function PublishersPanel({
         const br = b.UserRating ?? -1;
         if (br !== ar) return br - ar;
         return a.Name.localeCompare(b.Name, "fa");
+      });
+    }
+    if (sort === "books") {
+      return [...publishers].sort((a, b) => {
+        const byCount = (b.BookCount ?? 0) - (a.BookCount ?? 0);
+        return byCount !== 0 ? byCount : a.Name.localeCompare(b.Name, "fa");
       });
     }
     return shuffle(publishers);
@@ -700,12 +708,13 @@ export function PublishersPanel({
             aria-label={messages.personSortLabel}
             value={sort}
             onChange={(e) =>
-              setSort(e.target.value as "random" | "name" | "rating")
+              setSort(e.target.value as "random" | "name" | "rating" | "books")
             }
           >
             <option value="random">{messages.personSortRandom}</option>
             <option value="name">{messages.personSortName}</option>
             <option value="rating">{messages.personSortRating}</option>
+            <option value="books">{messages.personSortBooks}</option>
           </select>
         </label>
         <Button

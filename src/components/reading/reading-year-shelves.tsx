@@ -87,6 +87,7 @@ export function ReadingYearShelves({
                 books={books}
                 shelfID={shelfID}
                 viewMode="spine"
+                messages={messages}
                 onSelectBook={(bookID) => openBook(bookID)}
               />
             </div>
