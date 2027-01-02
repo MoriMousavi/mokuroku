@@ -1,7 +1,7 @@
 /* Cache only explicitly public, static assets. Never cache pages, API responses,
  * RSC payloads, or private book covers and photos. */
 const CACHE_PREFIX = "mokuroku-public-static-";
-const CACHE_NAME = CACHE_PREFIX + "v1";
+const CACHE_NAME = CACHE_PREFIX + "v2";
 const MAX_ENTRIES = 200;
 
 self.addEventListener("install", (event) => {
@@ -36,7 +36,7 @@ function isPublicStatic(url) {
     return true;
   }
   if (
-    /^\/(?:brand|icons|badges)\/[^/]+\.(?:svg|png|webp|ico)$/.test(path)
+    /^\/(?:brand|icons|badges|flags)\/[^/]+\.(?:svg|png|webp|ico)$/.test(path)
   ) {
     return true;
   }

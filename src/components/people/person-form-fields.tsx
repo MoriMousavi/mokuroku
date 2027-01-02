@@ -11,6 +11,7 @@ import {
   type SearchableSelectOption,
 } from "@/components/ui/searchable-select";
 import { CreatableSearchSelect } from "@/components/ui/creatable-search-select";
+import { CountryFlag } from "@/components/marks/country-flag";
 import { CatalogWorkEditor } from "@/components/catalog/catalog-work-fields";
 import type { CatalogWork } from "@/lib/catalogs/catalog-works";
 import { TagInput } from "@/components/ui/tag-input";
@@ -457,7 +458,7 @@ export function PersonFormFields({
       searchCountries("", 200, countryUsage).map((c) => ({
         value: c.code,
         label: c.labelFa,
-        meta: c.code,
+        icon: <CountryFlag code={c.code} />,
       })),
     [countryUsage],
   );
@@ -589,7 +590,7 @@ export function PersonFormFields({
               searchCountries(query, 50, countryUsage).map((c) => ({
                 value: c.code,
                 label: c.labelFa,
-                meta: c.code,
+                icon: <CountryFlag code={c.code} />,
               }))
             }
           />
@@ -614,7 +615,7 @@ export function PersonFormFields({
                 (c) => ({
                   value: c.code,
                   label: c.labelFa,
-                  meta: c.code,
+                  icon: <CountryFlag code={c.code} />,
                 }),
               );
               if (!query.trim()) {
@@ -678,7 +679,7 @@ export function PersonFormFields({
                 (c) => ({
                   value: c.code,
                   label: c.labelFa,
-                  meta: c.code,
+                  icon: <CountryFlag code={c.code} />,
                 }),
               );
               if (!query.trim()) {
@@ -775,7 +776,7 @@ export function PersonFormFields({
                   searchCountries(query, 50, countryUsage).map((c) => ({
                     value: c.code,
                     label: c.labelFa,
-                    meta: c.code,
+                    icon: <CountryFlag code={c.code} />,
                   }))
                 }
               />

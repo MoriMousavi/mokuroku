@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { BookCountBadge } from "@/components/library/book-count-badge";
 import { CoverThumbnailImage } from "@/components/ui/cover-thumbnail";
 import {
@@ -51,47 +50,11 @@ export function BookCatalog({
   initialItems: CatalogItem[];
   messages: Messages;
 }) {
-  const router = useRouter();
-  const [items, setItems] = useState(initialItems);
-  const [busyID, setBusyID] = useState<string | null>(null);
+  const [items] = useState(initialItems);
   const [query, setQuery] = useState("");
   const [statuses, setStatuses] = useState<string[]>([]);
   const [sort, setSort] = useState<CatalogSort>("arrangement");
   const [dir, setDir] = useState<SortDir>("asc");
-
-  async function patch(bookID: string, body: Record<string, unknown>) {
-    setBusyID(bookID);
-    try {
-      const res = await fetch(`/api/books/${bookID}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      if (!res.ok) return;
-      const data = (await res.json()) as {
-        book?: {
-          BookID: string;
-          ReadingStatus: string;
-          QueuePriority: number | null;
-        };
-      };
-      if (!data.book) return;
-      setItems((prev) =>
-        prev.map((b) =>
-          b.BookID === bookID
-            ? {
-                ...b,
-                ReadingStatus: data.book!.ReadingStatus,
-                QueuePriority: data.book!.QueuePriority,
-              }
-            : b,
-        ),
-      );
-      if (body.queue !== undefined) router.refresh();
-    } finally {
-      setBusyID(null);
-    }
-  }
 
   const shown = useMemo(() => {
     const q = query.trim().toLocaleLowerCase("fa");
@@ -137,7 +100,6 @@ export function BookCatalog({
         <h2 className="book-catalog__title">{messages.catalogTitle}</h2>
         <BookCountBadge count={shown.length} label={messages.shelfBookCount} />
       </div>
-
       <div className="library-filters book-catalog__filters">
         <Input
           className="library-filters__search"
@@ -184,8 +146,6 @@ export function BookCatalog({
       ) : (
         <ul className="book-grid">
           {shown.map((book) => {
-            const inQueue = book.QueuePriority !== null;
-            const busy = busyID === book.BookID;
             const coverUrl = book.CoverPath
               ? `/api/covers/${book.CoverPath}`
               : null;
@@ -247,22 +207,6 @@ export function BookCatalog({
                     >
                       {statusLabel(book.ReadingStatus, messages)}
                     </span>
-                  </div>
-                  <div className="book-spine__actions">
-                    <button
-                      type="button"
-                      className="shelf-board__action"
-                      disabled={busy}
-                      onClick={() =>
-                        void patch(book.BookID, {
-                          queue: inQueue ? "remove" : "add",
-                        })
-                      }
-                    >
-                      {inQueue
-                        ? messages.readingRemoveFromQueue
-                        : messages.readingAddToQueue}
-                    </button>
                   </div>
                 </div>
               </li>

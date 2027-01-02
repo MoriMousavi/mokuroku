@@ -749,6 +749,7 @@ function BookExtraEditFields({
             value={form.bookFormat}
             labelledBy="sheet-format-label"
             disabled={disabled}
+            appearance="choices"
             options={BOOK_FORMATS.map((o) => ({
               value: o.value,
               label: o.labelFa,
@@ -764,6 +765,7 @@ function BookExtraEditFields({
                 value={form.bindingType}
                 labelledBy="sheet-binding-label"
                 disabled={disabled}
+                appearance="choices"
                 options={BINDING_TYPES.map((o) => ({
                   value: o.value,
                   label: o.labelFa,
@@ -832,36 +834,22 @@ function BookExtraEditFields({
   return (
     <div className="add-book__grid">
       <div className="add-book__field add-book__field--wide">
-        <div className="scheme-segment add-book__acq-mode" role="radiogroup">
-          {(
-            [
-              [false, messages.bookAcquisitionPurchase],
-              [true, messages.bookAcquisitionGift],
-            ] as const
-          ).map(([gift, label]) => (
-            <button
-              key={String(gift)}
-              type="button"
-              role="radio"
-              aria-checked={form.isGift === gift}
-              className={
-                form.isGift === gift
-                  ? "scheme-segment__item is-active"
-                  : "scheme-segment__item"
-              }
-              disabled={disabled}
-              onClick={() =>
-                onChange(
-                  gift
-                    ? { isGift: true, purchasePriceText: "", bookstore: "" }
-                    : { isGift: false, giftFrom: "" },
-                )
-              }
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <ChoiceSegment
+          value={form.isGift ? "gift" : "purchase"}
+          disabled={disabled}
+          appearance="choices"
+          options={[
+            { value: "purchase", label: messages.bookAcquisitionPurchase },
+            { value: "gift", label: messages.bookAcquisitionGift },
+          ]}
+          onChange={(next) =>
+            onChange(
+              next === "gift"
+                ? { isGift: true, purchasePriceText: "", bookstore: "" }
+                : { isGift: false, giftFrom: "" },
+            )
+          }
+        />
       </div>
       {setPriceLocked ? (
         <div className="add-book__field">
@@ -2215,28 +2203,30 @@ export function BookDetailSheet({
                       open={sheetOpen.reading}
                       onToggle={() => toggleSheetSection("reading")}
                     >
-                      <label className="book-sheet__queue-toggle">
-                        <input
-                          type="checkbox"
-                          disabled={queueBusy}
-                          checked={book.QueuePriority !== null}
-                          onChange={(e) =>
-                            void toggleQueue("queue", e.target.checked)
-                          }
-                        />
-                        {messages.bookDetailInQueue}
-                      </label>
-                      <label className="book-sheet__queue-toggle">
-                        <input
-                          type="checkbox"
-                          disabled={queueBusy}
-                          checked={book.PurchaseQueuePriority !== null}
-                          onChange={(e) =>
-                            void toggleQueue("purchaseQueue", e.target.checked)
-                          }
-                        />
-                        {messages.bookDetailInPurchaseQueue}
-                      </label>
+                      <div className="book-sheet__queues">
+                        <label className="book-sheet__queue-toggle">
+                          <input
+                            type="checkbox"
+                            disabled={queueBusy}
+                            checked={book.QueuePriority !== null}
+                            onChange={(e) =>
+                              void toggleQueue("queue", e.target.checked)
+                            }
+                          />
+                          {messages.bookDetailInQueue}
+                        </label>
+                        <label className="book-sheet__queue-toggle">
+                          <input
+                            type="checkbox"
+                            disabled={queueBusy}
+                            checked={book.PurchaseQueuePriority !== null}
+                            onChange={(e) =>
+                              void toggleQueue("purchaseQueue", e.target.checked)
+                            }
+                          />
+                          {messages.bookDetailInPurchaseQueue}
+                        </label>
+                      </div>
                     </CollapsibleSection>
                     {ownerLibraries.length > 0 ? (
                       <CollapsibleSection
@@ -2589,28 +2579,30 @@ export function BookDetailSheet({
                       open={sheetOpen.reading}
                       onToggle={() => toggleSheetSection("reading")}
                     >
-                      <label className="book-sheet__queue-toggle">
-                        <input
-                          type="checkbox"
-                          disabled={queueBusy || savingBib}
-                          checked={book.QueuePriority !== null}
-                          onChange={(e) =>
-                            void toggleQueue("queue", e.target.checked)
-                          }
-                        />
-                        {messages.bookDetailInQueue}
-                      </label>
-                      <label className="book-sheet__queue-toggle">
-                        <input
-                          type="checkbox"
-                          disabled={queueBusy || savingBib}
-                          checked={book.PurchaseQueuePriority !== null}
-                          onChange={(e) =>
-                            void toggleQueue("purchaseQueue", e.target.checked)
-                          }
-                        />
-                        {messages.bookDetailInPurchaseQueue}
-                      </label>
+                      <div className="book-sheet__queues">
+                        <label className="book-sheet__queue-toggle">
+                          <input
+                            type="checkbox"
+                            disabled={queueBusy || savingBib}
+                            checked={book.QueuePriority !== null}
+                            onChange={(e) =>
+                              void toggleQueue("queue", e.target.checked)
+                            }
+                          />
+                          {messages.bookDetailInQueue}
+                        </label>
+                        <label className="book-sheet__queue-toggle">
+                          <input
+                            type="checkbox"
+                            disabled={queueBusy || savingBib}
+                            checked={book.PurchaseQueuePriority !== null}
+                            onChange={(e) =>
+                              void toggleQueue("purchaseQueue", e.target.checked)
+                            }
+                          />
+                          {messages.bookDetailInPurchaseQueue}
+                        </label>
+                      </div>
                     </CollapsibleSection>
 
                     {ownerLibraries.length > 0 ? (

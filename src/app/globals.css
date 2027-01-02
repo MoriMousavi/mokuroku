@@ -1835,6 +1835,19 @@ button {
   line-height: 1.25;
 }
 
+.search-select__value-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.search-select__icon {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
 .search-select__value-desc,
 .search-select__option-desc {
   font-size: 0.75rem;
@@ -1980,7 +1993,7 @@ button {
 
 .search-select__option {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 0.55rem;
   width: 100%;
@@ -7390,7 +7403,10 @@ html[data-theme="library"] .shelf-board.is-dragging {
   .add-book .add-book__grid {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.25rem), 1fr));
   }
-  .add-book .add-book__grid > .add-book__field:has(.search-select, .multi-select, textarea, .study-status) {
+  .add-book .add-book__grid > .add-book__field:has(.search-select, .multi-select, textarea, .study-status, .choice-group) {
+    grid-column: 1 / -1;
+  }
+  .book-sheet .add-book__grid > .add-book__field:has(.choice-group) {
     grid-column: 1 / -1;
   }
   .add-book .add-book__grid--compact {
@@ -9470,4 +9486,104 @@ body:has(.person-accordion.is-open) .directory-empty {
   .list-loading__logo {
     animation: none;
   }
+}
+
+/* Book-form choices: each option is its own control, not one shared bar. */
+.choice-group.scheme-segment,
+.choice-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.5rem;
+  width: 100%;
+  max-width: 100%;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.choice-group .scheme-segment__item {
+  flex: 1 1 7.25rem;
+  min-width: min(100%, 7.25rem);
+  justify-content: center;
+  padding: 0.55rem 0.8rem;
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: 0.75rem;
+  background: var(--color-surface-solid);
+  color: var(--color-foreground);
+  box-shadow: none;
+  white-space: nowrap;
+}
+
+.choice-group .scheme-segment__item:hover:not(:disabled):not(.is-active) {
+  border-color: var(--color-accent);
+  color: var(--color-foreground);
+}
+
+.choice-group .scheme-segment__item:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.choice-group .scheme-segment__item.is-active {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: #fff;
+  font-weight: var(--font-weight-semibold);
+  box-shadow: none;
+}
+
+.add-book__queues,
+.book-sheet__queues {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.add-book__queues .add-book__check,
+.book-sheet__queues .book-sheet__queue-toggle {
+  flex: 1 1 calc(50% - 0.3rem);
+  min-width: 0;
+  max-width: calc(50% - 0.28rem);
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: 0.75rem;
+  background: var(--color-surface-solid);
+  cursor: pointer;
+}
+
+.add-book__queues .add-book__check:has(input:checked),
+.book-sheet__queues .book-sheet__queue-toggle:has(input:checked) {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.add-book__queues .add-book__placement-hint {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.country-flag {
+  display: block;
+  width: 1.45rem;
+  height: 1.05rem;
+  object-fit: cover;
+  border-radius: 0.15rem;
+  box-shadow: 0 0 0 1px var(--media-ring);
+  background: var(--media-pad);
+}
+
+.person-accordion__flag .country-flag,
+.directory-card__flag .country-flag {
+  width: 1.7rem;
+  height: 1.2rem;
+}
+
+.person-detail__country {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
 }

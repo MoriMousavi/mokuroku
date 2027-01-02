@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronsUpDown, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -8,6 +8,8 @@ export type SearchableSelectOption = {
   value: string;
   label: string;
   meta?: string;
+  /** Optional mark shown beside the label, such as a country flag. */
+  icon?: ReactNode;
   /** Shown under the title in the list (and on the closed trigger when selected). */
   description?: string;
 };
@@ -96,7 +98,14 @@ export function SearchableSelect({
         <span className={cn("search-select__value", !selected && "is-placeholder")}>
           {selected ? (
             <>
-              <span className="search-select__value-label">{selected.label}</span>
+              <span className="search-select__value-main">
+                {selected.icon ? (
+                  <span className="search-select__icon" aria-hidden>
+                    {selected.icon}
+                  </span>
+                ) : null}
+                <span className="search-select__value-label">{selected.label}</span>
+              </span>
               {selected.description ? (
                 <span className="search-select__value-desc">
                   {selected.description}
@@ -154,6 +163,11 @@ export function SearchableSelect({
                       setOpen(false);
                     }}
                   >
+                    {opt.icon ? (
+                      <span className="search-select__icon" aria-hidden>
+                        {opt.icon}
+                      </span>
+                    ) : null}
                     <span className="search-select__option-main">
                       <span className="search-select__option-label">
                         {opt.label}

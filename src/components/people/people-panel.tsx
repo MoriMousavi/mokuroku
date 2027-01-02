@@ -20,6 +20,7 @@ import {
 import { BookRating } from "@/components/ui/book-rating";
 import { HonorPicker, RatingWithHonor } from "@/components/ui/honor-picker";
 import { BookCountBadge } from "@/components/library/book-count-badge";
+import { CountryFlag } from "@/components/marks/country-flag";
 import { ListLoading } from "@/components/ui/list-loading";
 import { RatingBadge } from "@/components/ui/rating-badge";
 import {
@@ -34,7 +35,7 @@ import { MAJOR_AWARDS } from "@/lib/catalogs/awards";
 import { normalizeRating } from "@/lib/rating";
 import { PERSON_KINDS, type PersonKind } from "@/lib/db/schema";
 import {
-  countryFlagEmoji,
+  countryFlagSrc,
   ageAtDeath,
   composePlace,
   parseAwardList,
@@ -248,17 +249,29 @@ function DetailRow({
   value,
   empty,
   dir,
+  countryCode,
 }: {
   label: string;
   value?: string | null;
   empty: string;
   dir?: "ltr" | "rtl";
+  countryCode?: string | null;
 }) {
   const text = (value ?? "").trim();
+  const flag = countryFlagSrc(countryCode);
   return (
     <div className="person-detail__row">
       <dt>{label}</dt>
-      <dd dir={dir}>{text || empty}</dd>
+      <dd dir={dir}>
+        {text ? (
+          <span className="person-detail__country">
+            {flag ? <CountryFlag code={countryCode} /> : null}
+            {text}
+          </span>
+        ) : (
+          empty
+        )}
+      </dd>
     </div>
   );
 }
@@ -487,7 +500,7 @@ export function PersonCard({
   const roles = rolesFromPerson(person);
   const displayName = person.NameFa || person.Name;
   const nationality = person.Nationality || DEFAULT_NATIONALITY;
-  const flag = countryFlagEmoji(nationality);
+  const flag = countryFlagSrc(nationality);
   const titles = parseTitleList(person.Titles);
   const awards = parseAwardList(person.Awards);
   const birthBeforeChrist = person.BirthIsBeforeChrist === true;
@@ -602,7 +615,7 @@ export function PersonCard({
                 title={countryLabel(nationality)}
                 aria-label={countryLabel(nationality)}
               >
-                {flag}
+                <CountryFlag code={nationality} />
                 <span className="person-accordion__flag-label">
                   {countryLabel(nationality)}
                 </span>
@@ -932,6 +945,7 @@ export function PersonCard({
                 label={messages.personNationality}
                 value={countryLabel(nationality)}
                 empty={messages.personDetailEmpty}
+                countryCode={nationality}
               />
               <DetailRow
                 label={messages.personResidenceCountry}
@@ -941,6 +955,7 @@ export function PersonCard({
                     : ""
                 }
                 empty={messages.personDetailEmpty}
+                countryCode={person.ResidenceCountry}
               />
               <DetailRow
                 label={messages.personResidenceCity}
