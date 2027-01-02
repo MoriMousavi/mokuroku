@@ -131,6 +131,7 @@ export async function GET(request: Request) {
     sortRaw === "name" ||
     sortRaw === "country" ||
     sortRaw === "rating" ||
+    sortRaw === "books" ||
     sortRaw === "random"
       ? sortRaw
       : "random";

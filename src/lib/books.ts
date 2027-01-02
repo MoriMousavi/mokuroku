@@ -496,6 +496,8 @@ export type CatalogBook = {
   ShelfID: string | null;
   CoverPath: string | null;
   CoverColor: string;
+  UserRating: number | null;
+  MasterpieceTier: string;
 };
 
 export async function listLibraryBooks(
@@ -513,6 +515,8 @@ export async function listLibraryBooks(
       ShelfID: books.ShelfID,
       CoverPath: books.CoverPath,
       CoverColor: books.CoverColor,
+      UserRating: books.UserRating,
+      MasterpieceTier: books.MasterpieceTier,
     })
     .from(books)
     .where(and(eq(books.LibraryID, libraryID), eq(books.IsActive, true)));
@@ -543,6 +547,8 @@ export async function listLibraryBooks(
     ShelfID: r.ShelfID,
     CoverPath: r.CoverPath ?? null,
     CoverColor: r.CoverColor ?? "",
+    UserRating: r.UserRating ?? null,
+    MasterpieceTier: r.MasterpieceTier ?? "",
   }));
 
   if (!defaultScheme) {
@@ -1876,9 +1882,92 @@ export async function softDeleteBook(
     .update(books)
     .set({
       IsActive: false,
+      Purged: false,
       ShelfID: null,
       QueuePriority: null,
       PurchaseQueuePriority: null,
+      ModifiedBy: actorUserID,
+      ModifiedDateTime: now,
+    })
+    .where(eq(books.BookID, bookID));
+}
+
+export type DeletedBook = {
+  BookID: string;
+  Title: string;
+  Author: string;
+  LibraryID: string;
+  LibraryName: string;
+  CoverPath: string | null;
+  CoverColor: string;
+};
+
+/** Books removed from libraries and waiting in the owner's deleted list. */
+export async function listDeletedBooksForUser(
+  ownerUserID: string,
+): Promise<DeletedBook[]> {
+  const rows = await db
+    .select({
+      BookID: books.BookID,
+      Title: books.Title,
+      Author: books.Author,
+      LibraryID: books.LibraryID,
+      LibraryName: libraries.Name,
+      CoverPath: books.CoverPath,
+      CoverColor: books.CoverColor,
+    })
+    .from(books)
+    .innerJoin(libraries, eq(libraries.LibraryID, books.LibraryID))
+    .where(
+      and(
+        eq(libraries.OwnerUserID, ownerUserID),
+        eq(libraries.IsActive, true),
+        eq(books.IsActive, false),
+        eq(books.Purged, false),
+      ),
+    )
+    .orderBy(asc(books.Title));
+
+  return rows.map((row) => ({
+    BookID: row.BookID,
+    Title: row.Title,
+    Author: row.Author,
+    LibraryID: row.LibraryID,
+    LibraryName: row.LibraryName,
+    CoverPath: row.CoverPath ?? null,
+    CoverColor: row.CoverColor ?? "",
+  }));
+}
+
+/**
+ * Second delete. Hides the book from the user and keeps the database row.
+ */
+export async function purgeDeletedBook(
+  actorUserID: string,
+  bookID: string,
+): Promise<void> {
+  const row = await db
+    .select({ book: books })
+    .from(books)
+    .innerJoin(libraries, eq(libraries.LibraryID, books.LibraryID))
+    .where(
+      and(
+        eq(books.BookID, bookID),
+        eq(books.IsActive, false),
+        eq(books.Purged, false),
+        eq(libraries.OwnerUserID, actorUserID),
+        eq(libraries.IsActive, true),
+      ),
+    )
+    .limit(1)
+    .then((rows) => rows[0]);
+  if (!row) throw new Error("not_found");
+  const now = new Date().toISOString();
+  await db
+    .update(books)
+    .set({
+      Purged: true,
+      IsActive: false,
       ModifiedBy: actorUserID,
       ModifiedDateTime: now,
     })

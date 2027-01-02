@@ -299,6 +299,11 @@ export const books = pgTable("Books", {
   /** When set, book left the purchase queue as bought. */
   PurchasedDateTime: text("PurchasedDateTime"),
   IsActive: boolean("IsActive").notNull().default(true),
+  /**
+   * Second delete. The row stays in the database, but the book is hidden
+   * from the owner's deleted-books list and from every library view.
+   */
+  Purged: boolean("Purged").notNull().default(false),
   CreatedBy: text("CreatedBy").notNull(),
   CreatedDateTime: text("CreatedDateTime").notNull(),
   ModifiedBy: text("ModifiedBy").notNull(),

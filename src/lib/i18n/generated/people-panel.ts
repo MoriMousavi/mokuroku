@@ -104,6 +104,7 @@ export const personMessages = {
   "personSortRating": "امتیاز",
   "personSortName": "الفبا",
   "personSortCountry": "کشور",
+  "personSortBooks": "تعداد کتاب",
   "personFilterRoles": "نقش",
   "personLegendGold": "اسطوره طلایی",
   "personLegendSilver": "اسطوره نقره‌ای",

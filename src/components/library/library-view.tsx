@@ -407,6 +407,9 @@ export function LibraryView({
           messages={messages}
           onClose={() => setSelectedBookID(null)}
           onBookChanged={onBookChanged}
+          onDeleted={(bookID) => {
+            setBooks((prev) => prev.filter((book) => book.BookID !== bookID));
+          }}
         />
       ) : null}
     </div>

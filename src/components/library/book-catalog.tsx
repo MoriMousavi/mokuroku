@@ -1,7 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BookCountBadge } from "@/components/library/book-count-badge";
+import { HonorMark, honorMarkLabel } from "@/components/marks/prize-marks";
+import { RatingBadge } from "@/components/ui/rating-badge";
 import { CoverThumbnailImage } from "@/components/ui/cover-thumbnail";
 import {
   AuthorLinks,
@@ -29,6 +31,8 @@ export type CatalogItem = {
   QueuePriority: number | null;
   CoverPath?: string | null;
   CoverColor?: string | null;
+  UserRating?: number | null;
+  MasterpieceTier?: string | null;
 };
 
 type CatalogSort = "arrangement" | "title" | "author";
@@ -50,7 +54,10 @@ export function BookCatalog({
   initialItems: CatalogItem[];
   messages: Messages;
 }) {
-  const [items] = useState(initialItems);
+  const [items, setItems] = useState(initialItems);
+  useEffect(() => {
+    setItems(initialItems);
+  }, [initialItems]);
   const [query, setQuery] = useState("");
   const [statuses, setStatuses] = useState<string[]>([]);
   const [sort, setSort] = useState<CatalogSort>("arrangement");
@@ -207,6 +214,20 @@ export function BookCatalog({
                     >
                       {statusLabel(book.ReadingStatus, messages)}
                     </span>
+                    <RatingBadge
+                      className="book-list-rating"
+                      value={book.UserRating}
+                      label={messages.bookUserRating}
+                    />
+                    <HonorMark
+                      tier={book.MasterpieceTier}
+                      kind="book"
+                      label={honorMarkLabel(
+                        "book",
+                        book.MasterpieceTier ?? "",
+                        messages,
+                      )}
+                    />
                   </div>
                 </div>
               </li>

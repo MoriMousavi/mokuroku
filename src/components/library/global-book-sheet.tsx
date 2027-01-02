@@ -53,6 +53,10 @@ export function GlobalBookSheet() {
         window.dispatchEvent(new Event(NAV_REFRESH_EVENT));
         router.refresh();
       }}
+      onDeleted={() => {
+        window.dispatchEvent(new Event(NAV_REFRESH_EVENT));
+        router.refresh();
+      }}
     />
   );
 }

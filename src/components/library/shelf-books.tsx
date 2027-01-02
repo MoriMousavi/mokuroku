@@ -4,6 +4,9 @@ import { useRef, useState, type CSSProperties, type DragEvent } from "react";
 import { Eye } from "lucide-react";
 import { CoverThumbnailImage, LazyShelfCover } from "@/components/ui/cover-thumbnail";
 import { AuthorLinks } from "@/components/library/book-links";
+import { HonorMark, honorMarkLabel } from "@/components/marks/prize-marks";
+import { RatingBadge } from "@/components/ui/rating-badge";
+import type { Messages } from "@/lib/i18n";
 import { FitText } from "@/components/ui/fit-text";
 import {
   coverInkClass,
@@ -19,6 +22,7 @@ import {
   truncateSpineTitle,
 } from "@/lib/spine-metrics";
 import { armTouchDrag, useCoarsePointer } from "@/lib/touch-drag";
+import { normalizeHonorTier } from "@/lib/honor-tier";
 import { cn } from "@/lib/utils";
 
 export type ShelfBookVisual = {
@@ -102,6 +106,7 @@ export function ShelfBooks({
   disabled = false,
   viewMode = "spine",
   useCoverImageOnSpine = true,
+  messages,
 }: {
   books: ShelfBookVisual[];
   shelfID: string;
@@ -116,6 +121,7 @@ export function ShelfBooks({
   viewMode?: "spine" | "list";
   /** When false, dense spines use CoverColor only (no cover photo background). */
   useCoverImageOnSpine?: boolean;
+  messages: Messages;
 }) {
   const didDragRef = useRef(false);
   const coarse = useCoarsePointer();
@@ -302,6 +308,20 @@ export function ShelfBooks({
                             {vol}
                           </span>
                         ) : null}
+                        <RatingBadge
+                          className="book-list-rating"
+                          value={book.UserRating}
+                          label={messages.bookUserRating}
+                        />
+                        <HonorMark
+                          tier={book.MasterpieceTier}
+                          kind="book"
+                          label={honorMarkLabel(
+                            "book",
+                            book.MasterpieceTier ?? "",
+                            messages,
+                          )}
+                        />
                       </span>
                       <span className="shelf-list__progress">
                         {readingLabel(book)}
@@ -477,6 +497,19 @@ export function ShelfBooks({
                 {vol ? (
                   <span className="shelf-volume-badge shelf-volume-badge--on-spine">
                     {vol}
+                  </span>
+                ) : null}
+                {normalizeHonorTier(book.MasterpieceTier) ? (
+                  <span className="shelf-book__honor">
+                    <HonorMark
+                      tier={book.MasterpieceTier}
+                      kind="book"
+                      label={honorMarkLabel(
+                        "book",
+                        book.MasterpieceTier ?? "",
+                        messages,
+                      )}
+                    />
                   </span>
                 ) : null}
               </LazyShelfCover>

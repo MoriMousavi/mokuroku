@@ -2704,7 +2704,30 @@ button.shelf-book.shelf-book--spine {
 .book-sheet__head-actions {
   display: inline-flex;
   align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
   gap: 0.25rem;
+  max-width: 100%;
+}
+
+.book-sheet__action,
+.book-sheet__head-actions .book-sheet__icon-btn {
+  min-height: 2.4rem;
+  padding: 0 0.55rem;
+  font-size: 0.78rem;
+}
+
+.book-sheet__head-actions .book-sheet__action:disabled,
+.book-sheet__head-actions .book-sheet__icon-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.book-sheet__delete-dialog {
+  position: sticky;
+  top: 3.4rem;
+  z-index: 4;
+  background: var(--color-surface-solid);
 }
 
 .book-sheet__kicker {
@@ -2781,11 +2804,6 @@ button.shelf-book.shelf-book--spine {
   color: var(--color-muted-foreground);
 }
 
-.book-sheet__save-row {
-  display: flex;
-  justify-content: center;
-  padding-top: 0.35rem;
-}
 
 .book-sheet__hero {
   display: flex;
@@ -4589,6 +4607,10 @@ button.shelf-book.shelf-book--spine {
 }
 
 .book-spine__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
   margin-top: 0.15rem;
 }
 
@@ -9162,6 +9184,76 @@ body:has(.person-accordion.is-open) .directory-empty {
   align-items: center;
   gap: 0.35rem;
   min-width: 0;
+  flex-wrap: wrap;
+}
+
+.book-list-rating {
+  width: 1.7rem;
+  height: 1.7rem;
+}
+
+.shelf-list__title-row .mark-tag,
+.book-spine__meta .mark-tag {
+  width: 1.55rem;
+  height: 1.55rem;
+}
+
+.shelf-book__honor {
+  position: absolute;
+  inset-inline-end: 0.08rem;
+  top: 0.08rem;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.shelf-book__honor .mark-tag {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.deleted-books {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.deleted-books__hint {
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: 0.9rem;
+}
+
+.deleted-books__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.deleted-books__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.8rem;
+  background: var(--color-surface-solid);
+}
+
+.deleted-books__title {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+}
+
+.deleted-books__meta {
+  margin: 0.15rem 0 0;
+  color: var(--color-muted-foreground);
+  font-size: 0.82rem;
+}
+
+.deleted-books__dialog {
+  margin-top: 0.35rem;
 }
 .shelf-list__title {
   font-weight: var(--font-weight-semibold);
